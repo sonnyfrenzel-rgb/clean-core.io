@@ -2028,6 +2028,44 @@ both draw the same node (5,954), the sentence is the same on **5,954** — L6 ch
 region; L6 carries at least as many sentences and the same sentence on a shared node; the adapter's multi-instance
 plane). bpmnlint runs in the script only: its rule modules load under tsx, not under the test runner's loader.
 
+### L6 (d): every pass rule, its ABAP semantics and a probe that is not the benchmark (22./23.11.2026)
+
+The passes were tuned on the learn halves; the guard against overfitting is that every rule states the ABAP semantics
+it implements and is held by a probe written from that semantics, not from a case. No rule names a case, a program, a
+routine or a table of the benchmark; the name lists in `process.ts` are SAP's (`POPUP_*`, `REUSE_ALV_*DISPLAY`,
+`SO_*_SEND*`, `BAPI_TRANSACTION_*`, `SET_TABLE_FOR_FIRST_DISPLAY`) and ABAP keywords. The holdout was not opened; it
+stays the one-time, owner-gated test.
+
+| Pass / rule | ABAP semantics | Probe (spec › test) |
+|---|---|---|
+| 1 Event order | The runtime raises `LOAD-OF-PROGRAM`, `INITIALIZATION`, `AT SELECTION-SCREEN …`, `START-OF-SELECTION`, `END-OF-SELECTION` in this order, whatever order they are written in; each hands over to the next | `engine4-process-probes` › reporting events run in ABAP's order |
+| 1 Implicit event | Statements at program level of an executable program belong to `START-OF-SELECTION` | › statements at program level are the implicit START-OF-SELECTION |
+| 1 Callable from outside | A method nothing in the source calls is an entry only where something outside can call it: public, an interface method, a redefinition; a private one is dead | › an uncalled public method is an entry … a private method is not |
+| 1 User exit | `FORM USEREXIT_…` is called by SAP's standard program | › a user exit FORM is SAP's entry |
+| 2 Dispatch | A call through an interface or superclass reference runs one implementation chosen at run time: it flows into every implementation of the source, every one returns, and the call is none of them (no collapse into one) | › a call through an interface reference flows into every implementation |
+| 3 Branches | `IF`/`ELSEIF`/`CASE`/`WHEN`: one arm per branch with the condition as written; `ELSE`/`WHEN OTHERS` is the default; without one, the gateway itself is the way past | › CASE: an arm per WHEN … IF without ELSE |
+| 3 Nothing runs | A decision or loop whose arms run no statement changes nothing | › a decision or loop over nothing that runs is not drawn |
+| 3 `CHECK` | Outside a loop `CHECK` leaves the processing block; inside one it ends the iteration (rule 5) | › CHECK leaves the FORM … ends only the iteration |
+| 3 `EXIT`, `SUBMIT` | `EXIT` in a loop leaves the loop; `SUBMIT` without `AND RETURN` never comes back, with it the caller goes on | › EXIT leaves the loop … SUBMIT |
+| 3 Messages, lists | `MESSAGE … INTO` only fills a field; an `E`/`A`/`X` message is shown and ends processing; a chained `WRITE` is one list | › MESSAGE … INTO shows nothing |
+| 3 Data stores | A write is a step on a database table only (L4 resolves the name); changing an internal table is no data store | › a write is drawn only on a database table |
+| 3 Calls out | `CALL TRANSACTION` starts a transaction, `AUTHORITY-CHECK` checks a person's authorisation, `CALL SCREEN` waits for a person, `LEAVE PROGRAM` ends the program | › CALL TRANSACTION is a transaction … |
+| 4 Helper folding | A routine whose run changes nothing outside itself and shows nothing is not a step of the process; changing a `CHANGING`/`TABLES` parameter, a global or an attribute is | › a routine that only computes … folds; one that changes its CHANGING table is drawn |
+| 4 Up the call graph | A routine is a step when anything it calls is | › a routine that only calls a routine with an effect is drawn |
+| 5 Raise into `CATCH` | A class-based exception raised in a callee and not caught there propagates to the caller's `TRY`; its `CATCH` takes it | › a RAISE in a callee caught by the caller's CATCH |
+| 5 Outside raise | A `CATCH` of an exception no statement of the source raises catches one from outside (an SAP call): it can arise at the calls of the `TRY` body | › a CATCH no raise of the source reaches hangs on the last call |
+| 6 Business rule | see "L6 (a)" | `engine4-process` › pass 6 (two tests) |
+| 7 Collapse | see "L6 (a)" | `engine4-process` › pass 7 |
+| 8 Guard, 9 multi-instance, 10 parallel, facets | see "L6 (b)" | `engine4-process-facets` (ten tests) |
+| Adapter | today's planes, multi-instance plane, boundary attachment | `engine4-process-golden` › the adapter … |
+
+**What the probes found.** Two defects that no benchmark case showed, both fixed in this step: (1) a call dispatched to
+two implementations collapsed into the first implementation's one step (`write ZTAB_A`) and only that implementation's
+ends returned — the call now carries `detail.dispatch`, never collapses, and every implementation returns; (2) a
+source without program-level statements kept an empty `PROGRAM` entry region — removed. Benchmark after the fixes,
+learn halves: nodes unchanged on every wave; edges W3 2,127 → **2,133** / 2,272 (93.9 %) (the second implementation's
+returns), W1 and W2 unchanged; agreeing cases unchanged (28 / 21 / 11).
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
@@ -2035,12 +2073,13 @@ plane). bpmnlint runs in the script only: its rule modules load under tsx, not u
    object, function module parameters, structure components) are built inert with shadows. Open in phase 2: flow
    logic as an upload part (with per-group part names, the L3 defect the upload-wide shadow found), interface
    attributes, DDIC components.
-   **L6 (first pass set, built inert beside today's skeleton, above):** next, in this order — (a) the two passes of
-   today's skeleton L6 lacks that change node kinds: the small-region collapse and the business-rule recogniser;
-   (b) lanes, LUW states, notes, clone groups, guards, multi-instance and parallel regions, so that L6 carries
-   everything `ProcessSkeleton` does; (c) the golden half of the switch rule: frozen skeleton digests, rendered BPMN
-   and the business statements read off L6; (d) the holdout waves, once, after (a)–(c) are frozen; (e) the ledger
-   claims L6's control and output statements. Only then the gate.
+   **L6 (built inert beside today's skeleton, above):** (a) business rule and collapse, (b) every facet of
+   `ProcessSkeleton`, (c) the golden half, (d) a probe per pass rule — done 22./23.11.2026. Open, in this order:
+   (e) owner decisions the shadows named: the L6 entry rule (uncalled FORMs, dialog modules, public and interface
+   methods as entries vs today's "not reached"), internal-table changes as steps, routines that classify and change a
+   global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway; (f) the holdout waves,
+   once, owner-gated, after (e) is frozen; (g) the ledger claims L6's control and output statements; (h) the
+   implicit-join shape in BPMN (`fake-join`) if the owner wants fewer hints than today. Only then the gate.
 1. ~~Build ADR-134 Q5, Q6 and Q9~~ (built, see above). Rerun both shadows on the sample after every L2 change
    (it stays outside the repository, so the specs cannot read it).
 2. **Phase 0, the rest** (3.5.0 item 2): `engineDigest` (owner decision, "Phase 0 wiring"); hand `ParsedSource`

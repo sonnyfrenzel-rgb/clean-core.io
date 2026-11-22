@@ -531,16 +531,23 @@ class ProcessBuilder {
     const r = this.routineByKey.get(key)!;
     const n = this.emit(ctx, incoming, this.ruleOnly.has(key) ? 'business-rule-task' : 'sub-process', s, r.name, region ? { expandsTo: region.key } : {});
     if (region?.entryNodeId) this.edges.push({ from: n, to: region.entryNodeId, kind: 'sequence', condition: '' });
-    // A dispatched call runs one of several implementations: each is a region the call flows into.
+    // A dispatched call runs one of several implementations: each is a region the call flows into, and each returns.
+    const returns = [...(region?.returns ?? [])];
+    let implementations = 1;
     for (const k of others) {
       if (k === key || ctx.stack.includes(k) || !this.visible.has(k)) continue;
       const other = this.regionFor(k, 'sub-process', ctx.stack);
-      if (other?.entryNodeId) this.edges.push({ from: n, to: other.entryNodeId, kind: 'sequence', condition: '', reason: 'dispatch' });
+      if (!other?.entryNodeId) continue;
+      this.edges.push({ from: n, to: other.entryNodeId, kind: 'sequence', condition: '', reason: 'dispatch' });
+      returns.push(...other.returns);
+      implementations += 1;
     }
+    // Which implementation runs is decided at run time: the call is not one implementation's step (pass 7 keeps it).
+    if (implementations > 1) { const node = this.nodes.find((x) => x.id === n)!; node.detail = { ...(node.detail ?? {}), dispatch: implementations }; }
     ctx.tries[ctx.tries.length - 1]?.calls.push(n);
     this.boundaries(ctx, s, n, key);
     // The flow goes on after the call, and — read flat — from every end the callee returns from.
-    return [...this.seq(n), ...(region?.returns ?? []).map((from) => ({ from, kind: 'sequence' as L6EdgeKind, condition: '', reason: 'return' }))];
+    return [...this.seq(n), ...returns.map((from) => ({ from, kind: 'sequence' as L6EdgeKind, condition: '', reason: 'return' }))];
   }
 
   /** Pass 5: a call inside a TRY whose callee raises what one of its CATCHes takes gets an error boundary. */
@@ -899,6 +906,8 @@ class ProcessBuilder {
         if (!callers.length) continue;
         const inner = (inRegion.get(region.key) ?? []).filter((n) => n.id !== region.entryNodeId && n.id !== region.endNodeId && n.detail?.early !== true);
         const keep = () => { for (const c of callers) c.collapsed = false; };
+        // A call dispatched to several implementations is none of them: it stays a sub-process.
+        if (callers.some((c) => typeof c.detail?.dispatch === 'number')) { keep(); continue; }
         if (inner.some((n) => n.detail?.multiInstance === true)) { keep(); continue; }
         if (this.ruleOnly.has(region.routine)) { for (const c of callers) c.collapsed = inner.length <= 3; continue; }
         if (inner.some((n) => n.kind === 'sub-process' && n.expandsTo && n.expandsTo !== region.key && !n.collapsed)) {
@@ -952,7 +961,8 @@ class ProcessBuilder {
       const region = this.regionFor(r.key, 'entry', []);
       if (!region) continue;
       region.kind = 'entry';
-      if (r.kind === 'program' && !region.entryNodeId) continue;
+      // The program region of a source without program-level statements holds nothing: no region.
+      if (r.kind === 'program' && !region.entryNodeId) { this.regions.splice(this.regions.indexOf(region), 1); continue; }
       entryRegions.push(region);
     }
     // Reporting events hand over to the next one ABAP raises in the same run.
