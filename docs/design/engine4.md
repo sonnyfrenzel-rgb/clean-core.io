@@ -2066,6 +2066,56 @@ source without program-level statements kept an empty `PROGRAM` entry region —
 learn halves: nodes unchanged on every wave; edges W3 2,127 → **2,133** / 2,272 (93.9 %) (the second implementation's
 returns), W1 and W2 unchanged; agreeing cases unchanged (28 / 21 / 11).
 
+### L6 (g): the ledger claims L6's statements (23.11.2026)
+
+`l6Claims(statements, tree)` (`lib/engine4/claims.ts`) makes the process reading a ledger consumer (`L6 process`), with
+the same discipline as the phase-2 readings: a statement is claimed **only where a pass drew it**. Inert: the ledger
+itself still reaches no run.
+
+| Claimed | Why it counts as read |
+|---|---|
+| A statement a node is anchored on (gateway, loop, step, read, write, output, user task, start, end, error end, error boundary) | the pass drew it |
+| `ELSEIF`, `ELSE`, `WHEN` of a drawn decision | each is an arm, a flow out of the gateway |
+| `EXIT`, `CONTINUE` of a drawn loop | an edge out of the loop, an edge back to it |
+| A `CATCH` whose body the walk drew, and its `TRY` | the flow the `TRY` routes into the `CATCH` |
+| A run switch (pass 8) | the condition on the flow into its region |
+| `COMMIT WORK`/`ROLLBACK WORK` the walk passed | the LUW event the flow carries |
+| The further parts of a drawn chained `WRITE` | one list line with its head |
+
+**Not claimed, on purpose:** an opaque call (`call-opaque`: the reading does not know what runs), a decision or loop
+over nothing that runs (not drawn), an internal-table change (no step, an open owner question), `MESSAGE … INTO` (fills a field), the body of a folded helper or of a routine no drawn
+call reaches. Computation stays unclaimed: no pass draws an assignment.
+
+**Before / after** (`scripts/engine4/shadow-ledger.ts --kinds`; before = the phase-2 readings, today's tip):
+
+| | Learn corpus (394 files, 18,250 statements) | Public sample (300 files, 88,118) | Owner copy (12 files, 17,620) |
+|---|---|---|---|
+| Unclaimed statements | 7,566 → **3,937** (−48 %) | 36,974 → **26,425** (−29 %) | 10,815 → **7,840** (−28 %) |
+| Complete files | 39 → **56** | 41 → 42 | 0 → 0 |
+| `control` unclaimed | 2,754 → 105 | 12,661 → 2,918 | 2,423 → 125 |
+| `ui` | 967 → 129 | 820 → 465 | 667 → 89 |
+| `callOut` | 375 → 317 | 1,080 → 1,027 | 0 → 0 |
+| `fileMemory` | 50 → 14 | 154 → 144 | 18 → 5 |
+| `dynamic` | 51 → 41 | 76 → 41 | 4 → 3 |
+| `compute` | 3,296 → 3,258 | 22,170 → 21,817 | 7,703 → 7,618 |
+| `unknown` | 73 (unchanged) | 13 (unchanged) | — |
+
+(The public sample's phase-2 figure was 37,015 when "Readings claim the ledger" was written; the upload-wide step
+since moved it to 36,974.)
+
+What stays unclaimed says where the next readings must come from. Learn corpus: `Assignment` 2,352, `CLEAR` 326,
+`APPEND` 289 (computation, internal tables), `PERFORM` 235 (a FORM of another include: the per-file ledger cannot see
+it; the upload-wide reading draws it), `READ TABLE` 90, `SELECTION-SCREEN` 88, `Unknown` 73. Public sample: the same
+computation kinds, plus `IF` 722, `METHOD` calls 718, `CATCH` 534 / `TRY` 528 in methods no drawn call reaches or
+helpers the effect summary folds (pure computation inside classes). Owner copy: computation, and `REFRESH` 113 /
+`MODIFY` 75 on global internal tables — exactly the statements the open owner question on internal-table changes is about.
+
+**Proof:** `tests/engine4-ledger.spec.ts` › the L6 passes claim what they draw, and only that (a run switch, a loop
+with `EXIT` and `CONTINUE`, two decisions, a chained `WRITE`, an error message, an `ELSE`, a `CATCH` with its `TRY`
+claimed; a decision over nothing, an `APPEND` to a local table, `MESSAGE … INTO` and an unresolved `PERFORM`
+unclaimed); the shadow floors (learn corpus: unclaimed ≤ 3,937, complete ≥ 56, `control` ≤ 105, `compute` ≥ 3,200, so
+a future rule cannot quietly claim computation).
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
@@ -2077,9 +2127,10 @@ returns), W1 and W2 unchanged; agreeing cases unchanged (28 / 21 / 11).
    `ProcessSkeleton`, (c) the golden half, (d) a probe per pass rule — done 22./23.11.2026. Open, in this order:
    (e) owner decisions the shadows named: the L6 entry rule (uncalled FORMs, dialog modules, public and interface
    methods as entries vs today's "not reached"), internal-table changes as steps, routines that classify and change a
-   global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway; (f) the holdout waves,
-   once, owner-gated, after (e) is frozen; (g) the ledger claims L6's control and output statements; (h) the
-   implicit-join shape in BPMN (`fake-join`) if the owner wants fewer hints than today. Only then the gate.
+   global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway; (f) the holdout waves, once,
+   owner-gated, after (e) is frozen; (g) ~~the ledger claims L6's control and output statements~~ (built 23.11.2026,
+   "L6 (g)" above); (h) the implicit-join shape in BPMN (`fake-join`) if the owner wants fewer hints than today. Only
+   then the gate.
 1. ~~Build ADR-134 Q5, Q6 and Q9~~ (built, see above). Rerun both shadows on the sample after every L2 change
    (it stays outside the repository, so the specs cannot read it).
 2. **Phase 0, the rest** (3.5.0 item 2): `engineDigest` (owner decision, "Phase 0 wiring"); hand `ParsedSource`
