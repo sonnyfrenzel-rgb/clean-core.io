@@ -800,7 +800,7 @@ class ProcessBuilder {
     }
     if (!hasDefault) outs.push({ from: g, kind: 'default', condition: '' });
     if (!transfers) { this.used.delete(g); return incoming; }
-    this.nodes.splice(mark, 0, { id: g, kind: 'gateway', label: text(opener), anchor: this.anchor(opener), region: ctx.key, container: ctx.container });
+    this.nodes.splice(mark, 0, { id: g, kind: 'gateway', label: text(opener) || unitsOf(opener.tokens)[0], anchor: this.anchor(opener), region: ctx.key, container: ctx.container });
     this.connect(incoming, g);
     return outs;
   }
@@ -817,7 +817,7 @@ class ProcessBuilder {
     if (!this.hasExecutable(b.branches[0]?.children ?? []) && this.nodes.length === mark && !loop.breaks.length) { this.used.delete(l); return incoming; }
     const over = unitsOf(opener.tokens);
     const multi = b.kind === 'loop' && over[1] === 'AT' && !!over[2] && this.bodyStaysInLoop(b);
-    this.nodes.splice(mark, 0, { id: l, kind: 'loop', label: text(opener), anchor: this.anchor(opener), region: ctx.key, container: ctx.container,
+    this.nodes.splice(mark, 0, { id: l, kind: 'loop', label: text(opener) || unitsOf(opener.tokens)[0], anchor: this.anchor(opener), region: ctx.key, container: ctx.container,
       ...(multi ? { detail: { loopKind: 'multi-instance', over: over[2].replace(/\[\]$/, ''), multiInstance: true, isSequential: true } } : {}) });
     this.connect(incoming, l);
     for (const p of [...body, ...loop.continues]) this.edges.push({ from: p.from, to: l, kind: p.kind === 'sequence' ? 'loop-back' : p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}), ...(p.luw !== undefined ? { luw: p.luw } : {}) });

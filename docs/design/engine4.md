@@ -1970,6 +1970,64 @@ stack keeping two returns apart; a guard and a `CHECK` that is a decision; the m
 `CHECK` of its own; a fork with a join, a callback fork without one, two tasks that stay tasks; the notes; an
 interface that is not applicable and a method entry; a clone group.
 
+### L6 (c): the golden half — frozen skeletons, rendered BPMN, business statements (22./23.11.2026)
+
+`scripts/engine4/l6-to-skeleton.ts` puts L6 in today's shape (`ProcessSkeleton`); `scripts/engine4/l6-golden.ts` runs
+it through the same consumers as today's skeleton, on the 552 sources of the frozen skeleton fixture
+(`tests/fixtures/skeleton-v3.2.0-frozen.json`, the `@v3.2.0` line: 7 starters, 150 learn cases concatenated, 8 probes,
+387 learn files read alone; never the holdout). The adapter changes only representation: no flow between two regions
+(the flat reading's call → callee start, `return`, `dispatch` and cross-region raises are dropped; the call keeps its
+own flow to the next step); region keys and sub-process starts in today's spelling (a region only collapsed calls reach
+has no start); a marked `LOOP AT` body becomes a `loop:<TABLE>@<row>` plane; an error boundary hangs on its activity
+by a `boundary` flow and leaves by a sequence flow; a routine that is an L6 entry and also called is the call's plane.
+
+**1. Frozen digests.** Base first: today's build matches the frozen digest on **552 / 552** sources, so the comparison
+is against the frozen skeleton. L6's digest matches on **0 / 552**, as expected (other ids, other passes). Every node
+difference (row and kind, either side) was judged; for the 387 learn files read alone the case book judges it
+(an L6-only node of a kind the case book's bridge takes where it expects a node: improvement; a today-only node there
+with no bridged L6 node beside it: regression; any other difference at an expected row: representation; a row the
+case book draws nothing on: extra); starters, probes and concatenated cases have no case book here (unjudged).
+
+| Verdict | Node differences | Largest categories |
+|---|---|---|
+| Improvement | **798** | `gateway@IF` 317 (today folds decisions as technical), `output@MESSAGE` 118, `start@METHOD` 58 / `end@ENDMETHOD` 51 (methods today does not reach), `task@AUTHORITY-CHECK` 29, `service-task@CALL` 25, `start@FORM` 23, `end@RETURN` 22, `end-error@RAISE` 22, `read@SELECT` 21, `loop@LOOP` 14, `gateway@CASE` 11 |
+| Representation | 710 | today's `error-boundary` on `IF sy-subrc` / `CALL FUNCTION … EXCEPTIONS` (150 + 120) where L6 draws the decision; L6's `output` beside today's `end-error` on an error `MESSAGE` (158); an information message `user-task` today, `output` L6 (35); `sub-process` vs `service-task` at a collapsed `PERFORM` (25 / 23); ALV `display( )` `call-opaque` today, `user-task` L6 (9) |
+| Extra (case book draws nothing there) | 227 | today's `error-boundary@CATCH` 73, today's `task@APPEND` 30, L6's method start/end 18 |
+| **Regression** | **20** | `task@PERFORM` 15 + `sub-process@PERFORM` 1: `ADD_ISSUE`/`PAKET_FEHLER` append to a table the TOP include declares; a file read **alone** cannot see it is global, so L6 folds the helper (the upload-wide reading draws it: these nodes are hits in the benchmark). `task@INSERT` 1 (an internal table the case book draws as a step, known since step 6), `read@ET_VERBRAUCH` 1 (SQLScript, known), `start@METHOD` 2 (two methods L6 reaches only by a dispatched call it does not resolve when the file is read alone) |
+| Unjudged | 2,111 | the same categories on starters, probes and concatenated cases |
+
+So the regressions of the golden half are one known modelling question (internal-table changes as steps), one known
+gap (SQLScript), and 18 nodes that exist only because the fixture reads include files alone — the product reads uploads.
+
+**2. Rendered BPMN.** Both sides through `buildBpmnExport`, read back by `bpmn-moddle`, linted with the product's
+bpmnlint rule set (`BPMNLINT_RULES`, `lib/process-hints.ts`):
+
+| | Today | L6 |
+|---|---|---|
+| Export throws | 0 | **0** |
+| `bpmn-moddle` warnings (unparsable content, duplicate ids, unresolved references) | 0 | **0** |
+| bpmnlint `fake-join` / `no-gateway-join-fork` | 784 / 447 | 884 / 486 |
+| bpmnlint `single-blank-start-event` | 225 | 243 |
+| bpmnlint `label-required` / `no-disconnected` / `no-implicit-start` | 247 / 22 / 51 | 235 / 7 / 49 |
+| bpmnlint `no-duplicate-sequence-flows` / `no-implicit-split` | 24 / 10 | 0 / 0 |
+| bpmnlint `end-event-required` / `start-event-required` | 58 / 58 | 58 / 58 |
+
+L6 renders without errors and without a parser warning on every source. It reports fewer bpmnlint hints of the
+structural kinds (no duplicate flows, no implicit split, fewer disconnected elements and missing labels) and more of the
+two shape hints today's maps already carry everywhere: implicit joins (`fake-join`, an activity two arms flow into)
+and a gateway that joins and forks at once, because L6 draws more decisions (+100 / +39 over 552 sources). The 18
+extra `single-blank-start-event` are the L6 entry rule (uncalled interface methods as entries of their own, the owner
+question of "L6 (b)"). On the way the rendering found and the adapter or L6 fixed: duplicate ids (a routine drawn as
+an entry and as a called plane), a boundary event without flows, a loop or gateway without a label (`DO.`).
+
+**3. Business statements.** The sentences of `buildBusinessStatements(source)` attached to each side's steps and
+decisions (`attachTo`): today **5,507 / 6,539** steps carry a sentence (84.2 %), L6 **6,588 / 7,796** (84.5 %); where
+both draw the same node (5,954), the sentence is the same on **5,954** — L6 changes no sentence, it carries 1,081 more.
+
+**Proof:** `tests/engine4-process-golden.spec.ts` (the starters render with no moddle warning and one plane per
+region; L6 carries at least as many sentences and the same sentence on a shared node; the adapter's multi-instance
+plane). bpmnlint runs in the script only: its rule modules load under tsx, not under the test runner's loader.
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
