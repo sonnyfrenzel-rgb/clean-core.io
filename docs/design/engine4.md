@@ -1107,6 +1107,80 @@ only without a dynamic or unresolved edge.
 Not built yet: handler registration (`SET HANDLER`), callbacks by name (`callback-registrations.ts` today),
 screens ↔ modules, user-exit includes, exception routing, chained calls past the first link, EML.
 
+## L4: the symbol table (22.11.2026, `build/engine4-p12`, phase 2 step 1)
+
+Until this step two readers kept a scope rule of their own: `values.ts` (which names are a routine's or a class's)
+and `calls.ts` (which class a receiver is declared with — by name, the first `TYPE REF TO` in the source winning,
+whatever its scope). `symbols(statements, tree)` (`lib/engine4/symbols.ts`) is the one table both read now.
+
+- **Scopes:** `global` (program level, event blocks, and dialog modules — a `MODULE` has no local data in ABAP; the
+  value reading had treated its `DATA` as local), `class:<name>` (attributes from L3), `routine:<kind> <name>#<block>`
+  for FORM, method and function module.
+- **Declarations** with their L3 `TypeUse`: `DATA`, `STATICS`, `CONSTANTS`, `FIELD-SYMBOLS`, `TYPES` (a namespace of
+  their own: `TYPES x` does not hide `DATA x`), `RANGES`, `PARAMETERS`, `SELECT-OPTIONS`, `TABLES`, `NODES`, inline
+  declarations, FORM parameters by section and position with their types, method parameters from the declaring class
+  (a `REDEFINITION` takes the nearest superclass's signature, `INTF~M` the interface's). An inline `DATA(x) = NEW c( )`
+  or `CAST c( )` has the reference type `c` (`inferred`).
+- **Lookup** by ABAP's rule: the routine's names, then the attributes of the own class and its superclasses (not their
+  private ones), then the globals. A name the table does not hold answers `global`, as the value reading always did.
+- **Dispatch moved** to `lib/engine4/dispatch.ts` (class model, `dispatch`, `implementers`, `methodCalls`,
+  `resolveMethodCall`, `methodSites`), so that `values.ts` can read call sites without a cycle through `calls.ts`.
+- **Method parameters closed over their call sites** (`values.ts`): an `IMPORTING` or `CHANGING` parameter is
+  `parameter` when every call site the dispatch resolves to the method passes the same value (named, `EXPORTING`, or a
+  single positional actual for the only or `PREFERRED` importing parameter; an omitted optional one takes its `DEFAULT`
+  literal). Open when the method can be called from outside the upload (public or protected method of a global class,
+  an interface method of an interface the source does not define, event handlers, test methods, constructors), when a
+  call with the same method name has a receiver of an unknown or foreign type (`TYPE REF TO object`, an SAP interface:
+  it may hold one of the source's objects), on a dynamic method name, or on a `PARAMETER-TABLE`.
+
+Two L3/L5 defects found on the way, fixed: a parameter written with the escape `!iv_x` kept the `!` in its name
+(L3 `declarations`), so every escaped parameter was unknown to lookup; and `ls-comp->m( )` was read as a call on a
+variable `comp` (today's reader does the same). The receiver is now the component, written whole, and stays
+unresolved: the table holds no component types yet.
+
+**Shadow against today's receiver typing** (`scripts/engine4/shadow-symbols.ts`, `readReferenceTypes` of
+`method-resolution.ts`, which reads every `TYPE REF TO`, `NEW`, `CAST` and `CREATE OBJECT … TYPE` of the source into
+one set per name, scope-blind). Method calls on a variable:
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| Calls on a variable | 255 | 5,800 | 58 |
+| agree | 138 | 4,683 | 58 |
+| both untyped | 101 | 556 | — |
+| `old-two-scopes-new-one` (today gives up on two declarations in two scopes; the table takes the one in scope) | — | 360 | — |
+| `old-from-assignment` (today adds the run-time class of `x = NEW c( )` and stays ambiguous; the table keeps the declared type, dispatch covers the subclasses) | 2 | 89 | — |
+| `old-reads-a-structure-component-as-a-variable` / component untyped on both | 0 / 1 | 38 / 34 | — |
+| `new-only` (escaped or scoped parameters, inline `NEW`) | — | 22 | — |
+| `old-only:declared-nowhere-in-the-source` (a fragment: `go_log = NEW zcl( )` without a `DATA`) | 11 | — | — |
+| `old-only:parameter-of-an-interface-not-in-the-source` (`if_oo_adt_classrun~main`'s `out`: today borrows another method's parameter of the same name) | — | 14 | — |
+| `old-only:declared-without-ref-type` (`LIKE LINE OF`, a generic type) | 2 | 4 | — |
+| unexplained | 0 | 0 | 0 |
+
+Declarations read (public sample): 6,599 `DATA`, 5,059 method parameters, 2,591 inline, 1,453 attributes, 726 FORM
+parameters; scopes: 300 global, 610 class, 4,698 routine.
+
+**Effect on the layers that read it:**
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| Method call edges static / dispatch / external / unresolved, before | 92 / 9 / 229 / 116 | 5,507 / 314 / 7,323 / 847 | 299 / 0 / 6 / 0 |
+| …after | 92 / 9 / 231 / 114 | 5,532 / 314 / 7,402 / 743 | 299 / 0 / 6 / 0 |
+| Dynamic names resolved / open (values), before → after | 1 / 22 → 1 / 22 | 2 / 99 → **3 / 98** | 1 / 1 → 1 / 1 |
+| PERFORM edges, unreachable FORMs | unchanged (217, 296) | unchanged (326, 34) | unchanged |
+
+The newly resolved name is a method parameter: `lcl_test_base=>main_test( 'ZCL_MOCKUP_LOADER_STUB_FACTORY' )`, the one
+call of a private class method, closes `CREATE OBJECT lo_dc TYPE (iv_factory_classname)`. Different single value: 0.
+
+**Proof:** `tests/engine4-symbols.spec.ts` — local hides global, module data is global, the type namespace, protected
+vs private superclass attributes, the redefinition's parameters and the escape, FORM parameter sections, inline `NEW`,
+receiver typing by scope in the call graph; method parameters: one value, `DEFAULT`, positional, a second site, a
+foreign-typed receiver and a dynamic method name, a variable actual, a public method of a global class; the shadow
+floors. The metamorphic value spec (`engine4-values.spec.ts`, 400 reports × 5 transformations) passes unchanged.
+
+**Not yet:** function module parameters (they stand in the `*"` comment interface, which L1 drops), structure
+component types, `TYPE REF TO` through a typed table line (`LOOP AT lt INTO DATA(lo)`), interface attributes through
+`intf~attr`.
+
 ## L4: graded references through `lib/knowledge/` (22.11.2026, `build/engine4-p12`)
 
 ADR-133 (2) built, facts only. `lib/knowledge/` holds:
