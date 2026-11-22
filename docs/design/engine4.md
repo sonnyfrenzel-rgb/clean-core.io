@@ -2083,7 +2083,7 @@ itself still reaches no run.
 | The further parts of a drawn chained `WRITE` | one list line with its head |
 
 **Not claimed, on purpose:** an opaque call (`call-opaque`: the reading does not know what runs), a decision or loop
-over nothing that runs (not drawn), an internal-table change (no step, an open owner question), `MESSAGE … INTO` (fills a field), the body of a folded helper or of a routine no drawn
+over nothing that runs (not drawn), an internal-table change (no step, owner question (ii) of `engine4-l6-decisions.md`), `MESSAGE … INTO` (fills a field), the body of a folded helper or of a routine no drawn
 call reaches. Computation stays unclaimed: no pass draws an assignment.
 
 **Before / after** (`scripts/engine4/shadow-ledger.ts --kinds`; before = the phase-2 readings, today's tip):
@@ -2108,13 +2108,33 @@ What stays unclaimed says where the next readings must come from. Learn corpus: 
 it; the upload-wide reading draws it), `READ TABLE` 90, `SELECTION-SCREEN` 88, `Unknown` 73. Public sample: the same
 computation kinds, plus `IF` 722, `METHOD` calls 718, `CATCH` 534 / `TRY` 528 in methods no drawn call reaches or
 helpers the effect summary folds (pure computation inside classes). Owner copy: computation, and `REFRESH` 113 /
-`MODIFY` 75 on global internal tables — exactly the statements the open owner question on internal-table changes is about.
+`MODIFY` 75 on global internal tables — exactly the statements owner question (ii) is about.
 
 **Proof:** `tests/engine4-ledger.spec.ts` › the L6 passes claim what they draw, and only that (a run switch, a loop
 with `EXIT` and `CONTINUE`, two decisions, a chained `WRITE`, an error message, an `ELSE`, a `CATCH` with its `TRY`
 claimed; a decision over nothing, an `APPEND` to a local table, `MESSAGE … INTO` and an unresolved `PERFORM`
 unclaimed); the shadow floors (learn corpus: unclaimed ≤ 3,937, complete ≥ 56, `control` ≤ 105, `compute` ≥ 3,200, so
 a future rule cannot quietly claim computation).
+
+### L6 (e): the four owner decisions, measured (23.11.2026)
+
+`docs/design/engine4-l6-decisions.md` is the decision sheet (plain language, for the owner). Each alternative was
+measured by a scratch switch in `lib/engine4/process.ts` (not committed): (i) entries only for event blocks, function
+modules, handlers, user exits, RAP methods, enhancements and dialog modules of a screen the source calls (no uncalled
+FORM or method); (ii) an `APPEND`/`INSERT`/`DELETE`/`MODIFY`/`COLLECT`/`REFRESH`/`SORT` of a global or caller table
+drawn as a `task`; (iii) the business rule ignores internal-table changes (today's rule); (iv) no guard pass, so the
+`CHECK` stays a gateway. `l6-bench.ts` (learn halves, all 150 cases) and `shadow-process.ts` (three corpora):
+
+| Variant | Nodes hit | Edges hit | Agreeing | Map effect (learn / public / owner) |
+|---|---|---|---|---|
+| As built | 5,458 / 5,557 (98.2 %) | 5,654 / 5,924 (95.4 %) | 60 | — |
+| (i) no uncalled entries | 4,970 (89.4 %) | 5,158 / 5,377 (95.9 %) | 55 | regions 919→818 / 4,159→3,971 / 338→296 |
+| (ii) table changes as tasks | 5,468 (98.4 %) | 5,502 / 5,947 (92.5 %) | 41 | `task` 33→372 / 5→1,989 / 19→1,411 |
+| (iii) rule despite table change | unchanged | unchanged | 60 | `business-rule-task` 9→15 / 43→122 / 24→96 (today 9 / 49 / 102) |
+| (iv) run switch as gateway | 5,463 (98.3 %) | 5,672 / 5,939 (95.5 %) | 60 | gateways +9 / 0 / +4 |
+
+Recommendations on the sheet: keep (i), (ii), (iii) and (iv) as built; check whether the BPMN export leaves a
+guarded flow without an alternative (a hypothesis, not yet checked) before (iv) is final.
 
 ## Next steps
 
@@ -2127,7 +2147,8 @@ a future rule cannot quietly claim computation).
    `ProcessSkeleton`, (c) the golden half, (d) a probe per pass rule — done 22./23.11.2026. Open, in this order:
    (e) owner decisions the shadows named: the L6 entry rule (uncalled FORMs, dialog modules, public and interface
    methods as entries vs today's "not reached"), internal-table changes as steps, routines that classify and change a
-   global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway; (f) the holdout waves, once,
+   global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway — **decision sheet
+   `docs/design/engine4-l6-decisions.md` (23.11.2026), awaiting the owner**; (f) the holdout waves, once,
    owner-gated, after (e) is frozen; (g) ~~the ledger claims L6's control and output statements~~ (built 23.11.2026,
    "L6 (g)" above); (h) the implicit-join shape in BPMN (`fake-join`) if the owner wants fewer hints than today. Only
    then the gate.
