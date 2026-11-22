@@ -20,6 +20,8 @@ import { callGraph } from '../../lib/engine4/calls';
 import { engine4Claims } from '../../lib/engine4/claims';
 import { effectSummary } from '../../lib/engine4/effects';
 import { dialogFlow } from '../../lib/engine4/flow';
+import { readObjects } from '../../lib/engine4/objects';
+import { processSkeleton, processUpload } from '../../lib/engine4/process';
 import { ENGINE4_CONSUMERS, ledger } from '../../lib/engine4/ledger';
 import { corpusFromArgs } from './shadow';
 
@@ -81,10 +83,14 @@ export function readAll(source: string): string {
   const effects = effectSummary(list, tree, { graph, references: table });
   const flow = dialogFlow(list, tree, { graph });
   const l2 = ledger(list, claims.consumers, { references: table });
+  // L6 on the source, and the upload-wide reading of the source as one upload.
+  const l6 = processSkeleton(list, tree, { graph });
+  const up = processUpload(readObjects([{ name: 'fuzz.abap', source }]).objects);
   return hash({
     kinds: list.map((s) => s.kind), blocks: tree.blocks.map((b) => [b.kind, b.first, b.last, b.termination]), refs: table.references.length, values, ledger: l.byClass,
     symbols: graph.symbols.symbols.length, edges: graph.edges.map((e) => [e.from, e.to, e.how]), program: effects.program,
     raises: flow.raises.map((r) => [r.row, r.handlers.length, r.escapes]), screens: [...flow.screens.keys()], ledger2: l2.byClass,
+    l6: l6.nodes.map((n) => [n.id, n.kind]), l6edges: l6.edges.length, upload: up.skeletons.map((x) => x.skeleton.nodes.length),
   });
 }
 

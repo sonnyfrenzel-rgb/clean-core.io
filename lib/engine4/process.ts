@@ -1,0 +1,720 @@
+/**
+ * Engine 4.0, L6: the first pass set of the process reading (engine review §8.1 L6; docs/design/engine4.md,
+ * "L6: the first pass set").
+ *
+ * `processSkeleton(statements, tree)` reads the process of one object (an L3 object read upload-wide, or one source)
+ * into the **same node, edge and region model as today's skeleton** (`lib/abap/process-skeleton.ts`), so that the
+ * benchmark waves can compare the two side by side. It does not import that model (ADR-125): the shapes are restated
+ * here and are structurally the same. Five passes, each reading only engine-4 layers:
+ *
+ *   1. **Entries** (`entries`): the call graph's entries (event blocks in the order ABAP runs them, dialog modules,
+ *      function modules, public methods of a global class, handlers), the user exits of the flow reading
+ *      (`FORM USEREXIT_…` is SAP's entry), and the implicit `START-OF-SELECTION` of statements at program level. A
+ *      source without an entry of its own takes every routine, as the effect summary does.
+ *   2. **Regions**: one per entry, and one per routine a drawn call reaches (a sub-process with its own start and
+ *      end). The call node points to it (`expandsTo`) and flows into its start.
+ *   3. **The walk** over the L2 block tree of each region: `IF`/`CASE` are gateways with an arm per branch (the
+ *      condition as written; `ELSE`/`OTHERS` the default), loops (`LOOP`, `DO`, `WHILE`, `SELECT … ENDSELECT`) have
+ *      a body and a loop-back, `CHECK` is a gateway whose failing arm leaves the loop iteration or the routine,
+ *      `EXIT`/`CONTINUE`/`RETURN`/`STOP`/`LEAVE` end paths where the language says. A gateway or loop that draws
+ *      nothing and transfers no control is not drawn.
+ *   4. **Helper folding by the effect summary**: a call of a routine of the source is drawn only when the routine,
+ *      with everything it calls, has an effect (`effects.ts`: database, LUW, locks, postings, transactions, EML), a
+ *      user-visible step (screen, list, message, file, a raised exception) or changes data of its caller (a global
+ *      or a `CHANGING`/`TABLES` parameter). The two hidden-effect helpers of today's rule (a routine whose only
+ *      effect is `COMMIT WORK`; a `SELECT` behind a pragma) are drawn, because the summary sees them.
+ *   5. **Exception boundaries from the flow reading** (`flow.ts`): a `RAISE EXCEPTION` caught by a `CATCH` of its
+ *      `TRY` flows into that `CATCH` (a `boundary` edge); a call inside a `TRY` whose callee raises what the `CATCH`
+ *      takes gets an error boundary that flows into it.
+ *
+ * Node identity is `nd-<prefix><statement>-<slot>` (rule 7 of today's skeleton). Labels are tokens of the source.
+ * Pure and inert: imports only `./`.
+ */
+import type { Block, BlockNode, BlockTree } from './blocks';
+import { callGraph, type CallGraph } from './calls';
+import { effectSummary, type EffectSummary } from './effects';
+import { dialogFlow, type DialogFlow } from './flow';
+import { references, type Reference } from './references';
+import { kindInfo, unitsOf } from './statement-kinds';
+import type { Statement } from './statements';
+import { lookup } from './symbols';
+
+export type L6NodeKind =
+  | 'start' | 'end' | 'end-error' | 'gateway' | 'parallel-gateway' | 'loop' | 'sub-process' | 'call-activity'
+  | 'transaction' | 'call-opaque' | 'task' | 'service-task' | 'send-task' | 'user-task' | 'business-rule-task'
+  | 'read' | 'write' | 'output' | 'error-boundary';
+
+export type L6EdgeKind = 'sequence' | 'conditional' | 'default' | 'loop-back' | 'boundary';
+
+export interface L6Anchor {
+  statementIndex: number;
+  tokenOffset: number;
+  /** Rows of the read text (an object's spliced text: map them back with `originOf`). */
+  lineStart: number;
+  lineEnd: number;
+}
+
+export interface L6Node {
+  id: string;
+  kind: L6NodeKind;
+  label: string;
+  anchor: L6Anchor | null;
+  region: string;
+  container: string | null;
+  expandsTo?: string;
+  detail?: Record<string, string | number | boolean | string[]>;
+}
+
+export interface L6Edge {
+  from: string;
+  to: string;
+  kind: L6EdgeKind;
+  condition: string;
+  reason?: string;
+}
+
+export interface L6Region {
+  key: string;
+  kind: 'entry' | 'sub-process';
+  label: string;
+  routine: string;
+  entryNodeId: string | null;
+  endNodeId: string | null;
+  /** Every end of the region the flow returns from to the caller: the normal end, `RETURN`, `EXIT`, a failed `CHECK`. */
+  returns: string[];
+  runtimeRank?: number;
+}
+
+export interface L6Skeleton {
+  nodes: L6Node[];
+  edges: L6Edge[];
+  regions: L6Region[];
+  /** Entry region keys in runtime order. */
+  entries: string[];
+  /** Routines a call reached and the effect summary folded as technical helpers. */
+  folded: string[];
+  graph: CallGraph;
+  effects: EffectSummary;
+  flow: DialogFlow;
+}
+
+/** The order ABAP raises the reporting events in. */
+const EVENT_RANK: Record<string, number> = {
+  'LOAD-OF-PROGRAM': 0, INITIALIZATION: 1, 'AT SELECTION-SCREEN OUTPUT': 2, 'AT SELECTION-SCREEN': 3,
+  'START-OF-SELECTION': 4, GET: 5, 'END-OF-SELECTION': 6, 'TOP-OF-PAGE': 7, 'END-OF-PAGE': 8,
+  'AT LINE-SELECTION': 9, 'AT USER-COMMAND': 10,
+};
+/** Reporting events that hand over to the next one in the same run. */
+const REPORT_CHAIN = new Set(['LOAD-OF-PROGRAM', 'INITIALIZATION', 'START-OF-SELECTION', 'END-OF-SELECTION']);
+
+const POPUP = /^(?:POPUP_|C14Z_POPUP|K_POPUP|REUSE_ALV_\w*DISPLAY|REUSE_ALV_POPUP|F4IF_|HELP_VALUES_GET)/;
+const SENDING = /^(?:SO_(?:NEW_)?DOCUMENT_SEND|SO_OBJECT_SEND|MASTER_IDOC_DISTRIBUTE|IDOC_OUTBOUND|SWE_EVENT_CREATE|SAP_WAPI_CREATE_EVENT|EDI_DOCUMENT_|ALE_)/;
+const ALV_DISPLAY = /^(?:DISPLAY|SET_TABLE_FOR_FIRST_DISPLAY)$/;
+const CHANGING_KINDS = new Set(['Append', 'Collect', 'Insert', 'Modify', 'Delete', 'Refresh', 'Sort']);
+const OUTPUT_KINDS = new Set(['Write', 'OpenDataset', 'CloseDataset', 'Transfer', 'ReadDataset', 'DeleteDataset']);
+
+interface Pending { from: string; kind: L6EdgeKind; condition: string; reason?: string }
+interface LoopCtx { node: string; breaks: Pending[]; continues: Pending[] }
+interface TryCtx { catches: Map<number, Pending[]>; calls: string[]; first: string | null }
+interface RegionCtx { returns: string[]; key: string; routine: string; container: string | null; exits: Pending[]; loop: LoopCtx | null; tries: TryCtx[]; stack: string[] }
+
+const text = (s: Statement, from = 1) => s.tokens.slice(from).map((t) => t.text).join(' ');
+
+/** The message type of a `MESSAGE` statement (`E`, `S`, …), or null. */
+function messageType(s: Statement): string | null {
+  const u = unitsOf(s.tokens);
+  const ti = u.indexOf('TYPE');
+  if (ti > 0 && u[ti + 1]) return u[ti + 1].replace(/'/g, '').charAt(0) || null;
+  const m = /^([AEISWX])\d{3}/.exec(u[1] ?? '');
+  return m ? m[1] : null;
+}
+
+const CONTROL = new Set(['if', 'case', 'loop', 'do', 'while', 'try', 'select', 'at', 'provide', 'onChange', 'catchSystemExceptions']);
+const CALL_KINDS = new Set<L6NodeKind>(['service-task', 'send-task', 'call-opaque', 'call-activity', 'transaction', 'user-task']);
+const SAP_ROOTS = ['CX_ROOT', 'CX_STATIC_CHECK', 'CX_DYNAMIC_CHECK', 'CX_NO_CHECK'];
+
+type CallEdge = CallGraph['edges'][number];
+type Routine = CallGraph['routines'][number];
+
+/** The passes over one read source or object; `processSkeleton` is its one public use. */
+class ProcessBuilder {
+  readonly nodes: L6Node[] = [];
+  readonly edges: L6Edge[] = [];
+  readonly regions: L6Region[] = [];
+  private readonly regionOf = new Map<string, L6Region>();
+  private readonly folded = new Set<string>();
+  private readonly used = new Set<string>();
+  private readonly prefix: string;
+  readonly graph: CallGraph;
+  /** Routine keys another object of the upload defines (`METHOD ZCL=>M`, `FUNCTION Z_X`, `FORM F`): a call to one is drawn and linked. */
+  private readonly elsewhere: ReadonlySet<string>;
+  readonly effects: EffectSummary;
+  readonly flow: DialogFlow;
+  private readonly refsAt = new Map<number, Reference[]>();
+  private readonly edgesAt = new Map<number, CallEdge[]>();
+  private readonly routineByKey: Map<string, Routine>;
+  private readonly blockById: Map<number, Block>;
+  private readonly keyOfBlock: Map<number, string>;
+  private readonly callees = new Map<string, string[]>();
+  private readonly visible: Set<string>;
+
+  constructor(
+    private readonly list: readonly Statement[],
+    private readonly tree: BlockTree,
+    options: { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string> },
+  ) {
+    this.prefix = options.prefix ?? '';
+    this.graph = options.graph ?? callGraph(list, tree);
+    this.elsewhere = options.elsewhere ?? new Set<string>();
+    const table = references(list, tree);
+    this.effects = effectSummary(list, tree, { graph: this.graph, references: table });
+    this.flow = dialogFlow(list, tree, { graph: this.graph });
+    for (const r of table.references) (this.refsAt.get(r.statement) ?? this.refsAt.set(r.statement, []).get(r.statement)!).push(r);
+    for (const e of this.graph.edges) (this.edgesAt.get(e.statement) ?? this.edgesAt.set(e.statement, []).get(e.statement)!).push(e);
+    this.routineByKey = new Map(this.graph.routines.map((r) => [r.key, r]));
+    this.blockById = new Map(tree.blocks.map((b) => [b.id, b]));
+    this.keyOfBlock = new Map(this.graph.routines.map((r) => [r.block, r.key]));
+    for (const e of this.graph.edges) if (e.to && e.to !== e.from) (this.callees.get(e.from) ?? this.callees.set(e.from, []).get(e.from)!).push(e.to);
+    this.visible = this.visibleRoutines();
+  }
+
+  private routineAt(i: number): string {
+    for (let b: Block | null = this.tree.blocks[this.tree.owner[i]] ?? null; b; b = b.parent) {
+      const k = this.keyOfBlock.get(b.id);
+      if (k && b.kind !== 'program') return k;
+    }
+    return 'PROGRAM';
+  }
+
+  /** Does a statement change data of the routine's caller: a global, an attribute, a `CHANGING`/`TABLES` parameter? */
+  private changesCallerData(s: Statement, viaFieldSymbol: Map<string, Set<string>>, k: string): boolean {
+    const outward = (decl: ReturnType<typeof lookup>) => !!decl && (decl.scope === 'global' || decl.scope.startsWith('class:')
+      || (decl.kind === 'formParameter' && decl.section !== 'USING') || (decl.kind === 'methodParameter' && decl.section !== 'IMPORTING')
+      || (decl.kind === 'functionParameter' && decl.section !== 'IMPORTING'));
+    const u = unitsOf(s.tokens);
+    if (CHANGING_KINDS.has(s.kind)) {
+      const at = u.findIndex((w, i) => i > 0 && (w === 'TO' || w === 'INTO'));
+      let target = at > 0 ? u[at + 1] === 'TABLE' ? u[at + 2] : u[at + 1] : u[1] === 'TABLE' ? u[2] : u[1];
+      target = (target ?? '').replace(/^ME->/, '').split('-')[0].replace(/\[\]$/, '');
+      if (target && outward(lookup(this.graph.symbols, target, s.index))) return true;
+    }
+    // `READ TABLE gt ASSIGNING <ls>` / `LOOP AT gt ASSIGNING <ls>` on data of the caller, then `<ls>-f = …`: the
+    // routine changes that table through the field symbol.
+    if ((s.kind === 'ReadTable' || s.kind === 'Loop') && u.includes('ASSIGNING')) {
+      const tab = (s.kind === 'Loop' ? u[2] : u[2] === 'TABLE' ? u[3] : u[2]) ?? '';
+      const fs = u[u.indexOf('ASSIGNING') + 1];
+      if (fs && outward(lookup(this.graph.symbols, tab.replace(/^ME->/, '').replace(/\[\]$/, ''), s.index))) (viaFieldSymbol.get(k) ?? viaFieldSymbol.set(k, new Set()).get(k)!).add(fs.toUpperCase());
+    }
+    return s.kind === 'Assignment' && !!viaFieldSymbol.get(k)?.has((s.tokens[0]?.text ?? '').toUpperCase());
+  }
+
+  /** Pass 4 input: which routines are visible — an effect, a user-visible step, or data of the caller changed. */
+  private visibleRoutines(): Set<string> {
+    const direct = new Set<string>();
+    for (const r of this.effects.routines.values()) if (r.direct.length) direct.add(r.key);
+    const viaFieldSymbol = new Map<string, Set<string>>();
+    for (const s of this.list) {
+      if (s.context !== 'abap') continue;
+      const k = this.routineAt(s.index);
+      if (direct.has(k)) continue;
+      const ui = s.kind === 'CallScreen' || s.kind === 'CallSelectionScreen' || s.kind === 'Message' || OUTPUT_KINDS.has(s.kind)
+        || s.kind === 'RaiseException' || s.kind === 'Raise' || s.kind === 'LeaveProgram' || s.kind === 'Submit'
+        || s.kind === 'CallTransaction' || s.kind === 'AuthorityCheck'
+        // A call out of the source (a function module, a FORM of another program) is a step of its own, as today.
+        || (this.edgesAt.get(s.index) ?? []).some((e) => (e.kind === 'function' || e.kind === 'perform') && !e.to);
+      if (ui || this.changesCallerData(s, viaFieldSymbol, k)) direct.add(k);
+    }
+    const visible = new Set(direct);
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const [from, to] of this.callees) if (!visible.has(from) && to.some((t) => visible.has(t))) { visible.add(from); changed = true; }
+    }
+    return visible;
+  }
+
+  /** Pass 1: the entries, in no particular order. */
+  private entryKeys(): string[] {
+    const g = this.graph;
+    const userExits = this.flow.userExits.filter((u) => u.kind === 'userExitForm' || u.kind === 'exitFunction').map((u) => `${u.kind === 'userExitForm' ? 'FORM' : 'FUNCTION'} ${u.name}`);
+    // A routine nothing in the source calls is called from outside (output processing performs `ENTRY` of a FORM
+    // pool, `PERFORM … IN PROGRAM`, a user exit, a handler the runtime calls): it is an entry of its own.
+    const called = new Set(g.edges.filter((e) => e.to && e.to !== e.from).map((e) => e.to!));
+    // A method nothing here calls is an entry only where something outside can call it: an interface method, a
+    // redefinition, a public method (a framework, a BAdI, the RAP or OData runtime). An uncalled private helper is not.
+    const types = new Map(g.declarations.types.map((t) => [t.name, t]));
+    const callableFromOutside = (key: string): boolean => {
+      const m = /^METHOD (.+?)=>(.+)$/.exec(key);
+      if (!m || m[2].includes('~')) return true;
+      const decl = types.get(m[1])?.methods.find((x) => x.name === m[2]);
+      return !decl || decl.isRedefinition || decl.visibility === 'public';
+    };
+    const uncalled = g.routines.filter((r) => r.kind !== 'program' && r.kind !== 'event' && !called.has(r.key) && callableFromOutside(r.key)).map((r) => r.key);
+    // An implicit enhancement implementation (`ENHANCEMENT n name.` at program level) runs where SAP's program has
+    // its enhancement point: an entry of its own.
+    const enhancements: string[] = [];
+    for (const b of this.tree.blocks) {
+      if (b.kind !== 'enhancement' || b.parent?.kind !== 'program' || b.opener === null) continue;
+      const key = `ENHANCEMENT ${b.name ?? ''}@${b.start.row}`;
+      this.routineByKey.set(key, { key, kind: 'function', name: unitsOf(this.list[b.opener].tokens).slice(0, 3).join(' '), block: b.id, row: b.start.row });
+      enhancements.push(key);
+    }
+    // The methods of a RAP handler or saver class are called by the RAP runtime, private or not.
+    return [...new Set([...enhancements, ...this.effects.entries, ...userExits.filter((k) => this.routineByKey.has(k)), ...this.flow.rapMethods.filter((k) => this.routineByKey.has(k)), ...uncalled])];
+  }
+
+  private targetOf(e: CallEdge): string | null {
+    const x = e.external ?? '';
+    let key: string | null = null;
+    if (e.kind === 'function' && x.startsWith('FM ')) key = `FUNCTION ${x.slice(3)}`;
+    else if ((e.kind === 'method' || e.kind === 'constructor') && x.includes('=>')) key = `METHOD ${x}`;
+    else if (e.kind === 'perform' && / FORM /.test(x)) key = `FORM ${x.split(' FORM ')[1]}`;
+    return key && this.elsewhere.has(key) ? key : null;
+  }
+
+  private id(statement: number, slot = 0): string {
+    let n = `nd-${this.prefix}${statement}-${slot}`;
+    while (this.used.has(n)) n = `nd-${this.prefix}${statement}-${++slot}`;
+    this.used.add(n);
+    return n;
+  }
+
+  private anchor(s: Statement, tokenOffset = 0): L6Anchor {
+    return { statementIndex: s.index, tokenOffset, lineStart: s.start.row, lineEnd: s.end.row };
+  }
+
+  private connect(from: Pending[], to: string): void {
+    for (const p of from) this.edges.push({ from: p.from, to, kind: p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}) });
+  }
+
+  private emit(ctx: RegionCtx, incoming: Pending[], kind: L6NodeKind, s: Statement, label: string, extra: Partial<L6Node> = {}): string {
+    const n: L6Node = { id: this.id(s.index), kind, label, anchor: this.anchor(s), region: ctx.key, container: ctx.container, ...extra };
+    this.nodes.push(n);
+    this.connect(incoming, n.id);
+    if (CALL_KINDS.has(kind)) ctx.tries[ctx.tries.length - 1]?.calls.push(n.id);
+    return n.id;
+  }
+
+  private seq(from: string): Pending[] {
+    return [{ from, kind: 'sequence', condition: '' }];
+  }
+
+  /** Pass 2: the region of a routine, built once (its own walk). */
+  private regionFor(key: string, kind: 'entry' | 'sub-process', stack: string[]): L6Region | null {
+    const have = this.regionOf.get(key);
+    if (have) return have;
+    const r = this.routineByKey.get(key);
+    const b = r ? this.blockById.get(r.block) : undefined;
+    if (!r || !b) return null;
+    const region: L6Region = { key: `${kind === 'entry' ? 'entry' : 'sub'}:${key}${r.kind === 'event' ? `@${r.row}` : ''}`, kind, label: r.name || 'START-OF-SELECTION', routine: key, entryNodeId: null, endNodeId: null, returns: [] };
+    if (r.kind === 'event') region.runtimeRank = EVENT_RANK[r.name] ?? 4;
+    this.regionOf.set(key, region);
+    this.regions.push(region);
+    const ctx: RegionCtx = { returns: region.returns, key: region.key, routine: key, container: r.name || null, exits: [], loop: null, tries: [], stack: [...stack, key] };
+    const startStatement = b.opener !== null ? this.list[b.opener] : this.firstExecutable(b);
+    if (!startStatement) return region;
+    const start: L6Node = { id: this.id(startStatement.index), kind: 'start', label: region.label, anchor: this.anchor(startStatement), region: region.key, container: ctx.container };
+    this.nodes.push(start);
+    region.entryNodeId = start.id;
+    const all = b.branches[0]?.children ?? [];
+    const children = r.kind === 'program' ? all.filter((c) => (c.type === 'block' ? CONTROL.has(c.block.kind) : this.executable(this.list[c.index]))) : all;
+    const tail = [...this.walk(children, this.seq(start.id), ctx), ...ctx.exits];
+    if (tail.length) {
+      const last = b.closer !== null ? this.list[b.closer] : this.list[this.lastExecutable(children) ?? b.last];
+      const end: L6Node = { id: this.id(last.index, 1), kind: 'end', label: last.tokens[0]?.text.toUpperCase() ?? 'END', anchor: this.anchor(last), region: region.key, container: ctx.container };
+      this.nodes.push(end);
+      this.connect(tail, end.id);
+      region.endNodeId = end.id;
+      region.returns.push(end.id);
+    }
+    return region;
+  }
+
+  private executable(s: Statement | undefined): boolean {
+    if (!s || s.context !== 'abap') return false;
+    const e = kindInfo(s.kind).effect;
+    return e !== 'declaration' && e !== 'structure' && !['Parameters', 'SelectOptions', 'SelectionScreen'].includes(s.kind);
+  }
+
+  private firstExecutable(b: Block): Statement | null {
+    for (const c of b.branches[0]?.children ?? []) {
+      if (c.type === 'statement' && this.executable(this.list[c.index])) return this.list[c.index];
+      if (c.type === 'block' && CONTROL.has(c.block.kind) && c.block.opener !== null) return this.list[c.block.opener];
+    }
+    return null;
+  }
+
+  /** Does a branch hold anything that runs (an assignment counts: a decision over it is a decision the code makes)? */
+  private hasExecutable(children: readonly BlockNode[]): boolean {
+    return children.some((c) => (c.type === 'statement' ? this.executable(this.list[c.index]) : CONTROL.has(c.block.kind)));
+  }
+
+  private lastExecutable(children: BlockNode[]): number | null {
+    for (let k = children.length - 1; k >= 0; k--) {
+      const c = children[k];
+      if (c.type === 'statement' && this.executable(this.list[c.index])) return c.index;
+      if (c.type === 'block') return c.block.closer ?? c.block.last;
+    }
+    return null;
+  }
+
+  /** A call of routine `key` at `s`: a sub-process node into its region, or nothing for a folded helper (pass 4). */
+  private callRoutine(ctx: RegionCtx, incoming: Pending[], s: Statement, key: string, others: readonly string[] = []): Pending[] | null {
+    if (!this.visible.has(key)) { this.folded.add(key); return null; }
+    if (ctx.stack.includes(key)) return null;
+    const region = this.regionFor(key, 'sub-process', ctx.stack);
+    const r = this.routineByKey.get(key)!;
+    const n = this.emit(ctx, incoming, 'sub-process', s, r.name, region ? { expandsTo: region.key } : {});
+    if (region?.entryNodeId) this.edges.push({ from: n, to: region.entryNodeId, kind: 'sequence', condition: '' });
+    // A dispatched call runs one of several implementations: each is a region the call flows into.
+    for (const k of others) {
+      if (k === key || ctx.stack.includes(k) || !this.visible.has(k)) continue;
+      const other = this.regionFor(k, 'sub-process', ctx.stack);
+      if (other?.entryNodeId) this.edges.push({ from: n, to: other.entryNodeId, kind: 'sequence', condition: '', reason: 'dispatch' });
+    }
+    ctx.tries[ctx.tries.length - 1]?.calls.push(n);
+    this.boundaries(ctx, s, n, key);
+    // The flow goes on after the call, and — read flat — from every end the callee returns from.
+    return [...this.seq(n), ...(region?.returns ?? []).map((from) => ({ from, kind: 'sequence' as L6EdgeKind, condition: '', reason: 'return' }))];
+  }
+
+  /** Pass 5: a call inside a TRY whose callee raises what one of its CATCHes takes gets an error boundary. */
+  private boundaries(ctx: RegionCtx, s: Statement, node: string, callee: string): void {
+    if (!ctx.tries.length) return;
+    const reach = new Set<string>([callee]);
+    const queue = [callee];
+    while (queue.length) for (const c of this.callees.get(queue.shift()!) ?? []) if (!reach.has(c)) { reach.add(c); queue.push(c); }
+    let hung = false;
+    for (const t of ctx.tries) {
+      for (const x of this.flow.raises) {
+        if (!reach.has(x.routine)) continue;
+        for (const h of x.handlers) {
+          const arm = t.catches.get(h.statement);
+          if (!arm) continue;
+          if (!hung) {
+            const b = this.id(s.index, 1);
+            this.nodes.push({ id: b, kind: 'error-boundary', label: x.exception ?? 'EXCEPTION', anchor: this.anchor(s), region: ctx.key, container: ctx.container, detail: { attachedTo: node } });
+            arm.push({ from: b, kind: 'boundary', condition: x.exception ?? '' });
+            hung = true;
+          }
+          // Read flat, the raise itself flows into the CATCH that takes it (the route of `flow.ts`).
+          const raised = this.nodes.find((n) => n.kind === 'end-error' && n.anchor?.statementIndex === x.statement);
+          if (raised) arm.push({ from: raised.id, kind: 'boundary', condition: x.exception ?? '' });
+        }
+      }
+    }
+  }
+
+  /** Pass 3, one statement: what leaves the path, what it shows, reads, writes and calls. */
+  private statementStep(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] {
+    const u = unitsOf(s.tokens);
+    const refs = this.refsAt.get(s.index) ?? [];
+    switch (s.kind) {
+      case 'Check': {
+        const g = this.emit(ctx, incoming, 'gateway', s, text(s), { detail: { check: true } });
+        const fail: Pending = { from: g, kind: 'default', condition: '', reason: ctx.loop ? 'check-leaves-loop' : 'check-leaves-form' };
+        if (ctx.loop) ctx.loop.continues.push(fail);
+        else ctx.exits.push(fail);
+        return [{ from: g, kind: 'conditional', condition: text(s) }];
+      }
+      case 'Exit':
+        if (ctx.loop) { ctx.loop.breaks.push(...incoming.map((p) => ({ ...p, reason: 'exit-loop' }))); return []; }
+        ctx.returns.push(this.emit(ctx, incoming, 'end', s, 'EXIT', { detail: { early: true } }));
+        return [];
+      case 'Continue':
+        if (ctx.loop) ctx.loop.continues.push(...incoming);
+        return [];
+      case 'Return':
+        ctx.returns.push(this.emit(ctx, incoming, 'end', s, 'RETURN', { detail: { early: true } }));
+        return [];
+      case 'Stop':
+      case 'LeaveProgram':
+      case 'LeaveToTransaction':
+      case 'LeaveToScreen':
+      case 'LeaveScreen':
+      case 'LeaveToListProcessing':
+      case 'LeaveListProcessing':
+      case 'Leave':
+        this.emit(ctx, incoming, 'end', s, u.slice(0, 3).join(' '), { detail: { early: true } });
+        return [];
+      case 'RaiseException':
+      case 'Raise': {
+        const route = this.flow.raises.find((x) => x.statement === s.index);
+        const n = this.emit(ctx, incoming, 'end-error', s, u[2] === 'TYPE' ? u[3] ?? 'EXCEPTION' : u[1] ?? 'RAISE', { detail: { raise: route?.exception ?? '' } });
+        for (const t of ctx.tries) for (const h of route?.handlers ?? []) t.catches.get(h.statement)?.push({ from: n, kind: 'boundary', condition: route?.exception ?? '' });
+        return [];
+      }
+      case 'Message': {
+        // `MESSAGE … INTO lv`: the text is put into a variable; nothing is shown and the flow goes on.
+        if (u.includes('INTO')) return incoming;
+        const t = messageType(s);
+        // An error message is shown, then ends the path: the message (output) and the error end, on one statement.
+        if (t === 'E' || t === 'A' || t === 'X' || u.includes('RAISING')) {
+          const shown = this.emit(ctx, incoming, 'output', s, u[1] ?? 'MESSAGE');
+          this.emit(ctx, this.seq(shown), 'end-error', s, u[1] ?? 'MESSAGE');
+          return [];
+        }
+        return this.seq(this.emit(ctx, incoming, 'output', s, u[1] ?? 'MESSAGE'));
+      }
+      case 'Write':
+        // One node per written statement: the parts of a chain are one list line.
+        if (s.chain && s.chain.index > 0) return incoming;
+        return this.seq(this.emit(ctx, incoming, 'output', s, 'WRITE'));
+      case 'OpenDataset':
+      case 'CloseDataset':
+      case 'Transfer':
+      case 'ReadDataset':
+        return this.seq(this.emit(ctx, incoming, 'output', s, u[2] ?? u[1] ?? s.kind));
+      case 'Select':
+      case 'SelectLoop':
+      case 'OpenCursor':
+      case 'Fetch':
+      case 'ReadEntities':
+        return this.seq(this.emit(ctx, incoming, 'read', s, refs.find((r) => r.kind === 'table' && r.use === 'read')?.name ?? u[0]));
+      case 'Insert':
+      case 'Update':
+      case 'Modify':
+      case 'Delete':
+      case 'ModifyEntities': {
+        const w = refs.find((r) => r.kind === 'table' && r.use === 'write');
+        if (!w && s.kind !== 'ModifyEntities') return incoming;
+        return this.seq(this.emit(ctx, incoming, 'write', s, w?.name ?? 'ENTITIES'));
+      }
+      case 'AuthorityCheck':
+        return this.seq(this.emit(ctx, incoming, 'task', s, refs.find((r) => r.kind === 'authorizationObject')?.name ?? 'AUTHORITY-CHECK'));
+      case 'CallTransaction':
+        return this.seq(this.emit(ctx, incoming, 'transaction', s, refs.find((r) => r.kind === 'transaction')?.name ?? 'CALL TRANSACTION'));
+      case 'Submit': {
+        const n = this.emit(ctx, incoming, 'call-activity', s, refs.find((r) => r.kind === 'program')?.name ?? 'SUBMIT');
+        return u.includes('RETURN') ? this.seq(n) : [];
+      }
+      case 'CallScreen':
+      case 'CallSelectionScreen':
+        return this.seq(this.emit(ctx, incoming, 'user-task', s, u.slice(0, 3).join(' ')));
+      case 'CallBadi':
+      case 'CallCustomerFunction':
+      case 'Receive':
+        return this.seq(this.emit(ctx, incoming, 'service-task', s, u.slice(0, 3).join(' ')));
+      default:
+        return this.callStep(ctx, incoming, s);
+    }
+  }
+
+  /** Pass 3, a call: a drawn routine of the source, a routine of another object, or a call out of the source. */
+  private callStep(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] {
+    const u = unitsOf(s.tokens);
+    const at = this.edgesAt.get(s.index) ?? [];
+    const refs = this.refsAt.get(s.index) ?? [];
+    if (s.kind === 'Perform') {
+      const local = at.find((e) => e.to);
+      if (local) return this.callRoutine(ctx, incoming, s, local.to!) ?? incoming;
+      const ext = at[0];
+      const target = ext ? this.targetOf(ext) : null;
+      return this.seq(this.emit(ctx, incoming, ext?.how === 'external' || target ? 'call-activity' : 'call-opaque', s, u[1] ?? 'PERFORM', target ? { detail: { target } } : {}));
+    }
+    if (s.kind === 'CallFunction') {
+      const local = at.find((e) => e.kind === 'function' && e.to);
+      if (local) return this.callRoutine(ctx, incoming, s, local.to!) ?? incoming;
+      const name = refs.find((r) => r.kind === 'functionModule')?.name ?? '';
+      const kind: L6NodeKind = POPUP.test(name) ? 'user-task' : SENDING.test(name) ? 'send-task' : 'service-task';
+      const target = at.map((e) => this.targetOf(e)).find((x) => x) ?? null;
+      return this.seq(this.emit(ctx, incoming, kind, s, name || 'CALL FUNCTION', target ? { detail: { target } } : {}));
+    }
+    // Method calls and constructors.
+    const calls = at.filter((e) => e.kind === 'method' || e.kind === 'constructor');
+    const local = calls.filter((e) => e.to && this.visible.has(e.to));
+    if (local.length) return this.callRoutine(ctx, incoming, s, local[0].to!, local.slice(1).map((e) => e.to!)) ?? incoming;
+    for (const e of calls) if (e.to) this.folded.add(e.to);
+    // A method of another object of the upload (the global class a user exit calls): a call activity, linked later.
+    const across = calls.map((e) => this.targetOf(e)).find((x) => x);
+    if (across) return this.seq(this.emit(ctx, incoming, 'call-activity', s, across.replace(/^METHOD /, ''), { detail: { target: across } }));
+    const standalone = s.kind === 'MethodCall' || s.kind === 'CallMethod';
+    // A standalone call nothing resolves: a dynamic `CALL METHOD (c)=>(m)`, or a method inherited from a class
+    // outside the source (`copy_data_to_ref( )` of an SAP superclass).
+    if (standalone && !calls.length) return this.seq(this.emit(ctx, incoming, 'call-opaque', s, text(s, 0).slice(0, 60)));
+    const outside = calls.find((x) => x.kind === 'method' && !x.to);
+    if (standalone && outside) {
+      const method = (outside.external ?? '').split(/=>|->|~/).pop() ?? '';
+      return this.seq(this.emit(ctx, incoming, ALV_DISPLAY.test(method) ? 'user-task' : 'call-opaque', s, outside.external ?? 'CALL METHOD'));
+    }
+    return incoming;
+  }
+
+  private walk(children: readonly BlockNode[], incoming: Pending[], ctx: RegionCtx): Pending[] {
+    let cur = incoming;
+    for (const c of children) {
+      if (!cur.length) break;
+      if (c.type === 'block') { cur = this.blockStep(ctx, cur, c.block); continue; }
+      const s = this.list[c.index];
+      if (s.context === 'abap') cur = this.statementStep(ctx, cur, s);
+    }
+    return cur;
+  }
+
+  /** Pass 3, a decision: a gateway with an arm per branch; not drawn when no arm runs anything or moves control. */
+  private decision(ctx: RegionCtx, incoming: Pending[], b: Block, opener: Statement): Pending[] {
+    const mark = this.nodes.length;
+    const g = this.id(opener.index);
+    const outs: Pending[] = [];
+    let transfers = false;
+    let hasDefault = false;
+    for (const br of b.branches) {
+      const head = br.head !== null ? this.list[br.head] : opener;
+      const isDefault = head.kind === 'Else' || (head.kind === 'When' && unitsOf(head.tokens)[1] === 'OTHERS');
+      if (isDefault) hasDefault = true;
+      const arm: Pending[] = [{ from: g, kind: isDefault ? 'default' : 'conditional', condition: head.kind === 'Else' ? 'else' : text(head) }];
+      const before = { exits: ctx.exits.length, br: ctx.loop?.breaks.length ?? 0, co: ctx.loop?.continues.length ?? 0, nodes: this.nodes.length };
+      const out = this.walk(br.children, arm, ctx);
+      const moved = ctx.exits.length > before.exits || (ctx.loop && (ctx.loop.breaks.length > before.br || ctx.loop.continues.length > before.co));
+      if (this.hasExecutable(br.children) || this.nodes.length > before.nodes || moved || out.length !== 1 || out[0] !== arm[0]) transfers = true;
+      outs.push(...out);
+    }
+    if (!hasDefault) outs.push({ from: g, kind: 'default', condition: '' });
+    if (!transfers) { this.used.delete(g); return incoming; }
+    this.nodes.splice(mark, 0, { id: g, kind: 'gateway', label: text(opener), anchor: this.anchor(opener), region: ctx.key, container: ctx.container });
+    this.connect(incoming, g);
+    return outs;
+  }
+
+  /** Pass 3, a loop: the body, its loop-back, `EXIT` out of it, `CONTINUE` and a failed `CHECK` back to it. */
+  private loop(ctx: RegionCtx, incoming: Pending[], b: Block, opener: Statement): Pending[] {
+    const mark = this.nodes.length;
+    const l = this.id(opener.index);
+    const loop: LoopCtx = { node: l, breaks: [], continues: [] };
+    const outer = ctx.loop;
+    ctx.loop = loop;
+    const body = this.walk(b.branches[0]?.children ?? [], [{ from: l, kind: 'conditional', condition: 'next row' }], ctx);
+    ctx.loop = outer;
+    if (!this.hasExecutable(b.branches[0]?.children ?? []) && this.nodes.length === mark && !loop.breaks.length) { this.used.delete(l); return incoming; }
+    this.nodes.splice(mark, 0, { id: l, kind: 'loop', label: text(opener), anchor: this.anchor(opener), region: ctx.key, container: ctx.container });
+    this.connect(incoming, l);
+    for (const p of [...body, ...loop.continues]) this.edges.push({ from: p.from, to: l, kind: p.kind === 'sequence' ? 'loop-back' : p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}) });
+    return [{ from: l, kind: 'default', condition: '' }, ...loop.breaks];
+  }
+
+  /** Pass 3 and 5, a TRY: its body, then each CATCH entered from the raises and calls routed to it. */
+  private tryBlock(ctx: RegionCtx, incoming: Pending[], b: Block): Pending[] {
+    const t: TryCtx = { catches: new Map(), calls: [], first: null };
+    const before = this.nodes.length;
+    for (const br of b.branches) if (br.head !== null && this.list[br.head].kind === 'Catch') t.catches.set(br.head, []);
+    ctx.tries.push(t);
+    const outs = [...this.walk(b.branches[0]?.children ?? [], incoming, ctx)];
+    ctx.tries.pop();
+    t.first = this.nodes.length > before ? this.nodes[before].id : null;
+    for (const br of b.branches) {
+      if (br.head === null || this.list[br.head].kind !== 'Catch') continue;
+      const arm = t.catches.get(br.head) ?? [];
+      // No raise of the source is routed here: the exception comes from outside (an SAP call, a dynamic call). It can
+      // arise at any call of the TRY body; the boundary hangs on the last of them, else on the body's first node.
+      if (!arm.length && this.hasExecutable(br.children)) {
+        const host = t.calls[t.calls.length - 1] ?? t.first;
+        const caught = unitsOf(this.list[br.head].tokens)[1] ?? 'CATCH';
+        if (host) {
+          const h = this.nodes.find((x) => x.id === host)!;
+          const bid = this.id(h.anchor?.statementIndex ?? this.list[br.head].index, 1);
+          this.nodes.push({ id: bid, kind: 'error-boundary', label: caught, anchor: h.anchor, region: ctx.key, container: ctx.container, detail: { attachedTo: host } });
+          arm.push({ from: bid, kind: 'boundary', condition: caught });
+        } else arm.push(...incoming.map((p) => ({ ...p, kind: 'boundary' as L6EdgeKind })));
+      }
+      if (arm.length) outs.push(...this.walk(br.children, arm, ctx));
+    }
+    return outs;
+  }
+
+  private blockStep(ctx: RegionCtx, incoming: Pending[], b: Block): Pending[] {
+    const opener = b.opener !== null ? this.list[b.opener] : null;
+    if (!opener) return incoming;
+    switch (b.kind) {
+      case 'if':
+      case 'case':
+      case 'at':
+      case 'onChange':
+        return this.decision(ctx, incoming, b, opener);
+      case 'loop':
+      case 'do':
+      case 'while':
+      case 'select':
+      case 'provide':
+        return this.loop(ctx, incoming, b, opener);
+      case 'try':
+        return this.tryBlock(ctx, incoming, b);
+      default:
+        // Enhancements, test seams, CATCH SYSTEM-EXCEPTIONS: their body runs in place.
+        return this.walk(b.branches[0]?.children ?? [], incoming, ctx);
+    }
+  }
+
+  /** Entries in runtime order, the regions their calls reach, and the hand-over between reporting events. */
+  build(): L6Skeleton {
+    const rank = (r: Routine) => (r.kind === 'event' || r.kind === 'program' ? EVENT_RANK[r.name || 'START-OF-SELECTION'] ?? 4 : 50);
+    const ranked = this.entryKeys().map((k) => this.routineByKey.get(k)).filter((r): r is Routine => !!r).sort((a, b) => rank(a) - rank(b) || a.row - b.row);
+    const entryRegions: L6Region[] = [];
+    for (const r of ranked) {
+      const region = this.regionFor(r.key, 'entry', []);
+      if (!region) continue;
+      region.kind = 'entry';
+      if (r.kind === 'program' && !region.entryNodeId) continue;
+      entryRegions.push(region);
+    }
+    // Reporting events hand over to the next one ABAP raises in the same run.
+    const chain = entryRegions.filter((x) => REPORT_CHAIN.has(x.label) && x.entryNodeId).sort((a, b) => (a.runtimeRank ?? 4) - (b.runtimeRank ?? 4));
+    for (let k = 0; k + 1 < chain.length; k++) {
+      for (const from of chain[k].returns) this.edges.push({ from, to: chain[k + 1].entryNodeId!, kind: 'sequence', condition: '', reason: 'runtime-order' });
+    }
+    return {
+      nodes: this.nodes, edges: this.edges, regions: this.regions, entries: entryRegions.map((x) => x.key),
+      folded: [...this.folded].filter((k) => !this.regionOf.has(k)).sort(), graph: this.graph, effects: this.effects, flow: this.flow,
+    };
+  }
+}
+
+/** The process skeleton of a read source or object. `prefix` keeps node ids apart across objects. */
+export function processSkeleton(
+  list: readonly Statement[],
+  tree: BlockTree,
+  options: { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string> } = {},
+): L6Skeleton {
+  return new ProcessBuilder(list, tree, options).build();
+}
+
+/**
+ * The process of a whole upload: every object read upload-wide (`readObjects`), its skeleton, and the calls from one
+ * object into a routine another object defines (a user-exit include calling the global class of the same upload, a
+ * report calling a function module of an uploaded group) linked as a flat reading does inside one object: the call
+ * flows into the callee's start, and every end the callee returns from flows on where the call does.
+ */
+export function processUpload(objects: ReadonlyArray<{ object: string; statements: Statement[]; tree: BlockTree }>): { skeletons: Array<{ object: string; skeleton: L6Skeleton }>; edges: L6Edge[] } {
+  const graphs = objects.map((o) => callGraph(o.statements, o.tree));
+  const owner = new Map<string, number>();
+  graphs.forEach((g, i) => { for (const r of g.routines) if (r.kind !== 'program' && r.kind !== 'event' && !owner.has(r.key)) owner.set(r.key, i); });
+  const skeletons = objects.map((o, i) => {
+    const elsewhere = new Set([...owner].filter(([, j]) => j !== i).map(([k]) => k));
+    return { object: o.object, skeleton: processSkeleton(o.statements, o.tree, { prefix: `${o.object}:`, graph: graphs[i], elsewhere }) };
+  });
+  const regionOf = new Map<string, L6Region>();
+  for (const { skeleton } of skeletons) for (const r of skeleton.regions) if (!regionOf.has(r.routine)) regionOf.set(r.routine, r);
+  const all = skeletons.flatMap((x) => x.skeleton.edges);
+  const edges: L6Edge[] = [];
+  for (const { skeleton } of skeletons) {
+    for (const n of skeleton.nodes) {
+      const target = n.detail?.target;
+      const region = typeof target === 'string' ? regionOf.get(target) : undefined;
+      if (!region?.entryNodeId) continue;
+      edges.push({ from: n.id, to: region.entryNodeId, kind: 'sequence', condition: '', reason: 'call' });
+      for (const next of all.filter((e) => e.from === n.id)) for (const from of region.returns) edges.push({ from, to: next.to, kind: next.kind, condition: next.condition, reason: 'return' });
+      // What the callee raises and a CATCH around this call takes flows into that CATCH (the route `flow.ts` draws
+      // inside one object, across objects): the raise's error end into the CATCH body.
+      const catches = skeleton.nodes.filter((b) => b.kind === 'error-boundary' && b.detail?.attachedTo === n.id);
+      if (!catches.length) continue;
+      const raises = skeletons.flatMap((x) => x.skeleton.nodes).filter((r) => r.kind === 'end-error' && r.region === region.key && typeof r.detail?.raise === 'string');
+      for (const b of catches) {
+        for (const into of all.filter((e) => e.from === b.id)) {
+          for (const r of raises) {
+            const x = String(r.detail!.raise);
+            if (x === b.label || SAP_ROOTS.includes(b.label)) edges.push({ from: r.id, to: into.to, kind: 'boundary', condition: x, reason: 'raise' });
+          }
+        }
+      }
+    }
+  }
+  return { skeletons, edges };
+}

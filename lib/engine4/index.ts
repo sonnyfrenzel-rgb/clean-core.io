@@ -99,3 +99,4 @@ export function readUpload(files: readonly UploadFile[]): {
   return { layout: l, parts };
 }
 export { readObject, readObjects, originOf, spliceObject, type ObjectReading, type RowOrigin } from './objects';
+export { processSkeleton, processUpload, type L6Anchor, type L6Edge, type L6EdgeKind, type L6Node, type L6NodeKind, type L6Region, type L6Skeleton } from './process';

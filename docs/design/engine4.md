@@ -1741,13 +1741,114 @@ behind the same probes, and closing review §5 #2–#6, #9 as gated readings.
 that list does not recognise is folded and its write is not drawn. Widening the list is a reading (a new engine
 version), not part of this refactor; the seam is documented in the module header.
 
+## L6: the first pass set beside today's skeleton (22.11.2026, `build/engine4-p12`, phase 2 step 6)
+
+`build/engine4-p3` (phase 3, the skeleton builder as typed passes, proven byte-neutral) is merged into this branch, so
+the first L6 passes stand beside it. `lib/engine4/process.ts` reads the process of one L3 object (read upload-wide)
+into **the same node, edge and region model as today's skeleton** (restated in `lib/engine4`, structurally equal, no
+import of `lib/abap`), so every benchmark wave can compare the two. Inert: nothing in the product reads it.
+
+| Pass | What it does | Read from |
+|---|---|---|
+| 1 Entries | event blocks in the order ABAP raises them, dialog modules, function modules, public methods of a global class, handlers; the user exits (`FORM USEREXIT_…`); every routine nothing in the source calls when something outside can call it (a FORM of an output-processing pool, an interface method, a redefinition, a public method; an uncalled private method is not); an implicit enhancement at program level; the implicit `START-OF-SELECTION` | L5 call graph, effect summary, flow |
+| 2 Regions | one per entry, one per drawn routine (sub-process with its own start and end); a dispatched call flows into every implementation's region | L5 call graph (dispatch) |
+| 3 Walk | gateways for `IF`/`CASE`/`AT` (an arm per branch, the condition as written, `ELSE`/`OTHERS` the default), loops with body, loop-back, `EXIT`, `CONTINUE`; `CHECK` as a gateway whose failing arm leaves the iteration or the routine; reads, writes (only where L4 names a database table), list and message output (an error message is output then error end; `MESSAGE … INTO` is no step), files, authority checks, calls (service, send, user, transaction, call activity, opaque); a gateway or loop over nothing that runs is not drawn | L2 block tree, L4 references |
+| 4 Helper folding | a call of a routine is drawn when the routine, with all it calls, has an effect of the summary, a user-visible step, a call out of the source, or changes data of its caller (a global, an attribute, a `CHANGING`/`TABLES` parameter, a caller table through a field symbol); else folded | L5 effect summary, L4 symbols |
+| 5 Exception boundaries | a raise caught by a `CATCH` of its `TRY` (in the routine or in a caller, the route of `flow.ts`) flows into that `CATCH`; the call it came through gets an error boundary; a `CATCH` no raise of the source reaches (an SAP or dynamic call) hangs on the last call of the `TRY` body | L5 flow |
+
+Read flat, as the case book reads a process: a call flows into its callee's start, and every end the callee returns
+from (the normal end, `RETURN`, `EXIT`, a failed `CHECK`) flows on where the call does; reporting events hand over in
+runtime order. `processUpload` does the same across the objects of one upload (a user-exit include calling the global
+class of the same upload, a report calling a function module of an uploaded group), including the raises a `CATCH`
+around such a call takes.
+
+**The two hidden-effect helpers of review B2 are drawn.** `FINALIZE_RUN` of the 1,000-line starter (its only effect is
+`COMMIT WORK`) and `FIND_SOURCE_BRANCH` of abapGitServer (a `SELECT` behind `##WARN_OK`) are folded today and drawn by
+L6, because the effect summary sees them (`scripts/engine4/shadow-process.ts`: `today-folded-l6-draws:effect commit`
+on the learn corpus and the owner copy, `effect dbRead` on the public sample).
+
+**Benchmark, learn halves only** (`scripts/engine4/l6-bench.ts`; `split.json` `learn` + `w3_learn`, never the
+holdout; scored as `evaluate.ts` scores a case: an expected node is hit when an engine node of a bridged kind stands on
+its statement, an expected edge when an engine edge of a fitting kind joins its two resolved ends; today's skeleton per
+file, L6 read upload-wide and mapped back to file and row):
+
+| Wave (learn half) | Cases | Nodes hit today | Nodes hit L6 | Edges hit today | Edges hit L6 | Cases whose skeleton facet agrees today / L6 | Engine nodes today / L6 |
+|---|---|---|---|---|---|---|---|
+| W1 | 50 | 1,423 / 1,717 (82.9 %) | **1,701 / 1,717 (99.1 %)** | 869 / 1,265 (68.7 %) | **1,849 / 1,903 (97.2 %)** | 2 / **28** | 1,816 / 1,833 |
+| W2 | 50 | 1,322 / 1,644 (80.4 %) | **1,626 / 1,644 (98.9 %)** | 849 / 1,194 (71.1 %) | **1,692 / 1,767 (95.8 %)** | 4 / **21** | 1,691 / 1,801 |
+| W3 | 50 | 1,600 / 2,196 (72.9 %) | **2,150 / 2,196 (97.9 %)** | 967 / 1,300 (74.4 %) | **2,152 / 2,303 (93.4 %)** | 1 / **12** | 2,092 / 2,385 |
+| W1+W2 | 100 | 2,745 / 3,361 (81.7 %) | **3,327 / 3,361 (99.0 %)** | 1,718 / 2,459 (69.9 %) | **3,541 / 3,670 (96.5 %)** | 6 / **49** | 3,507 / 3,634 |
+
+Better, by category (expected type @ statement keyword: today's outcome), all three waves: `call@PERFORM` 266, of
+them 235 today `call-opaque` (the FORM stands in another include: the upload-wide reading) and 26 `end/call-opaque`;
+`gateway@IF` missed 166 (today folds a decision over assignments or an error check as "technical") and
+`gateway@IF` today `error-boundary` 150 (today draws the `IF sy-subrc` after `CALL FUNCTION … EXCEPTIONS` as the
+boundary); `output@MESSAGE` missed 118; `start@METHOD` 66 and `end@ENDMETHOD` 46 (methods reached by dispatch, called
+from outside, or run by the RAP runtime); `action@AUTHORITY-CHECK` 28; `start@FORM` 25; `end@RAISE` 22;
+`end@RETURN` 22; `read@SELECT` 20; `opaque_call@CALL` 20; `loop@LOOP` 13; `gateway@CASE` 8; and smaller ones.
+
+Worse, by category, all three waves (5 expected nodes in 150 cases):
+
+| Category | W1 | W2 | W3 | What it is |
+|---|---|---|---|---|
+| `action@DELETE` / `action@INSERT`: missed | 2 + 1 | 1 | — | `DELETE gt_rkwa.`, `INSERT … INTO TABLE gt_done` on an internal table the TOP declares: the case book marks the change as a step, today drew it as a database write because it read the file alone; L6 knows it is an internal table and draws no step. Open: draw a change of caller data as a `task` (a modelling decision, not a reading defect) |
+| `read@ET_VERBRAUCH`: missed | — | — | 1 | a `SELECT` inside an AMDP SQLScript body: engine 4 does not read SQLScript (the named gap of the effect summary) |
+
+Edges L6 still misses (280 of 5,973 comparable, all waves), the largest: an end of a callee that returns into a
+statement the case book continues at but L6 reaches by another route (`end->gateway` 34, `end->end` 28,
+`end->start` 25 — mostly event hand-over and calls across objects the layout does not join), an `end` the case book
+gives a condition (`end->call`/`end->output` 40: an error end it continues after), and 17 gateways whose arm the case
+book names `next iteration` where L6 draws the default arm back to the loop.
+
+**Shadow without a case book** (`scripts/engine4/shadow-process.ts`, today per file, L6 upload-wide):
+
+| | Learn corpus | Public sample | Owner copy (12 files) |
+|---|---|---|---|
+| Throws today / L6 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Time today / L6 | 0.8 s / 0.4 s | 3.2 s / 1.8 s (slowest upload 0.47 s) | 0.63 s / 0.38 s |
+| Regions today / L6 | 985 / 1,153 | 2,610 / 4,379 | 380 / 334 |
+| Technical helpers folded today / L6 | 30 / 27 | 417 / 412 | 82 / 44 |
+| Routines today folds that L6 draws: with an effect / user-visible or caller data / an entry | 1 (commit) / 15 / 0 | 2 (dbRead) / 31 / 210 | 1 (commit) / 45 / 1 |
+| `business-rule-task` today / L6 | 9 / 0 | 49 / 0 | 102 / 0 |
+| `sub-process` today / L6 | 99 / 579 | 1,404 / 3,676 | 431 / 1,181 |
+
+Named structural differences: L6 has **no business-rule recogniser yet** (today's "a routine that classifies from
+literals"), and **does not collapse a small routine** into its one step at the call site (today's
+`collapseSmallRegions`: `PERFORM fatal` becomes the `service-task` of the function module it calls; L6 keeps a
+sub-process and its region) — both are passes of today's skeleton not yet restated. The public sample draws more
+regions because every public method of a global class and every dispatch target gets its own; 210 of the routines
+today folds as technical helpers there are such entries (public methods of global classes), which a reading of the
+class from outside does call.
+
+**What the numbers say, and what they do not.** On every learn wave L6 is at least as good as today on nodes, edges
+and agreeing cases, by a wide margin; the switch rule's first half (every wave) holds on the learn halves. Three
+cautions: (1) part of the gain is the upload-wide reading (today reads each file alone; the 235 `call@PERFORM` and
+most cross-file edges), not the passes; (2) the passes were tuned on these learn halves in this step (every rule is
+an ABAP semantic, none names a case, but the holdout is the honest test and was not opened); (3) the golden half of
+the switch rule (frozen skeleton digests, rendered BPMN, the business statements read off the skeleton) is not
+measured here: L6 lacks lanes, LUW states, notes, clone groups, guards, multi-instance regions, parallel gateways,
+the business-rule recogniser and the small-region collapse, so it cannot replace the skeleton yet.
+
+**Proof:** `tests/engine4-process.spec.ts` (the walk on a loop with a gateway and `CONTINUE`; helper folding by the
+effect summary: a `COMMIT`-only routine and a caller-table change drawn, pure computation folded; return edges;
+exception boundaries and the raise into its `CATCH`; an uncalled user exit as an entry; an error message; the upload
+link across objects; the floor: L6 ≥ today on nodes, edges and agreeing cases in each of W1, W2, W3). The fuzz run
+reads L6 and the upload-wide reading too (`scripts/engine4/fuzz.ts`): owner copy 492 sources, public sample one round
+5,100 sources, 0 throws, 0 nondeterministic, slowest 865 ms on 7,925 lines with every layer read twice.
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
    summary, dialog and control flow, the ledger claims and the **upload-wide** reading (one compilation unit per L3
    object, function module parameters, structure components) are built inert with shadows. Open in phase 2: flow
    logic as an upload part (with per-group part names, the L3 defect the upload-wide shadow found), interface
-   attributes, DDIC components. Then L6.
+   attributes, DDIC components.
+   **L6 (first pass set, built inert beside today's skeleton, above):** next, in this order — (a) the two passes of
+   today's skeleton L6 lacks that change node kinds: the small-region collapse and the business-rule recogniser;
+   (b) lanes, LUW states, notes, clone groups, guards, multi-instance and parallel regions, so that L6 carries
+   everything `ProcessSkeleton` does; (c) the golden half of the switch rule: frozen skeleton digests, rendered BPMN
+   and the business statements read off L6; (d) the holdout waves, once, after (a)–(c) are frozen; (e) the ledger
+   claims L6's control and output statements. Only then the gate.
 1. ~~Build ADR-134 Q5, Q6 and Q9~~ (built, see above). Rerun both shadows on the sample after every L2 change
    (it stays outside the repository, so the specs cannot read it).
 2. **Phase 0, the rest** (3.5.0 item 2): `engineDigest` (owner decision, "Phase 0 wiring"); hand `ParsedSource`

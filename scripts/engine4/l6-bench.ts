@@ -1,0 +1,228 @@
+/**
+ * The first L6 pass set (`lib/engine4/process.ts`) beside today's skeleton (`lib/abap/process-skeleton.ts`) on the
+ * process benchmark's **learn halves** only.
+ *
+ *   npx tsx scripts/engine4/l6-bench.ts [--samples] [--json <out.json>]
+ *
+ * Reads `split.json`'s `learn` (waves 1 and 2) and `w3_learn` (wave 3) lists and nothing else of it; the holdout
+ * halves are never opened. Each case is scored as `tests/prozess-benchmark/evaluate.ts` scores it — an expected node
+ * is hit when an engine node of a bridged kind is anchored on its statement (`SKELETON_BRIDGES`), an expected edge
+ * when an engine edge of a fitting kind joins the two engine nodes its ends resolved to — once with today's skeleton
+ * per file and once with L6 read upload-wide (every node mapped back to its file and row). Per wave: nodes and edges
+ * hit on each side, and every expected node whose outcome differs, in named categories (expected type, the statement
+ * keyword, and why). Nothing here is wired into the product.
+ */
+import { readFileSync, readdirSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import { buildProcessSkeleton } from '../../lib/abap/process-skeleton';
+import { readStatements, type AbapStatement } from '../../lib/abap/statement-reader';
+import { readObjects, type ObjectReading } from '../../lib/engine4/objects';
+import { processUpload } from '../../lib/engine4/process';
+import { SKELETON_BRIDGES } from '../../tests/helpers/korpus-comparison';
+
+const BENCH = join(__dirname, '..', '..', 'tests', 'prozess-benchmark');
+
+interface ENode { id: string; kind: string; anchor: { lineStart: number; lineEnd: number } | null }
+interface EEdge { from: string; to: string; kind: string }
+interface FileSide { file: string; nodes: ENode[]; statements: AbapStatement[] }
+interface Side { files: Map<string, FileSide>; edges: EEdge[] }
+
+interface Expected { skeleton: { nodes: Array<{ id: string; type?: string; anchor?: { file?: string; line?: number } }>; edges: Array<{ from: string; to: string; condition?: string }> } }
+
+const EDGE_WORDS: Array<{ re: RegExp; kinds: string[] }> = [
+  { re: /^(always|normal return|call returns.*|.*returns normally)$/i, kinds: ['sequence', 'default'] },
+  { re: /^next iteration$/i, kinds: ['loop-back'] },
+  { re: /^(next row|for each .*)$/i, kinds: ['sequence', 'conditional'] },
+  { re: /^(no more rows|exhausted)$/i, kinds: ['sequence', 'default'] },
+  { re: /^(sonst|other command|else)$/i, kinds: ['default', 'conditional'] },
+];
+const edgeKinds = (c?: string) => EDGE_WORDS.find((e) => e.re.test((c ?? '').trim()))?.kinds ?? ['conditional', 'default', 'boundary'];
+
+export type Outcome = 'hit' | 'wrong-kind' | 'missed' | 'no-bridge' | 'no-anchor';
+
+export interface CaseScore {
+  id: string;
+  wave: 1 | 2 | 3;
+  nodes: Array<{ id: string; type: string; file: string; line: number | null; keyword: string; old: Outcome; now: Outcome; oldKinds: string[]; newKinds: string[] }>;
+  edges: { old: { comparable: number; hit: number }; now: { comparable: number; hit: number } };
+  edgeMisses: { old: string[]; now: string[] };
+  engineNodes: { old: number; now: number };
+}
+
+function score(e: Expected, sources: Array<{ name: string }>, side: Side): { nodes: Map<string, { outcome: Outcome; kinds: string[]; keyword: string; file: string; line: number | null; type: string }>; comparable: number; hit: number; misses: string[] } {
+  const def = sources[0]?.name ?? '';
+  const resolved = new Map<string, string>();
+  const out = new Map<string, { outcome: Outcome; kinds: string[]; keyword: string; file: string; line: number | null; type: string }>();
+  for (const n of e.skeleton.nodes) {
+    const file = n.anchor?.file ?? def;
+    const line = n.anchor?.line ?? null;
+    const f = side.files.get(file);
+    const rec = { outcome: 'no-anchor' as Outcome, kinds: [] as string[], keyword: '', file, line, type: n.type ?? '?' };
+    out.set(n.id, rec);
+    if (!f || line == null || !n.type) continue;
+    const st = f.statements.find((s) => s.lineStart <= line && s.lineEnd >= line);
+    rec.keyword = (st?.text ?? '').trim().split(/[\s.(:]+/)[0]?.toUpperCase() ?? '';
+    const from = st?.lineStart ?? line;
+    const to = st?.lineEnd ?? line;
+    const at = f.nodes.filter((c) => c.anchor && c.anchor.lineStart >= from && c.anchor.lineStart <= to);
+    rec.kinds = [...new Set(at.map((c) => c.kind))];
+    const bridges = SKELETON_BRIDGES.filter((b) => b.type === n.type && b.construct.test(st?.text ?? ''));
+    if (!bridges.length) { rec.outcome = 'no-bridge'; continue; }
+    if (!at.length) { rec.outcome = 'missed'; continue; }
+    const allowed = new Set<string>(bridges.flatMap((b) => b.kinds));
+    const m = at.find((c) => allowed.has(c.kind));
+    if (m) { rec.outcome = 'hit'; resolved.set(n.id, m.id); } else rec.outcome = 'wrong-kind';
+  }
+  let comparable = 0;
+  let hit = 0;
+  const misses: string[] = [];
+  for (const ed of e.skeleton.edges) {
+    const a = resolved.get(ed.from);
+    const b = resolved.get(ed.to);
+    if (!a || !b) continue;
+    comparable += 1;
+    if (side.edges.some((x) => x.from === a && x.to === b && edgeKinds(ed.condition).includes(x.kind))) { hit += 1; continue; }
+    const cond = EDGE_WORDS.findIndex((w) => w.re.test((ed.condition ?? '').trim()));
+    const label = cond < 0 ? 'condition' : (ed.condition ?? '').trim().toLowerCase();
+    const between = side.edges.filter((x) => x.from === a && x.to === b);
+    const why = between.length ? `kind ${[...new Set(between.map((x) => x.kind))].join('/')}` : side.edges.some((x) => x.from === a) ? 'goes elsewhere' : 'no edge out';
+    misses.push(`${out.get(ed.from)?.type}->${out.get(ed.to)?.type} (${label}): ${why}`);
+  }
+  return { nodes: out, comparable, hit, misses };
+}
+
+/** L6 read upload-wide, its nodes put back into the files they stand in. */
+export function l6Side(sources: Array<{ name: string; code: string }>): { side: Side; objects: ObjectReading[]; folded: Map<string, string[]> } {
+  const { objects } = readObjects(sources.map((s) => ({ name: s.name, source: s.code })));
+  const files = new Map<string, FileSide>(sources.map((s) => [s.name, { file: s.name, nodes: [], statements: readStatements(s.code) }]));
+  const edges: EEdge[] = [];
+  const folded = new Map<string, string[]>();
+  const upload = processUpload(objects);
+  edges.push(...upload.edges);
+  for (const { object, skeleton: sk } of upload.skeletons) {
+    const o = objects.find((x) => x.object === object)!;
+    folded.set(o.object, sk.folded);
+    for (const n of sk.nodes) {
+      if (!n.anchor) continue;
+      const a = o.origins[n.anchor.lineStart - 1];
+      const b = o.origins[n.anchor.lineEnd - 1];
+      const f = a ? files.get(a.file) : undefined;
+      if (!f) continue;
+      f.nodes.push({ id: n.id, kind: n.kind, anchor: { lineStart: a!.row, lineEnd: b && b.file === a!.file ? b.row : a!.row } });
+    }
+    edges.push(...sk.edges);
+  }
+  return { side: { files, edges }, objects, folded };
+}
+
+export function todaySide(sources: Array<{ name: string; code: string }>): Side {
+  const files = new Map<string, FileSide>();
+  const edges: EEdge[] = [];
+  for (const s of sources) {
+    const sk = buildProcessSkeleton(s.code);
+    files.set(s.name, { file: s.name, nodes: sk.nodes.map((n) => ({ id: n.id, kind: n.kind, anchor: n.anchor ? { lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd } : null })), statements: readStatements(s.code) });
+    edges.push(...sk.edges);
+  }
+  return { files, edges };
+}
+
+/** The learn halves of the benchmark, never the holdout. */
+export function learnCases(): Array<{ id: string; wave: 1 | 2 | 3; sources: Array<{ name: string; code: string }>; expected: Expected }> {
+  const split = JSON.parse(readFileSync(join(BENCH, 'split.json'), 'utf8')) as { learn: string[]; w3_learn: string[] };
+  return [...split.learn, ...split.w3_learn].sort().map((id) => {
+    const dir = join(BENCH, 'cases', id);
+    const sources = readdirSync(dir).filter((n) => n.endsWith('.abap')).sort().map((name) => ({ name, code: readFileSync(join(dir, name), 'utf8').replace(/\r\n/g, '\n') }));
+    const n = Number(id.slice(3));
+    return { id, wave: (n <= 100 ? 1 : n <= 200 ? 2 : 3) as 1 | 2 | 3, sources, expected: JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Expected };
+  });
+}
+
+export function runL6Bench(): CaseScore[] {
+  const out: CaseScore[] = [];
+  for (const c of learnCases()) {
+    const old = todaySide(c.sources);
+    const now = l6Side(c.sources).side;
+    const a = score(c.expected, c.sources, old);
+    const b = score(c.expected, c.sources, now);
+    out.push({
+      id: c.id,
+      wave: c.wave,
+      nodes: [...a.nodes].map(([nid, x]) => {
+        const y = b.nodes.get(nid)!;
+        return { id: nid, type: x.type, file: x.file, line: x.line, keyword: x.keyword, old: x.outcome, now: y.outcome, oldKinds: x.kinds, newKinds: y.kinds };
+      }),
+      edges: { old: { comparable: a.comparable, hit: a.hit }, now: { comparable: b.comparable, hit: b.hit } },
+      edgeMisses: { old: a.misses, now: b.misses },
+      engineNodes: { old: [...old.files.values()].reduce((s, f) => s + f.nodes.length, 0), now: [...now.files.values()].reduce((s, f) => s + f.nodes.length, 0) },
+    });
+  }
+  return out;
+}
+
+export function summarise(scores: CaseScore[]) {
+  const waves = new Map<string, { cases: number; expected: number; comparableOld: number; comparableNew: number; hitOld: number; hitNew: number; edgesOld: number; edgesNew: number; edgeCompOld: number; edgeCompNew: number; engineOld: number; engineNew: number; agreeOld: number; agreeNew: number; better: Record<string, number>; worse: Record<string, number>; samples: Record<string, string[]> }>();
+  const compar = (o: Outcome) => o === 'hit' || o === 'missed' || o === 'wrong-kind';
+  for (const c of scores) {
+    for (const key of [`W${c.wave}`, ...(c.wave < 3 ? ['W1+W2'] : []), 'all']) {
+      const w = waves.get(key) ?? { cases: 0, expected: 0, comparableOld: 0, comparableNew: 0, hitOld: 0, hitNew: 0, edgesOld: 0, edgesNew: 0, edgeCompOld: 0, edgeCompNew: 0, engineOld: 0, engineNew: 0, agreeOld: 0, agreeNew: 0, better: {}, worse: {}, samples: {} };
+      waves.set(key, w);
+      w.cases += 1;
+      w.edgesOld += c.edges.old.hit;
+      w.edgesNew += c.edges.now.hit;
+      w.edgeCompOld += c.edges.old.comparable;
+      w.edgeCompNew += c.edges.now.comparable;
+      w.engineOld += c.engineNodes.old;
+      w.engineNew += c.engineNodes.now;
+      // The case's skeleton facet agrees (evaluate.ts / compareSkeleton): at least half the expected nodes comparable,
+      // every comparable node hit, every comparable edge hit.
+      const agrees = (side: 'old' | 'now') => {
+        const comp = c.nodes.filter((n) => compar(n[side])).length;
+        return comp > 0 && comp * 2 >= c.nodes.length && c.nodes.every((n) => !compar(n[side]) || n[side] === 'hit') && c.edges[side].hit === c.edges[side].comparable;
+      };
+      if (agrees('old')) w.agreeOld += 1;
+      if (agrees('now')) w.agreeNew += 1;
+      for (const n of c.nodes) {
+        w.expected += 1;
+        if (compar(n.old)) w.comparableOld += 1;
+        if (compar(n.now)) w.comparableNew += 1;
+        if (n.old === 'hit') w.hitOld += 1;
+        if (n.now === 'hit') w.hitNew += 1;
+        if (n.old === n.now || (n.old !== 'hit' && n.now !== 'hit')) continue;
+        const better = n.now === 'hit';
+        const why = better ? `${n.old}${n.oldKinds.length ? ` (today ${n.oldKinds.join('/')})` : ''}` : `${n.now}${n.newKinds.length ? ` (L6 ${n.newKinds.join('/')})` : ''}`;
+        const cat = `${n.type}@${n.keyword}: ${why}`;
+        const bag = better ? w.better : w.worse;
+        bag[cat] = (bag[cat] ?? 0) + 1;
+        const l = (w.samples[`${better ? '+' : '-'} ${cat}`] ??= []);
+        if (l.length < 4) l.push(`${c.id} ${n.file}:${n.line}`);
+      }
+    }
+  }
+  return waves;
+}
+
+if (require.main === module) {
+  const t0 = Date.now();
+  const scores = runL6Bench();
+  const waves = summarise(scores);
+  const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)} %` : '—');
+  for (const [k, w] of waves) {
+    console.log(`\n${k}: ${w.cases} cases, ${w.expected} expected nodes`);
+    console.log(`  nodes hit: today ${w.hitOld}/${w.comparableOld} (${pct(w.hitOld, w.comparableOld)})  L6 ${w.hitNew}/${w.comparableNew} (${pct(w.hitNew, w.comparableNew)})`);
+    console.log(`  edges hit: today ${w.edgesOld}/${w.edgeCompOld} (${pct(w.edgesOld, w.edgeCompOld)})  L6 ${w.edgesNew}/${w.edgeCompNew} (${pct(w.edgesNew, w.edgeCompNew)})`);
+    console.log(`  skeleton facet agrees: today ${w.agreeOld} cases, L6 ${w.agreeNew}; engine nodes today ${w.engineOld}, L6 ${w.engineNew}`);
+    const top = (bag: Record<string, number>) => Object.entries(bag).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([c, n]) => `    ${n}  ${c}`).join('\n');
+    console.log(`  better (${Object.values(w.better).reduce((a, b) => a + b, 0)}):\n${top(w.better)}`);
+    console.log(`  worse (${Object.values(w.worse).reduce((a, b) => a + b, 0)}):\n${top(w.worse)}`);
+    if (process.argv.includes('--samples') && k === 'all') for (const [c, s] of Object.entries(w.samples)) console.log(`  ${c}: ${s.join(', ')}`);
+  }
+  const bag = (side: 'old' | 'now') => {
+    const m: Record<string, number> = {};
+    for (const c of scores) for (const x of c.edgeMisses[side]) m[x] = (m[x] ?? 0) + 1;
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => `    ${v}  ${k}`).join('\n');
+  };
+  console.log(`\nedges missed, today:\n${bag('old')}\nedges missed, L6:\n${bag('now')}`);
+  const j = process.argv.indexOf('--json');
+  if (j > 0) writeFileSync(process.argv[j + 1], JSON.stringify(scores, null, 1));
+  console.log(`\n${scores.length} cases in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+}
