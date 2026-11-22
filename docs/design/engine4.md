@@ -1836,6 +1836,57 @@ link across objects; the floor: L6 ≥ today on nodes, edges and agreeing cases 
 reads L6 and the upload-wide reading too (`scripts/engine4/fuzz.ts`): owner copy 492 sources, public sample one round
 5,100 sources, 0 throws, 0 nondeterministic, slowest 865 ms on 7,925 lines with every layer read twice.
 
+### L6 (a): the business rule and the small-region collapse (22.11.2026)
+
+Two passes of today's skeleton that change node kinds, restated over engine-4 layers (`lib/engine4/process.ts`):
+
+| Pass | ABAP semantics it implements | Today's counterpart |
+|---|---|---|
+| 6 Business rule | A routine without an effect, a user-visible step or an internal table it builds, that decides a field of a structure against a literal (`IF cs_customer-sperr = 'X'`, also `ELSEIF`/`WHEN`) or sets a component to a literal under a decision (`<fs_order>-action = 'BLOCK'`), classifies: it is drawn, and its call is a `business-rule-task`. A flat name against a literal (`iv_level = 'WARN'`) is a helper's own parameter and does not count. A routine drawn only because it calls a rule is a rule too | `skeleton/effects.ts` `classifiesFromLiterals`, `walk/calls.ts` `onlyRule` |
+| 7 Collapse | §5.8 draws a routine as a collapsed sub-process only above three elements. The call of a routine whose region holds one to three elements (start, ends and early ends not counted), one of them a step, takes the kind of its dominant step (`DOMINANT_ORDER`, as today) and `detail.collapsedFrom`; the region stays underneath. A multi-instance body or a phase of its own inside (a sub-process call that did not collapse) keeps the routine a sub-process; a rule keeps its kind (`collapsed` set at three or fewer). Kinds only: no node or edge added or dropped; repeated until stable | `skeleton/collapse.ts` (with the 3.1.0 phase rule) |
+
+One deliberate difference in pass 6: an internal table the routine changes (`REFRESH gt_commands`, `APPEND … TO gt_out`)
+makes it a calculation step, not a rule. Today's rule asks `databaseWriteIn`, which does not see `REFRESH` or `SORT`; L6 asks the
+statement kind and L4's table references.
+
+**Shadow** (`scripts/engine4/shadow-process.ts`, now with the business-rule seam and collapsed call sites):
+
+| | Learn corpus | Public sample | Owner copy (12 files) |
+|---|---|---|---|
+| `business-rule-task` nodes today / L6 | 9 / **9** | 49 / 44 | 102 / 24 |
+| Routines today draws as a rule: L6 rule / L6 step (changes caller data) / L6 not reached | 9 / 0 / 0 | 4 / 8 / 9 | 19 / 24 / 0 |
+| Collapsed call sites today / L6 | 110 / 227 | 423 / 253 | 124 / 101 |
+| `sub-process` nodes today / L6 (before (a): L6) | 99 / 357 (579) | 1,404 / 3,436 (3,676) | 431 / 1,085 (1,181) |
+| Technical helpers folded today / L6 | 30 / 20 | 417 / 392 | 82 / 33 |
+
+The learn corpus is at parity (the same nine routines of the 1,000-line starter: `DERIVE_CUSTOMER_RISK`,
+`CALCULATE_RISK_SCORES`, the `RULE_*` routines, `DECIDE_ACTIONS`). The owner gap is one category: 24 routines of the
+owner's legacy programs (`APPLY_CASE`, `APPROVE_OFFER`, …) that classify **and** `REFRESH`/`APPEND`/`MODIFY` a global
+table; L6 draws them as steps. That is the reading the language supports (the routine changes program data), so it is
+classed an improvement, not a regression; the owner decides if it is the wanted picture. The public sample's 9 "not
+reached" are routines of classes whose callers L6 does not draw (no drawn call leads to them).
+
+**Benchmark, learn halves** (after (a), before → after):
+
+| Wave | Nodes hit L6 | Edges hit L6 | Agreeing cases L6 |
+|---|---|---|---|
+| W1 | 1,701 / 1,717 (99.1 %), unchanged | 1,849 / 1,903 (97.2 %), unchanged | 28, unchanged |
+| W2 | 1,626 → **1,620** / 1,644 (98.5 %) | 1,692 / 1,767 → **1,678 / 1,753** (95.7 %) | 21 → **20** |
+| W3 | 2,150 → **2,137** / 2,196 (97.3 %) | 2,152 / 2,303 → **2,127 / 2,271** (93.7 %) | 12 → **11** |
+| W1+W2 | 3,327 → **3,321** / 3,361 (98.8 %) | 3,541 / 3,670 → **3,527 / 3,656** (96.5 %) | 49 → **48** |
+
+The cost is pass 7 alone, and it is representation, not reading: 19 expected `call` nodes whose routine collapses to one
+`output` (11), `send-task` (5), `call-opaque` (2) or `output` of a handler (1) step. The case book's `call` bridge
+(`SKELETON_BRIDGES`) takes `sub-process`, `service-task`, `business-rule-task`, `read`, `write`, … but not those three
+kinds; today pays the same price wherever it reaches such a routine. The edges follow the nodes (an edge counts only
+when both ends resolve). Still better than today on every wave by a wide margin; the spec floor moved from 5,460 to
+5,450 nodes (all waves) with that reason.
+
+**Proof:** `tests/engine4-process.spec.ts` — a decision over a business object is a rule (collapsed, three or fewer
+elements), a flat parameter against a literal folds; a routine that also appends to a global table is a step, a caller
+of a rule only is a rule; one step collapses to its kind with `collapsedFrom` and keeps its region, four steps and a
+phase inside stay sub-processes.
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect

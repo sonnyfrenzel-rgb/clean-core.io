@@ -62,6 +62,8 @@ export interface L6Node {
   region: string;
   container: string | null;
   expandsTo?: string;
+  /** Pass 7: the call of a routine small enough to be one step takes that step's kind (`detail.collapsedFrom`). */
+  collapsed?: boolean;
   detail?: Record<string, string | number | boolean | string[]>;
 }
 
@@ -129,6 +131,12 @@ function messageType(s: Statement): string | null {
   return m ? m[1] : null;
 }
 
+/** When a routine collapses to one step, which of its steps it becomes (today's `DOMINANT_ORDER`, `skeleton/collapse.ts`). */
+const DOMINANT_ORDER: L6NodeKind[] = [
+  'transaction', 'call-activity', 'call-opaque', 'send-task', 'user-task', 'service-task', 'write', 'output', 'read',
+  'business-rule-task', 'task', 'sub-process',
+];
+
 const CONTROL = new Set(['if', 'case', 'loop', 'do', 'while', 'try', 'select', 'at', 'provide', 'onChange', 'catchSystemExceptions']);
 const CALL_KINDS = new Set<L6NodeKind>(['service-task', 'send-task', 'call-opaque', 'call-activity', 'transaction', 'user-task']);
 const SAP_ROOTS = ['CX_ROOT', 'CX_STATIC_CHECK', 'CX_DYNAMIC_CHECK', 'CX_NO_CHECK'];
@@ -143,6 +151,8 @@ class ProcessBuilder {
   readonly regions: L6Region[] = [];
   private readonly regionOf = new Map<string, L6Region>();
   private readonly folded = new Set<string>();
+  /** Routines drawn only because they, or what they call, classify (pass 6): their call is a business-rule task. */
+  private readonly ruleOnly = new Set<string>();
   private readonly used = new Set<string>();
   private readonly prefix: string;
   readonly graph: CallGraph;
@@ -208,28 +218,80 @@ class ProcessBuilder {
     return s.kind === 'Assignment' && !!viaFieldSymbol.get(k)?.has((s.tokens[0]?.text ?? '').toUpperCase());
   }
 
-  /** Pass 4 input: which routines are visible — an effect, a user-visible step, or data of the caller changed. */
+  /**
+   * Pass 4 input: which routines are visible — an effect, a user-visible step, or data of the caller changed — and
+   * which of them are visible only as a business rule (pass 6, `ruleOnly`).
+   */
   private visibleRoutines(): Set<string> {
-    const direct = new Set<string>();
-    for (const r of this.effects.routines.values()) if (r.direct.length) direct.add(r.key);
+    const effectOrUi = new Set<string>();
+    for (const r of this.effects.routines.values()) if (r.direct.length) effectOrUi.add(r.key);
+    const tableChange = new Set<string>();
+    const callerChange = new Set<string>();
+    const fieldSymbolChange = new Set<string>();
     const viaFieldSymbol = new Map<string, Set<string>>();
     for (const s of this.list) {
       if (s.context !== 'abap') continue;
       const k = this.routineAt(s.index);
-      if (direct.has(k)) continue;
+      if (effectOrUi.has(k)) continue;
       const ui = s.kind === 'CallScreen' || s.kind === 'CallSelectionScreen' || s.kind === 'Message' || OUTPUT_KINDS.has(s.kind)
         || s.kind === 'RaiseException' || s.kind === 'Raise' || s.kind === 'LeaveProgram' || s.kind === 'Submit'
         || s.kind === 'CallTransaction' || s.kind === 'AuthorityCheck'
         // A call out of the source (a function module, a FORM of another program) is a step of its own, as today.
         || (this.edgesAt.get(s.index) ?? []).some((e) => (e.kind === 'function' || e.kind === 'perform') && !e.to);
-      if (ui || this.changesCallerData(s, viaFieldSymbol, k)) direct.add(k);
+      if (ui) { effectOrUi.add(k); continue; }
+      // An internal table built or changed (`APPEND`, `MODIFY itab`, …) is a calculation, not a classification.
+      if (CHANGING_KINDS.has(s.kind) && !(this.refsAt.get(s.index) ?? []).some((r) => r.kind === 'table' && r.use === 'write')) tableChange.add(k);
+      if (this.changesCallerData(s, viaFieldSymbol, k)) (CHANGING_KINDS.has(s.kind) ? callerChange : fieldSymbolChange).add(k);
     }
-    const visible = new Set(direct);
-    for (let changed = true; changed;) {
-      changed = false;
-      for (const [from, to] of this.callees) if (!visible.has(from) && to.some((t) => visible.has(t))) { visible.add(from); changed = true; }
-    }
+    // Pass 6, the business rule: a routine with no effect, no user-visible step and no table it builds, that decides
+    // a business object's field against a literal (`IF cs_customer-sperr = 'X'`) or sets one to a literal inside a
+    // decision (`<fs_order>-action = 'SET_DELIVERY_BLOCK'`), classifies. It is drawn, as a business-rule task.
+    const rule = new Set<string>();
+    for (const k of this.classifiers()) if (!effectOrUi.has(k) && !tableChange.has(k)) rule.add(k);
+    const direct = new Set([...effectOrUi, ...callerChange, ...[...fieldSymbolChange].filter((k) => !rule.has(k))]);
+    const close = (seed: Set<string>) => {
+      const out = new Set(seed);
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const [from, to] of this.callees) if (!out.has(from) && to.some((t) => out.has(t))) { out.add(from); changed = true; }
+      }
+      return out;
+    };
+    const steps = close(direct);
+    const visible = close(new Set([...direct, ...rule]));
+    for (const k of visible) if (!steps.has(k)) this.ruleOnly.add(k);
     return visible;
+  }
+
+  /**
+   * Pass 6 input: the routines that decide a field of a structure against a literal, or set one to a literal under a
+   * decision — today's `classifiesFromLiterals`, read off the L2 tree. A flat name against a literal (`iv_level =
+   * 'WARN'`) is not enough: that is a helper's own parameter, not a business object.
+   */
+  private classifiers(): Set<string> {
+    const out = new Set<string>();
+    const component = (u: string) => /^[\w<>/]+-[\w-]+$/.test(u) && !/^['`]/.test(u);
+    const literal = (u: string) => /^['`]/.test(u);
+    for (const b of this.tree.blocks) {
+      if ((b.kind !== 'if' && b.kind !== 'case') || b.opener === null) continue;
+      const k = this.routineAt(b.opener);
+      if (k === 'PROGRAM' || out.has(k)) continue;
+      let hit = false;
+      for (const br of b.branches) {
+        const head = br.head !== null ? this.list[br.head] : null;
+        if (!head || head.kind === 'Else' || head.kind === 'Case') continue;
+        const u = unitsOf(head.tokens).slice(1);
+        if (u.some(component) && u.some(literal)) { hit = true; break; }
+      }
+      for (let i = b.first + 1; !hit && i < b.last; i++) {
+        const s = this.list[i];
+        if (s.kind !== 'Assignment') continue;
+        const u = unitsOf(s.tokens);
+        if (component(u[0] ?? '') && u[1] === '=' && literal(u[2] ?? '')) hit = true;
+      }
+      if (hit) out.add(k);
+    }
+    return out;
   }
 
   /** Pass 1: the entries, in no particular order. */
@@ -363,7 +425,7 @@ class ProcessBuilder {
     if (ctx.stack.includes(key)) return null;
     const region = this.regionFor(key, 'sub-process', ctx.stack);
     const r = this.routineByKey.get(key)!;
-    const n = this.emit(ctx, incoming, 'sub-process', s, r.name, region ? { expandsTo: region.key } : {});
+    const n = this.emit(ctx, incoming, this.ruleOnly.has(key) ? 'business-rule-task' : 'sub-process', s, r.name, region ? { expandsTo: region.key } : {});
     if (region?.entryNodeId) this.edges.push({ from: n, to: region.entryNodeId, kind: 'sequence', condition: '' });
     // A dispatched call runs one of several implementations: each is a region the call flows into.
     for (const k of others) {
@@ -643,6 +705,55 @@ class ProcessBuilder {
     }
   }
 
+  /**
+   * Pass 7, the small-region collapse (`DESIGN.md` §5.8: a routine is drawn as a collapsed sub-process only above three
+   * elements). The call of a routine whose region holds one to three elements, at least one of them a step, takes the
+   * kind of its dominant step (`DOMINANT_ORDER`) and `detail.collapsedFrom`; the region stays underneath. A routine
+   * holding a phase of its own (a sub-process call that did not collapse) or a multi-instance body stays a
+   * sub-process; a business rule keeps its kind. Only kinds change: no node or edge is added or dropped. Repeated
+   * until nothing moves, so a chain of small routines settles innermost first.
+   */
+  private collapse(): void {
+    const inRegion = new Map<string, L6Node[]>();
+    const callersOf = new Map<string, L6Node[]>();
+    for (const n of this.nodes) {
+      (inRegion.get(n.region) ?? inRegion.set(n.region, []).get(n.region)!).push(n);
+      if (n.expandsTo) (callersOf.get(n.expandsTo) ?? callersOf.set(n.expandsTo, []).get(n.expandsTo)!).push(n);
+    }
+    for (let pass = 0; pass <= this.regions.length; pass++) {
+      let changed = false;
+      for (const region of this.regions) {
+        if (region.kind !== 'sub-process') continue;
+        const callers = callersOf.get(region.key) ?? [];
+        if (!callers.length) continue;
+        const inner = (inRegion.get(region.key) ?? []).filter((n) => n.id !== region.entryNodeId && n.id !== region.endNodeId && n.detail?.early !== true);
+        const keep = () => { for (const c of callers) c.collapsed = false; };
+        if (inner.some((n) => n.detail?.multiInstance === true)) { keep(); continue; }
+        if (this.ruleOnly.has(region.routine)) { for (const c of callers) c.collapsed = inner.length <= 3; continue; }
+        if (inner.some((n) => n.kind === 'sub-process' && n.expandsTo && n.expandsTo !== region.key && !n.collapsed)) {
+          for (const c of callers) {
+            if (!c.collapsed) { c.collapsed = false; continue; }
+            c.collapsed = false;
+            c.kind = 'sub-process';
+            if (c.detail) delete c.detail.collapsedFrom;
+            changed = true;
+          }
+          continue;
+        }
+        const steps = inner.filter((n) => DOMINANT_ORDER.includes(n.kind));
+        if (!inner.length || inner.length > 3 || !steps.length) { keep(); continue; }
+        const dominant = [...steps].sort((a, b) => DOMINANT_ORDER.indexOf(a.kind) - DOMINANT_ORDER.indexOf(b.kind))[0];
+        for (const c of callers) {
+          if (c.kind !== dominant.kind) changed = true;
+          c.kind = dominant.kind;
+          c.collapsed = true;
+          c.detail = { ...(c.detail ?? {}), collapsedFrom: dominant.label };
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
   /** Entries in runtime order, the regions their calls reach, and the hand-over between reporting events. */
   build(): L6Skeleton {
     const rank = (r: Routine) => (r.kind === 'event' || r.kind === 'program' ? EVENT_RANK[r.name || 'START-OF-SELECTION'] ?? 4 : 50);
@@ -660,6 +771,7 @@ class ProcessBuilder {
     for (let k = 0; k + 1 < chain.length; k++) {
       for (const from of chain[k].returns) this.edges.push({ from, to: chain[k + 1].entryNodeId!, kind: 'sequence', condition: '', reason: 'runtime-order' });
     }
+    this.collapse();
     return {
       nodes: this.nodes, edges: this.edges, regions: this.regions, entries: entryRegions.map((x) => x.key),
       folded: [...this.folded].filter((k) => !this.regionOf.has(k)).sort(), graph: this.graph, effects: this.effects, flow: this.flow,
