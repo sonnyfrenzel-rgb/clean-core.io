@@ -73,6 +73,16 @@ export interface L6Edge {
   kind: L6EdgeKind;
   condition: string;
   reason?: string;
+  /** The `COMMIT WORK`/`ROLLBACK WORK` statement this flow passes (an LUW event draws no node; the flow carries it). */
+  luw?: number;
+}
+
+/** What the reader saw and did not draw or read: today's `SkeletonNote` reasons, on a statement. */
+export interface L6Note {
+  reason: string;
+  statementIndex: number;
+  row: number;
+  detail: string;
 }
 
 export interface L6Region {
@@ -85,6 +95,8 @@ export interface L6Region {
   /** Every end of the region the flow returns from to the caller: the normal end, `RETURN`, `EXIT`, a failed `CHECK`. */
   returns: string[];
   runtimeRank?: number;
+  /** A leading `CHECK` on selection-screen switches only: a condition on the flow into the region, not a gateway (§5.8). */
+  guard?: { condition: string; statementIndex: number; row: number };
 }
 
 export interface L6Skeleton {
@@ -95,6 +107,10 @@ export interface L6Skeleton {
   entries: string[];
   /** Routines a call reached and the effect summary folded as technical helpers. */
   folded: string[];
+  /** Notes the walk wrote (macro calls, forks without a join); `processFacets` adds the source-level ones. */
+  notes: L6Note[];
+  /** The LUW events the walk passed, in walk order. */
+  luwEvents: Array<{ kind: 'commit' | 'rollback'; statementIndex: number; row: number; token: string; andWait: boolean }>;
   graph: CallGraph;
   effects: EffectSummary;
   flow: DialogFlow;
@@ -115,7 +131,7 @@ const ALV_DISPLAY = /^(?:DISPLAY|SET_TABLE_FOR_FIRST_DISPLAY)$/;
 const CHANGING_KINDS = new Set(['Append', 'Collect', 'Insert', 'Modify', 'Delete', 'Refresh', 'Sort']);
 const OUTPUT_KINDS = new Set(['Write', 'OpenDataset', 'CloseDataset', 'Transfer', 'ReadDataset', 'DeleteDataset']);
 
-interface Pending { from: string; kind: L6EdgeKind; condition: string; reason?: string }
+interface Pending { from: string; kind: L6EdgeKind; condition: string; reason?: string; luw?: number }
 interface LoopCtx { node: string; breaks: Pending[]; continues: Pending[] }
 interface TryCtx { catches: Map<number, Pending[]>; calls: string[]; first: string | null }
 interface RegionCtx { returns: string[]; key: string; routine: string; container: string | null; exits: Pending[]; loop: LoopCtx | null; tries: TryCtx[]; stack: string[] }
@@ -137,6 +153,12 @@ const DOMINANT_ORDER: L6NodeKind[] = [
   'business-rule-task', 'task', 'sub-process',
 ];
 
+/** Words a run switch may be compared with and stay one (today's `SWITCH_CONSTANTS`). */
+const SWITCH_WORDS = new Set(['ABAP_TRUE', 'ABAP_FALSE', 'ABAP_ON', 'ABAP_OFF', 'ABAP_UNDEFINED', 'SPACE', 'IS', 'NOT', 'INITIAL', 'AND', 'OR', 'EQ', 'NE', 'X']);
+const LOOP_BLOCKS = new Set(['loop', 'do', 'while', 'select']);
+/** Statements that leave the routine or the program from wherever they stand. */
+const LEAVING_KINDS = new Set(['Return', 'Stop', 'RaiseException', 'Raise', 'LeaveProgram', 'LeaveToTransaction', 'LeaveToScreen', 'LeaveScreen', 'LeaveListProcessing', 'LeaveToListProcessing']);
+
 const CONTROL = new Set(['if', 'case', 'loop', 'do', 'while', 'try', 'select', 'at', 'provide', 'onChange', 'catchSystemExceptions']);
 const CALL_KINDS = new Set<L6NodeKind>(['service-task', 'send-task', 'call-opaque', 'call-activity', 'transaction', 'user-task']);
 const SAP_ROOTS = ['CX_ROOT', 'CX_STATIC_CHECK', 'CX_DYNAMIC_CHECK', 'CX_NO_CHECK'];
@@ -154,6 +176,8 @@ class ProcessBuilder {
   /** Routines drawn only because they, or what they call, classify (pass 6): their call is a business-rule task. */
   private readonly ruleOnly = new Set<string>();
   private readonly used = new Set<string>();
+  readonly notes: L6Note[] = [];
+  readonly luwEvents: L6Skeleton['luwEvents'] = [];
   private readonly prefix: string;
   readonly graph: CallGraph;
   /** Routine keys another object of the upload defines (`METHOD ZCL=>M`, `FUNCTION Z_X`, `FORM F`): a call to one is drawn and linked. */
@@ -344,8 +368,12 @@ class ProcessBuilder {
     return { statementIndex: s.index, tokenOffset, lineStart: s.start.row, lineEnd: s.end.row };
   }
 
+  private note(reason: string, s: Statement, detail: string): void {
+    if (!this.notes.some((n) => n.reason === reason && n.statementIndex === s.index)) this.notes.push({ reason, statementIndex: s.index, row: s.start.row, detail });
+  }
+
   private connect(from: Pending[], to: string): void {
-    for (const p of from) this.edges.push({ from: p.from, to, kind: p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}) });
+    for (const p of from) this.edges.push({ from: p.from, to, kind: p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}), ...(p.luw !== undefined ? { luw: p.luw } : {}) });
   }
 
   private emit(ctx: RegionCtx, incoming: Pending[], kind: L6NodeKind, s: Statement, label: string, extra: Partial<L6Node> = {}): string {
@@ -378,7 +406,15 @@ class ProcessBuilder {
     this.nodes.push(start);
     region.entryNodeId = start.id;
     const all = b.branches[0]?.children ?? [];
-    const children = r.kind === 'program' ? all.filter((c) => (c.type === 'block' ? CONTROL.has(c.block.kind) : this.executable(this.list[c.index]))) : all;
+    let children = r.kind === 'program' ? all.filter((c) => (c.type === 'block' ? CONTROL.has(c.block.kind) : this.executable(this.list[c.index]))) : all;
+    // Pass 8, the guard: a leading `CHECK` on selection-screen switches only is the condition of the flow into the
+    // region (§5.8's conditional flow), not a gateway inside it.
+    const lead = children.find((c) => c.type === 'block' || this.executable(this.list[c.index]));
+    if (lead?.type === 'statement' && this.list[lead.index].kind === 'Check' && this.isRunSwitch(this.list[lead.index])) {
+      const g = this.list[lead.index];
+      region.guard = { condition: text(g), statementIndex: g.index, row: g.start.row };
+      children = children.filter((c) => c !== lead);
+    }
     const tail = [...this.walk(children, this.seq(start.id), ctx), ...ctx.exits];
     if (tail.length) {
       const last = b.closer !== null ? this.list[b.closer] : this.list[this.lastExecutable(children) ?? b.last];
@@ -389,6 +425,74 @@ class ProcessBuilder {
       region.returns.push(end.id);
     }
     return region;
+  }
+
+  /** Every name in the condition is a selection-screen name (`PARAMETERS`, `SELECT-OPTIONS`) or a switch constant. */
+  private isRunSwitch(s: Statement): boolean {
+    let seen = false;
+    for (const t of s.tokens.slice(1)) {
+      if (t.kind !== 'word') continue;
+      const w = t.text.toUpperCase();
+      if (SWITCH_WORDS.has(w)) continue;
+      const decl = lookup(this.graph.symbols, w, s.index);
+      if (decl && (decl.kind === 'parameter' || decl.kind === 'selectOption')) { seen = true; continue; }
+      return false;
+    }
+    return seen;
+  }
+
+  /** The innermost `LOOP`/`DO`/`WHILE`/`SELECT` block around statement `i`, the one `EXIT`, `CONTINUE` and `CHECK` act on. */
+  private innermostLoop(i: number): Block | null {
+    for (let b: Block | null = this.tree.blocks[this.tree.owner[i]] ?? null; b; b = b.parent) {
+      if (LOOP_BLOCKS.has(b.kind) && b.opener !== i) return b;
+    }
+    return null;
+  }
+
+  /**
+   * Pass 9, the multi-instance marker: does the body of this `LOOP AT` stay inside it? Nothing in it leaves the routine
+   * or the program (`RETURN`, `STOP`, `RAISE`, an error message, `LEAVE …`, a `SUBMIT` that does not come back), and no
+   * `EXIT`, `CONTINUE` or `CHECK` of this very loop ends an iteration early. Then every row runs the whole body: §5.8's
+   * sequential multi-instance activity.
+   */
+  private bodyStaysInLoop(b: Block): boolean {
+    for (let i = b.first + 1; i < b.last; i++) {
+      const s = this.list[i];
+      if (s.context !== 'abap') continue;
+      const u = unitsOf(s.tokens);
+      if (LEAVING_KINDS.has(s.kind)) return false;
+      if (s.kind === 'Message' && !u.includes('INTO')) {
+        const t = messageType(s);
+        if (t === 'E' || t === 'A' || t === 'X' || u.includes('RAISING')) return false;
+      }
+      if (s.kind === 'Submit' && !u.includes('RETURN') && !(u.includes('VIA') && u.includes('JOB'))) return false;
+      if ((s.kind === 'Exit' || s.kind === 'Continue' || s.kind === 'Check') && this.innermostLoop(i) === b) return false;
+    }
+    return true;
+  }
+
+  private isAsync(s: Statement): boolean {
+    if (s.kind !== 'CallFunction') return false;
+    const u = unitsOf(s.tokens);
+    const k = u.indexOf('STARTING');
+    return k > 0 && u[k + 1] === 'NEW' && u[k + 2] === 'TASK';
+  }
+
+  /** `PERFORMING f ON END OF TASK` / `CALLING m ON END OF TASK` whose routine takes the result (`RECEIVE RESULTS`). */
+  private receivesResults(s: Statement): boolean {
+    const u = unitsOf(s.tokens);
+    const k = u.findIndex((w) => w === 'PERFORMING' || w === 'CALLING');
+    if (k < 0) return false;
+    const name = (u[k + 1] ?? '').replace(/^'|'$/g, '').replace(/^ME->/, '');
+    const r = this.graph.routines.find((x) => (x.kind === 'form' || x.kind === 'method') && x.name === name);
+    const b = r ? this.blockById.get(r.block) : undefined;
+    if (!b) return false;
+    for (let i = b.first; i <= b.last; i++) if (this.list[i].kind === 'Receive') return true;
+    return false;
+  }
+
+  private isCloser(s: Statement): boolean {
+    return /^End/.test(s.kind);
   }
 
   private executable(s: Statement | undefined): boolean {
@@ -485,6 +589,17 @@ class ProcessBuilder {
       case 'Continue':
         if (ctx.loop) ctx.loop.continues.push(...incoming);
         return [];
+      case 'CommitWork':
+      case 'RollbackWork': {
+        // An LUW event draws no node (a commit boundary is IT knowledge, today's `commit-boundary`); the flow carries it.
+        const kind = s.kind === 'CommitWork' ? 'commit' : 'rollback';
+        const andWait = kind === 'commit' && u[2] === 'AND' && u[3] === 'WAIT';
+        if (!this.luwEvents.some((e) => e.statementIndex === s.index)) this.luwEvents.push({ kind, statementIndex: s.index, row: s.start.row, token: andWait ? 'COMMIT WORK AND WAIT' : u.slice(0, 2).join(' '), andWait });
+        return incoming.map((p) => ({ ...p, luw: p.luw ?? s.index }));
+      }
+      case 'MacroCall':
+        this.note('macro-call', s, 'A macro call: its body is not expanded by this reading, so what it does is not drawn here.');
+        return incoming;
       case 'Return':
         ctx.returns.push(this.emit(ctx, incoming, 'end', s, 'RETURN', { detail: { early: true } }));
         return [];
@@ -603,13 +718,66 @@ class ProcessBuilder {
 
   private walk(children: readonly BlockNode[], incoming: Pending[], ctx: RegionCtx): Pending[] {
     let cur = incoming;
-    for (const c of children) {
-      if (!cur.length) break;
+    for (let k = 0; k < children.length; k++) {
+      const c = children[k];
+      if (!cur.length) {
+        // Nothing reaches the rest: an abort (`LEAVE PROGRAM`, `RAISE`, an error message, …) cut it off.
+        const rest = children.slice(k).find((x) => (x.type === 'block' ? CONTROL.has(x.block.kind) : this.executable(this.list[x.index])));
+        const at = rest ? (rest.type === 'block' ? this.list[rest.block.opener ?? rest.block.first] : this.list[rest.index]) : null;
+        if (at && !this.isCloser(at)) this.note('unreachable-after-abort', at, 'Nothing reaches this statement: the path before it ends (an abort, a RETURN, a raise), so it is not drawn.');
+        break;
+      }
       if (c.type === 'block') { cur = this.blockStep(ctx, cur, c.block); continue; }
       const s = this.list[c.index];
-      if (s.context === 'abap') cur = this.statementStep(ctx, cur, s);
+      if (s.context !== 'abap') continue;
+      if (this.isAsync(s)) {
+        const fork = this.parallel(ctx, cur, children, k);
+        if (fork) { cur = fork.out; k = fork.resume - 1; continue; }
+      }
+      cur = this.statementStep(ctx, cur, s);
     }
     return cur;
+  }
+
+  /**
+   * Pass 10, parallelism (roadmap 2.17 (a)): two or more `CALL FUNCTION … STARTING NEW TASK` standing together (only
+   * declarations between them) that the source waits for (`WAIT UNTIL` / `WAIT FOR ASYNCHRONOUS TASKS` right after) or
+   * whose result a callback takes (`RECEIVE RESULTS`) are one fork. The join is the `WAIT`; without one the caller is
+   * one more branch of the fork and the tasks end outside the program (`fork-without-join`).
+   */
+  private parallel(ctx: RegionCtx, incoming: Pending[], children: readonly BlockNode[], k: number): { out: Pending[]; resume: number } | null {
+    const members: Statement[] = [];
+    let j = k;
+    for (; j < children.length; j++) {
+      const c = children[j];
+      if (c.type === 'block') break;
+      const s = this.list[c.index];
+      if (s.context === 'abap' && !this.executable(s)) continue;
+      if (!this.isAsync(s)) break;
+      members.push(s);
+    }
+    if (members.length < 2) return null;
+    let join: Statement | null = null;
+    for (let w = j; w < children.length; w++) {
+      const c = children[w];
+      if (c.type === 'block') break;
+      const s = this.list[c.index];
+      if (s.context === 'abap' && !this.executable(s)) continue;
+      const u = unitsOf(s.tokens);
+      if (s.kind === 'Wait' && (u.includes('UNTIL') || (u[1] === 'FOR' && u[2] === 'ASYNCHRONOUS'))) { join = s; j = w + 1; }
+      break;
+    }
+    if (!join && !members.some((m) => this.receivesResults(m))) return null;
+    const first = members[0];
+    const fork = this.emit(ctx, incoming, 'parallel-gateway', first, 'STARTING NEW TASK', { detail: { direction: 'diverging', branches: members.length } });
+    const exits: Pending[] = [];
+    for (const m of members) exits.push(...this.statementStep(ctx, this.seq(fork), m));
+    if (!join) {
+      this.note('fork-without-join', first, `${members.length} tasks are started asynchronously and nothing in this source waits for them: the branches are drawn without a join.`);
+      return { out: this.seq(fork), resume: j };
+    }
+    const joined = this.emit(ctx, exits, 'parallel-gateway', join, text(join, 0), { detail: { direction: 'converging', branches: members.length } });
+    return { out: this.seq(joined), resume: j };
   }
 
   /** Pass 3, a decision: a gateway with an arm per branch; not drawn when no arm runs anything or moves control. */
@@ -647,9 +815,12 @@ class ProcessBuilder {
     const body = this.walk(b.branches[0]?.children ?? [], [{ from: l, kind: 'conditional', condition: 'next row' }], ctx);
     ctx.loop = outer;
     if (!this.hasExecutable(b.branches[0]?.children ?? []) && this.nodes.length === mark && !loop.breaks.length) { this.used.delete(l); return incoming; }
-    this.nodes.splice(mark, 0, { id: l, kind: 'loop', label: text(opener), anchor: this.anchor(opener), region: ctx.key, container: ctx.container });
+    const over = unitsOf(opener.tokens);
+    const multi = b.kind === 'loop' && over[1] === 'AT' && !!over[2] && this.bodyStaysInLoop(b);
+    this.nodes.splice(mark, 0, { id: l, kind: 'loop', label: text(opener), anchor: this.anchor(opener), region: ctx.key, container: ctx.container,
+      ...(multi ? { detail: { loopKind: 'multi-instance', over: over[2].replace(/\[\]$/, ''), multiInstance: true, isSequential: true } } : {}) });
     this.connect(incoming, l);
-    for (const p of [...body, ...loop.continues]) this.edges.push({ from: p.from, to: l, kind: p.kind === 'sequence' ? 'loop-back' : p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}) });
+    for (const p of [...body, ...loop.continues]) this.edges.push({ from: p.from, to: l, kind: p.kind === 'sequence' ? 'loop-back' : p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}), ...(p.luw !== undefined ? { luw: p.luw } : {}) });
     return [{ from: l, kind: 'default', condition: '' }, ...loop.breaks];
   }
 
@@ -754,6 +925,24 @@ class ProcessBuilder {
     }
   }
 
+  /**
+   * Pass 8, after the walk: the run switch sits on the flow into a guarded region. Each call of it carries
+   * `detail.guard`; an unconditional flow into the call takes the condition. A flow that already has one keeps it: an
+   * `IF` around the call said something the switch does not, and joining the two would be a condition nobody wrote.
+   */
+  private applyGuards(): void {
+    for (const region of this.regions) {
+      if (!region.guard) continue;
+      const ids = new Set(this.nodes.filter((n) => n.expandsTo === region.key).map((n) => n.id));
+      for (const n of this.nodes) if (ids.has(n.id)) n.detail = { ...(n.detail ?? {}), guard: region.guard.condition };
+      for (const e of this.edges) {
+        if (!ids.has(e.to) || e.condition) continue;
+        e.kind = 'conditional';
+        e.condition = region.guard.condition;
+      }
+    }
+  }
+
   /** Entries in runtime order, the regions their calls reach, and the hand-over between reporting events. */
   build(): L6Skeleton {
     const rank = (r: Routine) => (r.kind === 'event' || r.kind === 'program' ? EVENT_RANK[r.name || 'START-OF-SELECTION'] ?? 4 : 50);
@@ -772,7 +961,9 @@ class ProcessBuilder {
       for (const from of chain[k].returns) this.edges.push({ from, to: chain[k + 1].entryNodeId!, kind: 'sequence', condition: '', reason: 'runtime-order' });
     }
     this.collapse();
+    this.applyGuards();
     return {
+      notes: this.notes, luwEvents: this.luwEvents,
       nodes: this.nodes, edges: this.edges, regions: this.regions, entries: entryRegions.map((x) => x.key),
       folded: [...this.folded].filter((k) => !this.regionOf.has(k)).sort(), graph: this.graph, effects: this.effects, flow: this.flow,
     };

@@ -1887,6 +1887,89 @@ elements), a flat parameter against a literal folds; a routine that also appends
 of a rule only is a rule; one step collapses to its kind with `collapsedFrom` and keeps its region, four steps and a
 phase inside stay sub-processes.
 
+### L6 (b): everything today's skeleton carries beside the graph (22.11.2026)
+
+Restated over engine-4 layers: guards, the multi-instance marker and parallel gateways in the walk
+(`lib/engine4/process.ts`, passes 8–10), the rest read off the finished L6 skeleton (`lib/engine4/process-facets.ts`,
+`processFacets`). Inert.
+
+| Facet | ABAP semantics it implements | Today's counterpart |
+|---|---|---|
+| Lanes, lane evidence | Who acts, read from drawn steps only: `AUTHORITY-CHECK OBJECT x` names an actor outside the program (one lane per distinct object, holding no node); a user task (`CALL SCREEN`, a popup or list function module, an ALV display method) or an information message is a person at the keyboard; `IN UPDATE TASK`, `IN BACKGROUND TASK`, `SUBMIT … VIA JOB` hand the run to a work process nobody sits at; `DESTINATION d` is another system (recorded, never a lane). One run lane, named `User`/`System` by its first such evidence, else the program's name | `skeleton/lanes.ts`, `walk/records.ts` |
+| LUW states | `CALL FUNCTION … IN UPDATE TASK` registers; the first `COMMIT WORK` (or `BAPI_TRANSACTION_COMMIT`) a path from it passes dispatches it, the first `ROLLBACK WORK` discards it; a path that ends a run (a reporting event, the program) without either orphans it; a path that ends in a routine entered from outside (a method, a function module, a user exit) leaves it not determined, because the caller may commit; an error end does neither. `SET UPDATE TASK LOCAL` the program reaches makes the mode local. The path is read **with the call stack**: a flow that entered a routine returns only to that call | `luw-states.ts`, `skeleton/luw.ts` |
+| Notes | an `INCLUDE` the upload does not hold; native SQL (one per `EXEC SQL` block); a commit boundary (`COMMIT`/`ROLLBACK WORK`, `COMMIT`/`ROLLBACK ENTITIES`); a container nothing closes; a call whose name is computed (`PERFORM (x)`, `CALL METHOD (x)`, `(c)=>(m)`); a macro call; a fork without a join; statements nothing reaches after an abort; an entry whose trigger is outside the source; no entry point / not applicable (a source that only declares) | `skeleton/source-notes.ts`, `entries.ts`, `walk/calls.ts`, `walk/parallel.ts`, `unreachable-notes.ts` |
+| Clone groups | FORMs whose bodies (header included) match once every number is `#` and their own name is removed | `not-drawn.ts` `clones` |
+| Unreached | FORMs the call graph leaves unreachable and no region draws, modules that are no entry | `not-drawn.ts` `unreached` |
+| Guard (pass 8) | A leading `CHECK` whose names are all `PARAMETERS`/`SELECT-OPTIONS` (or switch constants) is a run switch: no gateway, `region.guard`, `detail.guard` on every call, and the unconditional flow into the call takes the condition | `walk-readers.ts` `readGuard`, `skeleton/guards.ts` |
+| Multi-instance (pass 9) | A `LOOP AT itab` whose body nothing leaves (no `RETURN`, `STOP`, `RAISE`, error message, `LEAVE …`, non-returning `SUBMIT`, and no `EXIT`/`CONTINUE`/`CHECK` of this loop) runs the whole body per row: `detail.multiInstance`, `isSequential`, `over` | `walk/loop.ts`, `bodyStaysInLoop` |
+| Parallel (pass 10) | Two or more `CALL FUNCTION … STARTING NEW TASK` standing together that the source waits for (`WAIT UNTIL`/`WAIT FOR ASYNCHRONOUS TASKS` right after) or whose callback takes the result (`RECEIVE RESULTS` in the `PERFORMING`/`CALLING … ON END OF TASK` routine): a diverging and, at the `WAIT`, a converging `parallel-gateway`; without a wait the caller is one more branch (`fork-without-join`) | `walk/parallel.ts`, `parallelGroupAt` |
+
+**Two representation choices**, named rather than hidden: (1) the multi-instance body stays in place under the
+marked loop node with its loop-back (today moves the body into a region of its own and drops the loop-back); the BPMN
+adapter of step (c) turns one into the other. (2) Lanes and the per-file notes are compared **per upload**: today
+draws a run lane, a `no-entry-point`/`entry-not-applicable` note and an `include-not-read` note for every file of a
+multi-file upload, L6 one per object.
+
+**Shadow** (`scripts/engine4/shadow-facets.ts`): every facet item is a key (facet, file and row mapped back from the
+object, token); "both" counts the keys both sides carry, and every key only one side carries is named by category
+(facet, side, what it is, whether the upload has several files, whether the other side draws any node on that row).
+
+| Facet: both / only today / only L6 | Learn corpus (394 files) | Public sample (300) | Owner copy (12) |
+|---|---|---|---|
+| Lanes | 196 / 30 / 11 | 28 / 0 / 2 | 28 / 0 / 0 |
+| Lane evidence | 124 / 0 / 27 | 81 / 1 / 79 | 36 / 0 / 1 |
+| LUW registrations (with state) | **11 / 0 / 0** | 0 / 0 / 0 | **2 / 0 / 0** |
+| LUW events | **166 / 0 / 0** | 11 / 1 / 0 | **16 / 0 / 0** |
+| Notes | 369 / 478 / 87 | 1,122 / 318 / 3,483 | 33 / 3 / 58 |
+| Clone groups | 0 / 0 / 0 | 1 / 0 / 0 | 1 / 0 / 0 |
+| Unreached | 0 / 2 / 0 | 0 / 28 / 0 | 0 / 19 / 0 |
+| Guards | 4 / 0 / 5 | 0 / 0 / 0 | 4 / 0 / 0 |
+| Multi-instance loops | 160 / 0 / 6 | 637 / 88 / 171 | 180 / 4 / 6 |
+| Parallel gateways | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Every difference, by category (learn corpus unless named):
+
+- **Upload-wide reading (improvement).** Guards L6-only 5: the `PARAMETERS` stand in the TOP include, today reads the
+  F01 include alone and cannot see a run switch. Lane evidence L6-only: popups, `MESSAGE i…`, `UPDATE TASK` and
+  authority checks in includes or routines today does not reach from the file it reads (10). Macro-call notes L6-only
+  56 (public 1,021): the `DEFINE` is in another include. `include-not-read` today-only 124 (public 39): includes the
+  upload holds and L6 splices. `no-entry-point`/`entry-not-applicable` today-only 53 (public 70): TOP/SEL includes
+  read alone. `entry-trigger-not-determined` today-only 278: FORMs of an F01 include that today, reading it alone,
+  takes as entries; L6 sees their callers.
+- **ALV display methods are a person (improvement).** Lane evidence L6-only 17 (public 8): `lo_alv->display( )`,
+  `set_table_for_first_display`; today draws the user task but records no evidence. Lane consequence: 9 runs named
+  `User` (public 1) that today names after the program.
+- **Per-file lanes (representation).** Lanes today-only `program` 28: one run lane per include file.
+- **Native SQL (improvement).** Today splits an `EXEC SQL` body at every period (`k.kunrg`) and notes each piece
+  (12); L6 notes the block once.
+- **The L6 entry rule (named difference, owner question).** Every uncalled FORM, every dialog module and every public
+  method is an entry in L6 (`entry-trigger-not-determined` L6-only 30, public 2,429; unreached today-only 2, public 28,
+  owner 19: `LEGACY_CALL_SCREEN_EXAMPLE`, `STATUS_9000`, the ALV callback FORMs `R0_SET_PF_STATUS`…). Today lists
+  them as not reached. Which is wanted for the business view is the same question as the 210 public methods of
+  step 6.
+- **Unreachable code (representation).** Today draws the normal end after an abort and notes it unreachable (11);
+  L6 draws no end nothing reaches and notes the first unreached statement instead.
+- **Loops one side draws (pre-existing).** Multi-instance L6-only 6 / public 171 and today-only public 88: loops
+  over calculations L6 draws and today does not, or loops in routines today folds; every one is "the other side
+  draws nothing on that row" — the marker agrees wherever both draw the loop.
+- **Unclosed containers (improvement of L2).** Public today-only 166 `unterminated-container`: L2 closes them.
+- **Computed names.** Public L6-only 22 `dynamic-call` (calls L5 marks dynamic that today does not note).
+- **LUW.** Parity on registrations, states and events on the learn corpus and the owner copy. The one public
+  today-only event is a `COMMIT WORK` in a method no drawn call reaches.
+
+**Benchmark, learn halves** (after (b); before: after (a)): W1 nodes 1,699 / 1,717 (99.0 %), edges 1,842 / 1,897
+(97.1 %), agreeing 28; W2 1,621 / 1,644 (98.6 %), 1,679 / 1,755 (95.7 %), 21; W3 2,138 / 2,196 (97.4 %), 2,127 /
+2,272 (93.6 %), 11; **W1+W2 3,320 / 3,361 (98.8 %), edges 3,521 / 3,652 (96.4 %), agreeing 49.** The guard costs 5
+expected `gateway@CHECK` nodes (the case book draws a run switch as a gateway, §5.8 and today as a condition on the
+flow: representation) and gives back 5 `call` nodes whose routine no longer collapses (the `CHECK` is gone from the
+region, so the routine's remaining elements decide the collapse anew).
+
+**Proof:** `tests/engine4-process-facets.spec.ts`, ten probes written for the semantics above, none taken from the
+benchmark: lanes with and without evidence; dispatched / orphaned / discarded; not determined in a method; the call
+stack keeping two returns apart; a guard and a `CHECK` that is a decision; the marker with a nested `EXIT` and with a
+`CHECK` of its own; a fork with a join, a callback fork without one, two tasks that stay tasks; the notes; an
+interface that is not applicable and a method entry; a clone group.
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
