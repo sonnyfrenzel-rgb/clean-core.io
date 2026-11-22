@@ -16,6 +16,10 @@ import { blocks, type BlockTree } from '../../lib/engine4/blocks';
 import { parseSource } from '../../lib/engine4/parsed-source';
 import { references } from '../../lib/engine4/references';
 import { valueAt, valueContext } from '../../lib/engine4/values';
+import { callGraph } from '../../lib/engine4/calls';
+import { engine4Claims } from '../../lib/engine4/claims';
+import { effectSummary } from '../../lib/engine4/effects';
+import { dialogFlow } from '../../lib/engine4/flow';
 import { ENGINE4_CONSUMERS, ledger } from '../../lib/engine4/ledger';
 import { corpusFromArgs } from './shadow';
 
@@ -71,7 +75,17 @@ export function readAll(source: string): string {
   const context = valueContext(list, tree, new Set(dyn.map((r) => r.statement)));
   const values = dyn.map((r) => valueAt(context, r.via!.variable, r.statement));
   const l = ledger(list, ENGINE4_CONSUMERS, { references: table });
-  return hash({ kinds: list.map((s) => s.kind), blocks: tree.blocks.map((b) => [b.kind, b.first, b.last, b.termination]), refs: table.references.length, values, ledger: l.byClass });
+  // Phase 2: symbols, the call graph, effects, dialog and control flow, and the ledger they claim.
+  const claims = engine4Claims(list, tree);
+  const graph = callGraph(list, tree);
+  const effects = effectSummary(list, tree, { graph, references: table });
+  const flow = dialogFlow(list, tree, { graph });
+  const l2 = ledger(list, claims.consumers, { references: table });
+  return hash({
+    kinds: list.map((s) => s.kind), blocks: tree.blocks.map((b) => [b.kind, b.first, b.last, b.termination]), refs: table.references.length, values, ledger: l.byClass,
+    symbols: graph.symbols.symbols.length, edges: graph.edges.map((e) => [e.from, e.to, e.how]), program: effects.program,
+    raises: flow.raises.map((r) => [r.row, r.handlers.length, r.escapes]), screens: [...flow.screens.keys()], ledger2: l2.byClass,
+  });
 }
 
 if (require.main === module) {

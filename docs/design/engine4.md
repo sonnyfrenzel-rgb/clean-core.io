@@ -1282,9 +1282,9 @@ name with candidates; shadow floors).
 | Class-constructor triggers; EML statements; RAP runtime methods | 0; 8; 6 | 70; 44; 5 | 0; 0; 0 |
 | unexplained | 0 | 0 | 0 |
 
-**What the numbers say.** The owner copy's `Material_Rule_Change` raises `LCX_REJECTED` 67 times in validation
-methods and catches it once, in `LCL_CHANGE_SERVICE=>EXECUTE`: today's skeleton treats a `TRY` as a boundary of its
-own routine and cannot connect a single one of those raises to the handler — the cross-routine route is exactly the
+**What the numbers say.** One owner program raises its rejection exception 67 times in validation methods and
+catches it once, in its service method: today's skeleton treats a `TRY` as a boundary of its own routine and cannot
+connect a single one of those raises to the handler — the cross-routine route is exactly the
 "exception routing" gap of review §5. The seven `USEREXIT_` forms are entries the call graph alone calls dead.
 Screens: the per-number pairing removes 6 of 19 and 10 of 18 module/call pairings today makes; 15 + 4 modules carry
 no number in their name (`EXIT_COMMAND`, `F4_GRUND`), where only uploaded flow logic would say. Events: on the learn
@@ -1429,8 +1429,54 @@ on 109 files) with our own classes: "complete" today is a statement about the de
 **Gate:** the ledger changes what a run says about completeness, so it reaches a run only as a gated reading of the
 switch; until then it is computed in the shadow only.
 
+## Readings claim the ledger (22.11.2026, `build/engine4-p12`, phase 2 step 4)
+
+A consumer may now claim **statements**, not only classes (`Consumer.statements` in `ledger.ts`): a reading claims
+a statement of its classes only where it produced something for it. `engine4Claims(statements, tree)`
+(`lib/engine4/claims.ts`) builds the consumers of every reading so far:
+
+| Consumer | Classes | Statements it claims |
+|---|---|---|
+| L4 references (unchanged) | `dbRead`, `dbWrite`, `authorization` | every one of the class |
+| L4 symbols | `ui` | `PARAMETERS`, `SELECT-OPTIONS` the table declares with a type (the program's inputs) |
+| L5 calls | `callOut`, `dynamic` | a call with an edge that names its target (static, dispatched, external, dynamic with candidates); `CREATE OBJECT`/`NEW` of a named class. An **unresolved** call stays unclaimed |
+| L5 effects | `transaction`, `callOut`, `dbRead`, `dbWrite`, `dynamic` | every statement with an effect; a macro call whose body the source defines |
+| L5 flow | `ui`, `control`, `callOut`, `transaction`, `dbRead`, `dbWrite`, `authorization` | screen statements, `SET PF-STATUS`/`TITLEBAR` of a module with a screen, `SELECTION-SCREEN BEGIN OF SCREEN`, every routed `RAISE`, every `CATCH` on a route, `SET HANDLER` of a handler of the source, `RAISE EVENT`, EML |
+
+**Before / after** (`scripts/engine4/shadow-ledger.ts`; before = L4 references alone):
+
+| | Learn corpus (394 files, 18,250 statements) | Public sample (300 files, 88,118) | Owner copy (12 files, 17,620) |
+|---|---|---|---|
+| Unclaimed statements | 9,255 → **7,566** (−18 %) | 48,838 → **37,015** (−24 %) | 12,434 → **10,815** (−13 %) |
+| Complete files | 29 → 39 | 28 → 41 | 0 → 0 |
+| `callOut` unclaimed | 1,308 → 375 | 11,360 → 1,121 | 1,396 → 0 |
+| `transaction` | 85 → 0 | 24 → 0 | 11 → 0 |
+| `ui` | 1,438 → 967 | 1,072 → 820 | 770 → 667 |
+| `dynamic` | 75 → 51 | 1,181 → 76 | 39 → 4 |
+| `control` | 2,930 → 2,754 | 12,864 → 12,661 | 2,497 → 2,423 |
+| `compute`, `fileMemory`, `unknown` | unchanged (3,296; 50; 73) | unchanged (22,170; 154; 13) | unchanged (7,703; 18; —) |
+
+What stays unclaimed is what no engine-4 reading reads yet, and the list says where the next readings must come
+from: on the learn corpus `Assignment` 2,387, `IF` 1,178, `WRITE` 557, `CLEAR` 327, `LOOP` 299, `APPEND` 290,
+`MESSAGE` 289, **`PERFORM` 266** (a FORM of another include of the upload: the per-file call graph leaves it
+unresolved), `RETURN` 265, `WHEN` 244 — computation and control flow (L6), lists and messages (L6 and the
+readings), and the upload-wide call graph (L3 objects). `ROLLBACK WORK` (14 on the learn corpus, a kind today
+never judges) and `READ ENTITIES` (6) are now claimed.
+
+**Proof:** `tests/engine4-ledger.spec.ts` (a consumer with statements claims only those; the phase-2 readings claim a
+resolved `PERFORM`, `CALL SCREEN`, `COMMIT WORK` and a PBO's `SET PF-STATUS`, and leave an unresolved `PERFORM` and
+an `IF` unclaimed; floors 9,255 → ≤ 7,566, complete ≥ 39, `transaction` 0). The fuzz run covers every phase-2 layer
+(`scripts/engine4/fuzz.ts`; owner copy, 492 sources: 0 throws, 0 nondeterministic, slowest 185 ms on 2,764 lines;
+public sample, one round, 5,100 sources: 0 throws, 0 nondeterministic, slowest 839 ms on 7,925 lines, every layer
+read twice).
+
 ## Next steps
 
+0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
+   summary, dialog and control flow, and the ledger claims are built inert with shadows. Open in phase 2: the
+   **upload-wide** reading (one symbol table, call graph, effect summary and flow over all parts of an L3 object —
+   the largest named gap in every shadow above: FORMs, handlers and globals of another include), function module
+   parameters (from the `*"` interface comment), structure component types, flow logic as an upload part. Then L6.
 1. ~~Build ADR-134 Q5, Q6 and Q9~~ (built, see above). Rerun both shadows on the sample after every L2 change
    (it stays outside the repository, so the specs cannot read it).
 2. **Phase 0, the rest** (3.5.0 item 2): `engineDigest` (owner decision, "Phase 0 wiring"); hand `ParsedSource`

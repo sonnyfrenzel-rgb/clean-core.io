@@ -4,6 +4,7 @@ import { references } from '../lib/engine4/references';
 import { allKinds, kindInfo } from '../lib/engine4/statement-kinds';
 import { EFFECT_CLASSES, effectOf, ENGINE4_CONSUMERS, ledger, referencesByStatement, type Consumer } from '../lib/engine4/ledger';
 import { runLedgerShadow } from '../scripts/engine4/shadow-ledger';
+import { engine4Claims } from '../lib/engine4/claims';
 import { shadowCorpus } from '../scripts/engine4/shadow';
 
 /**
@@ -68,6 +69,33 @@ test('shadow against today\'s engine: silent statements counted, the kinds today
   const never = Object.entries(r.byKind).filter(([, v]) => v.judged === 0 && !['declaration', 'structure'].includes(v.effect)).map(([k]) => k).sort();
   // A kind leaves this list when a reading of today's engine starts judging it; a new kind entering it fails here.
   expect(never.filter((k) => !NEVER_JUDGED_2211.includes(k))).toEqual([]);
+  // Phase 2 (22.11.2026): the readings of symbols, calls, effects and flow claim their statements. Unclaimed
+  // statements fall from 9,255 to 7,566 and complete files rise from 29 to 39; no LUW statement stays unclaimed.
+  expect(r.engine4Unclaimed).toBe(9255);
+  expect(r.engine4AfterUnclaimed).toBeLessThanOrEqual(7566);
+  expect(r.engine4AfterComplete).toBeGreaterThanOrEqual(39);
+  expect(r.unclaimedByClass.transaction.after).toBe(0);
+});
+
+test('a consumer with statements claims only those statements of its classes', () => {
+  const { statements, table } = read(['REPORT z.', "CALL FUNCTION 'Z_A'.", "CALL FUNCTION 'Z_B'."].join('\n'));
+  const l = ledger(statements, [{ id: 'one', claims: ['callOut'], statements: new Set([1]) }], { references: table });
+  expect(l.entries.map((e) => e.state)).toEqual(['neutral', 'claimed', 'unclaimed']);
+});
+
+test('the phase-2 readings claim what they read and leave the rest unclaimed', () => {
+  const { statements, tree, table } = read([
+    'REPORT z.', 'START-OF-SELECTION.', '  PERFORM known.', '  PERFORM elsewhere.', '  CALL SCREEN 100.', '  COMMIT WORK.',
+    "  IF sy-subrc = 0. WRITE 'x'. ENDIF.", 'FORM known.', 'ENDFORM.', 'MODULE status_0100 OUTPUT.', "  SET PF-STATUS 'S'.", 'ENDMODULE.',
+  ].join('\n'));
+  const l = ledger(statements, engine4Claims(statements, tree).consumers, { references: table });
+  const at = (row: number) => l.entries.find((e) => e.row === row)!;
+  expect(at(3)).toMatchObject({ state: 'claimed', by: ['L5 calls'] });
+  expect(at(4).state).toBe('unclaimed'); // a FORM this source does not define: unresolved
+  expect(at(5)).toMatchObject({ state: 'claimed', by: ['L5 flow'] });
+  expect(at(6)).toMatchObject({ state: 'claimed', by: ['L5 effects'] });
+  expect(at(7).state).toBe('unclaimed'); // control flow is L6's
+  expect(at(11)).toMatchObject({ state: 'claimed', by: ['L5 flow'] });
 });
 
 const NEVER_JUDGED_2211 = [
