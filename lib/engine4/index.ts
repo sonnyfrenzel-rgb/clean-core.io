@@ -98,3 +98,4 @@ export function readUpload(files: readonly UploadFile[]): {
   });
   return { layout: l, parts };
 }
+export { readObject, readObjects, originOf, spliceObject, type ObjectReading, type RowOrigin } from './objects';

@@ -49,6 +49,12 @@ export interface Statement {
   pragmas: Token[];
   context: StatementContext;
   diagnostics: Diagnostic[];
+  /**
+   * For a `FUNCTION` statement only: the `*"` comment lines that follow it (the workbench's generated interface,
+   * `*"  IMPORTING`, `*"     VALUE(IV_X) TYPE  CHAR10 OPTIONAL`), each without its `*"`. Comments are no
+   * statement; this is the one comment ABAP tooling reads as a signature. Absent when there is none.
+   */
+  interfaceComment?: string[];
 }
 
 const ASSIGN_OPS = new Set(['=', '?=', '+=', '-=', '*=', '/=', '&&=']);
@@ -339,5 +345,20 @@ export function statements(tokens: readonly Token[], options: StatementsOptions 
     i += 1;
   }
   if (code.length) emitSource(b, code, pragmas, null, lineStart);
+  attachInterfaceComments(tokens, b.out);
   return b.out;
+}
+
+/** The `*"` lines behind each `FUNCTION` statement (see `Statement.interfaceComment`). */
+function attachInterfaceComments(tokens: readonly Token[], list: Statement[]): void {
+  for (const s of list) {
+    if (s.kind !== 'Function' || s.context !== 'abap' || !s.terminator) continue;
+    let k = tokens.indexOf(s.terminator) + 1;
+    if (k <= 0) continue;
+    const lines: string[] = [];
+    for (; k < tokens.length && (tokens[k].kind === 'comment' || tokens[k].kind === 'pseudoComment'); k++) {
+      if (tokens[k].text.startsWith('*"')) lines.push(tokens[k].text.slice(2));
+    }
+    if (lines.length) s.interfaceComment = lines;
+  }
 }

@@ -43,6 +43,7 @@ export type SymbolKind =
   | 'inline'
   | 'formParameter'
   | 'methodParameter'
+  | 'functionParameter'
   | 'attribute';
 
 export type ScopeKind = 'global' | 'class' | 'routine';
@@ -94,6 +95,12 @@ export interface SymbolTable {
   classAt: Array<string | null>;
   superOf: ReadonlyMap<string, string>;
   declarations: Declarations;
+  /**
+   * Structure components declared with `BEGIN OF … END OF` (`DATA` and `TYPES`), keyed by the structure's path
+   * (`<scope>|data|LS_X`, `<scope>|type|TY_X`, nested: `…|TY_X-SUB`). A `BEGIN OF` symbol's own type is
+   * `{ kind: 'value', name: '#<path>' }`.
+   */
+  components: Map<string, Map<string, TypeUse>>;
 }
 
 const LOCAL_ROUTINES = new Set(['form', 'method', 'function']);
@@ -139,6 +146,69 @@ function formParamType(u: readonly string[], i: number): TypeUse {
   if (u[k] === 'TYPE' || u[k] === 'LIKE') return typeAt(u, k).type;
   if (u[k] === 'STRUCTURE') return { kind: 'value', name: u[k + 1] ?? null };
   return { kind: 'generic', name: null };
+}
+
+export interface FunctionParameter {
+  name: string;
+  /** `IMPORTING`, `EXPORTING`, `CHANGING`, `TABLES`. */
+  section: string;
+  type: TypeUse;
+  optional: boolean;
+  default?: string;
+  passing: 'value' | 'reference';
+}
+
+const FM_SECTIONS = new Set(['IMPORTING', 'EXPORTING', 'CHANGING', 'TABLES', 'EXCEPTIONS', 'RAISING']);
+
+/**
+ * A function module's parameters: from the `*"` interface comment the workbench writes behind `FUNCTION` (L1 keeps
+ * it as `interfaceComment`), or from a signature written in the statement itself (`FUNCTION z IMPORTING …`).
+ * `EXCEPTIONS` and `RAISING` name no data object and are left out.
+ */
+export function functionParameters(s: Statement): FunctionParameter[] {
+  const out: FunctionParameter[] = [];
+  const words: string[] = [];
+  if (s.interfaceComment) {
+    for (const line of s.interfaceComment) {
+      // `*"*"Local Interface:` and the rulers are no part of the signature.
+      if (/^\s*(?:\*"|-{3,})/.test(line) || /Interface\s*:/i.test(line)) continue;
+      words.push(...(line.toUpperCase().match(/'(?:[^']|'')*'|`[^`]*`|VALUE\([^)]*\)|REFERENCE\([^)]*\)|[^\s]+/g) ?? []));
+    }
+  } else {
+    const u = unitsOf(s.tokens);
+    for (let i = 2; i < u.length; i++) {
+      if ((u[i] === 'VALUE' || u[i] === 'REFERENCE') && u[i + 1] === '(' && u[i + 3] === ')') { words.push(`${u[i]}(${u[i + 2]})`); i += 3; continue; }
+      words.push(u[i]);
+    }
+  }
+  let section = '';
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (FM_SECTIONS.has(w)) { section = w; continue; }
+    if (!section || section === 'EXCEPTIONS' || section === 'RAISING') continue;
+    const passed = /^(VALUE|REFERENCE)\((!?[A-Z_\/][A-Z0-9_\/]*)\)$/.exec(w);
+    const name = passed ? passed[2].replace(/^!/, '') : /^!?[A-Z_\/][A-Z0-9_\/]*$/.test(w) && !['TYPE', 'LIKE', 'STRUCTURE', 'OPTIONAL', 'DEFAULT', 'REF', 'TO'].includes(w) ? w.replace(/^!/, '') : null;
+    if (!name) continue;
+    const p: FunctionParameter = { name, section, type: { kind: 'generic', name: null }, optional: false, passing: passed?.[1] === 'VALUE' ? 'value' : 'reference' };
+    let k = i + 1;
+    if (words[k] === 'TYPE' || words[k] === 'LIKE') {
+      const t = typeAt(words, k);
+      p.type = t.type;
+      k = t.next;
+    } else if (words[k] === 'STRUCTURE') {
+      p.type = { kind: 'value', name: words[k + 1] ?? null };
+      k += 2;
+    }
+    if (section === 'TABLES' && p.type.kind !== 'ref') p.type = { ...p.type, table: true };
+    for (; k < words.length; k++) {
+      if (words[k] === 'OPTIONAL') p.optional = true;
+      else if (words[k] === 'DEFAULT' && words[k + 1]) { p.default = words[k + 1]; p.optional = true; k += 1; }
+      else break;
+    }
+    out.push(p);
+    i = k - 1;
+  }
+  return out;
 }
 
 /** The own units of a declaration statement after its keyword (a chain part's own). */
@@ -224,6 +294,11 @@ export function symbols(list: readonly Statement[], tree: BlockTree, d: Declarat
           add({ name, kind: 'formParameter', scope: key, statement: opener.index, row: opener.start.row, type: at > 0 ? formParamType(u, at) : { kind: 'generic', name: null }, section, position });
         });
       }
+    } else if (b.kind === 'function') {
+      functionParameters(opener).forEach((p, position) => add({
+        name: p.name, kind: 'functionParameter', scope: key, statement: opener.index, row: opener.start.row, type: p.type,
+        section: p.section, position, optional: p.optional, ...(p.default !== undefined ? { default: p.default } : {}),
+      }));
     } else if (b.kind === 'method' && cls?.name) {
       const decl = methodDecl(cls.name, b.name ?? '');
       decl?.parameters.forEach((p, position) => add({
@@ -235,6 +310,8 @@ export function symbols(list: readonly Statement[], tree: BlockTree, d: Declarat
   }
 
   // Declarations and inline declarations, statement by statement.
+  const openStructures = new Map<string, string[]>();
+  const components = new Map<string, Map<string, TypeUse>>();
   for (const s of list) {
     if (s.context !== 'abap') continue;
     const r = routineBlock[s.index];
@@ -244,13 +321,24 @@ export function symbols(list: readonly Statement[], tree: BlockTree, d: Declarat
     const kind = DECLARING[s.kind];
     if (kind) {
       const u = declUnits(s);
-      if (u[0] === 'END') continue;
+      const ns = kind === 'type' ? 'type' : 'data';
+      const stackKey = `${scope}|${ns}`;
+      const open = openStructures.get(stackKey) ?? openStructures.set(stackKey, []).get(stackKey)!;
+      if (u[0] === 'END') { open.pop(); continue; }
       const name = u[0] === 'BEGIN' ? (u[1] === 'OF' ? u[2] : u[1]) : u[0];
       if (name && /^[A-Z_\/<%][A-Z0-9_\/<>%~-]*$/.test(name) && name !== 'OF') {
         const ti = u.findIndex((x, k) => k > 0 && (x === 'TYPE' || x === 'LIKE'));
         const type: TypeUse = ti > 0 ? typeAt(u, ti).type : kind === 'tables' || kind === 'nodes' ? { kind: 'value', name } : kind === 'selectOption' && u[1] === 'FOR' ? { kind: 'like', name: u[2] ?? null, table: true } : { kind: 'generic', name: null };
         const vi = u.indexOf('VALUE');
-        add({ name, kind, scope, statement: s.index, row: s.start.row, type, ...(vi > 0 && u[vi + 1] ? { value: u[vi + 1] } : {}) });
+        // A component of an open `BEGIN OF` (structure component types, the cheap part): recorded under the
+        // structure's path; it is also kept as a name of the scope, as before, so no lookup changes.
+        const parent = open[open.length - 1];
+        if (parent) {
+          const m = components.get(parent) ?? components.set(parent, new Map()).get(parent)!;
+          if (!m.has(name)) m.set(name, u[0] === 'BEGIN' ? { kind: 'value', name: `#${parent}-${name}` } : type);
+        }
+        if (u[0] === 'BEGIN') open.push(parent ? `${parent}-${name}` : `${scope}|${ns}|${name}`);
+        add({ name, kind, scope, statement: s.index, row: s.start.row, type: u[0] === 'BEGIN' ? { kind: 'value', name: `#${parent ? `${parent}-${name}` : `${scope}|${ns}|${name}`}` } : type, ...(vi > 0 && u[vi + 1] ? { value: u[vi + 1] } : {}) });
       }
     }
     const t = s.tokens;
@@ -271,7 +359,7 @@ export function symbols(list: readonly Statement[], tree: BlockTree, d: Declarat
       add({ name, kind: 'inline', scope: r ? routineScopeKey(r) : GLOBAL_SCOPE, statement: s.index, row: t[i + 2].row, type, ...(inferred ? { inferred } : {}) });
     }
   }
-  return { scopes, symbols: all, byScope, types: typesByScope, routineScope, classAt, superOf, declarations: d };
+  return { scopes, symbols: all, byScope, types: typesByScope, routineScope, classAt, superOf, declarations: d, components };
 }
 
 /** The base name a use writes: `ME->X` → `X`, `LS_X-F` → `LS_X`, `<FS>-F` → `<FS>`. */
@@ -307,4 +395,44 @@ export function scopeKey(t: SymbolTable, name: string, at: number): string {
 /** The declared type of `name` at `at`, or null. */
 export function typeOf(t: SymbolTable, name: string, at: number): TypeUse | null {
   return lookup(t, name, at)?.type ?? null;
+}
+
+/** The `components` key of the structure a type names at `at`, or null (not a structure the source declares). */
+function structureKey(t: SymbolTable, type: TypeUse, at: number, depth = 0): string | null {
+  if (!type.name || type.table || depth > 6) return null;
+  if (type.name.startsWith('#')) return type.name.slice(1);
+  if (type.kind === 'value') {
+    const scopes = [t.routineScope[at], ...(t.classAt[at] ? [classScopeKey(t.classAt[at]!)] : []), GLOBAL_SCOPE].filter((x): x is string => !!x);
+    for (const sc of scopes) {
+      const key = `${sc}|type|${type.name}`;
+      if (t.components.has(key)) return key;
+      const alias: SymbolEntry | undefined = t.types.get(sc)?.get(type.name);
+      if (alias && alias.type.name !== type.name) return structureKey(t, alias.type, at, depth + 1);
+    }
+    return null;
+  }
+  if (type.kind === 'like') {
+    const base = lookup(t, type.name, at);
+    return base ? structureKey(t, base.type, at, depth + 1) : null;
+  }
+  return null;
+}
+
+/**
+ * The declared type of a name or a component path used at `at` (`LS_X-COMP`, `ME->MS_X-SUB-COMP`): the base by
+ * `lookup`, then each component through the structures the source declares with `BEGIN OF` (a `DATA` structure,
+ * or a `TYPES` structure a `DATA … TYPE` names). Null where a link is not such a structure (a DDIC type, a table).
+ */
+export function typeOfPath(t: SymbolTable, path: string, at: number): TypeUse | null {
+  const parts = path.toUpperCase().replace(/^ME->/, '').split('-');
+  const base = lookup(t, parts[0], at);
+  if (!base) return null;
+  let cur: TypeUse = base.type;
+  for (const comp of parts.slice(1)) {
+    const key = structureKey(t, cur, at);
+    const next = key ? t.components.get(key)?.get(comp) : undefined;
+    if (!next) return null;
+    cur = next;
+  }
+  return cur;
 }

@@ -15,7 +15,7 @@
  */
 import type { Declarations, MethodDeclaration, TypeDeclaration } from './declarations';
 import type { Statement } from './statements';
-import { lookup as lookupSymbol, type SymbolTable } from './symbols';
+import { typeOfPath, type SymbolTable } from './symbols';
 import type { Token } from './tokens';
 
 export interface ClassModel {
@@ -151,9 +151,11 @@ export interface MethodResolution {
 
 /** Resolve one method call at statement `at`, in class `own` (the class the call stands in, or ''). */
 export function resolveMethodCall(m: ClassModel, table: SymbolTable, call: MethodCallAt, at: number, own: string): MethodResolution {
-  const { receiver: recv, name } = call;
+  const { receiver: recv } = call;
+  let name = call.name;
   if (recv === '') {
     // A bare `m( )` is a method call only where the own class (or a superclass) has a method `m`.
+    if (own) name = aliasOf(m, own, name);
     if (!own || !lookupImpl(m, own, name)) return { targets: [], how: 'none' };
     const targets = dispatch(m, own, name);
     return { targets, how: targets.length > 1 ? 'dispatch' : 'static', cls: own };
@@ -164,10 +166,11 @@ export function resolveMethodCall(m: ClassModel, table: SymbolTable, call: Metho
   else if (recv === 'SUPER') { cls = m.superOf.get(own); fixed = true; }
   else if (recv.startsWith('=>')) { cls = recv.slice(2); fixed = true; }
   else {
-    const t = lookupSymbol(table, recv, at)?.type;
+    const t = typeOfPath(table, recv, at);
     cls = t?.kind === 'ref' && t.name ? t.name : undefined;
   }
   if (!cls) return { targets: [], how: 'unresolved', external: `${recv}->${name}` };
+  if (m.classes.has(cls)) name = aliasOf(m, cls, name);
   if (m.interfaces.has(cls)) {
     const targets = implementers(m, cls, name);
     if (!targets.length) return { targets, how: 'unresolved', external: `${cls}~${name}`, cls };
@@ -175,8 +178,39 @@ export function resolveMethodCall(m: ClassModel, table: SymbolTable, call: Metho
   }
   if (!m.classes.has(cls) && !m.impls.has(cls)) return { targets: [], how: 'external', external: `${cls}=>${name}`, cls };
   const targets = fixed ? [lookupImpl(m, cls, name)].filter((x): x is string => !!x) : dispatch(m, cls, name);
-  if (!targets.length) return { targets, how: 'unresolved', external: `${cls}=>${name}`, cls };
+  if (!targets.length) {
+    // A class of the source that inherits the method from a superclass the source does not define
+    // (`lcx_x INHERITING FROM cx_static_check` → `get_text`): the call is external, to that superclass.
+    const foreign = foreignAncestor(m, cls);
+    if (foreign) return { targets, how: 'external', external: `${foreign}=>${name}`, cls };
+    // An implementation whose definition the upload lacks (a `locals_imp` without its `locals_def`): its
+    // superclass and aliases are unknown, so the method may stand outside the source.
+    if (!m.classes.has(cls)) return { targets, how: 'external', external: `${cls}=>${name}`, cls };
+    return { targets, how: 'unresolved', external: `${cls}=>${name}`, cls };
+  }
   return { targets, how: targets.length > 1 ? 'dispatch' : 'static', cls };
+}
+
+/** `ALIASES name FOR intf~m` in `cls` or a superclass: the component it names, else `name`. */
+export function aliasOf(m: ClassModel, cls: string, name: string): string {
+  const seen = new Set<string>();
+  for (let c: string | undefined = cls; c && !seen.has(c); c = m.superOf.get(c)) {
+    seen.add(c);
+    const a = m.classes.get(c)?.aliases.find((x) => x.alias === name);
+    if (a) return a.target;
+  }
+  return name;
+}
+
+/** The first superclass of `cls` the source does not define, or null when the chain stays in the source. */
+function foreignAncestor(m: ClassModel, cls: string): string | null {
+  const seen = new Set<string>();
+  for (let c: string | undefined = cls; c && !seen.has(c); c = m.superOf.get(c)) {
+    seen.add(c);
+    const s = m.superOf.get(c);
+    if (s && !m.classes.has(s) && !m.impls.has(s)) return s;
+  }
+  return null;
 }
 
 /** One actual parameter: a literal (its value), a name (upper-cased), or something the reading does not see into. */

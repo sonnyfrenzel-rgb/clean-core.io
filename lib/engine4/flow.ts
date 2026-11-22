@@ -36,7 +36,7 @@ import { callGraph, type CallGraph } from './calls';
 import { classModel, lookupImpl, type ClassModel } from './dispatch';
 import { unitsOf } from './statement-kinds';
 import type { Statement } from './statements';
-import { lookup } from './symbols';
+import { lookup, typeOfPath } from './symbols';
 import { valueAt, valueContext, type ValueContext } from './values';
 
 export type ScreenCallKind = 'callScreen' | 'callSelectionScreen' | 'setScreen' | 'leaveToScreen' | 'leaveScreen';
@@ -295,7 +295,7 @@ function readHandlers({ list, m, sym, routineAt, ownClass }: Ctx): { registratio
       const method = arrow >= 0 ? h.slice(arrow + 2) : h;
       const recv = arrow >= 0 ? h.slice(0, arrow) : 'ME';
       let cls: string | undefined = recv === 'ME' ? own : h.includes('=>') ? recv : undefined;
-      if (!cls) { const t = lookup(sym, recv, s.index)?.type; cls = t?.kind === 'ref' && t.name ? t.name : undefined; }
+      if (!cls) { const t = typeOfPath(sym, recv, s.index); cls = t?.kind === 'ref' && t.name ? t.name : undefined; }
       const key = cls ? lookupImpl(m, cls, method) : null;
       const decl = cls ? declOf(m, cls, method) : null;
       registrations.push({

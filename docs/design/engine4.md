@@ -1470,13 +1470,94 @@ an `IF` unclaimed; floors 9,255 → ≤ 7,566, complete ≥ 39, `transaction` 0)
 public sample, one round, 5,100 sources: 0 throws, 0 nondeterministic, slowest 839 ms on 7,925 lines, every layer
 read twice).
 
+## L5 upload-wide: one reading per L3 object (22.11.2026, `build/engine4-p12`, phase 2 step 5)
+
+Every phase-2 shadow named the same largest gap: each layer read one file, so a FORM of another include, a handler
+class of another file and a global of the TOP were invisible. `readObjects(files)` (`lib/engine4/objects.ts`) reads
+every L3 object **as one compilation unit**, as the ABAP compiler does: the main part, each resolved `INCLUDE`
+spliced in place behind the row its statement ends on (depth first), then the parts no include reached in the
+layout's order; L1 and L2 run once over that text with the object's macros. Symbols, call graph, effect summary,
+dialog flow and ledger claims read the object's statement list unchanged: one table, one graph, one summary, one
+flow over all parts. `origins[r - 1]` traces every row back to its part, file and file row (a part cut from a
+joined source keeps its `lineMap`); a part whose last statement has no period is reported (`openEnds`), never
+patched.
+
+Also in this step:
+
+- **Function module parameters** (L1 + L4): L1 keeps the `*"` comment lines behind a `FUNCTION` statement as
+  `interfaceComment` (the one comment ABAP tooling reads as a signature); `functionParameters` reads them, or a
+  signature written in the statement itself, into `functionParameter` symbols of the function module's scope
+  (section, type, `OPTIONAL`, `DEFAULT`, `VALUE`/`REFERENCE`; `TABLES` as tables, `EXCEPTIONS` left out).
+- **Structure component types, the cheap part** (L4): `BEGIN OF … END OF` of `DATA` and `TYPES` (nested too) record
+  their components (`SymbolTable.components`); `typeOfPath(table, 'LS_CTX-SUB-INNER', at)` types a component path
+  through a `DATA` structure or the `TYPES` structure a `DATA … TYPE` names. Dispatch and `SET HANDLER` use it for
+  receivers. Components stay names of their scope as before, so no lookup changes. DDIC structures stay untyped.
+- **Two dispatch defects found by the shadow, fixed** (`dispatch.ts`): a method a class of the source inherits from
+  a superclass the source does not define (`lcx_x INHERITING FROM cx_static_check` → `get_text`) was `unresolved`;
+  it is `external` to that superclass now (so is a method of an implementation whose definition the upload lacks).
+  `ALIASES m FOR intf~m` was not followed: `lo->m( )` now reaches `INTF~M`.
+
+**Shadow: per file → per object** (`scripts/engine4/shadow-objects.ts`; both sides run the same engine-4 layers,
+per file with the macros L3 gives each file; statements compared by file and row):
+
+| | Learn corpus (394 files, 157 uploads) | Public sample (300 files, 17 repositories) | Owner copy (12 files) |
+|---|---|---|---|
+| Objects / with more than one part | 242 / 61 | 252 / 34 | 12 / 0 |
+| Statements per file / per object | 18,250 / 18,250 | 88,118 / 88,044 (3 files L3 drops, below) | 17,620 / 17,620 |
+| `PERFORM` static / unresolved | 217 / 264 → **481 / 0** | 326 / 61, unchanged | 1,143 / 0, unchanged |
+| Unreachable FORMs | 296 → **42** | 34, unchanged | 22, unchanged |
+| Method edges static / dispatch / external / unresolved | 92 / 9 / 231 / 114 → 122 / 14 / 243 / **70** | 5,610 / 314 / 7,431 / 705 → **6,548** / 314 / 6,487 / 711 | 299 / 0 / 6 / 0, unchanged |
+| `SET HANDLER` of a handler the reading does not hold | 12 of 17 → **3** | 13 of 186, unchanged | — |
+| `RAISE EVENT` edges: every handler / registered | 13 / 0 → 13 / **13** | 40 / 33, unchanged | — |
+| Class exceptions caught in a caller / escaping | 2 / 136 → **36 / 103** | 38 / 78, unchanged | 67 / 1, unchanged |
+| Database writes (statement × table) / program writes | 113 / 92 → 108 / 85 | 74 / 21, unchanged | 7 / 5, unchanged |
+| Function module parameters read | 229 | 11 | 0 |
+| Unclaimed statements (ledger, phase-2 readings) | 7,566 → **7,168** (−5 %) | 36,974 → 36,905 | 10,815, unchanged |
+| unexplained | 0 | 0 | 0 |
+
+The per-file public method numbers already include the two dispatch fixes (before them: 7,402 external, 743
+unresolved).
+
+Every difference, named:
+
+| Category | Learn | Public | What it is |
+|---|---|---|---|
+| `perform-resolved:form-in-another-part` | 264 | — | every unresolved `PERFORM` of the learn corpus: its FORM stands in another include |
+| `form-unreachable-per-file-reached-upload-wide` | 254 | — | the same FORMs, now reached from the main program's events |
+| `raise-caught-in-a-caller-of-another-part` | 34 | — | a FORM include's `RAISE EXCEPTION` caught by the `TRY` of the program that performs it |
+| `method-typed:receiver-declared-in-another-part-with-a-foreign-class` | 30 | — | `go_alv->display( )` in an F01 whose `DATA go_alv TYPE REF TO cl_salv_table` stands in the TOP: unresolved → external |
+| `method-resolved:class-defined-in-another-part` | 18 | 944 | the class of a call stands in another part (abapGit test classes calling their global class; local classes of `locals_imp`) |
+| `method-resolved:receiver-or-class-declared-in-another-part` | 14 | — | receiver declared in the TOP, class in a `…_CLS` include |
+| `set-handler-resolved:handler-defined-in-another-part` | 9 | — | the handler classes stand in other files: now registered, and the `RAISE EVENT` edges are the registered ones |
+| `write-per-file-only:a-data-object-declared-in-another-part` (+ program writes) | 5 + 6 | — | `DELETE gt_rkwa.` in an F01 whose `DATA gt_rkwa` stands in the main file: per file the obsolete short form on a database table, upload-wide an internal table (closes that open category of the effect summary); one more program write per file only, an include read alone takes every routine as an entry |
+| ledger: claimed upload-wide | `PERFORM` 264, macro calls 72 (macros of another include), method calls 38, `CREATE OBJECT` 11, `CATCH` 10, `SET HANDLER` 8 | `CATCH` 26, macro call 1 | |
+| ledger: unclaimed upload-wide only | `DELETE` 4, `MODIFY` 1 | — | the internal-table statements above are `compute` now, which no reading claims yet |
+| `l3-duplicate-part-name` / call sites in those files | — | 3 / 42 | an L3 defect the shadow found: abapGit flow logic of three function groups is named `SCREEN_0001` in each; L3 keeps the first copy (`duplicate-part`) and drops 74 statements. Open for L3 (part names of flow logic per group, with "flow logic as an upload part") |
+| `two-versions-of-one-program-in-the-repository` | — | 8 | `ZZ_UML_CLASS_EXPORT` stands twice in one repository (`702/` and `latest/`): one object with two `REPORT` mains and its local classes declared twice. A corpus artefact; SAP holds one |
+
+**What the numbers say.** On the benchmark-shaped uploads (a report with TOP/F01/CLS includes, a function group)
+the upload-wide reading removes the per-file blindness completely for FORMs (264 → 0 unresolved, 296 → 42
+unreachable) and mostly for handlers (12 → 3) and methods (114 → 70 unresolved); exception routes across parts
+appear (2 → 36). The public sample is mostly abapGit classes, whose cross-file calls are test classes calling their
+own global class (944 resolved); its FORM and handler numbers do not move because its programs are single files.
+The owner copy is twelve single files: identical by construction, which is the neutral check.
+
+**Proof:** `tests/engine4-objects.spec.ts` (splicing and origins; FORMs, handler, `RAISE EVENT`, exception route and
+internal table across parts; function module parameters from `*"` and from a written signature; component paths
+including a nested `BEGIN OF`; the foreign superclass and `ALIASES`; shadow floors: 264 → 0 unresolved `PERFORM`,
+unreachable ≤ 42, unclaimed ≤ 7,168, no unexplained category). All 466 earlier engine-4 tests pass unchanged.
+
+**Not yet:** flow logic as its own part with per-group names (the L3 defect above), interface attributes through
+`intf~attr`, `TYPE REF TO` through a typed table line, DDIC structure components (they need the dictionary), and
+closing function module parameters over their call sites as method parameters are.
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
-   summary, dialog and control flow, and the ledger claims are built inert with shadows. Open in phase 2: the
-   **upload-wide** reading (one symbol table, call graph, effect summary and flow over all parts of an L3 object —
-   the largest named gap in every shadow above: FORMs, handlers and globals of another include), function module
-   parameters (from the `*"` interface comment), structure component types, flow logic as an upload part. Then L6.
+   summary, dialog and control flow, the ledger claims and the **upload-wide** reading (one compilation unit per L3
+   object, function module parameters, structure components) are built inert with shadows. Open in phase 2: flow
+   logic as an upload part (with per-group part names, the L3 defect the upload-wide shadow found), interface
+   attributes, DDIC components. Then L6.
 1. ~~Build ADR-134 Q5, Q6 and Q9~~ (built, see above). Rerun both shadows on the sample after every L2 change
    (it stays outside the repository, so the specs cannot read it).
 2. **Phase 0, the rest** (3.5.0 item 2): `engineDigest` (owner decision, "Phase 0 wiring"); hand `ParsedSource`
