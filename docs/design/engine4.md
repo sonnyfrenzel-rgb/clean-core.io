@@ -1181,6 +1181,66 @@ floors. The metamorphic value spec (`engine4-values.spec.ts`, 400 reports × 5 t
 component types, `TYPE REF TO` through a typed table line (`LOOP AT lt INTO DATA(lo)`), interface attributes through
 `intf~attr`.
 
+## L5: the effect summary per routine (22.11.2026, `build/engine4-p12`, phase 2 step 2)
+
+`effectSummary(statements, tree)` (`lib/engine4/effects.ts`): what every routine does to the world, directly and
+through everything it calls — the input of a later LUW model and of the behaviour diff. It draws nothing and folds
+nothing.
+
+- **Direct effects** per statement, from the reference table and the statement kind: `dbRead`/`dbWrite` (a dynamic
+  name through `values.ts`: one value, or its candidates and `open`), `authorityCheck`, `commit`/`rollback`
+  (`COMMIT WORK`, `ROLLBACK WORK`, `BAPI_TRANSACTION_COMMIT`/`_ROLLBACK`), `updateTask` (`IN UPDATE TASK`),
+  `updateTaskLocal`, `posting` (a BAPI that is not a read, or anything in the update task — the same reading list as
+  `reachable-writes.ts`), `lock`/`unlock` (`ENQUEUE_*`/`DEQUEUE_*`), `batchInput` (`BDC_INSERT`, `CALL TRANSACTION …
+  USING`), `entityRead`/`entityModify`/`entityCommit`/`entityRollback` (EML, `IN LOCAL MODE` and `PRIVILEGED` read
+  past), `callTransaction`, `submit`, `remoteCall`. A macro call carries its body's effects on the call site.
+- **Reached effects** travel along every L5 edge to a routine of the source (static, dispatched, dynamic with
+  candidates) to a fixpoint; each keeps the callee it came through (`via`).
+- **Program effects** from the entries; a source without an entry of its own (an include of FORMs, a pasted
+  routine: no `REPORT`/`PROGRAM`/`FUNCTION-POOL`, no event, module, function module or global class) takes every
+  routine as an entry, as `reachable-writes.ts` does.
+
+**Shadow** (`scripts/engine4/shadow-effects.ts`): tables per file against `readTableDependencies`; the writes a run
+reaches against `reachableWrites`; and every routine the process skeleton folds as a technical helper
+(`notDrawn.technicalHelpers`) whose summary holds a substantial effect — the helper seam of the review (B2,
+`directEffects` on `build/engine4-p3`).
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| Tables per file old / new / agree | 609 / 604 / 602 | 168 / 172 / 162 | 51 / 51 / 51 |
+| Dynamic targets old / new open | 2 / 1 | 66 / 39 | 0 / 0 |
+| Writes reached old / new / agree | 167 / 167 / 166 | 37 / 33 / 32 | 10 / 10 / 10 |
+| Technical helpers / with an effect in the summary | 30 / **1** (commit) | 417 / **1** (read) | 82 / **1** (commit) |
+| unexplained | 0 | 0 | 0 |
+
+Every difference, named:
+
+| Category | Learn | Public | What it is |
+|---|---|---|---|
+| `old-only:not-a-name` | 3 | 1 | today names `ZI_OFFENEPOSTEN(`, AMDP host variables `:IT_VERBRAUCH;`, `DATA'` |
+| `old-only:native-sql-or-amdp-body` | 2 | — | `WMS`, `MSEG` inside native SQL / an AMDP body: engine 4 does not read SQLScript (a gap, not a defect) |
+| `old-only:logical-database-node` | 2 | — | `PERAS` of `NODES`/`GET`: a read engine 4 does not count yet (LDB events are L2 since ADR-134 Q9) |
+| `new-only:old-names-it-with-its-bracket` | 1 | — | the CDS call with parameters, `ZI_OFFENEPOSTEN` |
+| `…a-data-object-declared-in-another-file-of-the-upload` (both) | 1 + 1 | — | `DELETE gt_rkwa.` in an F01 include whose `DATA gt_rkwa` stands in the main file: a per-file reading of either engine cannot see it; engine 4 reads it as the obsolete short form `DELETE dbtab`. Closes with the upload-wide summary (L3 objects) |
+| `reach-old-only:old-reads-delete-dataset-as-a-table` | 1 | 1 | today's `DATASET` write |
+| `old-only:old-reads-a-data-object-of-the-source-as-a-table` (+ reach) | — | 2 + 2 | `MODIFY ct_objects …`, a `TABLES` parameter: an internal table |
+| `old-only:old-reads-a-static-attribute-as-a-table` (+ reach) | — | 2 + 2 | `DELETE zcl_smd_appl=>mt_obj INDEX …` read as table `ZCL_SMD_APPL` |
+| `new-only:old-reader-lost-the-rest-of-the-file-at-a-literal` | — | 10 | `z_sde_standalone`: today's splitter stops at an unclosed literal (the known class); 10 real reads (`DD03L`, `DD07T`, `T777D`, …) |
+| `old-only:old-reads-it-outside-a-sql-statement` | — | 1 | `LAYOUT` from a comment of the same file |
+| `reach-new-only:old-reads-only-modify-entities-of` | — | 1 | `MODIFY ENTITY IN LOCAL MODE zdemo_…`: today reads only `MODIFY ENTITIES OF` |
+| `helper-folded-with-effect:commit` | 1 | — | `FINALIZE_RUN` of the 1,000-line starter: its only effect is `COMMIT WORK`, which `directEffects` does not list — the skeleton folds the LUW end into its caller |
+| `helper-folded-with-effect:dbRead` | — | 1 | `FIND_SOURCE_BRANCH` (abapGitServer): `##WARN_OK` before `SELECT` makes today's statement text start with the pragma, so `directEffects` misses the read |
+
+**What the numbers say.** Table reading agrees almost everywhere, and every difference is a named defect of today's
+regex readers or a gap engine 4 names (native SQL, logical databases, the per-file view). The helper seam is real but
+narrow on these corpora: 2 routines on 529 folded helpers have an effect the skeleton cannot see, both LUW- or
+pragma-related. The summary's value is for what comes next — LUW states, the behaviour diff — where today keeps
+no per-routine record at all (`luw-states.ts` and `reachable-writes.ts` each re-read the text).
+
+**Proof:** `tests/engine4-effects.spec.ts` (direct effects of every kind on one program, macro on the call site,
+internal table not a write, reached effects with `via`, program effects from entries, a FORM include, an open dynamic
+name with candidates; shadow floors).
+
 ## L4: graded references through `lib/knowledge/` (22.11.2026, `build/engine4-p12`)
 
 ADR-133 (2) built, facts only. `lib/knowledge/` holds:
