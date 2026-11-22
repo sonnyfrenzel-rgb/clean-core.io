@@ -1241,6 +1241,68 @@ no per-routine record at all (`luw-states.ts` and `reachable-writes.ts` each re-
 internal table not a write, reached effects with `via`, program effects from entries, a FORM include, an open dynamic
 name with candidates; shadow floors).
 
+## L5: dialog and control flow (22.11.2026, `build/engine4-p12`, phase 2 step 3)
+
+`dialogFlow(statements, tree)` (`lib/engine4/flow.ts`) reads what is no plain call, as a model:
+
+- **Screens ↔ modules:** `CALL SCREEN n [STARTING AT]`, `CALL SELECTION-SCREEN`, `SET SCREEN`, `LEAVE TO SCREEN`,
+  `LEAVE SCREEN` (a number in a variable through `values.ts`), `SELECTION-SCREEN BEGIN OF SCREEN n`; `MODULE x
+  OUTPUT|INPUT` with its screen from flow logic in the source (`PROCESS BEFORE OUTPUT. MODULE x.`) or its name
+  (`STATUS_0100`, `how: 'name'`). Per screen: callers, PBO/PAI modules, `SET PF-STATUS`/`TITLEBAR` of its PBO, the
+  screens its PAI moves to (`0000` = back to the caller).
+- **User exits:** `FORM USEREXIT_…`, `FUNCTION EXIT_…`, exit includes (`ZX…U nn`, `MV45AFZZ`-style), `CALL
+  CUSTOMER-FUNCTION 'nnn'` → `EXIT_<program>_nnn`.
+- **Exception routing:** each `RAISE EXCEPTION` (type, `NEW x( )`, or the declared type of the object) to the `CATCH`
+  that takes it — the innermost `TRY` body around it, then outward over the call sites of its routine (L5 edges,
+  depth 8). A `CATCH` of a class the source does not define (other than `CX_ROOT`) is `catchMaybe` when the
+  exception's chain leaves the source; a chain that ends in the source or at `CX_STATIC_CHECK`/`CX_DYNAMIC_CHECK`/
+  `CX_NO_CHECK` decides. Classic `RAISE e` / `MESSAGE … RAISING e` go to the sites' `EXCEPTIONS e`/`OTHERS`; a site
+  without them, or an entry, `escapes`.
+- **Handler registration:** `SET HANDLER h … FOR obj|ALL INSTANCES [ACTIVATION space]` with the handler's routine and
+  event; `eventTargets` — the handlers a `RAISE EVENT` runs (registered, not switched off, for the event of the raising
+  class or a superclass) — refines the call graph's edge to every `FOR EVENT` handler.
+- **Class constructors:** every statement touching a class (or subclass) with a `CLASS_CONSTRUCTOR`.
+- **EML:** `READ|MODIFY ENTITIES OF bdef` / `ENTITY e` (`IN LOCAL MODE` read past), operations (`CREATE`, `UPDATE`,
+  `DELETE`, `EXECUTE action`), `COMMIT|ROLLBACK ENTITIES`, `GET PERMISSIONS`, `SET LOCKS`, `RAISE ENTITY EVENT`,
+  `ENTITIES OPERATIONS tab` as `dynamic`; the methods of RAP handler and saver classes as runtime entries.
+
+**Shadow against today's engine** (`scripts/engine4/shadow-flow.ts`):
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| `CALL SCREEN` static / by value / open | 9 / 0 / 0 | 9 / 1 / 0 | 2 / 0 / 0 |
+| Modules: screen by name / by flow logic / none | 41 / 0 / 15 | 17 / 0 / 4 | 4 / 0 / 0 |
+| Module × `CALL SCREEN` pairs: today (every module inside every `CALL SCREEN` walked, `registeredAtEntry`) / engine 4 (its own screen) | 19 / 13 | 18 / 8 | 4 / 4 |
+| User exits: `USEREXIT_` forms / exit FMs / exit includes | 7 / 1 / 1 | — | — |
+| …`USEREXIT_` forms today's call graph lists **unreachable** (they are SAP's entries) | **7** | — | — |
+| Class exceptions raised / caught in the routine / **caught in a caller** / maybe / escape on some path | 143 / 4 / **2** / 0 / 136 | 114 / 9 / **38** / 10 / 78 | 67 / 0 / **67** / 0 / 1 |
+| Classic exceptions / handled by a site's `EXCEPTIONS` | 47 / 0 | 42 / 3 | 0 / 0 |
+| `RAISE EVENT` edges: every `FOR EVENT` handler / registered | 13 / 0 | 40 / 33 | 0 / 0 |
+| `SET HANDLER` / handler this file does not define | 17 / 12 | 186 / 14 | 0 / 0 |
+| Class-constructor triggers; EML statements; RAP runtime methods | 0; 8; 6 | 70; 44; 5 | 0; 0; 0 |
+| unexplained | 0 | 0 | 0 |
+
+**What the numbers say.** The owner copy's `Material_Rule_Change` raises `LCX_REJECTED` 67 times in validation
+methods and catches it once, in `LCL_CHANGE_SERVICE=>EXECUTE`: today's skeleton treats a `TRY` as a boundary of its
+own routine and cannot connect a single one of those raises to the handler — the cross-routine route is exactly the
+"exception routing" gap of review §5. The seven `USEREXIT_` forms are entries the call graph alone calls dead.
+Screens: the per-number pairing removes 6 of 19 and 10 of 18 module/call pairings today makes; 15 + 4 modules carry
+no number in their name (`EXIT_COMMAND`, `F4_GRUND`), where only uploaded flow logic would say. Events: on the learn
+corpus no `SET HANDLER` registers a handler the same file defines (the handler classes stand in other files of the
+upload), so the registered set is empty per file — the upload-wide reading (L3 objects) is the next step, and until
+then a reading must keep the call graph's over-approximation. Escapes are high on the learn corpus because most
+exceptions are raised in public methods of global classes, which are entries.
+
+**Proof:** `tests/engine4-flow.spec.ts` (screens with modules, status, next screens and a number in a variable;
+user exits of every kind; exception routing past a non-matching `CATCH`, out of the routine to the caller's, an SAP
+exception with `catchMaybe` and `CX_ROOT`, an escape at program level; classic exceptions; registration with
+`ACTIVATION space`; class-constructor triggers through a subclass; EML with local mode and RAP handler methods; the
+shadow floor).
+
+**Not yet:** flow logic as its own upload part (L3 does not cut `PROCESS …` files yet), handler registration and
+events across the files of an upload, `RAISING` of SAP methods (an SAP call's exceptions are not known without the
+catalog), resumable exceptions (`RESUME`), and `RETRY`.
+
 ## L4: graded references through `lib/knowledge/` (22.11.2026, `build/engine4-p12`)
 
 ADR-133 (2) built, facts only. `lib/knowledge/` holds:
