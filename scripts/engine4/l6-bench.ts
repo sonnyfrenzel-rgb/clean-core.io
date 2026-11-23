@@ -49,7 +49,7 @@ export interface CaseScore {
   engineNodes: { old: number; now: number };
 }
 
-function score(e: Expected, sources: Array<{ name: string }>, side: Side): { nodes: Map<string, { outcome: Outcome; kinds: string[]; keyword: string; file: string; line: number | null; type: string }>; comparable: number; hit: number; misses: string[] } {
+export function score(e: Expected, sources: Array<{ name: string }>, side: Side): { nodes: Map<string, { outcome: Outcome; kinds: string[]; keyword: string; file: string; line: number | null; type: string }>; comparable: number; hit: number; misses: string[] } {
   const def = sources[0]?.name ?? '';
   const resolved = new Map<string, string>();
   const out = new Map<string, { outcome: Outcome; kinds: string[]; keyword: string; file: string; line: number | null; type: string }>();
@@ -126,10 +126,17 @@ export function todaySide(sources: Array<{ name: string; code: string }>): Side 
   return { files, edges };
 }
 
+export interface BenchCase { id: string; wave: 1 | 2 | 3; sources: Array<{ name: string; code: string }>; expected: Expected }
+
 /** The learn halves of the benchmark, never the holdout. */
-export function learnCases(): Array<{ id: string; wave: 1 | 2 | 3; sources: Array<{ name: string; code: string }>; expected: Expected }> {
+export function learnCases(): BenchCase[] {
   const split = JSON.parse(readFileSync(join(BENCH, 'split.json'), 'utf8')) as { learn: string[]; w3_learn: string[] };
-  return [...split.learn, ...split.w3_learn].sort().map((id) => {
+  return loadCases([...split.learn, ...split.w3_learn]);
+}
+
+/** Reads the given benchmark cases (sources and case book) by id. */
+export function loadCases(ids: string[]): BenchCase[] {
+  return [...ids].sort().map((id) => {
     const dir = join(BENCH, 'cases', id);
     const sources = readdirSync(dir).filter((n) => n.endsWith('.abap')).sort().map((name) => ({ name, code: readFileSync(join(dir, name), 'utf8').replace(/\r\n/g, '\n') }));
     const n = Number(id.slice(3));
@@ -137,9 +144,9 @@ export function learnCases(): Array<{ id: string; wave: 1 | 2 | 3; sources: Arra
   });
 }
 
-export function runL6Bench(): CaseScore[] {
+export function runL6Bench(cases: BenchCase[] = learnCases()): CaseScore[] {
   const out: CaseScore[] = [];
-  for (const c of learnCases()) {
+  for (const c of cases) {
     const old = todaySide(c.sources);
     const now = l6Side(c.sources).side;
     const a = score(c.expected, c.sources, old);
