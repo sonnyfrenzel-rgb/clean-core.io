@@ -1,0 +1,30 @@
+# Process benchmark: holdout log
+
+Every run that measures the holdout halves of the process benchmark (`tests/prozess-benchmark/split.json`: `holdout`
+for waves 1 and 2, `w3_holdout` for wave 3) is recorded here: date, commit, who approved it, what was run, the result.
+A holdout half stays a blind test only as long as no rule is changed because of what it showed.
+
+Earlier holdout events for waves 1 to 3 (five known, among them the 3.2.0 measurement of 13.11.2026 in
+`BERICHT.md` §8 with `ENGINE-320-FREEZE-2026-11-13.md`) were recorded in the documents of their time, not here.
+
+## 24.11.2026: engine 4, L6 process reading
+
+| | |
+|---|---|
+| Date | 24.11.2026, 00:33 (Europe/Berlin) |
+| Commit | `235d3b2bee4e46e8bbabf467f270b75a368b3e0a` on `build/engine4-p12`; working tree clean; `lib/` identical to the frozen reading `7fec65d15` |
+| Approved by | Sonny Frenzel (owner), 23.11.2026: run once on the frozen reading, record as it comes out, no engine change after any holdout number |
+| Event | The **sixth** known holdout event for waves 1 to 3 overall; the **first** for engine 4 |
+| What was run | `npx tsx scripts/engine4/l6-holdout.ts --holdout`: today's engine (`buildProcessSkeleton`, per file) and L6 (`processUpload`, upload-wide) on the same 150 holdout cases, scored as `scripts/engine4/l6-bench.ts` scores the learn halves. Aggregates only were printed; no case, file or expected answer was opened. Harness checked first on the learn halves (reproduced the decision sheet exactly) |
+| Runs | One |
+
+| Holdout | Steps found, today → L6 | Arrows found, today → L6 | Whole map agrees, today → L6 |
+|---|---|---|---|
+| W1 | 1,550 → 1,847 of 1,886 (82.2 → 97.9 %) | 1,015 / 1,402 → 1,967 / 2,026 (72.4 → 97.1 %) | 3 → 26 |
+| W2 | 1,662 → 1,900 of 1,973 (84.2 → 96.3 %) | 1,045 / 1,471 → 1,952 / 2,021 (71.0 → 96.6 %) | 0 → 23 |
+| W3 | 1,486 → 2,106 of 2,222 (66.9 → 94.8 %) | 865 / 1,209 → 2,032 / 2,145 (71.5 → 94.7 %) | 1 → 14 |
+| All | 4,698 → 5,853 of 6,081 (77.3 → 96.3 %) | 2,925 / 4,082 → 5,951 / 6,192 (71.7 → 96.1 %) | 4 → 63 |
+
+Criteria: (a) ADR-125, L6 ≥ today on every wave for steps, arrows and agreeing cases: **PASS** on W1, W2, W3.
+(b) Owner's rule, L6 holdout steps rate no more than about 5 points below learn (98.4 %): 96.3 %, gap 2.1 points
+(W1 1.5, W2 2.5, W3 2.6): **PASS**. Details: `docs/design/engine4-l6-decisions.md`, "Holdout result, 24.11.2026".

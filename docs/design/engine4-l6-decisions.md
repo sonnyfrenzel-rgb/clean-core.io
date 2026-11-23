@@ -328,3 +328,57 @@ collections, as it does today.
 | (iii) | Routine that decides and records: rule or step? | Step (as built); look again after the holdout |
 | (iv) | Run switch: condition on the arrow or diamond? | Condition (§5.8, as built); check the Signavio export first |
 | (f) | Run the holdout once after (i)–(iv) are decided | Yes, with the criteria above |
+
+## Holdout result, 24.11.2026
+
+*Run once, as approved by the owner on 23.11.2026 (item (f)). Recorded as it came out; no engine code was changed
+after any holdout number was seen, and the run was not repeated. Log entry: `docs/prozess-benchmark/holdout-log.md`.*
+
+**What was run.** Commit `235d3b2be` on `build/engine4-p12`: the frozen reading of `7fec65d15` (no file under `lib/`
+differs) plus a measurement script, `scripts/engine4/l6-holdout.ts`, which scores each case with the scorer of
+`l6-bench.ts` unchanged and prints aggregates only. Before the holdout the script was run on the learn halves and
+reproduced this sheet's learn numbers exactly (today 4,345 / 5,557 steps, 2,685 / 3,759 arrows, 7 cases; L6 5,470 /
+5,557, 5,704 / 5,944, 63). Then `npx tsx scripts/engine4/l6-holdout.ts --holdout` on `split.json`'s `holdout`
+(waves 1 and 2) and `w3_holdout` (wave 3) lists, 150 cases, once, at 00:33 on 24.11.2026. No case, file or expected
+answer of the holdout was printed or opened. This is the sixth known holdout event for waves 1 to 3 overall and the
+first for engine 4.
+
+Denominators as on this sheet: steps over the comparable expected steps (the same set for both engines), arrows over
+the expected arrows whose two ends each engine resolved (so the denominator differs per engine; the count is what the
+criterion compares).
+
+| Holdout | Today's engine: steps | L6: steps | Today: arrows | L6: arrows | Today: whole map agrees | L6: whole map agrees |
+|---|---|---|---|---|---|---|
+| W1 (50) | 1,550 / 1,886 (82.2 %) | **1,847** / 1,886 (97.9 %) | 1,015 / 1,402 (72.4 %) | **1,967** / 2,026 (97.1 %) | 3 | **26** |
+| W2 (50) | 1,662 / 1,973 (84.2 %) | **1,900** / 1,973 (96.3 %) | 1,045 / 1,471 (71.0 %) | **1,952** / 2,021 (96.6 %) | 0 | **23** |
+| W3 (50) | 1,486 / 2,222 (66.9 %) | **2,106** / 2,222 (94.8 %) | 865 / 1,209 (71.5 %) | **2,032** / 2,145 (94.7 %) | 1 | **14** |
+| All 150 | 4,698 / 6,081 (77.3 %) | **5,853** / 6,081 (96.3 %) | 2,925 / 4,082 (71.7 %) | **5,951** / 6,192 (96.1 %) | 4 | **63** |
+
+Over **all** expected steps (6,935, including those no bridge can compare): today 67.7 %, L6 84.4 % (learn: 69.0 %,
+86.9 %). Per case, L6 against today: steps more / same / fewer in 129 / 20 / 1 cases (the one fewer is in W2),
+arrows 145 / 5 / 0.
+
+**Learn against holdout, L6** (steps found over comparable):
+
+| | Learn | Holdout | Gap |
+|---|---|---|---|
+| W1 | 99.4 % | 97.9 % | −1.5 points |
+| W2 | 98.8 % | 96.3 % | −2.5 points |
+| W3 | 97.4 % | 94.8 % | −2.6 points |
+| All | 98.4 % | 96.3 % | −2.1 points |
+| Arrows, all | 96.0 % | 96.1 % | +0.1 points |
+| Whole map agrees, all | 63 of 150 | 63 of 150 | 0 |
+
+**Criteria.**
+
+| Criterion | W1 | W2 | W3 | Verdict |
+|---|---|---|---|---|
+| (a) ADR-125, steps: L6 ≥ today | 1,847 ≥ 1,550 | 1,900 ≥ 1,662 | 2,106 ≥ 1,486 | **PASS** |
+| (a) ADR-125, arrows: L6 ≥ today | 1,967 ≥ 1,015 | 1,952 ≥ 1,045 | 2,032 ≥ 865 | **PASS** |
+| (a) ADR-125, whole map agrees: L6 ≥ today | 26 ≥ 3 | 23 ≥ 0 | 14 ≥ 1 | **PASS** |
+| (b) owner's rule: holdout steps rate ≤ ~5 points below learn | −1.5 | −2.5 | −2.6 | **PASS** (all: −2.1) |
+
+**Verdict:** both pre-agreed holdout criteria pass on every wave. What this run does not cover: ADR-125's second
+condition, every frozen reference map (`l6-golden.ts`, measured on the learn side as before), and the open points of
+the external review (F20, F29 and the deferred findings) remain as they were. One holdout case of W2 has fewer steps
+found under L6 than under today's engine; it was not opened.
