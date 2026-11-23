@@ -2136,6 +2136,16 @@ drawn as a `task`; (iii) the business rule ignores internal-table changes (today
 Recommendations on the sheet: keep (i), (ii), (iii) and (iv) as built; check whether the BPMN export leaves a
 guarded flow without an alternative (a hypothesis, not yet checked) before (iv) is final.
 
+### L6 external review (23.11.2026)
+
+The owner had the L6 reading cross-checked by an external frontier model (`openai/gpt-6.2-astra` via OpenRouter, two
+calls, 3.77 USD; engine source, design notes and four learn-half cases sent, nothing of the holdout, no owner code).
+30 findings, all reproduced with the reviewer's snippets (`scripts/engine4/l6-map.ts`), 23 worked in, F20 and F29 left
+for the owner, six deferred; a second call checked the fixes and its four regression claims were fixed too. Learn
+halves after: steps 5,470 / 5,557 (98.4 %), arrows 5,704 / 5,944 (96.0 %), agreeing cases 63 (before 5,458, 5,654 /
+5,924, 60), no wave lower. Probes: `tests/engine4-process-review.spec.ts`. Details, verdicts and the real-code numbers:
+`docs/design/engine4-external-review.md`. **The L6 reading is frozen from here for the one-time holdout run.**
+
 ## Next steps
 
 0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
@@ -2148,7 +2158,8 @@ guarded flow without an alternative (a hypothesis, not yet checked) before (iv) 
    (e) owner decisions the shadows named: the L6 entry rule (uncalled FORMs, dialog modules, public and interface
    methods as entries vs today's "not reached"), internal-table changes as steps, routines that classify and change a
    global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway — **decision sheet
-   `docs/design/engine4-l6-decisions.md` (23.11.2026), awaiting the owner**; (f) the holdout waves, once,
+   `docs/design/engine4-l6-decisions.md` (23.11.2026), decided as built by the owner the same day; then the external
+   review (`docs/design/engine4-external-review.md`, below) — the reading is frozen**; (f) the holdout waves, once,
    owner-gated, after (e) is frozen; (g) ~~the ledger claims L6's control and output statements~~ (built 23.11.2026,
    "L6 (g)" above); (h) the implicit-join shape in BPMN (`fake-join`) if the owner wants fewer hints than today. Only
    then the gate.

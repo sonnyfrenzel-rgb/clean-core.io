@@ -4,6 +4,12 @@
 is switched on: the new process reading (L6) runs only beside today's engine and reaches no run, map or signature.
 Once these four points are decided, the reading is frozen and measured once on the holdout (last section).*
 
+> **Status (23.11.2026, late):** the owner decided all four points **as built**. An external review by another frontier
+> model followed (`engine4-external-review.md`): 30 findings, all reproduced, 23 worked in without touching the four
+> decisions. The headline numbers below are after that review; the numbers inside sections (i) to (iv) were measured
+> before it (the alternatives were not re-measured; their differences to "as built" are what the decisions rest on).
+> **The reading is now frozen for the one-time holdout run.**
+
 ## How to read this sheet
 
 The new engine draws the process map from the ABAP code in a new way. On the 150 benchmark cases we are allowed to
@@ -12,9 +18,9 @@ engine:
 
 | All 150 learn cases | Today's engine | New reading (L6) as built |
 |---|---|---|
-| Expected steps found | 78.2 % | **98.2 %** (5,458 of 5,557) |
-| Expected arrows found | 71.4 % | **95.4 %** (5,654 of 5,924) |
-| Cases where the whole map agrees with the case book | 7 | **60** |
+| Expected steps found | 78.2 % | **98.4 %** (5,470 of 5,557; before the review 5,458) |
+| Expected arrows found | 71.4 % | **96.0 %** (5,704 of 5,944; before the review 5,654 of 5,924) |
+| Cases where the whole map agrees with the case book | 7 | **63** (before the review 60) |
 
 Four places remain where the code does not say what the map should show. Each is a choice about **what a reader
 should see**, not about reading the code correctly. For each one below: what today's engine does, what the new
@@ -276,6 +282,10 @@ learn corpus, 4 on the owner copy, none on the public sample. The condition is s
 alternative leaves the process with nowhere to go when the condition is false. Whether the exported file for
 Signavio shows that gap has not been checked yet; if it does, the export needs a "skip" arrow, or the diamond is the
 cleaner choice.
+
+*Update after the external review (finding F10):* the gap was real in the reading itself, not only in the export —
+the guarded call had no way past it. The reading now draws a plain default flow past the call beside the conditional
+one ("only with Mail" into the step, the default arrow around it). The condition stays on the arrow, as decided.
 
 **Recommendation: keep the condition (§5.8).** It is an accepted design decision, it reads well, and the benchmark
 difference is 5 steps and 18 arrows in 150 cases. Check the Signavio export for the gap described above; if it is
