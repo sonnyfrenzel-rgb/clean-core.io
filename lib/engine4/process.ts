@@ -141,8 +141,11 @@ const text = (s: Statement, from = 1) => s.tokens.slice(from).map((t) => t.text)
 /** The message type of a `MESSAGE` statement (`E`, `S`, …), or null. */
 function messageType(s: Statement): string | null {
   const u = unitsOf(s.tokens);
+  const short = /^([AEISWX])\d{3}/.exec(u[1] ?? '');
+  if (short) return short[1];
   const ti = u.indexOf('TYPE');
-  if (ti > 0 && u[ti + 1]) return u[ti + 1].replace(/'/g, '').charAt(0) || null;
+  // Only a literal says the type: `TYPE lv_type` is decided at run time (review F19).
+  if (ti > 0 && u[ti + 1]) return /^'[A-Za-z]'$/.test(u[ti + 1]) ? u[ti + 1].charAt(1).toUpperCase() : null;
   const m = /^([AEISWX])\d{3}/.exec(u[1] ?? '');
   return m ? m[1] : null;
 }
@@ -157,7 +160,7 @@ const DOMINANT_ORDER: L6NodeKind[] = [
 const SWITCH_WORDS = new Set(['ABAP_TRUE', 'ABAP_FALSE', 'ABAP_ON', 'ABAP_OFF', 'ABAP_UNDEFINED', 'SPACE', 'IS', 'NOT', 'INITIAL', 'AND', 'OR', 'EQ', 'NE', 'X']);
 const LOOP_BLOCKS = new Set(['loop', 'do', 'while', 'select']);
 /** Statements that leave the routine or the program from wherever they stand. */
-const LEAVING_KINDS = new Set(['Return', 'Stop', 'RaiseException', 'Raise', 'LeaveProgram', 'LeaveToTransaction', 'LeaveToScreen', 'LeaveScreen', 'LeaveListProcessing', 'LeaveToListProcessing']);
+const LEAVING_KINDS = new Set(['Return', 'Stop', 'RaiseException', 'Raise', 'LeaveProgram', 'LeaveToTransaction', 'LeaveToScreen', 'LeaveScreen', 'LeaveListProcessing']);
 
 const CONTROL = new Set(['if', 'case', 'loop', 'do', 'while', 'try', 'select', 'at', 'provide', 'onChange', 'catchSystemExceptions']);
 const CALL_KINDS = new Set<L6NodeKind>(['service-task', 'send-task', 'call-opaque', 'call-activity', 'transaction', 'user-task']);
@@ -220,6 +223,29 @@ class ProcessBuilder {
     return 'PROGRAM';
   }
 
+  /**
+   * A whole internal table of the caller written at once: `gt = VALUE #( … )`, `ct = lt`, `CLEAR gt`, `FREE gt` on a
+   * global, an attribute or a `CHANGING`/`TABLES` parameter declared as a table (directly or through a `TYPES … TABLE OF`
+   * of the source). The same as `REFRESH` + `APPEND` for passes 4 and 6 (review F22).
+   */
+  private writesCallerTable(s: Statement): boolean {
+    const u = unitsOf(s.tokens);
+    const target = s.kind === 'Assignment' && u[1] === '=' ? u[0] : (s.kind === 'Clear' || s.kind === 'Free') ? u[1] : null;
+    if (!target || target.replace(/^ME->/, '').includes('-') || target.startsWith('<')) return false;
+    // A constructor setting up its own object's tables initialises, it changes nothing of a caller.
+    if (/=>(CLASS_)?CONSTRUCTOR$/.test(this.routineAt(s.index))) return false;
+    const decl = lookup(this.graph.symbols, target.replace(/^ME->/, '').replace(/\[\]$/, ''), s.index);
+    if (!decl) return false;
+    const outward = decl.scope === 'global' || decl.scope.startsWith('class:') || (decl.kind === 'formParameter' && decl.section !== 'USING')
+      || (decl.kind === 'methodParameter' && decl.section !== 'IMPORTING') || (decl.kind === 'functionParameter' && decl.section !== 'IMPORTING');
+    if (!outward) return false;
+    if (decl.type.table || decl.section === 'TABLES') return true;
+    const name = decl.type.name;
+    if (!name) return false;
+    for (const scope of this.graph.symbols.types.values()) { const t = scope.get(name); if (t?.type.table) return true; }
+    return false;
+  }
+
   /** Does a statement change data of the routine's caller: a global, an attribute, a `CHANGING`/`TABLES` parameter? */
   private changesCallerData(s: Statement, viaFieldSymbol: Map<string, Set<string>>, k: string): boolean {
     const outward = (decl: ReturnType<typeof lookup>) => !!decl && (decl.scope === 'global' || decl.scope.startsWith('class:')
@@ -266,6 +292,7 @@ class ProcessBuilder {
       // An internal table built or changed (`APPEND`, `MODIFY itab`, …) is a calculation, not a classification.
       if (CHANGING_KINDS.has(s.kind) && !(this.refsAt.get(s.index) ?? []).some((r) => r.kind === 'table' && r.use === 'write')) tableChange.add(k);
       if (this.changesCallerData(s, viaFieldSymbol, k)) (CHANGING_KINDS.has(s.kind) ? callerChange : fieldSymbolChange).add(k);
+      if (this.writesCallerTable(s)) { tableChange.add(k); callerChange.add(k); }
     }
     // Pass 6, the business rule: a routine with no effect, no user-visible step and no table it builds, that decides
     // a business object's field against a literal (`IF cs_customer-sperr = 'X'`) or sets one to a literal inside a
@@ -324,7 +351,7 @@ class ProcessBuilder {
     const userExits = this.flow.userExits.filter((u) => u.kind === 'userExitForm' || u.kind === 'exitFunction').map((u) => `${u.kind === 'userExitForm' ? 'FORM' : 'FUNCTION'} ${u.name}`);
     // A routine nothing in the source calls is called from outside (output processing performs `ENTRY` of a FORM
     // pool, `PERFORM … IN PROGRAM`, a user exit, a handler the runtime calls): it is an entry of its own.
-    const called = new Set(g.edges.filter((e) => e.to && e.to !== e.from).map((e) => e.to!));
+    const called = new Set(g.edges.filter((e) => e.to && e.to !== e.from && !this.deferredCall(this.list[e.statement])).map((e) => e.to!));
     // A method nothing here calls is an entry only where something outside can call it: an interface method, a
     // redefinition, a public method (a framework, a BAdI, the RAP or OData runtime). An uncalled private helper is not.
     const types = new Map(g.declarations.types.map((t) => [t.name, t]));
@@ -526,9 +553,13 @@ class ProcessBuilder {
   /** A call of routine `key` at `s`: a sub-process node into its region, or nothing for a folded helper (pass 4). */
   private callRoutine(ctx: RegionCtx, incoming: Pending[], s: Statement, key: string, others: readonly string[] = []): Pending[] | null {
     if (!this.visible.has(key)) { this.folded.add(key); return null; }
-    if (ctx.stack.includes(key)) return null;
-    const region = this.regionFor(key, 'sub-process', ctx.stack);
     const r = this.routineByKey.get(key)!;
+    // A recursive call is drawn and points to the region being read; it is not expanded again (review F23).
+    if (ctx.stack.includes(key)) {
+      const open = this.regionOf.get(key);
+      return this.seq(this.emit(ctx, incoming, this.ruleOnly.has(key) ? 'business-rule-task' : 'sub-process', s, r.name, open ? { expandsTo: open.key, detail: { recursive: true } } : { detail: { recursive: true } }));
+    }
+    const region = this.regionFor(key, 'sub-process', ctx.stack);
     const n = this.emit(ctx, incoming, this.ruleOnly.has(key) ? 'business-rule-task' : 'sub-process', s, r.name, region ? { expandsTo: region.key } : {});
     if (region?.entryNodeId) this.edges.push({ from: n, to: region.entryNodeId, kind: 'sequence', condition: '' });
     // A dispatched call runs one of several implementations: each is a region the call flows into, and each returns.
@@ -546,6 +577,12 @@ class ProcessBuilder {
     if (implementations > 1) { const node = this.nodes.find((x) => x.id === n)!; node.detail = { ...(node.detail ?? {}), dispatch: implementations }; }
     ctx.tries[ctx.tries.length - 1]?.calls.push(n);
     this.boundaries(ctx, s, n, key);
+    // A callee that never returns (every path ends the program, a STOP, an error) has no way on after the call (review F01).
+    // A guarded routine (pass 8) is skipped when its switch is off: its call always has a way on (second round, F10).
+    if (region?.entryNodeId && !returns.length) {
+      // A guarded routine that never returns: when its switch is off the flow goes past the call, else it ends there.
+      return region.guard ? incoming.map((p) => ({ ...p, kind: p.condition ? p.kind : 'default' as L6EdgeKind, reason: 'guard-skip' })) : [];
+    }
     // The flow goes on after the call, and — read flat — from every end the callee returns from.
     return [...this.seq(n), ...returns.map((from) => ({ from, kind: 'sequence' as L6EdgeKind, condition: '', reason: 'return' }))];
   }
@@ -583,6 +620,8 @@ class ProcessBuilder {
     const refs = this.refsAt.get(s.index) ?? [];
     switch (s.kind) {
       case 'Check': {
+        incoming = this.headCalls(ctx, incoming, s);
+        if (!incoming.length) return [];
         const g = this.emit(ctx, incoming, 'gateway', s, text(s), { detail: { check: true } });
         const fail: Pending = { from: g, kind: 'default', condition: '', reason: ctx.loop ? 'check-leaves-loop' : 'check-leaves-form' };
         if (ctx.loop) ctx.loop.continues.push(fail);
@@ -604,18 +643,36 @@ class ProcessBuilder {
         if (!this.luwEvents.some((e) => e.statementIndex === s.index)) this.luwEvents.push({ kind, statementIndex: s.index, row: s.start.row, token: andWait ? 'COMMIT WORK AND WAIT' : u.slice(0, 2).join(' '), andWait });
         return incoming.map((p) => ({ ...p, luw: p.luw ?? s.index }));
       }
+      case 'RaiseEvent': {
+        // `RAISE EVENT e`: the handlers of the source registered for it run now, one after the other, and the raiser
+        // goes on after them (review F07). Each handler stays an entry of its own as well (decision (i)).
+        let cur = incoming;
+        const seen = new Set<string>();
+        for (const e of this.edgesAt.get(s.index) ?? []) {
+          if (e.kind !== 'event' || !e.to || seen.has(e.to) || !this.visible.has(e.to)) continue;
+          seen.add(e.to);
+          cur = this.callRoutine(ctx, cur, s, e.to) ?? cur;
+          if (!cur.length) break;
+        }
+        return cur;
+      }
       case 'MacroCall':
         this.note('macro-call', s, 'A macro call: its body is not expanded by this reading, so what it does is not drawn here.');
         return incoming;
       case 'Return':
         ctx.returns.push(this.emit(ctx, incoming, 'end', s, 'RETURN', { detail: { early: true } }));
         return [];
+      case 'LeaveToListProcessing':
+        // Asks for list processing after the current dialog step; the module goes on and builds the list (review F24).
+        return incoming;
       case 'Stop':
+        // STOP ends the selection event; the runtime goes on with END-OF-SELECTION (review F25, linked in `build`).
+        this.emit(ctx, incoming, 'end', s, 'STOP', { detail: { early: true, stop: true } });
+        return [];
       case 'LeaveProgram':
       case 'LeaveToTransaction':
       case 'LeaveToScreen':
       case 'LeaveScreen':
-      case 'LeaveToListProcessing':
       case 'LeaveListProcessing':
       case 'Leave':
         this.emit(ctx, incoming, 'end', s, u.slice(0, 3).join(' '), { detail: { early: true } });
@@ -625,6 +682,9 @@ class ProcessBuilder {
         const route = this.flow.raises.find((x) => x.statement === s.index);
         const n = this.emit(ctx, incoming, 'end-error', s, u[2] === 'TYPE' ? u[3] ?? 'EXCEPTION' : u[1] ?? 'RAISE', { detail: { raise: route?.exception ?? '' } });
         for (const t of ctx.tries) for (const h of route?.handlers ?? []) t.catches.get(h.statement)?.push({ from: n, kind: 'boundary', condition: route?.exception ?? '' });
+        // A classic exception (`RAISE e` in a function module or method) ends the routine and returns to its caller
+        // where a caller of the source maps it to sy-subrc (`EXCEPTIONS e = n` or `OTHERS`) and goes on (review F13).
+        if (s.kind === 'Raise' && this.classicReturns(s.index)) ctx.returns.push(n);
         return [];
       }
       case 'Message': {
@@ -634,7 +694,9 @@ class ProcessBuilder {
         // An error message is shown, then ends the path: the message (output) and the error end, on one statement.
         if (t === 'E' || t === 'A' || t === 'X' || u.includes('RAISING')) {
           const shown = this.emit(ctx, incoming, 'output', s, u[1] ?? 'MESSAGE');
-          this.emit(ctx, this.seq(shown), 'end-error', s, u[1] ?? 'MESSAGE');
+          const ended = this.emit(ctx, this.seq(shown), 'end-error', s, u[1] ?? 'MESSAGE');
+          // `MESSAGE … RAISING e`: a classic exception when the caller maps it; it returns there, as `RAISE e` (review F13).
+          if (u.includes('RAISING') && this.classicReturns(s.index)) ctx.returns.push(ended);
           return [];
         }
         return this.seq(this.emit(ctx, incoming, 'output', s, u[1] ?? 'MESSAGE'));
@@ -688,12 +750,20 @@ class ProcessBuilder {
     const u = unitsOf(s.tokens);
     const at = this.edgesAt.get(s.index) ?? [];
     const refs = this.refsAt.get(s.index) ?? [];
+    // A registration, not a call: `PERFORM f ON COMMIT|ROLLBACK` and `CALL FUNCTION … IN UPDATE|BACKGROUND TASK` run the
+    // routine later (at COMMIT WORK, in the update or a background work process), or never (ROLLBACK WORK). The step
+    // registers it; the routine is a process of its own, started from outside this flow (review F02, F08).
+    const deferred = this.deferredCall(s);
+    if (deferred && at.some((e) => e.to)) {
+      const key = at.find((e) => e.to)!.to!;
+      return this.seq(this.emit(ctx, incoming, 'service-task', s, this.routineByKey.get(key)?.name ?? key, { detail: { deferred, implementation: key } }));
+    }
     if (s.kind === 'Perform') {
       const local = at.find((e) => e.to);
       if (local) return this.callRoutine(ctx, incoming, s, local.to!) ?? incoming;
       const ext = at[0];
       const target = ext ? this.targetOf(ext) : null;
-      return this.seq(this.emit(ctx, incoming, ext?.how === 'external' || target ? 'call-activity' : 'call-opaque', s, u[1] ?? 'PERFORM', target ? { detail: { target } } : {}));
+      return this.seq(this.emit(ctx, incoming, ext?.how === 'external' || target ? 'call-activity' : 'call-opaque', s, (u[1] === '(' ? u[2] : u[1]) ?? 'PERFORM', target ? { detail: { target } } : {}));
     }
     if (s.kind === 'CallFunction') {
       const local = at.find((e) => e.kind === 'function' && e.to);
@@ -701,6 +771,9 @@ class ProcessBuilder {
       const name = refs.find((r) => r.kind === 'functionModule')?.name ?? '';
       const kind: L6NodeKind = POPUP.test(name) ? 'user-task' : SENDING.test(name) ? 'send-task' : 'service-task';
       const target = at.map((e) => this.targetOf(e)).find((x) => x) ?? null;
+      // A registration of a module another object defines points to it but is not linked as a call (second round, F02).
+      const later = this.deferredCall(s);
+      if (later) return this.seq(this.emit(ctx, incoming, kind, s, name || 'CALL FUNCTION', { detail: { deferred: later, ...(target ? { implementation: target } : {}) } }));
       return this.seq(this.emit(ctx, incoming, kind, s, name || 'CALL FUNCTION', target ? { detail: { target } } : {}));
     }
     // Method calls and constructors.
@@ -711,6 +784,13 @@ class ProcessBuilder {
     // A method of another object of the upload (the global class a user exit calls): a call activity, linked later.
     const across = calls.map((e) => this.targetOf(e)).find((x) => x);
     if (across) return this.seq(this.emit(ctx, incoming, 'call-activity', s, across.replace(/^METHOD /, ''), { detail: { target: across } }));
+    // `CREATE OBJECT o TYPE (lv_class)`: a class named at run time is created; which constructor runs is not known
+    // (review F26).
+    if (s.kind === 'CreateObject' && !calls.length) {
+      const u2 = unitsOf(s.tokens);
+      const ti = u2.indexOf('TYPE');
+      if (ti > 0 && u2[ti + 1] === '(') return this.seq(this.emit(ctx, incoming, 'call-opaque', s, text(s, 0).slice(0, 60)));
+    }
     const standalone = s.kind === 'MethodCall' || s.kind === 'CallMethod';
     // A standalone call nothing resolves: a dynamic `CALL METHOD (c)=>(m)`, or a method inherited from a class
     // outside the source (`copy_data_to_ref( )` of an SAP superclass).
@@ -787,8 +867,52 @@ class ProcessBuilder {
     return { out: this.seq(joined), resume: j };
   }
 
+  /**
+   * A routine called inside a condition (`IF lcl=>allowed( ) = abap_true`, `CHECK is_valid( ls )`) runs before the
+   * decision is taken: its call is drawn in front of the gateway (review F06). Only drawn routines of the source.
+   */
+  private headCalls(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] {
+    let cur = incoming;
+    const seen = new Set<string>();
+    for (const e of this.edgesAt.get(s.index) ?? []) {
+      if (!e.to || seen.has(e.to) || !this.visible.has(e.to) || (e.kind !== 'method' && e.kind !== 'function')) continue;
+      seen.add(e.to);
+      cur = this.callRoutine(ctx, cur, s, e.to) ?? cur;
+      if (!cur.length) break;
+    }
+    return cur;
+  }
+
+  /**
+   * Does the classic exception raised at `i` return to a caller? Where a call of the source maps it (`EXCEPTIONS e = n`
+   * or `OTHERS`), or where nothing in this object calls the routine (a function module or method called from another
+   * object or program, whose caller maps its exceptions there). A caller here that does not map it gets a runtime error.
+   */
+  private classicReturns(i: number): boolean {
+    const route = this.flow.raises.find((x) => x.statement === i);
+    if (!route) return false;
+    if (route.handlers.length) return true;
+    return !this.graph.edges.some((e) => e.to === route.routine && e.from !== route.routine);
+  }
+
+  /** `PERFORM … ON COMMIT|ROLLBACK`, `CALL FUNCTION … IN UPDATE TASK|IN BACKGROUND TASK`: when the routine runs, or null. */
+  private deferredCall(s: Statement): string | null {
+    const u = unitsOf(s.tokens);
+    if (s.kind === 'Perform') {
+      const on = u.indexOf('ON');
+      return on > 0 && (u[on + 1] === 'COMMIT' || u[on + 1] === 'ROLLBACK') ? `on-${u[on + 1].toLowerCase()}` : null;
+    }
+    if (s.kind === 'CallFunction') {
+      const k = u.indexOf('TASK');
+      return k > 1 && u[k - 2] === 'IN' && (u[k - 1] === 'UPDATE' || u[k - 1] === 'BACKGROUND') ? `${u[k - 1].toLowerCase()}-task` : null;
+    }
+    return null;
+  }
+
   /** Pass 3, a decision: a gateway with an arm per branch; not drawn when no arm runs anything or moves control. */
   private decision(ctx: RegionCtx, incoming: Pending[], b: Block, opener: Statement): Pending[] {
+    incoming = this.headCalls(ctx, incoming, opener);
+    if (!incoming.length) return [];
     const mark = this.nodes.length;
     const g = this.id(opener.index);
     const outs: Pending[] = [];
@@ -796,6 +920,8 @@ class ProcessBuilder {
     let hasDefault = false;
     for (const br of b.branches) {
       const head = br.head !== null ? this.list[br.head] : opener;
+      // `CASE x.` names the selector; only its `WHEN`s are arms (review F18).
+      if (b.kind === 'case' && head.kind === 'Case' && !this.hasExecutable(br.children)) continue;
       const isDefault = head.kind === 'Else' || (head.kind === 'When' && unitsOf(head.tokens)[1] === 'OTHERS');
       if (isDefault) hasDefault = true;
       const arm: Pending[] = [{ from: g, kind: isDefault ? 'default' : 'conditional', condition: head.kind === 'Else' ? 'else' : text(head) }];
@@ -828,6 +954,8 @@ class ProcessBuilder {
       ...(multi ? { detail: { loopKind: 'multi-instance', over: over[2].replace(/\[\]$/, ''), multiInstance: true, isSequential: true } } : {}) });
     this.connect(incoming, l);
     for (const p of [...body, ...loop.continues]) this.edges.push({ from: p.from, to: l, kind: p.kind === 'sequence' ? 'loop-back' : p.kind, condition: p.condition, ...(p.reason ? { reason: p.reason } : {}), ...(p.luw !== undefined ? { luw: p.luw } : {}) });
+    // A bare `DO.` has no end of its own: only `EXIT` (or what leaves the routine) gets past it (review F17).
+    if (b.kind === 'do' && over.length === 1) return loop.breaks;
     return [{ from: l, kind: 'default', condition: '' }, ...loop.breaks];
   }
 
@@ -847,8 +975,10 @@ class ProcessBuilder {
       // arise at any call of the TRY body; the boundary hangs on the last of them, else on the body's first node.
       if (!arm.length && this.hasExecutable(br.children)) {
         const host = t.calls[t.calls.length - 1] ?? t.first;
+        // A boundary event hangs on an activity only, never on a gateway or a loop (review F15).
+        const activity = host ? !['gateway', 'parallel-gateway', 'loop', 'start', 'end', 'end-error', 'error-boundary'].includes(this.nodes.find((x) => x.id === host)!.kind) : false;
         const caught = unitsOf(this.list[br.head].tokens)[1] ?? 'CATCH';
-        if (host) {
+        if (host && activity) {
           const h = this.nodes.find((x) => x.id === host)!;
           const bid = this.id(h.anchor?.statementIndex ?? this.list[br.head].index, 1);
           this.nodes.push({ id: bid, kind: 'error-boundary', label: caught, anchor: h.anchor, region: ctx.key, container: ctx.container, detail: { attachedTo: host } });
@@ -944,10 +1074,23 @@ class ProcessBuilder {
       if (!region.guard) continue;
       const ids = new Set(this.nodes.filter((n) => n.expandsTo === region.key).map((n) => n.id));
       for (const n of this.nodes) if (ids.has(n.id)) n.detail = { ...(n.detail ?? {}), guard: region.guard.condition };
+      const guarded: L6Edge[] = [];
       for (const e of this.edges) {
-        if (!ids.has(e.to) || e.condition) continue;
-        e.kind = 'conditional';
-        e.condition = region.guard.condition;
+        if (!ids.has(e.to)) continue;
+        // An arm of an IF around the call keeps its own condition (as built); it still needs the way past.
+        if (!e.condition) { e.kind = 'conditional'; e.condition = region.guard.condition; guarded.push(e); } else guarded.push({ ...e, kind: e.kind, condition: e.condition, reason: 'arm' });
+      }
+      // When the switch is off the routine does not run and the flow goes on behind its call: the default flow past it,
+      // so a conditional flow is never the only way out (review F10; decision (iv) keeps the condition on the arrow).
+      const entry = region.entryNodeId;
+      for (const e of guarded) {
+        for (const next of this.edges.filter((x) => x.from === e.to && x.to !== entry && x.reason !== 'dispatch')) {
+          if (!this.edges.some((x) => x.from === e.from && x.to === next.to && x.reason === 'guard-skip')) {
+            const luw = e.luw ?? next.luw;
+            const arm = e.reason === 'arm';
+            this.edges.push({ from: e.from, to: next.to, kind: arm ? e.kind : 'default', condition: arm ? e.condition : '', reason: 'guard-skip', ...(luw !== undefined ? { luw } : {}) });
+          }
+        }
       }
     }
   }
@@ -966,10 +1109,36 @@ class ProcessBuilder {
       entryRegions.push(region);
     }
     // Reporting events hand over to the next one ABAP raises in the same run.
-    const chain = entryRegions.filter((x) => REPORT_CHAIN.has(x.label) && x.entryNodeId).sort((a, b) => (a.runtimeRank ?? 4) - (b.runtimeRank ?? 4));
+    // The checks of the selection screen (`AT SELECTION-SCREEN`, `… ON field|BLOCK|RADIOBUTTON GROUP`) run after the input
+    // and before START-OF-SELECTION; field checks first. Not the screen's PBO (`OUTPUT`), help, value help or exit
+    // command, which run only when the screen is shown or the user asks (review F04).
+    const screenCheck = (x: L6Region): number | null => {
+      if (x.label !== 'AT SELECTION-SCREEN') return null;
+      const r = this.routineByKey.get(x.routine);
+      const b = r ? this.blockById.get(r.block) : undefined;
+      const u = b?.opener != null ? unitsOf(this.list[b.opener].tokens) : [];
+      if (u.some((w) => ['OUTPUT', 'VALUE-REQUEST', 'HELP-REQUEST', 'EXIT-COMMAND'].includes(w))) return null;
+      return u[2] === 'ON' ? 3 : 3.5;
+    };
+    const order = (x: L6Region) => screenCheck(x) ?? x.runtimeRank ?? 4;
+    const chain = entryRegions.filter((x) => (REPORT_CHAIN.has(x.label) || screenCheck(x) !== null) && x.entryNodeId).sort((a, b) => order(a) - order(b));
     for (let k = 0; k + 1 < chain.length; k++) {
       for (const from of chain[k].returns) this.edges.push({ from, to: chain[k + 1].entryNodeId!, kind: 'sequence', condition: '', reason: 'runtime-order' });
     }
+    // STOP in a selection event hands over to END-OF-SELECTION (review F25).
+    const eos = entryRegions.find((x) => x.label === 'END-OF-SELECTION' && x.entryNodeId);
+    const fromEos = new Set<string>();
+    if (eos) {
+      // Regions END-OF-SELECTION reaches through its calls: a STOP there ends the event, it does not restart it.
+      const queue = [eos.key];
+      while (queue.length) {
+        const k = queue.shift()!;
+        if (fromEos.has(k)) continue;
+        fromEos.add(k);
+        for (const n of this.nodes) if (n.region === k && n.expandsTo && !fromEos.has(n.expandsTo)) queue.push(n.expandsTo);
+      }
+    }
+    if (eos) for (const n of this.nodes) if (n.detail?.stop === true && !fromEos.has(n.region)) this.edges.push({ from: n.id, to: eos.entryNodeId!, kind: 'sequence', condition: '', reason: 'stop' });
     this.collapse();
     this.applyGuards();
     return {

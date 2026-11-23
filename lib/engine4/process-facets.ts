@@ -76,8 +76,11 @@ const MAX_LANES = 12;
 
 function messageType(s: Statement): string | null {
   const u = unitsOf(s.tokens);
+  const short = /^([AEISWX])\d{3}/.exec(u[1] ?? '');
+  if (short) return short[1];
   const ti = u.indexOf('TYPE');
-  if (ti > 0 && u[ti + 1]) return u[ti + 1].replace(/'/g, '').charAt(0) || null;
+  // Only a literal says the type (review F19, as in process.ts).
+  if (ti > 0 && u[ti + 1]) return /^'[A-Za-z]'$/.test(u[ti + 1]) ? u[ti + 1].charAt(1).toUpperCase() : null;
   const m = /^([AEISWX])\d{3}/.exec(u[1] ?? '');
   return m ? m[1] : null;
 }
@@ -158,7 +161,11 @@ function luw(list: readonly Statement[], sk: L6Skeleton): L6Luw {
   for (const n of sk.nodes) {
     const kind = bapi(n);
     if (kind && n.anchor && !events.some((e) => e.statementIndex === n.anchor!.statementIndex)) {
-      events.push({ kind, statementIndex: n.anchor.statementIndex, row: n.anchor.lineStart, token: `CALL FUNCTION '${n.label}'`, andWait: false, registrations: [] });
+      // `EXPORTING wait = abap_true` (or 'X'): the commit waits for the update (review F30).
+      const v = unitsOf(list[n.anchor.statementIndex]?.tokens ?? []);
+      const w = v.findIndex((x, i) => x === 'WAIT' && i > v.indexOf('EXPORTING') && v.indexOf('EXPORTING') > 0);
+      const andWait = kind === 'commit' && w > 0 && v[w + 1] === '=' && /^(ABAP_TRUE|'X')$/i.test(v[w + 2] ?? '');
+      events.push({ kind, statementIndex: n.anchor.statementIndex, row: n.anchor.lineStart, token: `CALL FUNCTION '${n.label}'`, andWait, registrations: [] });
     }
   }
   const local = [...sk.effects.routines.values()].some((r) => r.direct.some((e) => e.kind === 'updateTaskLocal'));
@@ -195,6 +202,16 @@ function luw(list: readonly Statement[], sk: L6Skeleton): L6Luw {
       const enters = here?.expandsTo !== undefined && next.some((e) => entryOf.get(e.to) === here.expandsTo);
       for (const e of next) {
         if (enters && e.reason !== 'dispatch' && entryOf.get(e.to) !== here!.expandsTo) continue;
+        // A return is checked against the call stack before its LUW event counts: a return to another call site's
+        // continuation carries that site's commit or rollback, not this registration's (review F03).
+        let nextStack = stack;
+        if (e.reason === 'return') {
+          const top = stack[stack.length - 1];
+          if (top !== undefined) {
+            if (!(out.get(top) ?? []).some((x) => x.to === e.to && x.luw === e.luw && x.reason !== 'return')) continue;
+            nextStack = stack.slice(0, -1);
+          }
+        }
         const ev = e.luw !== undefined ? events.find((x) => x.statementIndex === e.luw) : undefined;
         const target = byId.get(e.to);
         const viaBapi = target ? bapi(target) : null;
@@ -204,13 +221,8 @@ function luw(list: readonly Statement[], sk: L6Skeleton): L6Luw {
           if (!hit.registrations.includes(s.index)) hit.registrations.push(s.index);
           continue;
         }
-        let nextStack = stack;
         if (e.reason === 'return') {
-          const top = stack[stack.length - 1];
-          if (top !== undefined) {
-            if (!(out.get(top) ?? []).some((x) => x.to === e.to && x.reason !== 'return')) continue;
-            nextStack = stack.slice(0, -1);
-          }
+          // popped above
         } else if (e.reason === 'dispatch' || (byId.get(id)?.expandsTo !== undefined && entryOf.get(e.to) === byId.get(id)?.expandsTo)) {
           nextStack = stack.length < 64 ? [...stack, id] : stack;
         }

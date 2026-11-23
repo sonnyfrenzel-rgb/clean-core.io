@@ -425,12 +425,14 @@ function messageReferences(u: readonly Unit[], emit: Emit, dyn: Dyn): void {
 
 function sqlReferences(s: Statement, u: readonly Unit[], emit: Emit, dyn: Dyn, defs: Definitions): void {
   const write = s.kind === 'Update' || s.kind === 'Insert' || s.kind === 'Modify' || s.kind === 'Delete';
-  const table = (k: number, use: ReferenceUse) => {
+  // `sql`: the position is a database table whatever the name (`UPDATE x`, `INSERT INTO x`, `DELETE FROM x`): a data
+  // object of the same name elsewhere in the source (`DATA mara TYPE mara`) does not make it an internal table (review F09).
+  const table = (k: number, use: ReferenceUse, sql = false) => {
     const n = nameAt(u, k);
     // `FROM ( a INNER JOIN b … )`: the first table stands behind the bracket.
-    if (!n && u[k]?.up === '(') { table(k + 1, use); return; }
+    if (!n && u[k]?.up === '(') { table(k + 1, use, sql); return; }
     if (!n || u[k]?.up === '@') return;
-    if (!n.literal && n.variable === null && (defs.data.has(n.unit.up) || n.unit.up.includes('-'))) return;
+    if (!n.literal && n.variable === null && ((!sql && defs.data.has(n.unit.up)) || n.unit.up.includes('-'))) return;
     dyn('table', n, use);
   };
   if (!write) {
@@ -439,11 +441,11 @@ function sqlReferences(s: Statement, u: readonly Unit[], emit: Emit, dyn: Dyn, d
   }
   // UPDATE x SET …, INSERT INTO x / INSERT x FROM, MODIFY x FROM, DELETE FROM x / DELETE x FROM.
   const second = u[1]?.up;
-  if (s.kind === 'Update') { table(1, 'write'); return; }
+  if (s.kind === 'Update') { table(1, 'write', true); return; }
   if (s.kind === 'Insert') {
-    if (second === 'INTO' && u[2]?.up !== 'TABLE') { table(2, 'write'); return; }
+    if (second === 'INTO' && u[2]?.up !== 'TABLE') { table(2, 'write', true); return; }
     // `INSERT dbtab FROM [TABLE] itab`: the database, whatever follows FROM.
-    if (u[2]?.up === 'FROM') { table(1, 'write'); return; }
+    if (u[2]?.up === 'FROM') { table(1, 'write', true); return; }
     if (u.some((x) => ['TABLE', 'LINES', 'INITIAL', 'INTO', 'INDEX', 'ASSIGNING', 'REFERENCE'].includes(x.up))) return;
     table(1, 'write');
     return;
@@ -455,7 +457,7 @@ function sqlReferences(s: Statement, u: readonly Unit[], emit: Emit, dyn: Dyn, d
     return;
   }
   if (s.kind === 'Delete') {
-    if (second === 'FROM') { table(2, 'write'); return; }
+    if (second === 'FROM') { table(2, 'write', true); return; }
     if (['TABLE', 'ADJACENT', 'DATASET', 'REPORT', 'TEXTPOOL'].includes(second ?? '')) return;
     if (u.some((x) => x.up === 'INDEX' || x.up === 'WHERE')) return;
     table(1, 'write');

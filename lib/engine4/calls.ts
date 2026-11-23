@@ -110,7 +110,13 @@ export function callGraph(list: readonly Statement[], tree: BlockTree): CallGrap
     if (s.context !== 'abap') continue;
     const u = unitsOf(s.tokens);
     if (s.kind === 'Perform') {
-      if (u[1] === '(') {
+      // `PERFORM (f) IN PROGRAM (p)`: a FORM of another program, even when a FORM of that name stands here (review F12).
+      // The addition is `IN PROGRAM`; only SY-REPID names this program for certain (SY-CPROG can be a caller's).
+      const pi = u.findIndex((x, i) => x === 'PROGRAM' && u[i - 1] === 'IN');
+      const prog = pi > 0 ? (u[pi + 1] === '(' ? u[pi + 2] : u[pi + 1]) ?? '' : '';
+      if (u[1] === '(' && pi > 0 && prog !== 'SY-REPID') {
+        push(s, 'perform', 'dynamic', null, `PROGRAM ${prog} FORM (${u[2] ?? ''})`);
+      } else if (u[1] === '(') {
         context ??= valueContext(list, tree, new Set(), table);
         const a = valueAt(context, u[2] ?? '', s.index);
         const names = a.name ? [a.name] : a.candidates ?? [];
