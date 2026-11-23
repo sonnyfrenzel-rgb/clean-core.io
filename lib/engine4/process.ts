@@ -581,7 +581,11 @@ class ProcessBuilder {
     // A guarded routine (pass 8) is skipped when its switch is off: its call always has a way on (second round, F10).
     if (region?.entryNodeId && !returns.length) {
       // A guarded routine that never returns: when its switch is off the flow goes past the call, else it ends there.
-      return region.guard ? incoming.map((p) => ({ ...p, kind: p.condition ? p.kind : 'default' as L6EdgeKind, reason: 'guard-skip' })) : [];
+      if (region.guard) return incoming.map((p) => ({ ...p, kind: p.condition ? p.kind : 'default' as L6EdgeKind, reason: 'guard-skip' }));
+      // The caller's path ends with its callee: an end event behind the call, so the plane has no implicit end. Not
+      // where a CATCH around the call takes what the callee raises: the flow goes on through its boundary.
+      if (!this.nodes.some((x) => x.kind === 'error-boundary' && x.detail?.attachedTo === n)) this.emit(ctx, this.seq(n), 'end', s, 'END', { detail: { early: true, endsInCallee: true } });
+      return [];
     }
     // The flow goes on after the call, and — read flat — from every end the callee returns from.
     return [...this.seq(n), ...returns.map((from) => ({ from, kind: 'sequence' as L6EdgeKind, condition: '', reason: 'return' }))];

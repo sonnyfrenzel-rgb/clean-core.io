@@ -29,6 +29,8 @@ FORM quit.
   LEAVE PROGRAM.
 ENDFORM.`);
   expect(kinds(sk, 4)).toEqual([]);
+  // The caller's plane ends behind the call (no implicit end in BPMN).
+  expect(kinds(sk, 3)).toEqual(['sub-process', 'end']);
   expect(sk.notes.map((n) => `${n.reason}@${n.row}`)).toContain('unreachable-after-abort@4');
 });
 
