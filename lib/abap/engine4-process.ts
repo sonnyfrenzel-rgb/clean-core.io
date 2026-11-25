@@ -22,6 +22,8 @@
  */
 import type { AbapStatement } from './statement-reader';
 import { snippet } from './skeleton/anchors';
+import { SkeletonGraph } from './skeleton/graph';
+import { foldTechnicalGateways } from './skeleton/technical-gateways';
 import type {
   LaneEvidence, NodeAnchor, ProcessSkeleton, SkeletonEdge, SkeletonLane, SkeletonNode, SkeletonNote, SkeletonRegion,
 } from './process-skeleton';
@@ -43,7 +45,36 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
     : processUpload(objects).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
   const parts = drawn.map(({ o, sk }) => reanchor(toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts)), o, today));
   const drawnMap = renumber(parts.length === 1 ? parts[0] : merge(parts));
-  return labels ? relabel(drawnMap, labels, today) : drawnMap;
+  if (!labels) return drawnMap;
+  return todaysContracts(relabel(drawnMap, labels, today));
+}
+
+/** A condition in today's spelling: engine 4 joins tokens with blanks, today writes `sy-subrc`, `cls=>c`, `ref->m`. */
+function spelled(condition: string): string {
+  return condition.replace(/([\w>)\]]) - (?=[\w<(])/g, '$1-').replace(/ ?(=>|->|~) ?/g, '$1').replace(/\[ \]/g, '[]');
+}
+
+/**
+ * Today's contracts on engine 4's drawing (owner 25.11.2026: "keep today's contracts, make engine 4 meet them").
+ * Each step is one of today's passes run on engine 4's graph, or the same rule written for it; listed in
+ * `docs/design/engine4-go-live.md`, "Today's contracts".
+ */
+function todaysContracts(sk: ProcessSkeleton): ProcessSkeleton {
+  for (const e of sk.edges) if (e.condition) e.condition = spelled(e.condition);
+  // B2: a purely technical gateway (the sy-subrc check after a call) folds into its call (`foldTechnicalGateways`).
+  const graph = new SkeletonGraph();
+  graph.nodes = sk.nodes;
+  graph.edges = sk.edges;
+  graph.regions = sk.regions;
+  graph.notes = sk.notes;
+  foldTechnicalGateways(graph, { reads350: true });
+  sk.nodes = graph.nodes;
+  sk.edges = graph.edges;
+  sk.regions = graph.regions;
+  sk.notes = graph.notes;
+  sk.anchoredNodes = sk.nodes.filter((n) => n.anchor).length;
+  sk.unanchoredNodes = sk.nodes.length - sk.anchoredNodes;
+  return sk;
 }
 
 /**
@@ -58,7 +89,20 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
  */
 function relabel(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readonly AbapStatement[]): ProcessSkeleton {
   const byStatement = new Map<string, string>();
-  for (const n of today.nodes) if (n.anchor) byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.label);
+  const twin = new Map<string, SkeletonNode>();
+  for (const n of today.nodes) if (n.anchor) { byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.label); twin.set(`${n.kind}@${n.anchor.statementIndex}`, n); }
+  // The facets today's reading attaches to a node engine 4 draws as well (same kind, same statement): the trigger of a
+  // start, the early end, the loop kind, the second range of a PERFORM or macro, the token the evidence begins at.
+  // Engine 4's own detail wins where both say something.
+  for (const n of sk.nodes) {
+    const t = n.anchor ? twin.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
+    if (!t) continue;
+    if (t.detail) n.detail = { ...t.detail, ...(n.detail ?? {}) };
+    if (t.anchor && n.anchor) {
+      n.anchor.tokenOffset = t.anchor.tokenOffset;
+      if (t.anchor.secondary && !n.anchor.secondary) n.anchor.secondary = { ...t.anchor.secondary };
+    }
+  }
   const regionLabel = new Map(today.regions.map((g) => [g.key, g.label]));
   for (const g of sk.regions) g.label = regionLabel.get(g.key) ?? g.label;
   const ownRegion = new Map(sk.regions.map((g) => [g.key, g.label]));
