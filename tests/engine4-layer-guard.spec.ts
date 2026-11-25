@@ -134,7 +134,7 @@ const PARSE_ONCE_EXCEPTION = { file: path.join('lib', 'abap', 'statement-reader.
 const REFERENCES_EXCEPTION = { file: path.join('lib', 'abap', 'sap-class-references.ts'), spec: '../engine4/references' };
 
 /**
- * The switch of engine 3.5.2 (`lib/abap/engine-reads-352-gate.ts`, `docs/design/engine4-go-live.md`): engine 4 draws
+ * The switch of engine 3.6.0 (`lib/abap/engine-reads-360-gate.ts`, `docs/design/engine4-go-live.md`): engine 4 draws
  * the process map through one module. Exactly this file, exactly these modules of the strand.
  */
 const SWITCH_EXCEPTION = {
@@ -142,7 +142,7 @@ const SWITCH_EXCEPTION = {
   specs: new Set(['../engine4/blocks', '../engine4/objects', '../engine4/process', '../engine4/process-facets', '../engine4/statements']),
 };
 
-test('nothing in the product imports lib/engine4, except the parse-once reader (ADR-133), the class gap (ADR-141) and the switch of engine 3.5.2', () => {
+test('nothing in the product imports lib/engine4, except the parse-once reader (ADR-133), the class gap (ADR-141) and the switch of engine 3.6.0', () => {
   const bad: string[] = [];
   let exceptionSeen = false;
   let referencesSeen = false;

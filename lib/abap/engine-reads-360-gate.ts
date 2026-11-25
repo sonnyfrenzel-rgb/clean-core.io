@@ -1,7 +1,7 @@
 import { engineVersionAtLeast } from '../score-rule';
 
 /**
- * The engine version gate of release 3.5.2 — **engine 4's process reading** (L6, `lib/engine4/process.ts`) draws the
+ * The engine version gate of release 3.6.0 — **engine 4's process reading** (L6, `lib/engine4/process.ts`) draws the
  * process map (owner 25.11.2026: "do everything so that engine 4 can go live"; `docs/design/engine4-go-live.md`).
  *
  * From this version `buildProcessSkeleton` (`lib/abap/process-skeleton.ts`) returns L6 put into today's
@@ -15,13 +15,14 @@ import { engineVersionAtLeast } from '../score-rule';
  *
  * A run of an older engine keeps its map: whatever rebuilds one passes its engine version (`engineVersionOfProject`)
  * to `buildProcessSkeleton`, or holds a skeleton and asks `skeletonReadFor`. The reading goes live when `APP_VERSION`
- * (`lib/version.ts`) reaches this version; until then it is inert. Releases 3.5.0 and 3.5.1 keep reading as before.
+ * (`lib/version.ts`) reaches this version; until then it is inert. The 3.5.x releases keep reading as before (owner 25.11.2026: 3.5.2 ships without
+ * engine 4).
  *
  * Pure: no imports beyond the version comparison.
  */
-export const ENGINE_READS_352_FROM = '3.5.2';
+export const ENGINE_READS_360_FROM = '3.6.0';
 
 /** True when a run of this engine version draws its process map with engine 4. A missing or unreadable version does not. */
-export function engineReads352Apply(engineVersion: string | null | undefined): boolean {
-  return engineVersionAtLeast(engineVersion, ENGINE_READS_352_FROM);
+export function engineReads360Apply(engineVersion: string | null | undefined): boolean {
+  return engineVersionAtLeast(engineVersion, ENGINE_READS_360_FROM);
 }

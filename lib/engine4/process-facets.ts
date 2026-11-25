@@ -19,8 +19,8 @@
  *   - **Not drawn**: routines built the same way (clone groups: bodies equal once every number is `#` and the
  *     routine's own name is removed), and the FORMs and modules no entry reaches.
  *
- * Pure: imports only `./`. On the product path from engine 3.5.2 through the switch
- * (`lib/abap/engine4-process.ts`, `engine-reads-352-gate.ts`).
+ * Pure: imports only `./`. On the product path from engine 3.6.0 through the switch
+ * (`lib/abap/engine4-process.ts`, `engine-reads-360-gate.ts`).
  */
 import type { BlockTree } from './blocks';
 import type { L6Node, L6Note, L6Skeleton } from './process';

@@ -28,8 +28,8 @@
  *      takes gets an error boundary that flows into it.
  *
  * Node identity is `nd-<prefix><statement>-<slot>` (rule 7 of today's skeleton). Labels are tokens of the source.
- * Pure: imports only `./`. On the product path from engine 3.5.2 through the switch
- * (`lib/abap/engine4-process.ts`, `engine-reads-352-gate.ts`).
+ * Pure: imports only `./`. On the product path from engine 3.6.0 through the switch
+ * (`lib/abap/engine4-process.ts`, `engine-reads-360-gate.ts`).
  */
 import type { Block, BlockNode, BlockTree } from './blocks';
 import { callGraph, type CallGraph } from './calls';
