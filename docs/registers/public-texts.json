@@ -1816,7 +1816,7 @@
       "kind": "plan",
       "purpose": "What stands between the engine 4 process reading and the maps of signed runs: the switch, its gate, the owner questions and the dry run",
       "audience": "Sonny, agents",
-      "saysToday": "The switch is built and gated at 3.5.2; the owner questions are decided and the wave-4 holdout passed; the version bump remains.",
+      "saysToday": "The switch is built and gated at 3.5.2 and the wave-4 holdout passed; the bump is blocked by about 290 specs that pin today's map.",
       "wrongWith30": [],
       "decision": "keep",
       "reason": "The go-live checklist of engine 4; engine4.md and the CHANGELOG point to it.",
@@ -1830,7 +1830,7 @@
         "docs/design/engine4.md"
       ],
       "measured": {
-        "lines": 76
+        "lines": 121
       }
     },
     {

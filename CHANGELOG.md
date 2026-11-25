@@ -82,6 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engine 4 (inert until the switch)
 
+- Engine 4 go-live work, 25.11.2026: the wave-4 holdout ran once on the frozen reading and passed (all expected
+  nodes 89.1 → 95.7 %, business steps 85.6 → 89.5 %; ADR-125 and the 5-point rule), so the switch moves to engine
+  3.5.2 (`ENGINE_READS_352_FROM`). Engine 4's map now keeps today's labels, which every consumer reads, and a call
+  chain deeper than 200 routines is drawn and noted instead of overflowing the stack. The bump itself is still open:
+  with `APP_VERSION` at 3.5.2 about 290 server-free specs that pin today's map fail (`docs/design/engine4-go-live.md`,
+  "The bump").
 - Engine 4, owner decisions of 25.11.2026 (after the wave-3 holdout, before the wave-4 holdout): a macro body whose
   `END-OF-DEFINITION` is present ends there, the column rule of ADR-134 Q5 stays for a lost terminator (F29, engine
   4's own reading only; the shipping parse-once reader is unchanged); the engine 3.1.0 flag step is carried into L6
