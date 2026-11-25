@@ -2149,7 +2149,7 @@ halves after: steps 5,470 / 5,557 (98.4 %), arrows 5,704 / 5,944 (96.0 %), agree
 ## The switch, built and gated (25.11.2026, `build/engine4-live`)
 
 Owner 25.11.2026: "do everything so that engine 4 can go live". Engine 4 now reaches the product through one module,
-`lib/abap/engine4-process.ts`, behind `ENGINE_READS_352_FROM` (3.5.2): `buildProcessSkeleton` and
+`lib/abap/engine4-process.ts`, behind `ENGINE_READS_360_FROM` (3.6.0): `buildProcessSkeleton` and
 `buildProcessSkeletonFrom` return L6 in today's shape for a run of that engine, today's builder for every older one.
 The layer guard names the module as the third exception (after parse once and the class gap). The list of what
 remains before the version bump, the owner questions and the dry run: `docs/design/engine4-go-live.md`.

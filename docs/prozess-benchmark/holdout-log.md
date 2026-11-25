@@ -65,3 +65,11 @@ large; the criterion holds as equal). (b) **PASS**: holdout vs learn +0.1 points
 Engine 4 draws more nodes on statements no expected node claims (18,110 vs 16,450): the precision question of
 WAVE4.md §7 stays open as a measure, not a criterion.
 
+## 25.11.2026, evening: what the holdout numbers describe
+
+Not a holdout run. Both engine 4 holdout entries above score the **raw** L6 reading. The map a user sees puts L6 into
+today's planes and, on the owner's first decision, today's contracts; on the learn halves of waves 1–3 that product
+map scores 91.8 % steps / 78.9 % arrows with the planes alone and 75.9 % / 77.6 % with today's entries and gateway
+fold (today's engine: 78.2 % / 71.4 %; `docs/design/engine4-go-live.md`). The owner then moved engine 4 from 3.5.2 to
+3.6.0. The wave-4 log line names `v3.5.2` as the engine it was run for; the reading is unchanged by the move.
+

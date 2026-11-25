@@ -126,11 +126,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engine 4 (inert until the switch)
 
+- Engine 4 moves to 3.6.0 (owner 25.11.2026): 3.5.2 ships without it; the switch is `ENGINE_READS_360_FROM`. The
+  honest basis for 3.6.0 is the product map, not the raw reading both holdouts scored: on the learn halves of waves
+  1–3 the map a user would see finds 91.8 % of the steps and 78.9 % of the arrows with engine 4 in today's planes
+  (today's engine: 78.2 % / 71.4 %), and 75.9 % / 77.6 % once today's entries and gateway fold are carried over.
+  Each of today's map contracts (B1–B6) is listed with what it buys and costs in `docs/design/engine4-go-live.md`.
+  Fixed on the way, inert until 3.6.0 unless noted: engine 4 keeps today's labels and facets, a call chain deeper than
+  200 routines no longer overflows, and three LOW QA findings (a FINAL check that hung on a cycle of superclasses —
+  on the class gap's path in every release —, a superclass attribute receiver, the L0 header).
 - Engine 4 go-live work, 25.11.2026: the wave-4 holdout ran once on the frozen reading and passed (all expected
   nodes 89.1 → 95.7 %, business steps 85.6 → 89.5 %; ADR-125 and the 5-point rule), so the switch moves to engine
-  3.5.2 (`ENGINE_READS_352_FROM`). Engine 4's map now keeps today's labels, which every consumer reads, and a call
+  3.5.2 (since moved to 3.6.0, below). Engine 4's map now keeps today's labels, which every consumer reads, and a call
   chain deeper than 200 routines is drawn and noted instead of overflowing the stack. The bump itself is still open:
-  with `APP_VERSION` at 3.5.2 about 290 server-free specs that pin today's map fail (`docs/design/engine4-go-live.md`,
+  with `APP_VERSION` at the switch about 290 server-free specs that pin today's map fail (`docs/design/engine4-go-live.md`,
   "The bump").
 - Engine 4, owner decisions of 25.11.2026 (after the wave-3 holdout, before the wave-4 holdout): a macro body whose
   `END-OF-DEFINITION` is present ends there, the column rule of ADR-134 Q5 stays for a lost terminator (F29, engine
@@ -138,8 +146,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the same detail and Business-view label; a decision whose arms only set flags no later decision reads is not
   drawn. Learn halves of waves 1–3: steps 98.4 → 97.9 %, arrows 96.0 → 95.8 %, whole maps 63 → 57 (v1 case book,
   which draws those decisions). Probes: `tests/engine4-owner-2511.spec.ts`; logged in `holdout-log.md`.
-- Engine 4 switch, built and gated (inert until `APP_VERSION` reaches 3.5.2; owner 25.11.2026): from engine 3.5.2
-  (`ENGINE_READS_352_FROM`, `lib/abap/engine-reads-352-gate.ts`) `buildProcessSkeleton` returns engine 4's process
+- Engine 4 switch, built and gated (inert until `APP_VERSION` reaches 3.6.0; owner 25.11.2026): from engine 3.6.0
+  (`ENGINE_READS_360_FROM`, `lib/abap/engine-reads-360-gate.ts`) `buildProcessSkeleton` returns engine 4's process
   reading (L6) in today's `ProcessSkeleton` shape (`lib/abap/engine4-process.ts`, the adapter moved out of
   `scripts/engine4/`), so the Business view's map, the BPMN files, the rules, the business statements and the
   documentation read engine 4 without a change of their own. Rows go back to the source the run signed and statement
