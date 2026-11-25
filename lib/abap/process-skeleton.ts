@@ -11,6 +11,7 @@ import { engineReads320Apply } from './engine-reads-320-gate';
 import { engineReads350Apply } from './engine-reads-350-gate';
 import { engineReads352Apply } from './engine-reads-352-gate';
 import { engine4ProcessSkeleton } from './engine4-process';
+import { engineReads352FixesApply } from './engine-reads-352-fixes-gate';
 import { APP_VERSION } from '../version';
 import { SkeletonGraph, type SkeletonReadings } from './skeleton/graph';
 import { buildLanes } from './skeleton/lanes';
@@ -505,7 +506,7 @@ export function buildProcessSkeletonFrom(facts: ProcessFacts, options: SkeletonB
     const text = sourceOfFacts(facts);
     if (text === undefined) throw new Error('buildProcessSkeletonFrom: engine 3.5.2 needs facts built by buildProcessFacts (they carry their source).');
     // Today's map of the same facts lends engine 4 its labels (`relabel`): the words every consumer reads stay.
-    const labels = withParsedSource(() => new SkeletonBuilder(facts.statements, facts.structure, facts.control, facts.calls, reads.reads310, reads.reads320, reads.reads350).build());
+    const labels = withParsedSource(() => new SkeletonBuilder(facts.statements, facts.structure, facts.control, facts.calls, reads.reads310, reads.reads320, reads.reads350, reads.reads352Fixes).build());
     const drawn = engine4ProcessSkeleton(text, facts.statements, labels);
     readFor.set(drawn, reads);
     return drawn;
@@ -523,6 +524,7 @@ export function buildProcessSkeletonFrom(facts: ProcessFacts, options: SkeletonB
     reads.reads310,
     reads.reads320,
     reads.reads350,
+    reads.reads352Fixes,
   ).build());
   readFor.set(skeleton, reads);
   return skeleton;
@@ -536,11 +538,12 @@ function readsOf(engineVersion: string | null | undefined): SkeletonReadings {
     reads320: engineReads320Apply(version),
     reads350: engineReads350Apply(version),
     reads352: engineReads352Apply(version),
+    reads352Fixes: engineReads352FixesApply(version),
   };
 }
 
 function sameReadings(a: SkeletonReadings, b: SkeletonReadings): boolean {
-  return a.reads310 === b.reads310 && a.reads320 === b.reads320 && a.reads350 === b.reads350 && a.reads352 === b.reads352;
+  return a.reads310 === b.reads310 && a.reads320 === b.reads320 && a.reads350 === b.reads350 && a.reads352Fixes === b.reads352Fixes && a.reads352 === b.reads352;
 }
 
 /** The readings each skeleton built here was drawn with — kept beside it, so the skeleton's own shape is unchanged. */
@@ -665,12 +668,17 @@ class SkeletonBuilder {
      * run of an older engine, whose map stays as it was.
      */
     private reads350 = false,
+    /**
+     * Engine 3.5.2 (`ENGINE_READS_352_FIXES_FROM`): the skeleton readings listed in `engine-reads-352-fixes-gate.ts`. False for a
+     * run of an older engine, whose map stays as it was.
+     */
+    private reads352Fixes = false,
   ) {}
 
   /** The gated readings of this build, as the passes take them. */
   private readings(): SkeletonReadings {
     // This builder draws engines before 3.5.2 only; from 3.5.2 engine 4 draws the map (`buildProcessSkeletonFrom`).
-    return { reads310: this.reads310, reads320: this.reads320, reads350: this.reads350, reads352: false };
+    return { reads310: this.reads310, reads320: this.reads320, reads350: this.reads350, reads352Fixes: this.reads352Fixes, reads352: false };
   }
 
   build(): ProcessSkeleton {
@@ -778,7 +786,7 @@ class SkeletonBuilder {
       regionLast: this.walk.regionLast,
       runEntryRanks: this.runEntries.map((e) => e.rank),
     });
-    collapseSmallRegions(this.graph, { reads310: this.reads310 });
+    collapseSmallRegions(this.graph, { reads310: this.reads310, reads352Fixes: this.reads352Fixes });
     applyGuards(this.graph);
     // Roadmap 2.15: after the guards, so a folded run switch is already on its
     // flow when the conditions of a gateway are read — and before the notes,
@@ -800,6 +808,7 @@ class SkeletonBuilder {
     // Roadmap 2.12, after every pass that can still drop a node.
     const luw = attachLuwStates(this.graph, {
       statements: this.statements, structure: this.structure, control: this.control, calls: this.calls,
+      reads352Fixes: this.reads352Fixes,
     });
 
     return {
