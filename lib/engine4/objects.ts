@@ -102,7 +102,7 @@ export function spliceObject(l: UploadLayout, o: UploadObject): { source: string
 export function readObject(l: UploadLayout, o: UploadObject): ObjectReading {
   const spliced = spliceObject(l, o);
   const lexed = lex(spliced.source);
-  const list = statements(lexed.tokens, { macros: o.macros });
+  const list = statements(lexed.tokens, { macros: o.macros, terminatedMacros: true });
   const tree = blocks(list);
   return {
     object: o.name,

@@ -216,7 +216,10 @@ test('engine4 L6: at least as good as today on every learn wave (nodes and edges
   const all = waves.get('all')!;
   // Pass 7 costs 19 expected `call` nodes: a collapsed call takes its step's kind (output, send-task, call-opaque),
   // which the case book's `call` bridge does not take (representation, docs/design/engine4.md, "L6 (a)").
-  expect(all.hitNew).toBeGreaterThanOrEqual(5450);
-  expect(all.edgesNew).toBeGreaterThanOrEqual(5640);
-  expect(all.agreeNew).toBeGreaterThanOrEqual(59);
+  // Owner 25.11.2026 (after the wave-3 holdout): a decision whose arms only set flags no later decision reads is not
+  // drawn. The v1 case book of waves 1-3 draws it: 5,470 -> 5,441 steps, 5,704 -> 5,627 arrows, 63 -> 57 whole maps
+  // (the flag step alone: 8 arrows, 1 map; F29: none). docs/prozess-benchmark/holdout-log.md records the change.
+  expect(all.hitNew).toBeGreaterThanOrEqual(5441);
+  expect(all.edgesNew).toBeGreaterThanOrEqual(5627);
+  expect(all.agreeNew).toBeGreaterThanOrEqual(57);
 });

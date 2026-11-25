@@ -138,6 +138,10 @@ interface TryCtx { catches: Map<number, Pending[]>; calls: string[]; first: stri
 interface RegionCtx { returns: string[]; key: string; routine: string; container: string | null; exits: Pending[]; loop: LoopCtx | null; tries: TryCtx[]; stack: string[] }
 
 const text = (s: Statement, from = 1) => s.tokens.slice(from).map((t) => t.text).join(' ');
+/** Engine 3.1.0 (`flagStep`): the built-in values a flag is set to; any other bare name must be a constant. */
+const FLAG_VALUES = new Set(['ABAP_TRUE', 'ABAP_FALSE', 'ABAP_UNDEFINED', 'SPACE']);
+/** The statements whose condition decides (the readers of a flag). */
+const DECIDING = new Set(['If', 'ElseIf', 'Case', 'When', 'Check', 'While']);
 
 /** The message type of a `MESSAGE` statement (`E`, `S`, …), or null. */
 function messageType(s: Statement): string | null {
@@ -931,9 +935,16 @@ class ProcessBuilder {
       if (isDefault) hasDefault = true;
       const arm: Pending[] = [{ from: g, kind: isDefault ? 'default' : 'conditional', condition: head.kind === 'Else' ? 'else' : text(head) }];
       const before = { exits: ctx.exits.length, br: ctx.loop?.breaks.length ?? 0, co: ctx.loop?.continues.length ?? 0, nodes: this.nodes.length };
-      const out = this.walk(br.children, arm, ctx);
+      let out = this.walk(br.children, arm, ctx);
       const moved = ctx.exits.length > before.exits || (ctx.loop && (ctx.loop.breaks.length > before.br || ctx.loop.continues.length > before.co));
-      if (this.hasExecutable(br.children) || this.nodes.length > before.nodes || moved || out.length !== 1 || out[0] !== arm[0]) transfers = true;
+      const untouched = this.nodes.length === before.nodes && !moved && out.length === 1 && out[0] === arm[0];
+      // Engine 3.1.0's flag step, carried into L6 (owner 25.11.2026): an arm that draws nothing but sets a flag a
+      // later decision reads is that decision taken in advance — a task on the assignment.
+      const flag = untouched ? this.flagStep(ctx, arm, br.children, b) : null;
+      if (flag) out = this.seq(flag);
+      // An arm that only sets flags no later decision reads decides nothing on the map (owner 25.11.2026).
+      const flagsOnly = untouched && !flag && this.onlyFlags(br.children);
+      if ((this.hasExecutable(br.children) && !flagsOnly) || this.nodes.length > before.nodes || moved || out.length !== 1 || out[0] !== arm[0]) transfers = true;
       outs.push(...out);
     }
     if (!hasDefault) outs.push({ from: g, kind: 'default', condition: '' });
@@ -941,6 +952,106 @@ class ProcessBuilder {
     this.nodes.splice(mark, 0, { id: g, kind: 'gateway', label: text(opener) || unitsOf(opener.tokens)[0], anchor: this.anchor(opener), region: ctx.key, container: ctx.container });
     this.connect(incoming, g);
     return outs;
+  }
+
+  /** A flag assignment `field = value` (value one literal, number, `abap_true`/`space`, a constant): field and value. */
+  private flagOf(st: Statement): { field: string; value: string } | null {
+    if (st.kind !== 'Assignment' || st.headCount) return null;
+    const t = st.tokens;
+    const eq = t.findIndex((x) => x.kind === 'punct' && x.text === '=');
+    if (eq < 1) return null;
+    // `cls=>constant` is one value written in three tokens without blanks.
+    if (eq === t.length - 4 && t[eq + 2].text === '=>' && !t[eq + 2].spaceBefore && !t[eq + 3].spaceBefore && t[eq + 1].kind === 'word' && t[eq + 3].kind === 'word') {
+      for (let i = 1; i < eq; i++) if (t[i].spaceBefore) return null;
+      const target = t.slice(0, eq).map((x) => x.text).join('');
+      return /^(?:<[\w/]+>|[\w/]+)(?:-[\w/]+)*$/i.test(target) ? { field: target, value: `${t[eq + 1].text}=>${t[eq + 3].text}` } : null;
+    }
+    if (eq !== t.length - 2) return null;
+    // The target written without blanks (`gs_x-flag`, `<fs>-flag`): one name.
+    for (let i = 1; i < eq; i++) if (t[i].spaceBefore) return null;
+    const field = t.slice(0, eq).map((x) => x.text).join('');
+    if (!/^(?:<[\w/]+>|[\w/]+)(?:-[\w/]+)*$/i.test(field)) return null;
+    const v = t[eq + 1];
+    if (v.kind === 'textLiteral' || v.kind === 'stringLiteral' || v.kind === 'number') return { field, value: v.text };
+    if (v.kind !== 'word' || !/^[\w/]+(?:=>[\w/]+)?$/.test(v.text)) return null;
+    const u = v.text.toUpperCase();
+    if (FLAG_VALUES.has(u) || u.includes('=>') || this.constantNames().has(u)) return { field, value: v.text };
+    return null;
+  }
+
+  private constantsCache: Set<string> | null = null;
+  private constantNames(): Set<string> {
+    if (this.constantsCache) return this.constantsCache;
+    const out = new Set<string>();
+    for (const st of this.list) {
+      if (st.kind !== 'Constants') continue;
+      const own = unitsOf(st.tokens.slice(st.headCount));
+      const name = st.headCount ? own[0] : own[1];
+      if (name && name !== 'BEGIN' && name !== 'END') out.add(name);
+    }
+    return (this.constantsCache = out);
+  }
+
+  /** The statements of an arm, nested blocks included. */
+  private armStatements(children: readonly BlockNode[]): Statement[] {
+    const out: Statement[] = [];
+    for (const c of children) {
+      if (c.type === 'statement') out.push(this.list[c.index]);
+      else for (let i = c.block.first; i <= c.block.last; i++) out.push(this.list[i]);
+    }
+    return out;
+  }
+
+  /** Every executable statement of the arm is a flag assignment (and there is one). */
+  private onlyFlags(children: readonly BlockNode[]): boolean {
+    const xs = this.armStatements(children).filter((x) => this.executable(x));
+    return xs.length > 0 && xs.every((x) => this.flagOf(x) !== null);
+  }
+
+  /** Rows of the decisions outside `own` whose condition reads `field`, the same variable (same declaration). */
+  private decisionsReading(field: string, own: Block, at: number): number[] {
+    const name = field.toUpperCase();
+    const head = name.split('-')[0];
+    const mine = lookup(this.graph.symbols, head, at);
+    const rows: number[] = [];
+    for (const st of this.list) {
+      if (!DECIDING.has(st.kind) || (st.index >= own.first && st.index <= own.last)) continue;
+      const units = unitsOf(st.tokens);
+      if (!units.some((u) => u === name)) continue;
+      const theirs = lookup(this.graph.symbols, head, st.index);
+      if (mine !== theirs) continue;
+      if (!rows.includes(st.start.row)) rows.push(st.start.row);
+    }
+    return rows;
+  }
+
+  /** Engine 3.1.0's `flagStep` in L6: the first flag of a drawing-free arm a later decision reads, as a task. */
+  private flagStep(ctx: RegionCtx, arm: Pending[], children: readonly BlockNode[], b: Block): string | null {
+    const flags: Array<{ field: string; value: string; st: Statement; readAt: number[] }> = [];
+    const texts: string[] = [];
+    for (const st of this.armStatements(children)) {
+      const f = this.flagOf(st);
+      if (!f) continue;
+      if (/^['`]/.test(f.value)) {
+        const said = f.value.slice(1, -1).replace(/''/g, "'").trim();
+        if (/[A-Za-z]{2}/.test(said) && said.includes(' ')) texts.push(said);
+      }
+      const readAt = this.decisionsReading(f.field, b, st.index);
+      if (readAt.length) flags.push({ ...f, st, readAt });
+    }
+    if (!flags.length) return null;
+    const first = flags[0];
+    const label = first.st.tokens.map((t) => t.text).join(' ').replace(/ - /g, '-').replace(/\s*=\s*/, ' = ');
+    return this.emit(ctx, arm, 'task', first.st, label, {
+      detail: {
+        flagStep: true,
+        flag: first.field.toUpperCase(),
+        value: first.value,
+        ...(flags.length > 1 ? { flags: flags.map((f) => f.field.toUpperCase()) } : {}),
+        readAtLines: first.readAt.map(String),
+        ...(texts.length ? { programTexts: texts } : {}),
+      },
+    });
   }
 
   /** Pass 3, a loop: the body, its loop-back, `EXIT` out of it, `CONTINUE` and a failed `CHECK` back to it. */

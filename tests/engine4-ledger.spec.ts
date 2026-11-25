@@ -84,9 +84,11 @@ test('shadow against today\'s engine: silent statements counted, the kinds today
   expect(r.unclaimedByClass.transaction.after).toBe(0);
   // L6 (23.11.2026): the process passes claim the statements they draw. Unclaimed 7,566 -> 3,937, complete 39 -> 56;
   // control 2,754 -> 105, ui 967 -> 129. Computation stays unclaimed (3,296 -> 3,258): no pass draws it.
-  expect(r.engine4L6Unclaimed).toBeLessThanOrEqual(3937);
+  // Owner 25.11.2026: a decision of flag assignments no later decision reads is not drawn, so it claims nothing:
+  // 3,937 -> 3,974, control 105 -> 181 (the IF/ELSE/ENDIF of those decisions).
+  expect(r.engine4L6Unclaimed).toBeLessThanOrEqual(3974);
   expect(r.engine4L6Complete).toBeGreaterThanOrEqual(56);
-  expect(r.unclaimedByClass.control.l6).toBeLessThanOrEqual(105);
+  expect(r.unclaimedByClass.control.l6).toBeLessThanOrEqual(181);
   expect(r.unclaimedByClass.compute.l6).toBeGreaterThanOrEqual(3200);
 });
 

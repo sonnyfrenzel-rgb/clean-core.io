@@ -226,7 +226,7 @@ const HEADER_KINDS = new Set(['Report', 'Program', 'FunctionPool', 'ClassPool', 
 function readPart(raw: RawPart): Pick<UploadPart, 'header' | 'includes' | 'defines' | 'statements' | 'tokens' | 'lexDiagnostics'> & { headers: number } {
   const lexed = lex(raw.source);
   const tokens = lexed.tokens;
-  const list = statements(tokens);
+  const list = statements(tokens, { terminatedMacros: true });
   let header: UploadPart['header'] = null;
   let headers = 0;
   const includes: IncludeRef[] = [];

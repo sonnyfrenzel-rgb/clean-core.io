@@ -28,3 +28,14 @@ Earlier holdout events for waves 1 to 3 (five known, among them the 3.2.0 measur
 Criteria: (a) ADR-125, L6 ≥ today on every wave for steps, arrows and agreeing cases: **PASS** on W1, W2, W3.
 (b) Owner's rule, L6 holdout steps rate no more than about 5 points below learn (98.4 %): 96.3 %, gap 2.1 points
 (W1 1.5, W2 2.5, W3 2.6): **PASS**. Details: `docs/design/engine4-l6-decisions.md`, "Holdout result, 24.11.2026".
+
+## 25.11.2026: changes to the engine 4 reading after the wave-3 holdout
+
+Not a holdout run. Recorded because the holdout halves of waves 1–3 were measured on 24.11.2026 and the reading
+changed afterwards, on the owner's decisions of 25.11.2026 (`docs/design/engine4-go-live.md`, "Changes after the
+wave-3 holdout"): F29 (a macro body with its `END-OF-DEFINITION` ends there), the engine 3.1.0 flag step carried
+into L6, and a decision of flag assignments no later decision reads is not drawn. None of them was derived from a
+holdout figure; each has a probe of its own (`tests/engine4-owner-2511.spec.ts`) and was measured on the learn
+halves only (steps 98.4 → 97.9 %, arrows 96.0 → 95.8 %, whole maps 63 → 57, v1 case book). The 24.11.2026 holdout
+numbers above belong to the reading before these changes; waves 1–3 are not measured again for this release.
+

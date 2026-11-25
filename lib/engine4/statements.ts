@@ -142,6 +142,10 @@ interface Builder {
   inMacro: boolean;
   /** Column of the `DEFINE` whose body is open. */
   macroCol: number;
+  /** The open body has its END-OF-DEFINITION ahead (`terminatedMacros`): the column rule does not end it (F29). */
+  macroTerminated: boolean;
+  /** Token keys (`row:col`) of the DEFINEs whose END-OF-DEFINITION follows before the next DEFINE; null: rule off. */
+  terminated: Set<string> | null;
 }
 
 /**
@@ -156,7 +160,32 @@ const MACRO_BOUNDARY = new Set<StatementKind>([
 
 function endsMacroBody(b: Builder, kind: StatementKind, first: Token, lineStart: boolean): boolean {
   if (MACRO_BOUNDARY.has(kind) || kindInfo(kind).event) return true;
+  // ADR-134 Q5 is written for a *lost* END-OF-DEFINITION: where the terminator is there, a body line at or left of
+  // the DEFINE column does not end the body (owner 25.11.2026, external review F29).
+  if (b.macroTerminated) return false;
   return lineStart && first.col <= b.macroCol;
+}
+
+/** The DEFINEs of a token stream whose END-OF-DEFINITION follows before the next DEFINE (F29). */
+function terminatedDefines(tokens: readonly Token[]): Set<string> {
+  const out = new Set<string>();
+  let open: Token | null = null;
+  let atStart = true;
+  const code = tokens.filter((t) => t.kind !== 'comment' && t.kind !== 'pseudoComment' && t.kind !== 'pragma');
+  for (let i = 0; i < code.length; i++) {
+    const t = code[i];
+    if (t.kind === 'period') { atStart = true; continue; }
+    if (atStart && t.kind === 'word') {
+      // The first word as written, its hyphenated parts joined (`END-OF-DEFINITION` may come as five tokens).
+      let word = t.text;
+      for (let j = i + 1; j < code.length && !code[j].spaceBefore && code[j].kind !== 'period' && code[j].row === t.row; j++) word += code[j].text;
+      const u = word.toUpperCase();
+      if (u === 'DEFINE') open = t;
+      else if (u === 'END-OF-DEFINITION' && open) { out.add(`${open.row}:${open.col}`); open = null; }
+    }
+    atStart = false;
+  }
+  return out;
 }
 
 function positionOf(token: Token): Position {
@@ -213,6 +242,7 @@ function emit(
     if (units[1]) b.macros.add(units[1]);
     b.inMacro = true;
     b.macroCol = tokens[0].col;
+    b.macroTerminated = b.terminated?.has(`${tokens[0].row}:${tokens[0].col}`) ?? false;
   } else if (kind === 'EndOfDefinition') {
     b.inMacro = false;
   }
@@ -299,6 +329,13 @@ export interface StatementsOptions {
    * same upload. Without them a call of such a macro is `Unknown`.
    */
   macros?: Iterable<string>;
+  /**
+   * F29 (owner 25.11.2026): a macro body whose END-OF-DEFINITION is present ends there, never earlier at a line at or
+   * left of the DEFINE column; that rule (ADR-134 Q5) stays for a body that lost its terminator. On for engine 4's own
+   * reading (objects, layout, `readSource`); off for the parse-once reader of the shipping engine
+   * (`parsed-source.ts`), whose statements older runs were signed with.
+   */
+  terminatedMacros?: boolean;
 }
 
 /** Upper-cased names of the macros a statement list defines. */
@@ -308,7 +345,7 @@ export function macroNames(list: readonly Statement[]): string[] {
 
 /** Every statement of a token stream, in source order. */
 export function statements(tokens: readonly Token[], options: StatementsOptions = {}): Statement[] {
-  const b: Builder = { out: [], macros: new Set([...(options.macros ?? [])].map((m) => m.toUpperCase())), inMacro: false, macroCol: 0 };
+  const b: Builder = { out: [], macros: new Set([...(options.macros ?? [])].map((m) => m.toUpperCase())), inMacro: false, macroCol: 0, macroTerminated: false, terminated: options.terminatedMacros ? terminatedDefines(tokens) : null };
   let code: Token[] = [];
   let pragmas: Token[] = [];
   /** Row of the last code token, pragma or period read; a statement whose first token is on a new row starts a line. */

@@ -28,29 +28,31 @@ tests — reads engine 4 without a change of its own. Nothing changes until `APP
 | 5 | The layer guard's third exception (ADR-125) | The guard forbids product imports of `lib/engine4` except parse once and the class gap | small | me | **done** |
 | 6 | The Business view's map (business-level BPMN) fed by engine 4 | The Business view draws `buildExportModel` over the skeleton; until item 4 it had no engine 4 input, so wave 4 had no reader score for engine 4 | small once 4 stands | me | **done** through item 4; dry run below |
 | 7 | Dry run of every consumer on engine 4 | A consumer could throw or draw nothing on an L6 shape it never saw | medium | me | **done** for the starters and the learn corpus, numbers below |
-| 8 | **F20**: draw a routine whose only effect is a method call outside the source | Changes the map of OO code markedly (busier maps, fewer rule symbols) | small | **owner** | open — recommendation below |
-| 9 | **F29**: the macro rule of ADR-134 Q5 also applies when `END-OF-DEFINITION` is present | A body line at column 0 ends the macro early | small | **owner** | open — recommendation below |
-| 10 | **Flag-only branches** (wave 4 §7): is an `IF` whose branches only set a flag a decision on the map? | Decides what the business reader sees, and precision on wave 4 | small | **owner** | open — recommendation below |
-| 11 | Case book v2 acceptance (wave 4 §8) | The wave-4 holdout and the v2 freeze of waves 1–3 need the accepted conventions | none for me | **owner** | open |
+| 8 | **F20**: draw a routine whose only effect is a method call outside the source | Changes the map of OO code markedly (busier maps, fewer rule symbols) | small | **owner** | **decided 25.11.: as built** (folded) |
+| 9 | **F29**: the macro rule of ADR-134 Q5 also applies when `END-OF-DEFINITION` is present | A body line at column 0 ends the macro early | small | **owner** | **decided 25.11.: changed** — built in L1 for engine 4's reading only (`terminatedMacros`); the shipping parse-once reader keeps its statements |
+| 10 | **Flag-only branches** (wave 4 §7): is an `IF` whose branches only set a flag a decision on the map? | Decides what the business reader sees, and precision on wave 4 | small | **owner** | **decided 25.11.: not drawn** when no later decision reads the flag — built in L6 |
+| 11 | Case book v2 acceptance (wave 4 §8) | The wave-4 holdout and the v2 freeze of waves 1–3 need the accepted conventions | none for me | **owner** | **accepted 25.11.** |
 | 12 | Wave-4 holdout half, run once | The second blind measurement of engine 4, on code from another vendor | small, once | me, after 11 | **pending** (not run: needs item 11 and the frozen reading after 8–10) |
 | 13 | Reference maps of the starter examples and the demo | The demo, the landing hero and the tour show fixed numbers of today's maps; specs pin them (e.g. `process-navigation`) | medium | me | open, at the version bump: the numbers move with engine 4 |
-| 15 | **The flag step of engine 3.1.0** (`detail.flagStep`): an arm that only sets a flag a later decision reads is drawn as a step of that decision, and `plain-language.ts` names it ("approved below the limit") | Engine 4 does not carry it (`tests/process-skeleton-reads-310.spec.ts` stops at 3.5.x); the Business view would lose those labels. Adding it to L6 changes the reading after its holdout run | small to build, protocol question | **owner** (same question as item 10), then me | open |
+| 15 | **The flag step of engine 3.1.0** (`detail.flagStep`): an arm that only sets a flag a later decision reads is drawn as a step of that decision, and `plain-language.ts` names it ("approved below the limit") | Engine 4 does not carry it (`tests/process-skeleton-reads-310.spec.ts` stops at 3.5.x); the Business view would lose those labels. Adding it to L6 changes the reading after its holdout run | small to build, protocol question | **owner** (same question as item 10), then me | **decided 25.11.: carried into L6**, same detail and label as today |
 | 14 | Release: version bump to 3.6.0, frozen digests captured, CHANGELOG | The gate only opens with the version | small | me, on the owner's go | open |
 
 The waves 1–3 holdout ran once on 24.11.2026 and passed both criteria (`holdout-log.md`). It is not run again.
 
-## The owner questions, with a recommendation
+## Changes after the wave-3 holdout (owner 25.11.2026)
 
-- **F20 (a routine whose only effect is a method call outside the source).** Recommendation: **keep it as built**
-  (folded). The map stays readable, the call still stands as a step in its caller, and the learn halves barely move
-  (+4 steps, +5 arrows).
-- **F29 (a macro whose `END-OF-DEFINITION` is present).** Recommendation: **change it**: where `END-OF-DEFINITION`
-  stands, the macro ends there. The ADR-134 Q5 rule was written for a *lost* terminator; as built it ends a body early.
-- **Flag-only branches.** Recommendation: **do not draw them as decisions; note the flag at the step that reads it
-  later** ("blocked when …"). The map stays calm and the effect stays visible.
-- **Flag step (item 15).** Recommendation: **carry today's flag step into engine 4 before the bump**, as a named
-  reading after the holdout (logged as such), because the Business view's labels rest on it; it answers item 10 too.
-- **Case book v2.** Recommendation: **accept it**, so the wave-4 holdout can run once.
+The waves 1–3 holdout ran once on 24.11.2026 on the frozen L6 reading. The owner then decided four questions; two of
+them change the reading. They are recorded here and in `docs/prozess-benchmark/holdout-log.md` as changes made
+after that holdout, measured on the learn halves only, before the wave-4 holdout runs once:
+
+| Change | Where | Probe (not from the benchmark) | Learn halves, waves 1–3 (v1 case book) |
+|---|---|---|---|
+| F29: a macro body with its `END-OF-DEFINITION` ends there; the column rule only for a lost terminator | `lib/engine4/statements.ts` (`terminatedMacros`, on for engine 4's reading, off for parse once) | `tests/engine4-owner-2511.spec.ts` | no change |
+| The flag step of engine 3.1.0 in L6 (`detail.flagStep`, same label in the Business view) | `lib/engine4/process.ts` (`flagStep`) | same spec | arrows 5,704 → 5,696, whole maps 63 → 62 |
+| A decision whose arms only set flags no later decision reads is not drawn | `lib/engine4/process.ts` (`onlyFlags`) | same spec | steps 5,470 → 5,441 (98.4 → 97.9 %), arrows → 5,627 / 5,871 (95.8 %), whole maps → 57 |
+
+The last change costs against the v1 case book, which draws such decisions; case book v2 (accepted the same day)
+does not. F20 stays as built.
 
 ## Dry run (25.11.2026, `build/engine4-live`)
 

@@ -1744,7 +1744,7 @@
         "docs/design/engine4.md"
       ],
       "measured": {
-        "lines": 30
+        "lines": 41
       }
     },
     {
@@ -1830,7 +1830,7 @@
         "docs/design/engine4.md"
       ],
       "measured": {
-        "lines": 74
+        "lines": 76
       }
     },
     {
