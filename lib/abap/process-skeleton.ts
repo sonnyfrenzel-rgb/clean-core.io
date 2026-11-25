@@ -504,7 +504,9 @@ export function buildProcessSkeletonFrom(facts: ProcessFacts, options: SkeletonB
     // Engine 3.5.2: engine 4 draws the map from the source the facts were read from (`engine4-process.ts`).
     const text = sourceOfFacts(facts);
     if (text === undefined) throw new Error('buildProcessSkeletonFrom: engine 3.5.2 needs facts built by buildProcessFacts (they carry their source).');
-    const drawn = engine4ProcessSkeleton(text, facts.statements);
+    // Today's map of the same facts lends engine 4 its labels (`relabel`): the words every consumer reads stay.
+    const labels = withParsedSource(() => new SkeletonBuilder(facts.statements, facts.structure, facts.control, facts.calls, reads.reads310, reads.reads320, reads.reads350).build());
+    const drawn = engine4ProcessSkeleton(text, facts.statements, labels);
     readFor.set(drawn, reads);
     return drawn;
   }

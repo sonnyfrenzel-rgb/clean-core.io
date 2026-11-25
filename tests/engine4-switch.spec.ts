@@ -66,6 +66,14 @@ test.describe('engine 3.5.2 on every starter example', () => {
       }
       for (const k of sk.entries) expect(sk.regions.some((g) => g.key === k), k).toBe(true);
       for (const r of sk.luw.registrations) expect(facts.statements[r.statementIndex]?.lineStart, 'LUW registration').toBe(r.lineStart);
+      // Labels in today's rule: a node both engines draw on the same statement carries today's words.
+      const todayLabel = new Map(old.nodes.filter((n) => n.anchor).map((n) => [`${n.kind}@${n.anchor!.statementIndex}`, n.label]));
+      for (const n of sk.nodes) {
+        const was = n.anchor ? todayLabel.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
+        if (was !== undefined) expect(n.label, n.id).toBe(was);
+        // Engine 4's own spelling of a component (`sy - subrc`) never reaches a label.
+        expect(n.label, n.id).not.toMatch(/\w - \w/);
+      }
     });
 
     test(`${f}: the Business view's map, the rules and the business statements read engine 4`, () => {

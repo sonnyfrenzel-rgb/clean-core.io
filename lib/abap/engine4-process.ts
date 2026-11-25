@@ -21,6 +21,7 @@
  * (`tests/engine4-layer-guard.spec.ts`) names this module as the switch's one exception. Pure.
  */
 import type { AbapStatement } from './statement-reader';
+import { snippet } from './skeleton/anchors';
 import type {
   LaneEvidence, NodeAnchor, ProcessSkeleton, SkeletonEdge, SkeletonLane, SkeletonNode, SkeletonNote, SkeletonRegion,
 } from './process-skeleton';
@@ -30,15 +31,65 @@ import { processSkeleton, processUpload, type L6Node, type L6Skeleton } from '..
 import { processFacets, type L6Facets } from '../engine4/process-facets';
 import type { Statement } from '../engine4/statements';
 
-/** The process map of `source` drawn by engine 4, anchored in `source` and in today's statement numbers (`today`). */
-export function engine4ProcessSkeleton(source: string, today: readonly AbapStatement[]): ProcessSkeleton {
+/**
+ * The process map of `source` drawn by engine 4, anchored in `source` and in today's statement numbers (`today`).
+ * `labels`, when given, is today's map of the same facts: its labels are taken over (`relabel`).
+ */
+export function engine4ProcessSkeleton(source: string, today: readonly AbapStatement[], labels?: ProcessSkeleton): ProcessSkeleton {
   const objects = drawnObjects(readObjects([{ name: 'SOURCE', source }]).objects);
   if (!objects.length) return emptySkeleton();
   const drawn = objects.length === 1
     ? [{ o: objects[0], sk: processSkeleton(objects[0].statements, objects[0].tree) }]
     : processUpload(objects).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
   const parts = drawn.map(({ o, sk }) => reanchor(toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts)), o, today));
-  return renumber(parts.length === 1 ? parts[0] : merge(parts));
+  const drawnMap = renumber(parts.length === 1 ? parts[0] : merge(parts));
+  return labels ? relabel(drawnMap, labels, today) : drawnMap;
+}
+
+/**
+ * Labels in today's rule (rule 6 of `skeleton/graph.ts`). Every consumer reads them — the technical BPMN names, the
+ * plain names of the Business view (`plain-language.ts` parses `IF …`, table names, routine names), the naming a
+ * model wrote against `technicalName` — so engine 4 keeps today's words and changes only what is drawn:
+ *
+ *   - a node today's builder draws with the same kind on the same statement takes today's label;
+ *   - a region today knows by the same key takes today's label, and its start and end are labelled after it;
+ *   - otherwise a gateway is its statement as written, a loop the table it runs over (else its keyword), a start or an
+ *     end its region's label. Any other node keeps engine 4's label.
+ */
+function relabel(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readonly AbapStatement[]): ProcessSkeleton {
+  const byStatement = new Map<string, string>();
+  for (const n of today.nodes) if (n.anchor) byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.label);
+  const regionLabel = new Map(today.regions.map((g) => [g.key, g.label]));
+  for (const g of sk.regions) g.label = regionLabel.get(g.key) ?? g.label;
+  const ownRegion = new Map(sk.regions.map((g) => [g.key, g.label]));
+  const text = (i: number) => snippet(statements[i]?.text ?? '');
+  for (const n of sk.nodes) {
+    const kept = n.anchor ? byStatement.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
+    if (kept !== undefined) { n.label = kept; continue; }
+    if ((n.kind === 'start' || n.kind === 'end') && ownRegion.has(n.region) && !(n.detail?.loopLevel)) { n.label = ownRegion.get(n.region)!; continue; }
+    if (!n.anchor) continue;
+    if (n.kind === 'gateway') n.label = text(n.anchor.statementIndex);
+    else if (n.kind === 'loop') {
+      const st = statements[n.anchor.statementIndex];
+      const m = st ? /^LOOP\s+AT\s+(?:GROUP\s+)?([^\s.]+)/i.exec(st.text) : null;
+      n.label = m ? m[1].replace(/\[\]$/, '') : st?.keyword || n.label;
+    }
+  }
+  // A loop plane's start and end carry the table as the loop does.
+  for (const n of sk.nodes) {
+    if (!(n.kind === 'start' || n.kind === 'end')) continue;
+    const g = sk.regions.find((x) => x.key === n.region);
+    if (g?.multiInstance) n.label = g.label;
+  }
+  for (const g of sk.regions) {
+    if (!g.multiInstance) continue;
+    const loop = sk.nodes.find((n) => n.expandsTo === g.key && n.kind === 'loop');
+    if (loop && !regionLabel.has(g.key)) {
+      g.label = loop.label;
+      for (const n of sk.nodes) if (n.region === g.key && (n.kind === 'start' || n.kind === 'end')) n.label = loop.label;
+    }
+  }
+  return sk;
 }
 
 /**
