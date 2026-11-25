@@ -82,6 +82,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engine 4 (inert until the switch)
 
+- Engine 4 switch, built and gated (inert until `APP_VERSION` reaches 3.6.0; owner 25.11.2026): from engine 3.6.0
+  (`ENGINE_READS_360_FROM`, `lib/abap/engine-reads-360-gate.ts`) `buildProcessSkeleton` returns engine 4's process
+  reading (L6) in today's `ProcessSkeleton` shape (`lib/abap/engine4-process.ts`, the adapter moved out of
+  `scripts/engine4/`), so the Business view's map, the BPMN files, the rules, the business statements and the
+  documentation read engine 4 without a change of their own. Rows go back to the source the run signed and statement
+  numbers to today's statement reader, node ids follow today's `nd-<statement>-<slot>`, an include that is also an
+  object is drawn once. Runs of older engines keep their map (frozen digests unchanged). Dry run on 552 sources: no
+  error in any consumer, no misplaced anchor, business statements on the map 7,262 → 8,041
+  (`docs/design/engine4-go-live.md`, `tests/engine4-switch.spec.ts`).
 - Engine 4.0, L6 external review (inert): an external frontier model reviewed the process reading adversarially; all 30 findings reproduced, 23 worked in (selection-screen checks before START-OF-SELECTION, `RAISE EVENT` into its handlers, `STOP` into END-OF-SELECTION, update-task and `ON COMMIT` registrations no longer drawn as run in place, a routine that never returns ends its caller's path, a way past a run switch, classic exceptions back to a mapping caller, calls inside conditions, whole-table writes as caller changes, and smaller ones). Learn halves: steps 98.2 → 98.4 %, arrows 95.4 → 96.0 %, agreeing cases 60 → 63, no wave lower. The reading is frozen for the one-time holdout run (`docs/design/engine4-external-review.md`).
 
 ## [v3.5.0] — 2026-11-24

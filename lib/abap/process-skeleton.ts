@@ -3,12 +3,14 @@ import { sourceForEngine } from './input-hygiene';
 import { type Block, type BlockStructure } from './block-structure';
 import { type Branch, type ControlFlowReport } from './control-flow';
 import { type CallGraphReport } from './call-graph';
-import { buildProcessFacts, type ProcessFacts } from './process-facts';
+import { buildProcessFacts, sourceOfFacts, type ProcessFacts } from './process-facts';
 import { type LuwEvent, type UpdateRegistration } from './luw-states';
 import { type BatchInputCall } from './batch-input';
 import { engineReads310Apply } from './engine-reads-310-gate';
 import { engineReads320Apply } from './engine-reads-320-gate';
 import { engineReads350Apply } from './engine-reads-350-gate';
+import { engineReads360Apply } from './engine-reads-360-gate';
+import { engine4ProcessSkeleton } from './engine4-process';
 import { APP_VERSION } from '../version';
 import { SkeletonGraph, type SkeletonReadings } from './skeleton/graph';
 import { buildLanes } from './skeleton/lanes';
@@ -498,6 +500,14 @@ export function buildProcessSkeleton(source: string, options: SkeletonBuildOptio
  */
 export function buildProcessSkeletonFrom(facts: ProcessFacts, options: SkeletonBuildOptions = {}): ProcessSkeleton {
   const reads = readsOf(options.engineVersion);
+  if (reads.reads360) {
+    // Engine 3.6.0: engine 4 draws the map from the source the facts were read from (`engine4-process.ts`).
+    const text = sourceOfFacts(facts);
+    if (text === undefined) throw new Error('buildProcessSkeletonFrom: engine 3.6.0 needs facts built by buildProcessFacts (they carry their source).');
+    const drawn = engine4ProcessSkeleton(text, facts.statements);
+    readFor.set(drawn, reads);
+    return drawn;
+  }
   // Engine 4 phase 3: the skeleton build is a parse-once scope of its own (`withParsedSource`), so every
   // `maskLiterals` of the same text inside it — the LUW pass reads one per PERFORM per registration — is computed
   // once. The cache lives for this one build and holds the results of a pure function. Checked by
@@ -523,11 +533,12 @@ function readsOf(engineVersion: string | null | undefined): SkeletonReadings {
     reads310: engineReads310Apply(version),
     reads320: engineReads320Apply(version),
     reads350: engineReads350Apply(version),
+    reads360: engineReads360Apply(version),
   };
 }
 
 function sameReadings(a: SkeletonReadings, b: SkeletonReadings): boolean {
-  return a.reads310 === b.reads310 && a.reads320 === b.reads320 && a.reads350 === b.reads350;
+  return a.reads310 === b.reads310 && a.reads320 === b.reads320 && a.reads350 === b.reads350 && a.reads360 === b.reads360;
 }
 
 /** The readings each skeleton built here was drawn with — kept beside it, so the skeleton's own shape is unchanged. */
@@ -656,7 +667,8 @@ class SkeletonBuilder {
 
   /** The gated readings of this build, as the passes take them. */
   private readings(): SkeletonReadings {
-    return { reads310: this.reads310, reads320: this.reads320, reads350: this.reads350 };
+    // This builder draws engines before 3.6.0 only; from 3.6.0 engine 4 draws the map (`buildProcessSkeletonFrom`).
+    return { reads310: this.reads310, reads320: this.reads320, reads350: this.reads350, reads360: false };
   }
 
   build(): ProcessSkeleton {

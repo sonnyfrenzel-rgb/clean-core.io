@@ -133,10 +133,20 @@ const PARSE_ONCE_EXCEPTION = { file: path.join('lib', 'abap', 'statement-reader.
  */
 const REFERENCES_EXCEPTION = { file: path.join('lib', 'abap', 'sap-class-references.ts'), spec: '../engine4/references' };
 
-test('nothing in the product imports lib/engine4 before the switch, except the parse-once reader (ADR-133) and the class gap (ADR-141)', () => {
+/**
+ * The switch of engine 3.6.0 (`lib/abap/engine-reads-360-gate.ts`, `docs/design/engine4-go-live.md`): engine 4 draws
+ * the process map through one module. Exactly this file, exactly these modules of the strand.
+ */
+const SWITCH_EXCEPTION = {
+  file: path.join('lib', 'abap', 'engine4-process.ts'),
+  specs: new Set(['../engine4/blocks', '../engine4/objects', '../engine4/process', '../engine4/process-facets', '../engine4/statements']),
+};
+
+test('nothing in the product imports lib/engine4, except the parse-once reader (ADR-133), the class gap (ADR-141) and the switch of engine 3.6.0', () => {
   const bad: string[] = [];
   let exceptionSeen = false;
   let referencesSeen = false;
+  let switchSeen = false;
   for (const dir of ['app', 'components', 'hooks', 'lib']) {
     for (const file of walk(path.join(ROOT, dir))) {
       const rel = path.relative(ROOT, file);
@@ -144,6 +154,7 @@ test('nothing in the product imports lib/engine4 before the switch, except the p
       for (const spec of importsOf(file).filter((s) => s === COMPUTED || /(?:^|\/)engine4(?:\/|$)/.test(s))) {
         if (rel === PARSE_ONCE_EXCEPTION.file && spec === PARSE_ONCE_EXCEPTION.spec) exceptionSeen = true;
         else if (rel === REFERENCES_EXCEPTION.file && spec === REFERENCES_EXCEPTION.spec) referencesSeen = true;
+        else if (rel === SWITCH_EXCEPTION.file && SWITCH_EXCEPTION.specs.has(spec)) switchSeen = true;
         else bad.push(`${rel} → ${spec}`);
       }
     }
@@ -151,14 +162,15 @@ test('nothing in the product imports lib/engine4 before the switch, except the p
   expect(bad).toEqual([]);
   expect(exceptionSeen).toBe(true);
   expect(referencesSeen).toBe(true);
+  expect(switchSeen).toBe(true);
 });
 
 test('a module the product reads does not call itself inert or unread in its header (QA 9e385135eeec)', () => {
-  // The two exceptions above are on the product path: their headers name it, and claim no inertness a reviewer
+  // The exceptions above are on the product path: their headers name it, and claim no inertness a reviewer
   // could take as a reason to skip them.
   // Every module they reach at run time is on the product path too (QA 88ca06da5ca3).
   const seen = new Set<string>();
-  const queue = [PARSE_ONCE_EXCEPTION.spec, REFERENCES_EXCEPTION.spec].map((s) => path.join(ENGINE4, `${path.basename(s)}.ts`));
+  const queue = [PARSE_ONCE_EXCEPTION.spec, REFERENCES_EXCEPTION.spec, ...SWITCH_EXCEPTION.specs].map((s) => path.join(ENGINE4, `${path.basename(s)}.ts`));
   while (queue.length) {
     const file = queue.shift()!;
     if (seen.has(file)) continue;

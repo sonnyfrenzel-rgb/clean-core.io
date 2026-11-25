@@ -1812,6 +1812,28 @@
       }
     },
     {
+      "path": "docs/design/engine4-go-live.md",
+      "kind": "plan",
+      "purpose": "What stands between the engine 4 process reading and the maps of signed runs: the switch, its gate, the owner questions and the dry run",
+      "audience": "Sonny, agents",
+      "saysToday": "The switch is built and gated at 3.6.0; four owner questions and the wave-4 holdout remain before the version bump.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "The go-live checklist of engine 4; engine4.md and the CHANGELOG point to it.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "CHANGELOG.md",
+        "docs/design/engine4.md"
+      ],
+      "measured": {
+        "lines": 74
+      }
+    },
+    {
       "path": "docs/design/engine4.md",
       "kind": "plan",
       "purpose": "Design, shadow numbers and ledger of the engine 4.0 strand: layers L0-L5, parse once, the statement ledger, the skeleton passes, and the open questions for the owner",
@@ -1831,7 +1853,7 @@
         "lib/engine4/index.ts"
       ],
       "measured": {
-        "lines": 1577
+        "lines": 2323
       }
     },
     {

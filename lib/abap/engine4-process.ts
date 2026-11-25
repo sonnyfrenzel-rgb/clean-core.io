@@ -1,0 +1,398 @@
+/**
+ * Engine 4's process map in today's shape — the switch of engine 3.6.0 (`engine-reads-360-gate.ts`,
+ * `docs/design/engine4-go-live.md`). `buildProcessSkeleton` calls `engine4ProcessSkeleton` for a run of that engine
+ * version and later; every consumer of `ProcessSkeleton` then reads engine 4 unchanged.
+ *
+ * Three steps:
+ *
+ *   1. **Read** the source as an upload of one file (`readObjects`, L3): a joined project source is cut back at its
+ *      include markers and each object (program, class pool, function group) read with the macros of its parts. An
+ *      object another object already holds whole (an include that is also an object) is drawn once.
+ *   2. **Draw** each object with L6 (`processSkeleton` + `processFacets`) and put it into `ProcessSkeleton`
+ *      (`toProcessSkeleton`, the adapter the golden half of the switch rule measured; engine4.md "L6 (c)"). Several
+ *      objects in one source draw upload-wide (`processUpload`): a call into another object of the upload is a call
+ *      activity, as a call between planes is today.
+ *   3. **Re-anchor** into the source the run signed: rows of an object's text go back to rows of the source
+ *      (`origins`), and every statement number goes to today's statement reader (`readStatements`), because the
+ *      rules, the business statements and the LUW states find their statement there (`facts.statements[i]`). A
+ *      statement is found by its row and its place among the statements starting on that row.
+ *
+ * Imports `lib/engine4` (ADR-125 allows the product to read engine 4, never the other way round); the layer guard
+ * (`tests/engine4-layer-guard.spec.ts`) names this module as the switch's one exception. Pure.
+ */
+import type { AbapStatement } from './statement-reader';
+import type {
+  LaneEvidence, NodeAnchor, ProcessSkeleton, SkeletonEdge, SkeletonLane, SkeletonNode, SkeletonNote, SkeletonRegion,
+} from './process-skeleton';
+import type { BlockTree } from '../engine4/blocks';
+import { readObjects, type ObjectReading } from '../engine4/objects';
+import { processSkeleton, processUpload, type L6Node, type L6Skeleton } from '../engine4/process';
+import { processFacets, type L6Facets } from '../engine4/process-facets';
+import type { Statement } from '../engine4/statements';
+
+/** The process map of `source` drawn by engine 4, anchored in `source` and in today's statement numbers (`today`). */
+export function engine4ProcessSkeleton(source: string, today: readonly AbapStatement[]): ProcessSkeleton {
+  const objects = drawnObjects(readObjects([{ name: 'SOURCE', source }]).objects);
+  if (!objects.length) return emptySkeleton();
+  const drawn = objects.length === 1
+    ? [{ o: objects[0], sk: processSkeleton(objects[0].statements, objects[0].tree) }]
+    : processUpload(objects).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
+  const parts = drawn.map(({ o, sk }) => reanchor(toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts)), o, today));
+  return renumber(parts.length === 1 ? parts[0] : merge(parts));
+}
+
+/**
+ * Node ids in today's rule (`skeleton/graph.ts`): `nd-<statement>-<slot>`, the statement numbered by today's reader.
+ * L6 numbers by its own statements (and an object prefix upload-wide); the ids are renamed everywhere a node is named.
+ * A node without an anchor keeps its id; a node L6 derived from another (`<id>-s`, `<id>-e` of a loop plane) follows it.
+ */
+function renumber(sk: ProcessSkeleton): ProcessSkeleton {
+  const rename = new Map<string, string>();
+  const used = new Set<string>();
+  for (const n of sk.nodes) {
+    if (!n.anchor || /-[se]$/.test(n.id)) continue;
+    let slot = 0;
+    let id = `nd-${n.anchor.statementIndex}-${slot}`;
+    while (used.has(id)) id = `nd-${n.anchor.statementIndex}-${++slot}`;
+    used.add(id);
+    rename.set(n.id, id);
+  }
+  for (const n of sk.nodes) {
+    const m = /^(.*)-([se])$/.exec(n.id);
+    if (m && rename.has(m[1])) rename.set(n.id, `${rename.get(m[1])}-${m[2]}`);
+    else if (!rename.has(n.id)) { rename.set(n.id, n.id); }
+  }
+  // A kept id could collide with a renamed one: keep it apart.
+  for (const n of sk.nodes) if (rename.get(n.id) === n.id && [...rename].some(([k, v]) => v === n.id && k !== n.id)) rename.set(n.id, `${n.id}-e4`);
+  const to = (id: string) => rename.get(id) ?? id;
+  for (const n of sk.nodes) {
+    n.id = to(n.id);
+    if (n.detail) {
+      for (const [k, v] of Object.entries(n.detail)) {
+        if (typeof v === 'string' && rename.has(v)) n.detail[k] = to(v);
+        else if (Array.isArray(v) && v.some((x) => rename.has(x))) n.detail[k] = v.map(to);
+      }
+    }
+  }
+  for (const e of sk.edges) { e.from = to(e.from); e.to = to(e.to); }
+  for (const g of sk.regions) {
+    g.endNodeId = to(g.endNodeId);
+    if (g.entryNodeId) g.entryNodeId = to(g.entryNodeId);
+  }
+  for (const l of sk.lanes) l.nodeIds = l.nodeIds.map(to);
+  for (const r of sk.luw.registrations) if (r.nodeId) r.nodeId = to(r.nodeId);
+  return sk;
+}
+
+/**
+ * The objects to draw: an object whose every row another object already holds is left out. A joined source names an
+ * include once, but L3 reads an include that is an object of its own (a class pool, a program) both as part of the
+ * program that includes it and as itself; drawn twice, its routines would stand on the map twice.
+ */
+function drawnObjects(objects: readonly ObjectReading[]): ObjectReading[] {
+  const rows = objects.map((o) => new Set(o.origins.map((g) => g.row)));
+  const within = (i: number, j: number) => [...rows[i]].every((r) => rows[j].has(r));
+  return objects.filter((_, i) => !objects.some((__, j) => j !== i && within(i, j) && (rows[j].size > rows[i].size || j < i)));
+}
+
+function emptySkeleton(): ProcessSkeleton {
+  return {
+    nodes: [], edges: [], regions: [], lanes: [], laneEvidence: [], entries: [],
+    notDrawn: { unreached: [], unreachedLines: 0, technicalHelpers: [], clones: [] },
+    anchoredNodes: 0, unanchoredNodes: 0, notes: [], luw: { registrations: [], events: [] },
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ *  Re-anchoring
+ * ------------------------------------------------------------------ */
+
+/** Rows of `o`'s text → rows of the source, and engine 4 statement numbers of `o` → today's statement numbers. */
+function anchorMaps(o: ObjectReading, today: readonly AbapStatement[]): { row: (r: number) => number; index: (i: number) => number } {
+  const row = (r: number): number => o.origins[r - 1]?.row ?? r;
+  const startingAt = new Map<number, AbapStatement[]>();
+  for (const s of today) (startingAt.get(s.lineStart) ?? startingAt.set(s.lineStart, []).get(s.lineStart)!).push(s);
+  // The place of each engine 4 statement among the engine 4 statements that start on its source row.
+  const ordinal = new Map<number, number>();
+  const seen = new Map<number, number>();
+  for (const s of o.statements) {
+    const r = row(s.start.row);
+    const k = seen.get(r) ?? 0;
+    ordinal.set(s.index, k);
+    seen.set(r, k + 1);
+  }
+  const covering = (r: number): number => {
+    let best = -1;
+    for (const s of today) if (s.lineStart <= r && s.lineEnd >= r) best = s.index;
+    return best;
+  };
+  const cache = new Map<number, number>();
+  const index = (i: number): number => {
+    const hit = cache.get(i);
+    if (hit !== undefined) return hit;
+    const s = o.statements[i];
+    let out = -1;
+    if (s) {
+      const r = row(s.start.row);
+      const at = startingAt.get(r);
+      if (at?.length) out = at[Math.min(ordinal.get(i) ?? 0, at.length - 1)].index;
+      else out = covering(r);
+    }
+    cache.set(i, out);
+    return out;
+  };
+  return { row, index };
+}
+
+/**
+ * Every row and statement number of a skeleton drawn over `o`, moved into the source and today's statement numbers.
+ * Walks the whole value: a `lineStart` (with its `lineEnd`) is a row, a `statementIndex` or `eventIndex` a statement
+ * number, an LUW event's `registrations` statement numbers. Keys of the shape are fixed by `ProcessSkeleton`.
+ */
+function reanchor(sk: ProcessSkeleton, o: ObjectReading, today: readonly AbapStatement[]): ProcessSkeleton {
+  const { row, index } = anchorMaps(o, today);
+  const seen = new Set<object>();
+  const visit = (v: unknown): void => {
+    if (!v || typeof v !== 'object' || seen.has(v as object)) return;
+    seen.add(v as object);
+    if (Array.isArray(v)) { for (const x of v) visit(x); return; }
+    const r = v as Record<string, unknown>;
+    if (typeof r.lineStart === 'number') {
+      const start = r.lineStart;
+      r.lineStart = row(start);
+      if (typeof r.lineEnd === 'number') r.lineEnd = row(r.lineEnd);
+    }
+    if (typeof r.statementIndex === 'number') r.statementIndex = index(r.statementIndex);
+    if (typeof r.eventIndex === 'number') r.eventIndex = index(r.eventIndex);
+    for (const [k, x] of Object.entries(r)) {
+      if (k === 'registrations' && Array.isArray(x) && x.every((n) => typeof n === 'number')) r[k] = x.map((n) => index(n as number));
+      else visit(x);
+    }
+  };
+  visit(sk);
+  // Entry keys name their row (`entry:<label>@<row>`): the row of the source, as today's engine writes it.
+  const rename = new Map<string, string>();
+  for (const g of sk.regions) {
+    const m = /^entry:(.*)@(\d+)$/.exec(g.key);
+    if (m && g.anchor) rename.set(g.key, `entry:${m[1]}@${g.anchor.lineStart}`);
+  }
+  if (rename.size) renameRegions(sk, rename);
+  return sk;
+}
+
+function renameRegions(sk: ProcessSkeleton, rename: ReadonlyMap<string, string>): void {
+  for (const g of sk.regions) g.key = rename.get(g.key) ?? g.key;
+  for (const n of sk.nodes) {
+    n.region = rename.get(n.region) ?? n.region;
+    if (n.expandsTo) n.expandsTo = rename.get(n.expandsTo) ?? n.expandsTo;
+  }
+  sk.entries = sk.entries.map((k) => rename.get(k) ?? k);
+}
+
+/** Several objects of one source, one map: their planes side by side. A region key two objects share keeps the first. */
+function merge(parts: ProcessSkeleton[]): ProcessSkeleton {
+  const out = emptySkeleton();
+  const keys = new Set<string>();
+  const lanes = new Set<string>();
+  parts.forEach((p, i) => {
+    const clash = new Map<string, string>();
+    for (const g of p.regions) if (keys.has(g.key)) clash.set(g.key, `${g.key}#${i + 1}`);
+    if (clash.size) renameRegions(p, clash);
+    for (const g of p.regions) keys.add(g.key);
+    const laneId = new Map<string, string>();
+    for (const l of p.lanes) {
+      const id = lanes.has(l.id) ? `${l.id}-${i + 1}` : l.id;
+      laneId.set(l.id, id);
+      lanes.add(id);
+    }
+    out.nodes.push(...p.nodes);
+    out.edges.push(...p.edges);
+    out.regions.push(...p.regions);
+    out.lanes.push(...p.lanes.map((l) => ({ ...l, id: laneId.get(l.id)! })));
+    out.laneEvidence.push(...p.laneEvidence);
+    out.entries.push(...p.entries);
+    out.notDrawn.unreached.push(...p.notDrawn.unreached);
+    out.notDrawn.unreachedLines += p.notDrawn.unreachedLines;
+    out.notDrawn.technicalHelpers.push(...p.notDrawn.technicalHelpers);
+    out.notDrawn.clones.push(...p.notDrawn.clones);
+    out.notes.push(...p.notes);
+    out.luw.registrations.push(...p.luw.registrations);
+    out.luw.events.push(...p.luw.events);
+  });
+  out.anchoredNodes = out.nodes.filter((n) => n.anchor).length;
+  out.unanchoredNodes = out.nodes.length - out.anchoredNodes;
+  out.notes.sort((a, b) => a.lineStart - b.lineStart);
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ *  L6 in today's shape (moved from scripts/engine4/l6-to-skeleton.ts)
+ * ------------------------------------------------------------------ */
+
+const anchorOf = (n: { anchor: L6Node['anchor'] }): NodeAnchor | null => (n.anchor
+  ? { statementIndex: n.anchor.statementIndex, tokenOffset: n.anchor.tokenOffset, lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd }
+  : null);
+
+const stAnchor = (list: readonly Statement[], i: number): NodeAnchor => ({
+  statementIndex: i, tokenOffset: 0, lineStart: list[i]?.start.row ?? 1, lineEnd: list[i]?.end.row ?? 1,
+});
+
+function regionKey(key: string, kind: SkeletonRegion['kind'], label: string, row: number | undefined): string {
+  if (kind === 'entry') return `entry:${label}@${row ?? 0}`;
+  const m = /^sub:(FORM|METHOD|FUNCTION|MODULE|ENHANCEMENT) (.+)$/.exec(key);
+  return m ? `${m[1].toLowerCase()}:${m[2]}` : key;
+}
+
+/**
+ * An `L6Skeleton` and its facets turned into a `ProcessSkeleton`, in the rows and statement numbers of engine 4's own
+ * reading (`list`). What it changes, and only that (docs/design/engine4.md, "L6 (c)"):
+ *
+ *   1. **Planes.** L6 is read flat for the case book: a call flows into its callee's start and every end of the callee
+ *      returns to the caller's next step. Today a call is one box and the routine a plane of its own, joined to it by
+ *      `expandsTo` only. So every flow between two regions (call → callee start, `return`, `dispatch`, a raise in a
+ *      callee into a caller's `CATCH`) is dropped; the call's own flow to its next step stays.
+ *   2. **Region keys and starts.** `sub:FORM X` → `form:X`, `sub:METHOD C=>M` → `method:C=>M`, `sub:FUNCTION F` →
+ *      `function:F`, entries `entry:<label>@<row>`. A region opened as a plane (some call of it is a `sub-process`)
+ *      keeps its start, marked `detail.subProcess`; a region only collapsed calls reach loses it, as today.
+ *   3. **Multi-instance bodies.** The body under a marked `LOOP AT` moves into a region `loop:<TABLE>@<row>` of its
+ *      own (`multiInstance`), with a start at the `LOOP` line and an end at the `ENDLOOP`; the loop node opens it and
+ *      its loop-back flows end there.
+ *   4. **Facets** in today's types: lanes, lane evidence, LUW, notes, not drawn.
+ */
+export function toProcessSkeleton(list: readonly Statement[], tree: BlockTree, l6: L6Skeleton, f: L6Facets): ProcessSkeleton {
+  const nodes: SkeletonNode[] = l6.nodes.map((n) => ({
+    id: n.id, kind: n.kind, label: n.label, anchor: anchorOf(n),
+    ...(n.anchor ? {} : { unanchoredReason: 'The source supports no line range for this node.' }),
+    region: n.region, container: n.container ? n.container.toUpperCase() : null,
+    ...(n.expandsTo ? { expandsTo: n.expandsTo } : {}),
+    ...(n.collapsed !== undefined ? { collapsed: n.collapsed } : {}),
+    ...(n.detail ? { detail: { ...n.detail } } : {}),
+  }));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  let edges: SkeletonEdge[] = l6.edges.map((e) => ({ from: e.from, to: e.to, kind: e.kind, condition: e.condition, ...(e.reason && e.reason !== 'return' && e.reason !== 'dispatch' ? { reason: e.reason as SkeletonEdge['reason'] } : {}) }));
+  const regions: SkeletonRegion[] = l6.regions.map((r) => {
+    const start = r.entryNodeId ? byId.get(r.entryNodeId) : undefined;
+    return {
+      key: r.key, kind: r.kind, label: r.label, anchor: start?.anchor ?? null,
+      ...(r.runtimeRank !== undefined ? { runtimeRank: r.runtimeRank } : {}),
+      endNodeId: r.endNodeId ?? r.returns[0] ?? '',
+      entryNodeId: r.entryNodeId,
+      ...(r.guard ? { guard: { condition: r.guard.condition, anchor: stAnchor(list, r.guard.statementIndex) } } : {}),
+    };
+  });
+
+  // A routine L6 takes as an entry (a public method) that a drawn call of this source also opens is, as today, the
+  // plane of that call: one region in one place, never a top-level entry and a sub-process plane at once.
+  const called = new Set(nodes.filter((n) => n.expandsTo).map((n) => n.expandsTo!));
+  for (const r of regions) if (r.kind === 'entry' && called.has(r.key)) { r.kind = 'sub-process'; delete r.runtimeRank; }
+  // A region that holds no node (the implicit START-OF-SELECTION of a source without program-level statements).
+  for (let i = regions.length - 1; i >= 0; i--) if (!nodes.some((n) => n.region === regions[i].key)) regions.splice(i, 1);
+
+  // 3. Multi-instance bodies into regions of their own.
+  for (const loop of nodes.filter((n) => n.kind === 'loop' && n.detail?.multiInstance === true && n.anchor)) {
+    const body = new Set<string>();
+    const queue = edges.filter((e) => e.from === loop.id && e.kind === 'conditional').map((e) => e.to);
+    while (queue.length) {
+      const id = queue.shift()!;
+      const n = byId.get(id);
+      if (!n || id === loop.id || body.has(id) || n.region !== loop.region) continue;
+      body.add(id);
+      for (const e of edges) if (e.from === id) queue.push(e.to);
+    }
+    if (!body.size) { delete loop.detail!.multiInstance; continue; }
+    const row = loop.anchor!.lineStart;
+    const key = `loop:${String(loop.detail!.over)}@${row}`;
+    const owner = tree.blocks[tree.owner[loop.anchor!.statementIndex]];
+    const closer = owner?.closer ?? null;
+    const start: SkeletonNode = { id: `${loop.id}-s`, kind: 'start', label: String(loop.detail!.over), anchor: loop.anchor, region: key, container: loop.container, detail: { subProcess: true, loopLevel: true } };
+    const end: SkeletonNode = { id: `${loop.id}-e`, kind: 'end', label: String(loop.detail!.over), anchor: closer !== null ? stAnchor(list, closer) : null, region: key, container: loop.container, ...(closer !== null ? {} : { unanchoredReason: 'The LOOP is not closed in this source.' }) };
+    for (const id of body) byId.get(id)!.region = key;
+    edges = edges.flatMap((e) => {
+      if (e.from === loop.id && body.has(e.to)) return [{ from: start.id, to: e.to, kind: 'sequence' as const, condition: '' }];
+      if (body.has(e.from) && e.to === loop.id) return [{ ...e, to: end.id, kind: 'sequence' as const }];
+      return [e];
+    });
+    nodes.splice(nodes.indexOf(loop) + 1, 0, start, end);
+    byId.set(start.id, start);
+    byId.set(end.id, end);
+    loop.expandsTo = key;
+    regions.push({ key, kind: 'sub-process', label: String(loop.detail!.over), anchor: loop.anchor, endNodeId: end.id, entryNodeId: start.id, multiInstance: true });
+  }
+  // A loop with its body moved out has no loop-back of its own: its next row is the body's plane.
+  // An error boundary hangs on its activity: today says so with a boundary flow from the activity to the event.
+  for (const n of nodes) {
+    const host = n.kind === 'error-boundary' && typeof n.detail?.attachedTo === 'string' ? byId.get(n.detail.attachedTo) : undefined;
+    if (host && !edges.some((e) => e.from === host.id && e.to === n.id)) edges.push({ from: host.id, to: n.id, kind: 'boundary', condition: '' });
+  }
+  // Out of a boundary event the flow is a sequence flow (today's shape); `boundary` is the hanging flow above.
+  for (const e of edges) if (e.kind === 'boundary' && byId.get(e.from)?.kind === 'error-boundary') e.kind = 'sequence';
+  // 1. Planes: no flow between two regions.
+  edges = edges.filter((e) => byId.get(e.from)?.region === byId.get(e.to)?.region || e.reason === 'runtime-order');
+
+  // 2. Starts of regions only collapsed calls reach.
+  const planes = new Set(nodes.filter((n) => (n.kind === 'sub-process' || n.kind === 'loop') && n.expandsTo).map((n) => n.expandsTo!));
+  for (const r of regions) {
+    if (r.kind !== 'sub-process' || !r.entryNodeId || r.multiInstance) continue;
+    const start = byId.get(r.entryNodeId);
+    if (!start || start.kind !== 'start') continue;
+    if (planes.has(r.key)) { start.detail = { ...(start.detail ?? {}), subProcess: true }; continue; }
+    const next = edges.find((e) => e.from === start.id)?.to ?? null;
+    nodes.splice(nodes.indexOf(start), 1);
+    byId.delete(start.id);
+    edges = edges.filter((e) => e.from !== start.id && e.to !== start.id);
+    r.entryNodeId = next;
+  }
+  // An entry that draws nothing between its start and its end (not a reporting event, which hands over).
+  for (const r of regions) {
+    if (r.kind !== 'entry') continue;
+    const inner = nodes.filter((n) => n.region === r.key && n.kind !== 'start' && n.kind !== 'end');
+    if (!inner.length && r.runtimeRank === undefined) r.drawsNothing = true;
+  }
+
+  // Region keys in today's spelling, everywhere they are named.
+  const rename = new Map(regions.map((r) => [r.key, regionKey(r.key.replace(/^entry:(?=(?:FORM|METHOD|FUNCTION|MODULE|ENHANCEMENT) )/, 'sub:'), r.kind, r.label, r.anchor?.lineStart)]));
+  for (const r of regions) r.key = rename.get(r.key)!;
+  for (const n of nodes) {
+    n.region = rename.get(n.region) ?? n.region;
+    if (n.expandsTo) n.expandsTo = rename.get(n.expandsTo) ?? n.expandsTo;
+  }
+
+  const evidence = (e: L6Facets['laneEvidence'][number]): LaneEvidence => ({ kind: e.kind, token: e.token, anchor: stAnchor(list, e.statementIndex), statement: e.statement });
+  const lanes: SkeletonLane[] = f.lanes.map((l) => ({
+    id: l.id, kind: l.kind, name: l.name, anchor: l.evidence[0] ? stAnchor(list, l.evidence[0].statementIndex) : nodes.find((n) => n.anchor)?.anchor ?? stAnchor(list, 0),
+    evidence: l.evidence.map(evidence), nodeIds: l.nodeIds.filter((id) => byId.has(id)), status: 'reconstructed',
+    ...(l.name ? {} : { unnamedReason: 'The source names no dialogue, no background task and no program name.' }),
+  }));
+  const notes: SkeletonNote[] = f.notes.map((n) => ({ reason: n.reason as SkeletonNote['reason'], detail: n.detail, snippet: list[n.statementIndex]?.tokens.slice(0, 8).map((t) => t.text).join(' ') ?? '', lineStart: n.row, lineEnd: list[n.statementIndex]?.end.row ?? n.row }));
+  const anchored = nodes.filter((n) => n.anchor).length;
+  const rankOf = (key: string) => regions.find((r) => r.key === key);
+  return {
+    nodes, edges, regions, lanes,
+    laneEvidence: f.laneEvidence.map(evidence),
+    entries: l6.entries.map((k) => rename.get(k) ?? k).filter((k) => rankOf(k)?.kind === 'entry'),
+    notDrawn: {
+      unreached: f.notDrawn.unreached.map((u) => ({ name: u.name, kind: u.kind, lineStart: u.rowStart, lineEnd: u.rowEnd })),
+      unreachedLines: f.notDrawn.unreached.reduce((s, u) => s + u.rowEnd - u.rowStart + 1, 0),
+      technicalHelpers: l6.folded.map((k) => {
+        const r = l6.graph.routines.find((x) => x.key === k);
+        const b = r ? tree.blocks[r.block] : undefined;
+        return { name: r?.name ?? k, lineStart: b?.start.row ?? 0, lineEnd: b?.end.row ?? 0, callSites: l6.graph.edges.filter((e) => e.to === k).length };
+      }),
+      clones: f.notDrawn.clones.map((c) => ({ names: c.names, lineStart: c.rowStart, lineEnd: c.rowEnd, shape: '' })),
+    },
+    anchoredNodes: anchored,
+    unanchoredNodes: nodes.length - anchored,
+    notes,
+    luw: {
+      registrations: f.luw.registrations.map((r) => ({
+        statementIndex: r.statementIndex, lineStart: r.row, lineEnd: list[r.statementIndex]?.end.row ?? r.row, module: r.module, state: 'registered' as const,
+        outcomes: r.outcomes.map((o) => ({ state: o.state, eventIndex: o.eventIndex, lineStart: o.row, lineEnd: o.row, conditional: !!r.unresolved })),
+        unresolved: r.unresolved ? { state: r.unresolved, reason: r.unresolved === 'orphaned' ? 'A path from the registration ends the run without a COMMIT WORK.' : 'A path ends in a routine whose caller is outside this source.', lineStart: r.row, lineEnd: r.row } : null,
+        updateMode: { value: r.updateMode, setAt: null, reason: r.updateMode === 'local' ? 'SET UPDATE TASK LOCAL is reached.' : 'No SET UPDATE TASK LOCAL is proven.' },
+        updateKind: { value: 'not-determined' as const, reason: 'V1/V2 is an attribute of the module, not of the call.' },
+        nodeId: byId.has(r.nodeId) ? r.nodeId : null,
+      })),
+      events: f.luw.events.map((e) => ({ kind: e.kind, statementIndex: e.statementIndex, lineStart: e.row, lineEnd: list[e.statementIndex]?.end.row ?? e.row, token: e.token, andWait: e.kind === 'commit' ? e.andWait : null, subrcRead: false, subrcCarriesUpdateResult: e.andWait, registrations: e.registrations })),
+    },
+  };
+}
