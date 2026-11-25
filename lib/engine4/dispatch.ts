@@ -59,7 +59,11 @@ export function lookupImpl(m: ClassModel, cls: string, name: string): string | n
 
 /** Is method `name` declared FINAL in `cls` or a superclass? */
 function isFinalMethod(m: ClassModel, cls: string, name: string): boolean {
-  for (let c: string | undefined = cls; c; c = m.superOf.get(c)) {
+  // A source can declare a cycle of superclasses (`a INHERITING FROM b`, `b INHERITING FROM a`): it does not compile,
+  // and the walk up must still end.
+  const seen = new Set<string>();
+  for (let c: string | undefined = cls; c && !seen.has(c); c = m.superOf.get(c)) {
+    seen.add(c);
     const t = m.classes.get(c);
     const decl = t?.methods.find((x) => x.name === name);
     if (decl) return decl.isFinal;
