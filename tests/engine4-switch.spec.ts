@@ -8,6 +8,7 @@ import { buildBpmnExportFromSource } from '../lib/bpmn/export';
 import { deriveBusinessRules } from '../lib/abap/business-rule-set';
 import { attachTo, buildBusinessStatements } from '../lib/abap/business-statement';
 import { APP_VERSION } from '../lib/version';
+import { engineVersionAtLeast } from '../lib/score-rule';
 
 /**
  * The switch of engine 3.5.2 (`lib/abap/engine-reads-352-gate.ts`, `lib/abap/engine4-process.ts`,
@@ -33,8 +34,11 @@ test('the gate opens at 3.5.2, never for a missing or older version', () => {
   expect(engineReads352Apply(undefined)).toBe(false);
 });
 
-test('this release draws with engine 4', () => {
-  expect(engineReads352Apply(APP_VERSION)).toBe(true);
+test('this release does not draw with engine 4 yet: the switch waits for the version bump', () => {
+  // When APP_VERSION reaches 3.5.2 this test is deleted with the bump; until then the default build is today's.
+  test.skip(engineVersionAtLeast(APP_VERSION, FROM), 'APP_VERSION has reached the gate');
+  const src = read('Z_MM_PO_APPROVAL.abap');
+  expect(JSON.stringify(buildProcessSkeleton(src))).toBe(JSON.stringify(buildProcessSkeleton(src, { engineVersion: BEFORE })));
 });
 
 test.describe('engine 3.5.2 on every starter example', () => {
