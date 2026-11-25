@@ -46,7 +46,74 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
   const parts = drawn.map(({ o, sk }) => reanchor(toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts)), o, today));
   const drawnMap = renumber(parts.length === 1 ? parts[0] : merge(parts));
   if (!labels) return drawnMap;
-  return todaysContracts(relabel(drawnMap, labels, today));
+  return todaysFacets(todaysContracts(relabel(drawnMap, labels, today)), labels);
+}
+
+/**
+ * B1, B5 and B6 (owner 25.11.2026) and the facets of group A that belong to the whole map: which regions are entries
+ * and in which order they run, what is not drawn, the notes, the lanes and the LUW — today's, on engine 4's nodes.
+ *
+ *   - An entry engine 4 opens that today does not (an unperformed FORM or public method beside a real beginning) is
+ *     left out with what only it holds; today lists it as not reached. An entry both open keeps today's key, rank and
+ *     place in the order.
+ *   - Lanes and lane evidence are today's; a lane names the engine 4 nodes on the statements of its nodes.
+ *   - Notes are today's, plus engine 4's of a reason today never writes.
+ */
+function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton): ProcessSkeleton {
+  const norm = (k: string) => k.toUpperCase();
+  const todayRegion = new Map(today.regions.map((g) => [norm(g.key), g]));
+  const todayEntries = new Set(today.entries.map(norm));
+  // B1: entries per today's contract.
+  const drop = new Set<string>();
+  for (const g of sk.regions) {
+    if (g.kind !== 'entry') continue;
+    if (!todayEntries.has(norm(g.key))) drop.add(g.key);
+  }
+  // A region only a dropped entry reaches goes with it.
+  for (let moved = true; moved;) {
+    moved = false;
+    const reached = new Set<string>();
+    for (const n of sk.nodes) if (!drop.has(n.region) && n.expandsTo) reached.add(n.expandsTo);
+    for (const g of sk.regions) {
+      if (g.kind === 'entry' || drop.has(g.key) || reached.has(g.key)) continue;
+      if (sk.nodes.some((n) => n.expandsTo === g.key && drop.has(n.region))) { drop.add(g.key); moved = true; }
+    }
+  }
+  if (drop.size) {
+    const gone = new Set(sk.nodes.filter((n) => drop.has(n.region)).map((n) => n.id));
+    sk.nodes = sk.nodes.filter((n) => !gone.has(n.id));
+    sk.edges = sk.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to));
+    sk.regions = sk.regions.filter((g) => !drop.has(g.key));
+  }
+  // Today's keys, ranks and kinds for the regions both know; B5: today's order of entries.
+  const rename = new Map<string, string>();
+  for (const g of sk.regions) {
+    const t = todayRegion.get(norm(g.key));
+    if (!t) continue;
+    if (t.key !== g.key) rename.set(g.key, t.key);
+    if (t.runtimeRank !== undefined) g.runtimeRank = t.runtimeRank; else delete g.runtimeRank;
+  }
+  if (rename.size) renameRegions(sk, rename);
+  const have = new Set(sk.regions.map((g) => g.key));
+  sk.entries = today.entries.filter((k) => have.has(k));
+  // What is not drawn, notes, lanes and LUW: today's.
+  sk.notDrawn = structuredClone(today.notDrawn);
+  const todaysReasons = new Set(today.notes.map((n) => n.reason));
+  sk.notes = [...structuredClone(today.notes), ...sk.notes.filter((n) => !todaysReasons.has(n.reason))];
+  const byStatement = new Map<string, string>();
+  for (const n of sk.nodes) if (n.anchor) byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.id);
+  const twinOf = new Map<string, string>();
+  for (const n of today.nodes) {
+    const id = n.anchor ? byStatement.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
+    if (id) twinOf.set(n.id, id);
+  }
+  sk.lanes = today.lanes.map((l) => ({ ...structuredClone(l), nodeIds: l.nodeIds.map((id) => twinOf.get(id)).filter((x): x is string => !!x) }));
+  sk.laneEvidence = structuredClone(today.laneEvidence);
+  sk.luw = structuredClone(today.luw);
+  for (const r of sk.luw.registrations) r.nodeId = r.nodeId ? twinOf.get(r.nodeId) ?? null : null;
+  sk.anchoredNodes = sk.nodes.filter((n) => n.anchor).length;
+  sk.unanchoredNodes = sk.nodes.length - sk.anchoredNodes;
+  return sk;
 }
 
 /** A condition in today's spelling: engine 4 joins tokens with blanks, today writes `sy-subrc`, `cls=>c`, `ref->m`. */
