@@ -18,7 +18,7 @@
  * Sources:
  * - Knowledge Hub (/knowledge) — FAQs, glossary, RAP vs CAP comparison
  * - How-To (/how-to) — the seven-phase walkthrough, read from `lib/how-to-content.ts`
- * - Platform pages — Analyze, Design, Transformation, Documentation, Testing, Economics, Delivery
+ * - Platform pages — Analyze, Economics, Design, Transformation, Documentation, Testing, Delivery
  * - Settings — BYOK, S/4HANA tenant configuration
  *
  * Roadmap 0.2, UX-102 (the follow-up in the knowledge base). This file described
@@ -67,7 +67,7 @@ A: In-App RAP (ABAP RESTful Application Programming Model) runs directly within 
 A: Clean-Core.io does not configure anything in your SAP BTP subaccount or S/4HANA tenant. The usual security pattern for a side-by-side extension is JSON Web Tokens (JWT) validated by the SAP XSUAA (Extended Services for User Account and Authentication) service for stateless API calls with role-based access control (RBAC), and the SAP Connectivity and Destination services routing RFC and OData traffic via SAP Cloud Connector without exposing internal endpoints. Setting that up in your tenant is your team's work; the app provides analysis, design drafts and a read-only connection check, not the deployment.
 
 ### Q: What is the BYOT (Bring Your Own Tenant) connectivity model?
-A: BYOT lets a developer connect their own NON-PRODUCTION S/4HANA sandbox to check the connection, read OData metadata and make one read-only call against a real service. ${LIVE_TEST_EXECUTION.userNotice} It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io does not host or persist your ERP data — SAP transaction data is processed statelessly in memory. The feature is free; access is granted by an administrator, not by paying for a tier.
+A: BYOT lets a developer connect their own NON-PRODUCTION S/4HANA sandbox to check the connection and read the OData metadata of one service ($metadata, schema only). ${LIVE_TEST_EXECUTION.userNotice} It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io does not host or persist your ERP data — SAP transaction data is processed statelessly in memory. The feature is free; access is granted by an administrator, not by paying for a tier.
 
 ### Q: How does Clean-Core.io help modernize legacy ABAP?
 A: A deterministic ABAP evidence engine parses the custom code FIRST (classes, reports, function modules, custom Z-tables, SQL) and produces auditable facts — a code inventory, findings, complexity/criticality scores, and a RAP-vs-CAP routing recommendation. On the Transformation stage the engine then writes the target package's skeleton itself — types, guards, the input contract and one function stub per routine with its ABAP lines — and Google Gemini writes only the business logic inside each function: ABAP Cloud artefacts on the RAP track, a Node.js (TypeScript) project on the CAP track. The process documentation and its BPMN 2.0 XML are reconstructed from the code by the engine, with no model; a draft test suite is generated for the code. All AI output is a DRAFT for architect review — it accelerates the assessment; it does not replace human judgment or SAP's own upgrade tooling.
@@ -156,7 +156,7 @@ export const PLATFORM_NAVIGATION = `
 ### Dashboard (/dashboard)
 The central workspace showing all projects. Users can create new projects, view existing ones, and access global settings.
 - **Project Cards**: Each project shows its name, description, creation date, and progress across stages.
-- **Quick Actions**: Create new project, access Knowledge Hub, How-To guides, and Settings.
+- **Quick Actions**: Create new project, access Knowledge Hub, the how-to guide, and Profile settings.
 - **Navigation**: The sidebar provides access to all platform areas.
 
 ### Analysis Stage (/project/[id]/analyze)
@@ -192,7 +192,7 @@ Test scenarios for the generated code, and the result that is on record for them
 - **Test Results Dashboard**: TAP-formatted logs with pass/fail status, execution time, and model-written explanations
 
 ### Documentation Stage (/project/[id]/documentation)
-Process documentation read out of the whole analysed source by the engine, with no model involved.
+Process documentation read out of the whole analyzed source by the engine, with no model involved.
 - **Process Documentation**: a process description written from the code when the stage opens - a one-page summary first (what it does, key figures, the rules and risks to know, the main path), then how the process works (how a run starts, the steps and who acts at each), decision points and rules, exceptions, what it changes, systems and data (data read, integrations, controls), open questions - with the element-by-element details and evidence as an appendix, every statement with its line numbers; owner, KPIs and duration are open questions because the code does not contain them
 - **Business Process Documentation**: BPMN 2.0 process diagrams as XML (import into SAP Signavio has not been verified yet)
 - **RACI Matrix** (model-written business layer, on request): responsibility assignment matrix
@@ -231,7 +231,7 @@ Reference library for SAP Clean Core architecture and ${BTP} extensibility patte
 - **RAP vs CAP Comparison Table**: Decision framework for choosing the right extensibility paradigm
 - **Clean Core Alignment**: How findings map to SAP's Clean Core extensibility guidance. Clean-Core.io is not affiliated with or certified by SAP — it complements SAP's own tools (ADT, ATC, Readiness Check).
 
-### How-To Tutorials (/how-to)
+### How-to guide (/how-to)
 A walkthrough of the seven phases in the product's order (${HOW_TO_STEPS.map((s) => s.title).join(' → ')}), readable without an account.
 - **One slide per phase**: what the phase does, what it does not do, and the questions a reader has at that point — the text in the HOW-TO WALKTHROUGH section above, word for word
 - **A phase index** beside the deck, and arrow keys while the deck has focus; it can be shown fullscreen
@@ -288,7 +288,7 @@ Paste the full JSON export of your destination from the ${SAP_BTP_COCKPIT}.
   - Endpoint reachability (DNS resolution, TLS certificate validity)
   - Authentication status (credential verification)
   - That the OData service exists
-- The connection check reads no business record. Checking one entity set is a separate action in the Testing stage ("Check the entity set in the tenant"); it reads the service metadata, never a record.
+- The connection check reads no business record, only the service metadata.
 - Click "Save Connection" to persist the configuration.
 
 ### Security
@@ -385,7 +385,7 @@ export const SECURITY_AND_PRIVACY = `
 export const SCORE_NAMING_AND_SAP_FIGURES = `
 ## THE CLEAN CORE SCORE AND SAP'S OWN FIGURES (never conflate these)
 
-**Our figure.** The **Clean Core Score** is published by Clean-Core.io, runs 5–100, and **higher is better**. It measures how far the analysed custom ABAP is decoupled from the SAP standard core, computed deterministically before any AI runs. It is a measure of code structure — no cost, saving or ROI figure is derived from it anywhere in the product.
+**Our figure.** The **Clean Core Score** is published by Clean-Core.io, runs 5–100, and **higher is better**. It measures how far the analyzed custom ABAP is decoupled from the SAP standard core, computed deterministically before any AI runs. It is a measure of code structure — no cost, saving or ROI figure is derived from it anywhere in the product.
 
 **What a score means** (${SCORE_BANDS_SOURCE}; a grade, not a compliance percentage, and not an SAP measure): ${scoreBandsProse()} How it is computed: ${scoreDeductionsProse()}
 

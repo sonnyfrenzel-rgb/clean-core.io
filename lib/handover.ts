@@ -41,6 +41,7 @@ import { sha256Hex } from './artefact-digest';
 import { toDate } from './format';
 import { outsideChipNote, outsideCountsLine, outsideReading, outsideShortfall } from './sap-test-results';
 import { pricedOptions } from './economics-record';
+import { figuresOwnerWords, usesTypical } from './typical-assumptions';
 import { closureHandoverLine, closureReasonText, testingClosureReading } from './testing-closure';
 import { isKeyUserDecision, KEY_USER_STEPS_PATH } from './key-user-route';
 
@@ -438,9 +439,10 @@ export function buildHandoverChain(project: HandoverProject, phases: RailStep[])
         return link('economics', {
           stale: tcoPhase.state === 'stale',
           provenance: tcoPhase.state === 'stale' ? 'stale' : 'simulation',
-          provenanceNote: tcoPhase.state === 'stale' ? 'stored against an earlier score' : 'your own figures',
-          value: `Scenario: ${priced} of ${total} options priced from your figures`,
-          by: 'Your figures, stored with the project',
+          // 3.5.1 (ADR-144): a scenario on typical values never calls them the reader's figures.
+          provenanceNote: tcoPhase.state === 'stale' ? 'stored against an earlier score' : figuresOwnerWords(econ.assumptions),
+          value: `Scenario: ${priced} of ${total} options priced from ${usesTypical(econ.assumptions) ? 'typical assumptions' : 'your figures'}`,
+          by: usesTypical(econ.assumptions) ? 'Typical assumptions, stored with the project' : 'Your figures, stored with the project',
           at: str(econ.savedAt),
           missing:
             tcoPhase.state === 'stale'
@@ -575,6 +577,80 @@ export function packEvidenceChain(project: HandoverProject): EvidenceChain {
     inputManifest: project.inputManifest ?? project.auditMetadata?.inputManifest,
     sourceSha256: project.auditMetadata?.inputFingerprint?.sha256,
     modelParticipation: project.auditMetadata?.modelCard?.modelParticipation,
+  });
+}
+
+/**
+ * What the delivery bundle holds today, in one sentence (UX review 22.11.2026, Q6). The card used to promise
+ * "the generated code, the test suite and the documentation" beside "Not drafted · No tests", on a project that had
+ * none of them; the ZIP then held the analysis and STATUS.md. It names what is in it and what is not yet.
+ */
+export function bundleContentsLine(has: { code: boolean; tests: boolean; documentation: boolean }): string {
+  const parts: Array<[boolean, string]> = [
+    [has.code, 'the generated code'],
+    [has.tests, 'the test suite'],
+    [has.documentation, 'the documentation'],
+  ];
+  const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const inIt = parts.filter(([on]) => on).map(([, w]) => w);
+  const notYet = parts.filter(([on]) => !on).map(([, w]) => w);
+  const holds = list(['the analysis', ...inIt, 'STATUS.md with a manifest']);
+  return (
+    `One ZIP with ${holds}.` +
+    (notYet.length ? ` Not in it yet: ${list(notYet)}.` : '') +
+    ' A review version, built in your browser and not signed.'
+  );
+}
+
+/** One row of "The pack's own chain" on the Delivery page: what the pack would carry for this link today. */
+export interface PackChainRow {
+  id: EvidenceChain['steps'][number]['id'];
+  label: string;
+  /** The chip — the status of this project's record, never the kind of coverage the link could have. */
+  provenance: ProvenanceValue;
+  note?: string;
+  /** The same status in plain words, for a reader who does not read chips. */
+  text: string;
+}
+
+/**
+ * The pack's own chain as the Delivery page shows it (UX review 22.11.2026, Q6).
+ *
+ * `covers[]` says what *kind* of record a link would have — the decision link is
+ * always `attested`, because whatever decision there is lives in
+ * `07-user-attested.md`. Drawn as a status chip, that read "Decision — Confirmed"
+ * on a project where nobody had confirmed anything, directly above "Nobody has
+ * confirmed anything on this project yet". Each row here says the status of
+ * this project instead: the decision link is a statement only once the target
+ * is signed off (what `07-user-attested.md` records), and the receipt link
+ * names which receipt it is — the model's, never a test run.
+ */
+export function packChainRows(project: HandoverProject, chain: EvidenceChain = packEvidenceChain(project)): PackChainRow[] {
+  const target = signedOffTarget(project);
+  const participation = project.auditMetadata?.modelCard?.modelParticipation;
+  return chain.steps.map((s): PackChainRow => {
+    switch (s.id) {
+      case 'decision':
+        return target
+          ? { id: s.id, label: s.label, provenance: 'confirmed', note: 'your statement', text: `Target signed off (${target}) — your own statement, sealed in the pack; nobody vouches for it.` }
+          : { id: s.id, label: s.label, provenance: 'not-determined', text: 'Nothing confirmed yet — the pack would record that no sign-off was given.' };
+      case 'receipt':
+        return s.coverage === 'signed'
+          ? { id: s.id, label: s.label, provenance: 'proven', note: 'signed', text: 'A model receipt: where the narrative came from. It is not a test run.' }
+          : {
+              id: s.id,
+              label: s.label,
+              provenance: 'not-determined',
+              text: participation === 'none'
+                ? 'No model took part, so there is no model receipt; no test run is carried either.'
+                : 'No receipt in the pack — neither a model receipt nor a test run.',
+            };
+      case 'requirement':
+        return { id: s.id, label: s.label, provenance: 'not-determined', text: 'Not in the pack — no signed run records a business requirement.' };
+      case 'delivery':
+      default:
+        return { id: s.id, label: s.label, provenance: 'not-determined', text: 'Not in the pack — generated code is not signed.' };
+    }
   });
 }
 
@@ -746,11 +822,19 @@ export function handoverNextStep(
     };
   }
   const phase = (k: PhaseKey) => phases.find((p) => p.key === k)!;
-  const order: PhaseKey[] = ['design', 'transformation', 'documentation', 'testing'];
+  // The tool order of ADR-128 (Delivery L9): Economics prices the options before Design works from the decision.
+  const order: PhaseKey[] = ['tco', 'design', 'transformation', 'documentation', 'testing'];
   const missing = order.map(phase).find((p) => !p.done);
+  if (missing?.key === 'tco') {
+    // The cost scenario never holds the seal back (ADR-022, below): Economics leads while something else is open
+    // before the seal, but a program whose pack is all that is left is asked for the seal, not for a price.
+    const rest = handoverNextStep(project, phases.map((p) => (p.key === 'tco' ? { ...p, done: true } : p)), blockers, links, projectId, exportedAt);
+    if (rest.kind === 'seal' || rest.kind === 'none') return rest;
+  }
   if (missing) {
     // What has to happen, in words; the button names where.
     const WHAT: Partial<Record<PhaseKey, string>> = {
+      tco: 'Price the options in Economics',
       design: missing.state === 'empty' ? 'Draft the target design' : 'Confirm the target architecture',
       transformation: 'Generate the target code',
       documentation: 'Document the process',
@@ -1062,7 +1146,8 @@ export function handoverFacets(
   const handover: HandoverFacet = blocked
     ? { key: 'handover', label: 'Handover', value: 'Blocked', sub: `${plural(state.blockers.length, 'artefact')} built for ${blockedBasis}`, provenance: 'stale', basis: 'Artefacts whose digests no longer match the source under analysis.' }
     : state.exportedAt
-      ? { key: 'handover', label: 'Handover', value: 'Handed over', sub: 'Audit pack sealed and downloaded', provenance: 'proven', basis: 'The server sealed and handed out an audit pack for this project. Acceptance by operations happens outside this product; delivery is not acceptance.' }
+      ? // ADR-132 L4: a download is not a handover. The page says the pack is sealed; the handover is the reader's.
+        { key: 'handover', label: 'Handover', value: 'Sealed', sub: 'Audit pack sealed · the handover happens in your system', provenance: 'proven', basis: 'The server sealed an audit pack for this project. Handover and acceptance by operations happen outside this product; delivery is not acceptance.' }
       : delivery.done
         ? { key: 'handover', label: 'Handover', value: 'Ready to hand over', sub: `${plural(needed, 'thing')} still open`, provenance: 'reconstructed', basis: 'The delivery phase of the phase contract: code, documentation and tests are on record.' }
         : { key: 'handover', label: 'Handover', value: 'Not handed over', sub: `${plural(needed, 'thing')} a handover still needs`, provenance: 'reconstructed', basis: 'Counted from the evidence chain below — every open link, unconfirmed decision and unsealed pack.' };
@@ -1073,7 +1158,18 @@ export function handoverFacets(
     : !hasRun
       ? { key: 'audit-pack', label: 'Audit pack', value: 'Not available', sub: 'Sealed only against a signed run', provenance: 'not-determined', basis: 'No readable signed run is on record.' }
       : project.auditMetadata?.inputFingerprint
-        ? { key: 'audit-pack', label: 'Audit pack', value: 'Available', sub: `${AUDIT_PACK_FILES.length} files, signed by the server when downloaded`, provenance: 'proven', basis: 'The signed run and its input fingerprint are on record.' }
+        ? {
+            key: 'audit-pack',
+            label: 'Audit pack',
+            value: 'Available',
+            // Said by the seal (UX review 22.11.2026, Q6): "Available" beside "Not handed over" read as a finished
+            // package; it means the pack can be downloaded, and whether that has happened is said here.
+            sub: state.exportedAt
+              ? `Sealed · ${AUDIT_PACK_FILES.length} files, signed by the server`
+              : `Not sealed yet · the first download seals its ${AUDIT_PACK_FILES.length} files`,
+            provenance: 'proven',
+            basis: 'The signed run and its input fingerprint are on record. It can be downloaded at any time; what the pack does not carry stays named in it.',
+          }
         : { key: 'audit-pack', label: 'Audit pack', value: 'Partial', sub: 'No input fingerprint — run the analysis again', provenance: 'not-determined', basis: 'The run on record carries no input fingerprint.' };
 
   const target = signedOffTarget(project);

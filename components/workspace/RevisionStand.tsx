@@ -8,8 +8,10 @@ import { revisionBadge } from '@/lib/workspace-revision';
 import { wt, revisionMovedMessage } from '@/lib/workspace-messages';
 
 /**
- * What Stand the workspace is showing, and what to do when it has moved —
- * roadmap 6.9, CR-15.
+ * What Stand a page is showing, and what to do when it has moved —
+ * roadmap 6.9, CR-15. Since 3.5.0 (the workspace page dissolved, AB-11) it
+ * stands in the header of the two pages that write against the Stand: Analyze
+ * in the Business view (the map) and Re-design (the program decision).
  *
  * Two surfaces, deliberately unequal in weight:
  *

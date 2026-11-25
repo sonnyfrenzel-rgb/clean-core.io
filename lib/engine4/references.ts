@@ -13,10 +13,12 @@
  * `dynamic` and lists every literal the source ever writes into the variable,
  * so a reader still sees the candidates.
  *
- * Pure and inert (ADR-125): imports only within `lib/engine4/`. It knows no
- * catalog: whether a name is SAP's, released or level A–D is the consumer's
- * question (today the shadow script asks `lib/abap/catalog-service.ts`; later
- * `lib/knowledge/`, ADR-133 (2)). Nothing in the product reads it.
+ * Pure (ADR-125): imports only within `lib/engine4/`. It knows no catalog:
+ * whether a name is SAP's, released or level A–D is the consumer's question
+ * (`lib/abap/catalog-service.ts`; later `lib/knowledge/`, ADR-133 (2)).
+ * Product path: from engine 3.4.0 `lib/abap/sap-class-references.ts` reads it
+ * for the class gap (ADR-141), its static references only, so a change here
+ * can change a signed finding and is reviewed like any engine change.
  */
 import type { BlockTree } from './blocks';
 import type { Statement } from './statements';
@@ -209,8 +211,11 @@ function collectDefinitions(list: readonly Statement[]): Definitions {
     const own = ownUnits(s);
     const first = own[0]?.kind === 'name' ? own[0].up : null;
     const declared = first === 'BEGIN' || first === 'END' ? own[2]?.up : first;
-    if (s.kind === 'ClassDefinition' || s.kind === 'ClassDeferred' || s.kind === 'ClassLoad') { if (u[1]) d.classes.add(u[1].up); }
-    else if (s.kind === 'Interface' || s.kind === 'InterfaceDeferred' || s.kind === 'InterfaceLoad') { if (u[1]) d.interfaces.add(u[1].up); }
+    // Only a real definition defines a name. `CLASS x DEFINITION DEFERRED|LOAD` and `INTERFACE x DEFERRED|LOAD` announce
+    // a class or interface defined elsewhere — usually SAP's own — and must not hide its references; a local class
+    // that is announced first is still defined by its own `CLASS x DEFINITION` further down.
+    if (s.kind === 'ClassDefinition') { if (u[1]) d.classes.add(u[1].up); }
+    else if (s.kind === 'Interface') { if (u[1]) d.interfaces.add(u[1].up); }
     else if (s.kind === 'Types' && declared) d.types.add(declared);
     else if (DECLARING_KINDS.has(s.kind) && declared) {
       // `TABLES vbak` declares a work area named like the table: still the table.
@@ -254,10 +259,20 @@ function nameAt(u: readonly Unit[], i: number): { unit: Unit; variable: string |
   return null;
 }
 
+/** EML statements: every `x~y` in them names a RAP entity. */
+const EML_KINDS = new Set(['ModifyEntities', 'ReadEntities', 'CommitEntities', 'RollbackEntities']);
+/** Declarations in which a `FOR` opens a RAP derived type or handler signature. */
+const RAP_DECLARATION_KINDS = new Set(['Methods', 'ClassMethods', 'Data', 'ClassData', 'Types', 'Statics', 'FieldSymbols']);
+
 /** References every statement can carry: TYPE …, `=>`, `~`, NEW/CAST/CONV x( ). */
 function generalReferences(s: Statement, u: readonly Unit[], emit: Emit): void {
   const sql = SQL_KINDS.has(s.kind);
+  // RAP (3.4.0): in EML and in a declaration after `FOR` (`METHODS m FOR DETERMINE … IMPORTING keys FOR order~m`,
+  // `TYPES t TYPE TABLE FOR ACTION IMPORT zi_order~approve`), `x~y` is an entity and its action, not an interface.
+  const entity = EML_KINDS.has(s.kind);
+  let forSeen = false;
   for (let i = 0; i < u.length; i++) {
+    if (u[i].up === 'FOR' && u[i].kind === 'name' && RAP_DECLARATION_KINDS.has(s.kind)) forSeen = true;
     const x = u[i];
     if (x.up === 'TYPE' && x.kind === 'name' && s.kind !== 'Describe' && s.kind !== 'Message' && s.kind !== 'CreateObject' && s.kind !== 'RaiseException') {
       let k = i + 1;
@@ -273,7 +288,7 @@ function generalReferences(s: Statement, u: readonly Unit[], emit: Emit): void {
       }
     }
     if (x.up === '=>' && i > 0 && u[i - 1].kind === 'name' && !x.token.spaceBefore) emit('classOrInterface', u[i - 1], 'staticAccess');
-    if (x.up === '~' && !sql && i > 0 && u[i - 1].kind === 'name' && !x.token.spaceBefore && u[i - 2]?.up !== '~') {
+    if (x.up === '~' && !sql && !entity && !forSeen && i > 0 && u[i - 1].kind === 'name' && !x.token.spaceBefore && u[i - 2]?.up !== '~') {
       emit('interface', u[i - 1], 'interfaceAccess');
     }
     const typed = EXPRESSION_TYPED.get(x.up);

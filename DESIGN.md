@@ -158,10 +158,10 @@ A 4 px grid as tokens; there are no other spacings.
 |---|---|---|
 | `primary` | Surface `--cc-brand-strong`, text white, hover `--cc-brand-deep` | **one** per area — an area is a card, a dialog or a bar; the page's main action is in "Next step" |
 | `secondary` | Surface `#f0fdf4`, border `--cc-brand-strong`, text `--cc-brand-strong` (4.8 : 1) | further actions |
-| `ghost` | Surface white, border `--cc-field-border`, text `--cc-ink-muted` | Cancel, secondary actions; destructive with `error` text |
+| `ghost` | Surface white, border `--cc-field-border`, text `--cc-ink` (ADR-140 W3; `--cc-ink-muted` before 3.5.0) | Cancel, secondary actions; destructive with `error` text |
 | `dark` | Surface `#030712`, text white | **only** for the binding confirmation (decision) in the message box or the edit footer — never next to a `primary` in the same bar |
 
-Height 32 px *compact*, 40 px *cozy*. Destructive actions go through a **message box** (§2.6), never through `window.confirm`.
+Height 32 px *compact*, 40 px *cozy*; a long label wraps balanced inside the button and grows it by the line (ADR-140 W3). Destructive actions go through a **message box** (§2.6), never through `window.confirm`.
 
 Not buttons in the sense of this rule, but with a fixed appearance:
 
@@ -258,6 +258,12 @@ is not lost in the process. The new demo follows §6.1.2.
 
 ### 2.3 Object page of the workspace
 
+> **Since 3.5.0 the workspace page is gone (AB-11).** `/project/<id>` redirects every address it wrote to Analyze
+> (`lib/workspace-redirect.ts`); its header, tool row and way back are the tools' family frame (§2.12), its three
+> views are Analyze's (§5.6), its read access is *Invite to view* in every tool header, and its coach marks retired
+> (§6.2). What follows describes the page as it stood until 3.5.0, kept for the demo workspace and as the record of
+> where each part came from.
+
 From top to bottom:
 
 1. **Header:** project title; meta line in mono (project ID, manifest, revision, source state, engine, rule version);
@@ -342,36 +348,31 @@ Headings: the project title is `h1`, every section `h2`, every card `h3`; no lev
 | **Layer** (anchor bar) | jumps to a section of the page and marks where you are; in IT, the IT sections (ADR-086); Management has none (ADR-087) | does not switch the view | Business: its one layer, without a bar (ADR-096); IT and Management: the answer at the top | URL fragment (`#evidence`, `#it-objects`, `#standard`) |
 | **Tool** (toolbar) | opens the stage as a page of its own; "Back to workspace" returns to view and layer; marks whether the tool has been used in this project, or is out of date (ADR-060) | marks no position — the workspace is no stage | — | URL of the stage |
 
-**The header of a stage** (ADR-050). A stage is a tool page of the workspace, not a landing section. Its
-header comes from `StageHeader` and stands like the project title: **22 px / 800, `-0.02em`, `--cc-ink`**, as `h1`. The
-icon stands neutrally in front of it — 20 px, `--cc-ink-muted`, without a surface; no green bubble, because in the workspace green means
-evidenced (§1.1). Above the title the link **"Back to workspace"** (13 px / 600, `--cc-ink-muted`, arrow left; a link,
-not a button), which leads back to the view and layer from which the stage was opened — on a demo stage to the demo
-workspace (`/demo/workspace`) by the same rule. On the same row, top right, the **view switch** (ADR-105): the segmented
-control "Business | IT | Management" of §1.5, the view the tool is read in selected (from `?view=`; none or an unknown
-one reads as Business, where the way back leads); one click changes the view in the address and stays on the same tool,
-every other parameter kept — the view stays a view only. On S it wraps under the way back and its segments share the
-row. Below it the same toolbar as in
-the workspace (ADR-060): the seven tools with their marks and the legend, the stage's own tool selected in `--cc-ink` with
-`aria-current="page"`, each link keeping view, origin and layer — side by side from breakpoint L, a "Tools" menu below.
-It is the one way across for every account and in the demo; the seven-circle stepper, its rail and the "Proceed to …"
-footer are gone (ADR-061). Every stage stands in the **same frame** (`StageFrame`, ADR-063): way back, tools bar, title and content start at the same x on all seven tools and the demo at every width; a stage sets no width of its own, a narrower block is left-aligned to the frame. Eyebrow and lead
-stay, in the scale of §1.2 (micro label, body text). A tool with several long sections carries the **"On this page" bar** (ADR-091) — the IT view's anchor
-bar, `PageAnchorBar`, the same on every tool: under the header and the page's answer, before the first section, at the
-frame's full width, sticky under the shell bar, the section being read marked (on Analyze under the score hero, which
-has no anchor of its own — ADR-093). Analyze, Transformation, Documentation,
-Testing and Delivery carry it; Design (a canvas with its own tabs) and Economics (a guided flow whose step guide is its
-navigation) do not.
+**The header of a stage** (ADR-050; since 3.5.0 the family frame of §2.12). A stage is a tool page of the workspace,
+not a landing section. Its header comes from `StageHeader`, the one header of the tools' family — the program's
+business name as the `h1` (**22 px / 800, `-0.02em`, `--cc-ink`**), the tool as the eyebrow above it, one way back, one
+tool row — and is described in §2.12. Every stage stands in the **same frame** (`StageFrame`, ADR-063): way back, tool
+row, title and content start at the same x on all seven tools and the demo at every width; a stage sets no width of its
+own, a narrower block is left-aligned to the frame. The seven-circle stepper, its rail and the "Proceed to …" footer are
+gone (ADR-061). A tool with more than one section carries the **"On this page" bar** (ADR-091, ADR-126 (3)),
+`PageAnchorBar`, the same on every tool (§2.12).
 
-**The Design tool reads canvas first** (ADR-106, amending ADR-102's order). The canvas is the page's picture, right
-under the header; the questions for the business stand beside it as its side panel from L (below it on S and M) — the
-questions that change the target on top ("N questions change the target"), the others folded ("+ M without impact on
-the target"). The proposal — the target drawn on the canvas, its KPIs, the decision with the recommended route and
-the alternatives, the document drawer with the option comparison — shows once every question has an answer (or none
-is asked), once the reader clicks *Skip questions*, or when a design is already on record. Until then the canvas holds
-one calm placeholder, "The target appears after the questions — or skip them", with *Skip questions* as its one
-secondary button. Afterwards the questions fold to one line in the side panel ("Business questions · n of m
-answered"), open while questions are still open. The design is still written only on the owner's click.
+**The Design tool shows a different page per view, from the program decision** (ADR-130, replacing ADR-106's canvas
+first; `docs/roadmap/design-next-mockup.html`). Every view opens on the family's answer card (the decided program
+option in its side column, four facets) and the one "On this page" bar; the view stays in the address only.
+*Business*: the process after the change — today's steps in Analyze's phases side by side, each marked by what the
+business answers on record do to it (stays · changes · not in the target · open; matched by the rules' lines, never by
+name), then the business questions with "Generate the design" under them (the write gate unchanged, ADR-102), then
+what happens next. *IT*: the architecture canvas full width with the evidence of the clicked box beside it, the
+contract, its alternatives and the design document **once** in the drawer under it, the object table (every object,
+its Level and released successor from the catalog), the requirements card. *Management*: "is the design ready to sign
+off?", the checklist before sign-off, *Confirm target* as the one primary action, the four options with the decided
+one. The Canvas | List switch is gone. Keep, Move to SAP standard and Retire show their own content (nothing is built;
+Retire names what the analysis read beside what it could not read). A declared route deviation or an out-of-date
+decision shows "Outside the priced range: re-price it in Economics." in Economics' own guard rail
+(`components/economics/EconomicsGuardRail.tsx`: the decision and the range Economics priced for it); Design shows no
+amount. The design is still written only
+on the owner's click.
 
 On scrolling the header shrinks to title, view switcher and the facet line — in Business the "Project
 status" line; the anchor bar stays in place. **A
@@ -478,6 +479,63 @@ The most used pattern — for confirming rules, inviting, capturing assumptions:
   "Why?" popover — otherwise a disclosure line breaks into many lines.
 - **Initials in the header:** popover with names and "Read access since" (roadmap 5.5), only for the owner.
 
+### 2.12 The tools' family frame (3.5.0)
+
+The eight family mock-ups of 15.11.2026 (`docs/roadmap/*-next-mockup.html`, `documentation-v2`, `analyze-family`,
+`settings-next`; ADR-126 – ADR-132, ADR-139, ADR-140) share one frame. It is built once; a tool fills its body.
+Sizes come from §1.2, not from the mock-ups (owner, 22.11.2026).
+
+| Part | Component | What it is |
+|---|---|---|
+| Head row | `components/StageHeader.tsx` | `‹ My workspace · <program>` — one way back (`familyBackLink` in `lib/workspace-back-href.ts`: My workspace by default and on the project's entry; the workspace's view and layer while the address carries one; the demo workspace on a demo tool; a choice's `?origin=` keeps `ChoiceBackLink`). Right: the view switch on **Analyze and Design** only, on the five others the note *One page for every reader: business, IT and management* (`lib/family-frame.ts`; the view stays in the address). Beside it **Invite to view** for the owner (`components/family/InviteToView.tsx`, the existing invitation dialog). |
+| Tool row | `StageToolBar` (`components/workspace/ToolBar.tsx`, `FamilyToolStrip`) | One row on every tool and width: "Tools", the seven tools in the order of `PHASES` (Analyze → Economics → Design → Transformation → Documentation → Testing → Delivery, ADR-128) with their marks, the legend at the end (steps back below 1280 px). Overflow scrolls sideways with a fade; the current tool filled in ink and scrolled into view. On S "2 of 7" where "Tools" stands; 44 px targets on S and under a coarse pointer. No menu, no hint line. **On Analyze and on Re-design** (ADR-143) the six tools after Analyze stand inside one group, *Re-design ›*, whose label opens `/project/[id]/redesign` (dashed outline; solid ink on the Re-design page, where the label is the current item); the demo keeps the plain row. |
+| Title block | `StageHeader` | Eyebrow: the tool's icon (16 px, muted) and *Tool · Economics* (micro label), chips beside it. `h1`: the program's business name (`lib/family-title.ts`: the source header's title the engine read for the active run, else the project name). Under it the technical name in mono (12 px / 600). Then the lead (14 px / 500). Stage-wide actions right. |
+| Answer card | `components/family/AnswerCard.tsx` | The first card on every tool. Props: `question`, `chips`, `answer` (one or two sentences, 15 px / 700), `condition` (13 px / 500), `after`, `action` (the page's one primary), `actionNote`, `moreActions`, `facets` (four `FacetProps`), `children`, `id`. Action column drops under the answer below 900 px. |
+| Facets | `Facet`, `Facets` (same file) | `FacetProps`: `label`, `value` (22 px / 800 tabular), `unit`, `note`, `chip`, `href` (jump) or `onClick` (open), `id`. Four columns under a rule, two below 1100 px. |
+| On this page | `components/PageAnchorBar.tsx` | ADR-126 (3): a 48 px sticky white strip under the shell bar reaching over the frame's gutter, *On this page* (13 px / 600, sentence case), items 15 px / 500 in ink with a 3 px brand bar under the current one, at most six (`PAGE_ANCHOR_MAX`), counts as quiet grey badges (`tone: 'open'` amber for open questions), one optional `action` at the right end, a sideways row with fade on S, focus moves to the section heading, no bar for a single section. |
+| Provenance | `components/family/FamilyChip.tsx`, `lib/family-chips.ts` | Six chips (UX review L2): **Signed** (filled), **From the engine** (outline), **Yours** (filled), **AI-generated** (dashed), **Simulation** (dashed), **Not determined** (outline) — 12 px / 600, a white pill whose border carries the meaning. `<FamilyChip kind="ai" />` or `<FamilyChip value={provenanceValue} />` (`familyChipOf` reduces the nine values of §4; *stale* is no chip — a strip and the tool bar's mark say it). |
+
+**Re-design** (ADR-143): `/project/[id]/redesign` is a page of the family that is not a tool (`StageHeader`
+`place="redesign"`: eyebrow *Re-design*, the way back to Analyze, the note instead of the switch). Its answer card asks
+*Where is the re-design of this program?* with the next step as the one primary action and four facets (decision,
+options priced, business rules confirmed, delivery package); then *The steps of Re-design* in `PHASES` order with the
+decision as step 2 between Economics and Design (the four options and the decision record, reused), every state read
+from the project. Every "go on" link of Analyze leads here, never into a single tool; the business-question link stays
+direct.
+**Transformation in the frame** (ADR-129, `docs/roadmap/transformation-next-mockup.html`): one page for every reader
+(`view="one-page"`). The answer card asks *What became of <program>?* and answers per state (nothing yet, writing,
+written, not ready, demo); facets *Target* (aims at level A, never "is"), *Released target* (a successor or the project
+route; the rest is open, `releasedTargets`), *Code written*, *Checks*. The next step: Generate while nothing is written
+or the package is not ready, else *Continue in Documentation* (the next tool). *On this page*: Findings · Open ·
+Package · Checks · Trace. Sections: one flow finding → target → object (the object from `traceability.json`), *Still
+open* as one numbered list with one action each, the package by object with its functions and a **Code drawer** (old
+ABAP beside the new function, every line marked engine or model in the gutter), one **Checks** table (check, who ran
+it, check passed / check failed / not run here; the personal checklist a row, never counted), the trace folded. Side
+column: Status of the code, Built on, Not carried over and why. Strips only for what stops the page (prerequisites,
+stale, refused contract, error, unsaved draft); while the code is written the generation screen stands first in the
+main column of the same page. All code side by side is a side drawer (`CcDialog` side + wide, 1040 px).
+
+**Widths** (ADR-140 W1, UX review Q9): the shell bar and the slim one-line footer stand at 1536 px on every page; the
+content of a tool at 1536 px, of a list or reading page at 1280 px, the gutter 16 / 24 / 32 px. A tool's frame starts 16
+px under the shell bar. **Buttons** (W3): 32 / 40 px, a long label wraps balanced inside the button, the ghost's label
+in ink. **Spacing**: 24 px between sections, 16 px between tiles of a grid.
+
+**Documentation (ADR-127, 3.5.0)** fills the frame as one page in the order of the Word file
+(`components/documentation/DocumentationOnePage.tsx`, model `lib/documentation-page.ts`; the demo renders the same
+component). The answer card asks "<program> · Process description · read from the code": what it does, then *Starts*,
+*Ends*, *Needs a decision* with their lines; its action column is *Ready to hand over* — **Export as Word** as the one
+primary, Confluence, Markdown, Print / PDF and BPMN 2.0 visible beside it, nothing covering the page; the four facets
+are Steps, Ways a case ends, Business rules, Questions open, each with its chip and chapter. The bar names six items
+(Process, Rules, Early ends, Changes, Roles, Questions), Export at its end. Chapter 1 is **Figure 1**: Analyze's map
+read-only, drawn from the map's own diagram interchange (`lib/process-figure.ts`), the steps numbered as in the list
+below it, grouped in Analyze's phases; a step opens ADR-107's step page in place (Decides · Stops when · Reads ·
+Changes, the code in Analyze). On S the figure steps back for one line and the steps read as the list. Chapters 2–4
+stand three abreast from 1100 px, 5 alone, 6–7 two abreast; the appendix is folds with counts (the full appendix,
+revisions, the Level D register, *Read again from the code*). The files carry the same Figure 1, cut for A4 in parts at
+gaps between shapes, at one scale (`figureParts`, `figureScale`). No input on the page: the RACI is read-only (the
+roles from the code, the model's letters a proposal, an earlier owner edit shown as theirs), the map editor stays in
+Analyze, there is no view switch. Measured on the demo at 1440 px: about 3,500 px for the page body (10,682 px before).
+
 ### 2.11 Show less, lose nothing
 
 For first-time users less is more — the depth stays, it just does not come first (ADR-037, Sonny 15.09.2026):
@@ -542,7 +600,10 @@ For first-time users less is more — the depth stays, it just does not come fir
 - **Date:** in text "15 Sep 2026"; in meta lines, tables and exports ISO 8601 `2026-09-15` in mono; times with
   time zone. One exception (owner decision H-O10, 06.11.2026; AB-14b): the project list of My workspace prints
   "6 Nov 2026" in its Last change column, in the text face; ISO stays in exports and audit views.
-- **Line anchors** in mono: `L243`, `L380-412`, finding IDs `CC-017`, rules `BR-004`.
+- **Line anchors** in mono. The tools' family writes one notation (UX review 22.11.2026, Q11; the family mock-ups):
+  **"line 243"**, **"line 380–412"** (`lineAnchorText`, `lib/analyze-it.ts`) — Analyze, IT first since 3.5.0, the other
+  tools as their family pages are built. The address keeps its own form, `#L243` / `#L380-412`
+  (`lib/analyze-entry.ts`). Finding IDs (`CC-017`) are not shown to a reader (Q2); rules `BR-004`.
 
 ### 3.1 No AI traces
 
@@ -592,6 +653,11 @@ forbids freely worded provenance badges (ADR-006).
 | `not-determined` | **Not determined** | neutral | Question mark | could not be determined — with a reason | not computed, No verdict |
 
 Every chip carries **word and icon** — readable without colour, in print and for screen readers.
+
+**In the tools' family (3.5.0) the nine values are shown as six chips** (§2.12, `lib/family-chips.ts`, UX review L2):
+*Signed* ← proven; *From the engine* ← reconstructed, imported (note *imported*); *Yours* ← confirmed; *AI-generated* ←
+proposed; *Simulation* ← simulation, demonstrated-mock (note *mocks*); *Not determined*. *Stale* is no chip there. The
+nine values stay the one list of what a statement is; the six are how a rebuilt tool shows them.
 
 **Shape is the second feature** (ADR-017). Blue carries three values, yellow four; someone who only skims should still
 be able to tell self-declaration from derivation and assumption from stale. That is why the shape says **how firm** a
@@ -661,7 +727,14 @@ which opens the code beside the map; each block stands as a placeholder that say
 is in; the AI chip stands only on a block a model wrote. *Next step* stands under it until AB-4's two endings replace
 it. Analyze shows no coach marks. The paced build-up
 described in §5.1–§5.2 retired with v3.1.0 (AB-3): the names arrive on the map itself (below), and the sections
-describing the build-up stand as the record of what it was. The workspace keeps IT and Management until v3.5.0; its
+describing the build-up stand as the record of what it was. **Since 3.5.0 Analyze, Management is a page of its own**
+(AB-10, ADR-143, `components/analyze/AnalyzeManagement.tsx`): the answer card *Keep, rebuild or retire: what does this
+program need?* with what the program is for, what needs a decision, the indication worded *an indication, not a
+decision*, and the one primary action *Re-design this program*; four facets (distance to clean core with the Level A–D
+mix, cost from Economics or *Not priced yet*, risk if nothing changes, what we need from you); *On this page* over
+Options · Risk · What we need from you · Still open; the options without a tool link and one *Not priced yet* line for
+all four; no coach mark, no ids as content. The decision is taken on Re-design (§2.12) and shown read-only here. The
+workspace keeps IT until AB-9 and its Management view until AB-11; its
 Business view, the "Work from this process" hub and the "Your analysis is ready" line are gone (ADR-090 retired). The
 demo opens the same way (§6.1.2).
 
@@ -855,7 +928,22 @@ and every assignment shows its evidence:
   are in the answer sentence or directly below it, never only in the popover.
 - **IT:** the chain belongs to a selected finding. The table marks the selected row, the chain sits above it
   with "Chain for CC-017 — select a finding to follow its chain", a click on a chain link filters the table, and
-  the coverage is stated with it: *"Chain complete for 31 of 42 findings · 11 end at Not determined"*.
+  the coverage is stated with it: *"Chain complete for 31 of 42 findings · 11 end at Not determined"*. *(The chain
+  stood in the workspace's IT view, which dissolved with 3.5.0; Analyze's IT page does not draw it — see below.)*
+
+**IT is one page, code first (3.5.0, AB-9, ADR-140; `components/analyze/AnalyzeIt.tsx`).** The answer card asks *How
+far is this code from clean core?*: the score and its band in one sentence, what carries most of the distance, the two
+largest deductions with their lines as the "why", where the figure comes from in one line with the rest behind
+*Details* (Q3), *Add evidence* and *Export*, and four facets — Findings, Clean core levels, Recommended route, Not
+determined. Then the "On this page" bar (Score · First look · Findings · SAP objects · Summary · Detail) and two
+columns from 1100 px: *What moves the score* (the score's own table), *Look here first* (the findings that matter most,
+each beside its code), *Where in the program*, *Findings by kind* (the rest as a table), *What it touches in SAP* (every
+object with how and the statement, the program's own parts folded under it), the model summary and *Technical detail*
+folded; beside them the route, *Not determined* with the project's one list of open questions, *Risks for a change* and
+the main sequence. *Technical detail* holds the target profile with *Change target*, the route contract, the signed
+run, where the program touches SAP standard, the DDIC types and the rule register; a link to one of them opens it.
+No internal id is shown (Q2); the per-finding chain of the workspace's IT view is not drawn (an open point for the
+owner).
 
 ### 5.7 The process map without a mouse
 
@@ -891,7 +979,7 @@ product's most complex example, `ZLEGACY_ORDER_FULFILLMENT_AUDIT` (1,000 lines, 
 | BPMN element | arises from | in the example |
 |---|---|---|
 | **Start event** | entry: `START-OF-SELECTION`, transaction, BAdI method, RFC module — **plus (2.14): `FUNCTION name.`, a public method of a *global* class, a dynpro event (`MODULE … OUTPUT` and `… INPUT`), and a `FORM` that no `PERFORM` reaches** — **and (ADR-054) the beginning of every expandable subprocess:** a `FORM`/method that is drawn as a collapsed subprocess with its own level begins in that level at a start event on its `FORM`/`METHOD` line. Only there: on the caller's level the subprocess stays a box; a routine that is drawn as one step (small, decision table, technical helper), and the body of a multi-instance get none | Audit run started (L161); "Execute actions" begins (L435) |
-| **End event** | normal end of the entry or subprocess, at the closing word — **and (ADR-054) an end event of its own for every early exit:** `RETURN`, `EXIT` outside a loop and `STOP` end on their own statement; the condition is written verbatim on the incoming edge. A `CHECK` that leaves the routine or the block does not count: it is a conditional flow (row *Conditional flow*, rule 5 of the engine), not an element of its own, and leads on to the normal end. **Directly before the end of the block is not an early exit:** if nothing that is drawn follows up to the end of the block, it stays the normal end; two `RETURN`s in a row in the same branch are one | Audit completed (L176–179); "Collect orders and items" ends early without orders (`EXIT`, L252) |
+| **End event** | normal end of the entry or subprocess, at the closing word — **and (ADR-054) an end event of its own for every early exit:** `RETURN`, `EXIT` outside a loop and `STOP` end on their own statement; the condition is written verbatim on the incoming edge. A `CHECK` that leaves the routine or the block does not count: it is a conditional flow (row *Conditional flow*, rule 5 of the engine), not an element of its own, and leads on to the normal end. **Directly before the end of the block is not an early exit:** if nothing that is drawn follows up to the end of the block, it stays the normal end; two `RETURN`s in a row in the same branch are one. **From engine 3.5.0 `LEAVE PROGRAM` is an end event of the whole run on its own statement** ("Program ends"), no longer an error end: nothing in it says the run failed | Audit completed (L176–179); "Collect orders and items" ends early without orders (`EXIT`, L252) |
 <!--
   The four new entry forms (2.14, 23.09.2026) and the three rules that keep
   them narrow — they are here because the row above would otherwise be read as
@@ -926,10 +1014,10 @@ product's most complex example, `ZLEGACY_ORDER_FULFILLMENT_AUDIT` (1,000 lines, 
 | **Task** | step with an effect without a type of its own | Record simulated delivery block (L442) |
 | **Service task** | `CALL FUNCTION` locally (BAPI, function module) | Write audit log in the update task (L509) |
 | **Send task** | mail, message, outbound IDoc (`SO_NEW_DOCUMENT_SEND_API1`, `MASTER_IDOC_DISTRIBUTE`) | Mail summary (L573) |
-| **User task** | a person acts in the program: `CALL SCREEN`, popup, list for viewing in the dialog | View result list, ALV (L616) |
+| **User task** | a person acts in the program: `CALL SCREEN`, popup, list for viewing in the dialog. From engine 3.5.0 a `CALL SCREEN n` names the dialog modules of screen n by SAP's naming convention (the number in the module name) | View result list, ALV (L616) |
 | **Business rule task** | a `FORM` that classifies or scores from literals (`IF/ELSEIF` chain on business data); opens as a **decision table** | Derive customer risk (L303–317), score order risk (L335–396) |
 | **Exclusive gateway** | `IF`/`CASE`/`CHECK` on business data, condition verbatim on every edge | Risk points ≥ 80 · ≥ 50 · otherwise (L424–431) |
-| **Parallel gateway** | only where the code proves parallelism: `STARTING NEW TASK` with `WAIT UNTIL`/`RECEIVE RESULTS`, bgRFC | — |
+| **Parallel gateway** | only where the code proves parallelism: `STARTING NEW TASK` with `WAIT UNTIL`/`RECEIVE RESULTS`, bgRFC. From engine 3.5.0 the join stands at the `WAIT UNTIL` only when every task's callback writes a field its condition reads | — |
 | **Conditional flow** | switch of the selection screen (`CHECK p_x = abap_true`) — as a condition on the flow, not as a gateway of its own | Credit check only with "RFC" (L399), mail only with "Mail" (L558) |
 | **Multi-instance, sequential** | `LOOP AT <Tabelle>` over business objects, **whose body does not leave the block**; if the body draws no element, it is an activity with the same marker instead of a level | per order (L423), per item (L320), per customer (L287) |
 | **Loop** | `DO`/`WHILE` without a table — **and every `LOOP AT` that the body leaves** (`EXIT`, `CHECK`, `CONTINUE`, `RETURN`, `STOP`, error end, `SUBMIT` without return) | — |
@@ -1232,7 +1320,8 @@ Sonny 15.09.2026):
 
 ### 6.2 Want (ranked by benefit)
 
-1. **Three coach marks on the first workspace** — "Select the decision point", "This is what we could not determine", "Your
+1. *(Retired with 3.5.0, AB-11, plan P7: Analyze's invitation and walk-through do their job; "Show tips again" brings
+   back the demo tour only.)* **Three coach marks on the first workspace** — "Select the decision point", "This is what we could not determine", "Your
    next step". Dismissible, remembered **only in the browser** — never in the account, never in the database, no usage log
    (ADR-036). "Show tips again" in the help menu brings them back. The tour starts at "Your next step", the page's one
    primary action, in every view and at every width, and then follows the page in reading order (Business: next step,
@@ -1297,6 +1386,8 @@ Sonny 15.09.2026):
 
 | Version | Date | What |
 |---|---|---|
+| 1.8.19 | 23.11.2026 | Analyze, IT is one page, code first, in the family frame (AB-9, ADR-140, §5.6); the workspace page dissolves and `/project/<id>` redirects every address to Analyze (AB-11, §2.3); the coach marks retire (§6.2); one line-anchor notation, "line 243" (Q11, §3) |
+| 1.8.18 | 23.11.2026 | Analyze, Management as a page of its own and Re-design as the way on (ADR-143, owner 23.11.2026): §2.12 the *Re-design ›* group in the tool row of Analyze and the Re-design page (`/project/[id]/redesign`) with the decision as step 2; §5 the Management page of Analyze (AB-10), one primary action *Re-design this program*, the decision read-only. |
 | 1.8.17 | 13.11.2026 | Shell bar below 1024 px (§2.1, ADR-115, owner decision 13.11.2026): the path drops the "My workspace" crumb before a project and shows the project and what follows it; Help shows its "?" alone, with its word as accessible name and tooltip. From 1024 px up unchanged. |
 | 1.8.16 | 13.11.2026 | Analyze, Business after the 3.1.0 acceptance run (§5): the canvas first with Map | Steps in its row and everything about the map under it; the tool bar compact in one row with the soft-gate hint; one code panel beside the map (no card inside it); a name over a step lets its click through; the project search on this page |
 | 1.8.15 | 13.11.2026 | The paced build-up retires (plan AB-3): the First insights below the map stand in their end state from the first frame; the start's model wait is said at the map's place (§5.2). The workspace's Business view, its "Work from this process" hub and "Your analysis is ready" line leave the app (ADR-090 retired, AB-2). The demo opens like a project, on its Analyze, Business (O10, §6.1.2) |

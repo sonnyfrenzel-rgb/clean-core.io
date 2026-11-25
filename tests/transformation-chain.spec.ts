@@ -97,10 +97,12 @@ const inputs = (over: Partial<ChainInputs> = {}): ChainInputs => ({
   evidence: {
     state: 'ready',
     findings: [
-      { sapReplacement: { objectName: 'I_PURCHASEORDERAPI01', confidence: 'Catalog Match' } },
-      { sapReplacement: { objectName: 'i_purchaseorderapi01' } },
-      { sapReplacement: { objectName: 'API_PURCHASEREQ_PROCESS_SRV' } },
-      {},
+      { kind: 'standard-table-read', objectName: 'EKKO', sapReplacement: { objectName: 'I_PURCHASEORDERAPI01', confidence: 'Catalog Match' } },
+      { kind: 'standard-table-read', objectName: 'EKPO', sapReplacement: { objectName: 'i_purchaseorderapi01' } },
+      { kind: 'standard-table-write', objectName: 'EBAN', sapReplacement: { objectName: 'API_PURCHASEREQ_PROCESS_SRV' } },
+      // The same finding at a second place in the code: one finding, not two.
+      { kind: 'standard-table-write', objectName: 'EBAN', sapReplacement: { objectName: 'API_PURCHASEREQ_PROCESS_SRV' } },
+      { kind: 'classic-list', title: 'Classic list output' },
     ],
   },
   rules: { state: 'ready', register: register([row('BR-001', 'keep', 3), row('BR-002', 'drop', 3), row('BR-003', null), row('BR-004', 'clarify')]) },
@@ -126,7 +128,8 @@ test.describe('the chain', () => {
   test('every slot says the facts of this project, each with its level', () => {
     const by = (k: string) => chainSlots(inputs()).find((s) => s.key === k)!;
     expect(by('first-insights').facts.map((f) => [f.text, f.provenance])).toEqual([['What it is for: Approves purchase orders above the limit.', 'reconstructed']]);
-    // Analyze: the signed score with the findings, then the distinct successors (case folded) from SAP's catalog.
+    // Analyze: the signed score with the distinct findings (a second place of one finding is not a second finding), then the
+    // distinct successors (case folded) from SAP's catalog.
     expect(by('analyze').facts.map((f) => [f.text, f.provenance])).toEqual([
       ['Clean Core Score 62 · 4 findings', 'reconstructed'],
       ['2 released SAP successors for the objects it uses', 'imported'],
@@ -152,7 +155,7 @@ test.describe('the chain', () => {
     expect(by('requirements').warn?.fix.href).toBe('/project/p1/design/requirements?view=business&origin=transformation.tips#spec-s3');
     // No decision on record: said, with the place to record it.
     expect(by('decision-record')).toMatchObject({ state: 'missing', warn: { text: 'No decision recorded yet.' } });
-    expect(by('decision-record').warn?.fix.href).toBe('/project/p1?view=management&origin=transformation.tips#decision-options');
+    expect(by('decision-record').warn?.fix.href).toBe('/project/p1/redesign?view=management&origin=transformation.tips#decide');
   });
 
   test('says honestly what is loading, missing, unread or out of date', () => {
@@ -239,7 +242,7 @@ test.describe('the tips', () => {
     expect(nfr.title).toBe('Accept the proposed non-functional requirement');
     expect(nfr.link.href).toBe('/project/p1/design/requirements?view=business&origin=transformation.tips#spec-s4');
     expect(target.link.href).toBe('/project/p1/design?view=business&origin=transformation.tips#architect-sign-off');
-    expect(decision.link.href).toBe('/project/p1?view=management&origin=transformation.tips#decision-options');
+    expect(decision.link.href).toBe('/project/p1/redesign?view=management&origin=transformation.tips#decide');
   });
 
   test('no specification: one tip to start it — and nothing open is an empty list', () => {
@@ -384,7 +387,7 @@ test.describe('the decision warning above the tips (owner 12.10.2026: no rebuild
       option: 'retire',
       recordId: 'DEC-7',
       text: 'The decision on record is to retire this program — generating a rebuild goes against it.',
-      link: { label: 'Open the decision', href: '/project/p1?view=management&origin=transformation.tips#decision-card' },
+      link: { label: 'Open the decision', href: '/project/p1/redesign?view=management&origin=transformation.tips#decide' },
     });
     expect(warn(recorded('do-nothing · Keep as is'))).toMatchObject({ kind: 'against-decision', option: 'keep' });
     expect(warn(recorded('standard · Move to SAP standard'))).toMatchObject({ kind: 'against-decision', option: 'standard', text: 'The decision on record is to move to SAP standard — generating a rebuild goes against it.' });
@@ -399,7 +402,7 @@ test.describe('the decision warning above the tips (owner 12.10.2026: no rebuild
     const expected = {
       kind: 'standard-fit-open',
       text: 'SAP standard has not been weighed against a rebuild yet — decide Keep, Rebuild, Move to SAP standard or Retire first.',
-      link: { label: 'Decide in Management', href: '/project/p1?view=management&origin=transformation.tips#decision-card' },
+      link: { label: 'Decide in Re-design', href: '/project/p1/redesign?view=management&origin=transformation.tips#decide' },
     };
     expect(warn(undefined)).toEqual(expected);
     expect(warn(recorded(null))).toEqual(expected);

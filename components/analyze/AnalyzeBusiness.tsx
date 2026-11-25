@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { Info, Play } from 'lucide-react';
 import StageFrame from '@/components/StageFrame';
 import StageHeader from '@/components/StageHeader';
@@ -24,6 +25,7 @@ import { useIsOwner } from '@/components/workspace/BusinessRulesEditor';
 import { useStartRun } from '@/hooks/useStartRun';
 import { useAroundTheMap } from '@/hooks/useAroundTheMap';
 import { useWorkspaceRevision } from '@/hooks/useWorkspaceRevision';
+import WorkspaceRevisionStand from '@/components/workspace/RevisionStand';
 import { useAnalyzeProgress } from '@/hooks/useAnalyzeProgress';
 import { analyzeStage, softGateShown, whatNextShown } from '@/lib/analyze-progress';
 import { loadProjectAndHydrate } from '@/lib/project-loader';
@@ -38,6 +40,8 @@ import { myWorkspaceHref } from '@/lib/workspace-back-href';
 import { BUSINESS_MAP_ID } from '@/lib/business-layers';
 import { RULE_QUESTIONS_ID } from '@/lib/rule-questions';
 import { analyzeLinesFromHash } from '@/lib/analyze-entry';
+import { takeRedesignAfterAnalysis } from '@/lib/home-start-handoff';
+import { redesignHref as redesignPageHref } from '@/lib/redesign';
 import { gateBody, gateContinue, gateLabel, WALKED_BEFORE, walkedAll, wt } from '@/lib/workspace-messages';
 import type { Project } from '@/lib/types';
 
@@ -127,15 +131,22 @@ export default function AnalyzeBusiness({
     };
   }, [projectId]);
 
+  const router = useRouter();
   /** Read again once the start run is signed, so the map draws from the run (ADR-072). */
   const reload = useCallback(async () => {
+    // "Re-design an example end to end" (ADR-123, W4): the analysis is signed,
+    // so Re-design opens on its result instead of Analyze (ADR-143). Taken once.
+    if (takeRedesignAfterAnalysis(projectId)) {
+      router.push(redesignPageHref(projectId));
+      return;
+    }
     try {
       const loaded = await loadProjectAndHydrate(projectId);
       if (loaded) setProject(loaded);
     } catch {
       /* the next visit reads it */
     }
-  }, [projectId]);
+  }, [projectId, router]);
 
   // The start signs by itself only on the first visit after an import or an
   // example (`?first=1`), as the workspace's build-up did; `null` until the
@@ -312,15 +323,18 @@ export default function AnalyzeBusiness({
     if (gate) gateRef.current?.focus();
   }, [gate]);
 
-  /** The two endings: Design for the owner (P8: a sentence for a reader), and the reader's own list. */
+  /** The two endings: Re-design for the owner (ADR-143; P8: a sentence for a reader), and the reader's own list. */
   const ruleCount = around.reading ? around.reading.ruleSet.rules.length : null;
-  const redesignHref = `/project/${encodeURIComponent(projectId)}/design`;
+  const redesignHref = redesignPageHref(projectId);
   const endings = (variant: 'compact' | 'full', children?: React.ReactNode) => (
     <AnalyzeEndings variant={variant} owner={!!owner} rules={ruleCount} designHref={redesignHref} anotherHref={myWorkspaceHref()}>
       {children}
     </AnalyzeEndings>
   );
-  /** Where the basket line under the questions leads: Design's questions, as the First insights' line did (3.0.21). */
+  /**
+   * Where the basket line under the questions leads: Design's questions, as the First insights' line did (3.0.21). It
+   * stays a direct link into Design: a list of questions, not a step of Re-design (ADR-143).
+   */
   const designHref = `/project/${encodeURIComponent(projectId)}/design#${RULE_QUESTIONS_ID}`;
 
   if (state === 'missing') return <ProjectNoAccess />;
@@ -389,13 +403,15 @@ export default function AnalyzeBusiness({
       <CommandSearch projectId={projectId} project={project} reading={reading} />
       <StageHeader
         tools={{ steps, current: 'analyze' }}
-        projectName={project?.name}
+        project={project}
         stage="analyze"
         backToMyWorkspace
         toolsNote={softGateShown(progress) ? wt('abiz.softGate') : null}
         toolsCompact
         onTool={onTool}
         toolsAfter={gateNote}
+        // The Stand the map is drawn from, and the notice when another tab has moved it (CR-15).
+        eyebrow={<WorkspaceRevisionStand held={stand.held} seen={stand.seen} moved={stand.moved} onKeep={stand.keep} onRefresh={stand.refresh} />}
       >
         {wt('abiz.lead')}
       </StageHeader>

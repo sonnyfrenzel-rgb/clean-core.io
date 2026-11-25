@@ -64,7 +64,7 @@ const manifestFor = (source: string) =>
 
 /** Analyze done by a signed run on this very source — nothing else on record. */
 const analyzedDoc = (uid: string): Record<string, unknown> => ({
-  name: 'Toolbar — analysed', userId: uid, createdAt: new Date(),
+  name: 'Toolbar — analyzed', userId: uid, createdAt: new Date(),
   legacyCode: SOURCE, s4Deployment: 'private', cleanCoreScore: 62,
   // A client-set status that claims the opposite: the bar must not read it.
   status: 'completed',
@@ -158,10 +158,11 @@ test.describe('the mark is the stepper\'s reading of the phase', () => {
   test('O8: no "Next" tag for an analysis-only reader until a later tool was opened once in this browser (plan AB-4)', () => {
     const run = hydrateProject('o', { ...analyzedDoc('u'), activeRunId: 'r' } as Project, { kind: 'found', data: analyzedRun('o', 'u', 'r') });
     const analysed = workflowSteps(run);
-    expect(nextPhaseKey(analysed)).toBe('design');
+    // ADR-128 (5): right after the analysis, the next tool is Economics.
+    expect(nextPhaseKey(analysed)).toBe('tco');
     // Analysis-only: Analyze done, nothing after it on record but the free Economics baseline.
-    expect(nextTagShown(analysed, 'design', false)).toBe(false);
-    expect(nextTagShown(analysed, 'design', true)).toBe(true);
+    expect(nextTagShown(analysed, 'tco', false)).toBe(false);
+    expect(nextTagShown(analysed, 'tco', true)).toBe(true);
     // A reader with a later tool's work on record is not analysis-only.
     const designed = workflowSteps({ ...run, solutionDesign: '# Target\n' } as Project);
     expect(nextTagShown(designed, nextPhaseKey(designed), false)).toBe(true);
@@ -266,7 +267,10 @@ test.describe('the toolbar, rendered', () => {
   // whose seven tools are the stage header's bar (`tests/stage-frame.spec.ts`).
   async function open(page: Page, projectId: string, view: 'it' | 'management'): Promise<void> {
     await page.goto(`/project/${projectId}?view=${view}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator(`[data-workspace-shell="${view}"]`)).toBeVisible({ timeout: 60000 });
+    // The workspace page dissolved into Analyze in 3.5.0 (AB-11): the old address opens Analyze in the view, and the
+    // tool row is the one in its header (the same `ToolBar`, `data-stage-tools`).
+    await expect(page.locator('[data-stage-view-switch]')).toHaveAttribute('data-stage-view-switch', view, { timeout: 60000 });
+    await expect(page.locator('[data-stage-tools="open"]')).toBeVisible({ timeout: 60000 });
   }
 
   /** Each tool's state and mark as the page shows them. */
@@ -297,9 +301,9 @@ test.describe('the toolbar, rendered', () => {
 
     for (const view of ['it', 'management'] as const) {
       await open(page, ANALYZED, view);
-      const bar = page.locator('[data-workspace-tools="open"]');
+      const bar = page.locator('[data-stage-tools="open"]');
       await expect(bar, `${view}: the open bar`).toBeVisible();
-      await expect(page.locator('[data-workspace-tools="menu"]'), `${view}: a menu beside the open bar`).toBeHidden();
+      await expect(page.locator('[data-stage-tools="menu"]'), `${view}: a menu beside the open bar`).toBeHidden();
       const links = bar.locator('a[data-workspace-tool]');
       await expect(links).toHaveCount(7);
       for (let i = 0; i < 7; i++) await expect(links.nth(i), `${view}: tool ${i + 1} is not visible`).toBeVisible();
@@ -310,7 +314,7 @@ test.describe('the toolbar, rendered', () => {
       // Nothing was opened to see them.
       await expect(page.locator('[data-workspace-tools-panel]')).toHaveCount(0);
 
-      const marks = await shown(page, '[data-workspace-tools="open"]');
+      const marks = await shown(page, '[data-stage-tools="open"]');
       expect(marks.map((m) => [m.key, m.state, m.meaning, m.kind])).toEqual(
         steps.map((s) => [s.key, s.state, toolMark(s).meaning, toolMark(s).kind]),
       );
@@ -338,9 +342,10 @@ test.describe('the toolbar, rendered', () => {
         );
       }
       // O8 (plan AB-4, ADR-060 amended): this project is analysis-only and no later tool was opened in this browser
-      // yet, so no tool wears the "Next" tag; the line under the bar still says what Design does.
+      // yet, so no tool wears the "Next" tag; Design still says what it does, in its description (checked above).
+      // The family's tool row has no hint line under it (ADR-140, UX review 22.11.2026, Q9): one row, nothing more.
       await expect(bar.locator('a[data-workspace-tool-next]'), `${view}: a Next tag for an analysis-only reader`).toHaveCount(0);
-      await expect(bar.locator('[data-tools-hint="bar"]')).toContainText(PHASE_PURPOSE.design);
+      await expect(bar.locator('[data-tools-hint]'), `${view}: a hint line under the family's tool row`).toHaveCount(0);
 
       // The legend says what the marks mean, in text, beside "Tools".
       const legend = bar.locator('[data-tools-legend="bar"]');
@@ -354,11 +359,36 @@ test.describe('the toolbar, rendered', () => {
       for (const name of names) expect(name, `${view}: a tool claims proof`).not.toMatch(/prove|proof|verif/i);
     }
 
-    // The check is green — the success token, not a near-green — and the words say why.
-    const analyze = page.locator('[data-workspace-tools="open"] a[data-workspace-tool="analyze"]');
+    // The words say why the check stands.
+    const analyze = page.locator('[data-stage-tools="open"] a[data-workspace-tool="analyze"]');
     await expect(analyze).toHaveAccessibleName(named('Analyze', 'tools.mark.done'));
-    await expect(page.locator('[data-workspace-tools="open"] a[data-workspace-tool="tco"]')).toHaveAccessibleName('Economics');
-    const [tick, legendTick, success] = await analyze.evaluate((el) => {
+    await expect(page.locator('[data-stage-tools="open"] a[data-workspace-tool="tco"]')).toHaveAccessibleName('Economics');
+    // A tool with nothing on record says nothing extra.
+    await expect(page.locator('[data-stage-tools="open"] a[data-workspace-tool="design"]')).toHaveAccessibleName('Design');
+
+    // Keyboard: real links, reached by Tab, with the visible focus ring.
+    await analyze.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(analyze).toBeFocused();
+    const ring = await analyze.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+    });
+    expect(ring.style).toBe('solid');
+    expect(ring.width).toBeGreaterThanOrEqual(2);
+
+    // O8: once a tool after Analyze was opened in this browser (Design here), exactly one tool is next again —
+    // Economics, the phase contract's next tool since ADR-128 (5).
+    await page.goto(`/project/${ANALYZED}/design`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-stage-tools="open"] a[data-workspace-tool="design"]')).toBeVisible({ timeout: 60000 });
+
+    // The check is green — the success token, not a near-green. Read where Analyze is not the open tool: the open
+    // tool is filled in ink (ADR-140) and draws its mark in the tint that reads on ink.
+    const analyzeElsewhere = page.locator('[data-stage-tools="open"] a[data-workspace-tool="analyze"]');
+    await expect(analyzeElsewhere).toHaveAttribute('data-phase-state', 'done', { timeout: 60000 });
+    await expect(analyzeElsewhere).not.toHaveAttribute('aria-current', 'page');
+    const [tick, legendTick, success] = await analyzeElsewhere.evaluate((el) => {
       const toRgb = (value: string) => {
         const probe = document.createElement('span');
         probe.style.color = value;
@@ -377,29 +407,14 @@ test.describe('the toolbar, rendered', () => {
     expect(tick).toBe(success);
     expect(tick).toBe('rgb(4, 120, 87)');
     expect(legendTick, 'the legend shows another check than the bar').toBe(tick);
-    // A tool with nothing on record says nothing extra.
-    await expect(page.locator('[data-workspace-tools="open"] a[data-workspace-tool="design"]')).toHaveAccessibleName('Design');
 
-    // Keyboard: real links, reached by Tab, with the visible focus ring.
-    await analyze.focus();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Shift+Tab');
-    await expect(analyze).toBeFocused();
-    const ring = await analyze.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
-    });
-    expect(ring.style).toBe('solid');
-    expect(ring.width).toBeGreaterThanOrEqual(2);
-
-    // O8: once a tool after Analyze was opened in this browser, exactly one tool is next again — Design.
-    await page.goto(`/project/${ANALYZED}/design`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-stage-tools="open"] a[data-workspace-tool="design"]')).toBeVisible({ timeout: 60000 });
     await open(page, ANALYZED, 'it');
-    const bar = page.locator('[data-workspace-tools="open"]');
+    const bar = page.locator('[data-stage-tools="open"]');
     await expect(bar.locator('a[data-workspace-tool-next]'), 'not exactly one tool is next').toHaveCount(1);
-    await expect(bar.locator('a[data-workspace-tool-next]')).toHaveAttribute('data-workspace-tool', 'design');
-    await expect(bar.locator('a[data-workspace-tool="design"] [data-workspace-tool-next-tag]')).toBeVisible();
+    // The next tool is the phase contract's, in the tool order: Economics after Analyze (ADR-128 (5)).
+    expect(nextPhaseKey(steps)).toBe('tco');
+    await expect(bar.locator('a[data-workspace-tool-next]')).toHaveAttribute('data-workspace-tool', 'tco');
+    await expect(bar.locator('a[data-workspace-tool="tco"] [data-workspace-tool-next-tag]')).toBeVisible();
   });
 
   test('a stale Analyze: no check, the amber dot, "out of date" in words; a started Design wears the half circle, not a check', async ({ page }) => {
@@ -411,7 +426,7 @@ test.describe('the toolbar, rendered', () => {
     expect(steps.find((s) => s.key === 'analyze')?.state, 'the fixture is not stale').toBe('stale');
 
     await open(page, STALE, 'management');
-    const marks = await shown(page, '[data-workspace-tools="open"]');
+    const marks = await shown(page, '[data-stage-tools="open"]');
     expect(marks.map((m) => [m.key, m.state, m.meaning, m.kind])).toEqual(
       steps.map((s) => [s.key, s.state, toolMark(s).meaning, toolMark(s).kind]),
     );
@@ -421,7 +436,7 @@ test.describe('the toolbar, rendered', () => {
     // The dot explains itself in words — the description, not a hover tooltip.
     for (const m of marks.filter((x) => x.dots > 0)) {
       await expect(
-        page.locator(`[data-workspace-tools="open"] a[data-workspace-tool="${m.key}"]`),
+        page.locator(`[data-stage-tools="open"] a[data-workspace-tool="${m.key}"]`),
         `${m.key}: the dot explains itself`,
       ).toHaveAccessibleDescription(/Out of date — inputs changed since/);
     }
@@ -434,14 +449,14 @@ test.describe('the toolbar, rendered', () => {
     expect(marks.find((m) => m.key === 'design')?.checks, 'a design awaiting its sign-off carries a check').toBe(0);
     expect(marks.find((m) => m.key === 'design')?.halves, 'Design is started').toBe(1);
 
-    const analyze = page.locator('[data-workspace-tools="open"] a[data-workspace-tool="analyze"]');
+    const analyze = page.locator('[data-stage-tools="open"] a[data-workspace-tool="analyze"]');
     await expect(analyze.locator('[data-workspace-tool-mark="dot"]')).toHaveCount(1);
     await expect(analyze).toHaveAccessibleName(named('Analyze', 'tools.mark.stale'));
-    await expect(page.locator('[data-workspace-tools="open"] a[data-workspace-tool="design"]')).toHaveAccessibleName(
+    await expect(page.locator('[data-stage-tools="open"] a[data-workspace-tool="design"]')).toHaveAccessibleName(
       named('Design', 'tools.mark.started'),
     );
     // The half circle is the information ink, never the success green.
-    const [half, information, success] = await page.locator('[data-workspace-tools="open"] a[data-workspace-tool="design"]').evaluate((el) => {
+    const [half, information, success] = await page.locator('[data-stage-tools="open"] a[data-workspace-tool="design"]').evaluate((el) => {
       const toRgb = (value: string) => {
         const probe = document.createElement('span');
         probe.style.color = value;
@@ -468,81 +483,85 @@ test.describe('the toolbar, rendered', () => {
     expect(legendDot).toBe(dot);
   });
 
-  test('a phone at 390: the menu, no sideways scroll, the legend on top and the check inside it', async ({ browser }) => {
+  test('a phone at 390: the tool strip in every view, "1 of 7", the marks in words, no sideways scroll', async ({ browser }) => {
     test.setTimeout(240 * 1000);
+    // The tools' family (ADR-140, UX review 22.11.2026, Q9, Q12, L5) replaced the phone menu: the same strip as on a
+    // desktop, at every width and in every view, "1 of 7" where "Tools" stands, every tool with its mark. What the
+    // menu said as text stays with each link: the mark in its accessible name, the purpose as its description.
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     await signInThroughForm(page, acct);
     for (const view of ['management', 'it'] as const) {
       await open(page, ANALYZED, view);
-      await expect(page.locator('[data-workspace-tools="open"]'), `${view}: the open bar on a phone`).toBeHidden();
-      await expect(page.locator('[data-workspace-tools="menu"]')).toBeVisible();
+      const strip = page.locator('[data-stage-tools="open"]');
+      await expect(strip, `${view}: no tool strip on a phone`).toBeVisible();
+      await expect(page.locator('[data-stage-tools="menu"]'), `${view}: a menu beside the strip`).toHaveCount(0);
+      await expect(strip.locator('[data-stage-tools-position]')).toBeVisible();
+      await expect(strip.locator('[data-stage-tools-position]')).toContainText('1 of 7');
+      await expect(strip.locator('a[data-workspace-tool]')).toHaveCount(7);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${view}: the page scrolls sideways at 390 px`).toBeLessThanOrEqual(0);
     }
-    await page.locator('[data-workspace-tools="menu"] button[aria-expanded]').click();
-    const panel = page.locator('[data-workspace-tools-panel]');
-    await expect(panel.locator('a[data-workspace-tool]')).toHaveCount(7);
-    // The legend first, before the first tool, in text.
-    const legend = panel.locator('[data-tools-legend="menu"]');
-    await expect(legend).toBeVisible();
-    await expect(legend).toContainText(WORKSPACE_MESSAGES['tools.legend.done']);
-    await expect(legend).toContainText(WORKSPACE_MESSAGES['tools.legend.started']);
-    await expect(legend).toContainText(WORKSPACE_MESSAGES['tools.legend.stale']);
-    expect(
-      await panel.evaluate((el) => el.firstElementChild?.getAttribute('data-tools-legend')),
-      'the legend is not at the top of the menu',
-    ).toBe('menu');
-    await expect(panel.locator('a[data-workspace-tool="analyze"]')).toHaveAccessibleName(named('Analyze', 'tools.mark.done'));
-    await expect(panel.locator('a[data-workspace-tool="analyze"] [data-workspace-tool-mark="check"]')).toBeVisible();
-    await expect(panel.locator('a[data-workspace-tool="design"]')).toHaveAccessibleName('Design');
-    // In the menu every tool says what it is for, as text — no hover needed.
-    await expect(panel.locator('[data-workspace-tool-purpose]')).toHaveCount(7);
-    await expect(panel.locator('[data-workspace-tool-item="design"] [data-workspace-tool-purpose]')).toContainText(PHASE_PURPOSE.design);
+    const strip = page.locator('[data-stage-tools="open"]');
+    // The mark is never colour alone: its meaning is in the name, the check stands visible on Analyze.
+    await expect(strip.locator('a[data-workspace-tool="analyze"]')).toHaveAccessibleName(named('Analyze', 'tools.mark.done'));
+    await expect(strip.locator('a[data-workspace-tool="analyze"] [data-workspace-tool-mark="check"]')).toBeVisible();
+    await expect(strip.locator('a[data-workspace-tool="design"]')).toHaveAccessibleName('Design');
+    // Every tool still says what it is for, as its description.
+    const designGuide = await strip.locator('a[data-workspace-tool="design"]').evaluate(
+      (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
+    );
+    expect(designGuide).toContain(PHASE_PURPOSE.design);
     // O8 (plan AB-4): an analysis-only reader in a fresh browser sees no "Next" tag until a later tool was opened.
-    await expect(panel.locator('a[data-workspace-tool-next]')).toHaveCount(0);
-    await expect(panel.locator('[data-workspace-tool-next-tag]')).toHaveCount(0);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow, 'the open menu pushes the page sideways').toBeLessThanOrEqual(0);
+    await expect(strip.locator('a[data-workspace-tool-next]')).toHaveCount(0);
+    await expect(strip.locator('[data-workspace-tool-next-tag]')).toHaveCount(0);
     await context.close();
   });
 
-  test('on a touch screen "What the tools do" opens every purpose on a tap, and a second tap closes it', async ({ browser }) => {
+  test('on a touch screen every tool is a 44 px target and carries its purpose, with no hover and no "i"', async ({ browser }) => {
     test.setTimeout(240 * 1000);
-    // A tablet in landscape: wide enough for the open bar, and no hover at all.
-    // One disclosure for the seven tools, no "i" after each (owner 04.10.2026).
+    // A tablet in landscape, no hover at all. The tools' family (ADR-140, UX review 22.11.2026, Q9, Q12) dropped the
+    // hint line and its "What the tools do" disclosure: what each tool is for is its link's description, which a
+    // screen reader says and nothing has to be tapped open for; no "i" after each (owner 04.10.2026).
     const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     await signInThroughForm(page, acct);
     await open(page, ANALYZED, 'management');
-    const bar = page.locator('[data-workspace-tools="open"]');
+    const bar = page.locator('[data-stage-tools="open"]');
+    await expect(bar).toBeVisible();
     await expect(bar.locator('button[data-info-popover^="tool-"]'), 'a per-tool "i" is back').toHaveCount(0);
-    const guide = bar.locator('button[data-info-popover="tools-guide"]');
-    await expect(guide).toBeVisible();
-    await expect(guide).toHaveAccessibleName(/What the tools do/);
-    // The target grows to 44 px under a coarse pointer (DESIGN.md §2.9).
-    const box = await guide.boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-    await guide.tap();
-    const panel = page.locator('[data-info-popover-panel="tools-guide"]');
-    await expect(panel).toBeVisible();
-    await expect(panel.locator('[data-tools-guide-entry]')).toHaveCount(7);
-    await expect(panel.locator('[data-tools-guide-entry="testing"]')).toContainText(PHASE_PURPOSE.testing);
+    const tools = bar.locator('a[data-workspace-tool]');
+    await expect(tools).toHaveCount(7);
+    const looks = await tools.evaluateAll((els) =>
+      els.map((el) => ({
+        key: el.getAttribute('data-workspace-tool') ?? '',
+        height: el.getBoundingClientRect().height,
+        guide: document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
+      })),
+    );
+    for (const t of looks) {
+      // The target grows to 44 px under a coarse pointer (DESIGN.md §2.9, Q12).
+      expect(t.height, `${t.key}: a ${t.height} px target on a touch screen`).toBeGreaterThanOrEqual(44);
+    }
+    expect(looks.find((t) => t.key === 'testing')?.guide).toContain(PHASE_PURPOSE.testing);
     // O8 (ADR-118): an analysis-only reader in a fresh browser is recommended no later tool until one was opened.
-    await expect(panel.locator('[data-tools-guide-entry="design"]')).toContainText(PHASE_PURPOSE.design);
-    await expect(panel.locator('[data-tools-guide-entry="design"]')).not.toContainText(WORKSPACE_MESSAGES['toolGuide.recommended']);
-    await guide.tap();
-    await expect(panel).toHaveCount(0);
+    const design = looks.find((t) => t.key === 'design')?.guide ?? '';
+    expect(design).toContain(PHASE_PURPOSE.design);
+    expect(design).not.toContain(WORKSPACE_MESSAGES['toolGuide.recommended']);
     await context.close();
   });
 
-  test('between the breakpoints Management keeps the menu (M, 900 px)', async ({ page }) => {
-    // Business kept it too while it was the workspace's view (until v3.1.0, AB-2).
+  test('between the breakpoints Management carries the same tool strip, and no menu (M, 900 px)', async ({ page }) => {
+    // The menu between the breakpoints went with the tools' family (ADR-140, UX review 22.11.2026, Q9): one strip at
+    // every width, never two navigations at once.
     test.setTimeout(240 * 1000);
     await page.setViewportSize({ width: 900, height: 1000 });
     await signInThroughForm(page, acct);
     await open(page, ANALYZED, 'management');
-    await expect(page.locator('[data-workspace-tools="open"]')).toBeHidden();
-    await expect(page.locator('[data-workspace-tools="menu"]')).toBeVisible();
+    await expect(page.locator('[data-stage-tools="open"]')).toBeVisible();
+    await expect(page.locator('[data-stage-tools="open"] a[data-workspace-tool]')).toHaveCount(7);
+    await expect(page.locator('[data-stage-tools="menu"]')).toHaveCount(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, 'the page scrolls sideways at 900 px').toBeLessThanOrEqual(0);
   });
 });

@@ -409,6 +409,8 @@ test.describe('phone: no page wider than the screen', () => {
       { path: `/project/${pid}?view=management` },
       { path: `/project/${pid}?view=it` },
       ...STAGES.map((s) => ({ path: `/project/${pid}/${s}`, ready: '[data-stage-title]' })),
+      // Re-design, the way on from Analyze into the tools (ADR-143).
+      { path: `/project/${pid}/redesign`, ready: '[data-stage-title]' },
       { path: `/project/${legacyProjectId}/documentation`, ready: '[data-stage-title]' },
       { path: '/settings' },
       { path: '/verify-pack' },
@@ -451,41 +453,13 @@ test.describe('phone: every map moves under a finger', () => {
     await openMapView(page);
     broken.push(...(await exerciseTouch(page, cdp, bpmnProbe(page, 'demo workspace map'))));
 
+    // ADR-127: the demo's Documentation draws no map canvas — Figure 1 steps back on a phone for the step list,
+    // and every step is a button a finger can hit.
     await page.goto('/demo/documentation', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-demo-ready="true"]')).toBeAttached({ timeout: 60000 });
-    await expect.poll(async () => page.locator('[data-process-map-canvas] [data-map-node]').count(), { timeout: 90000 }).toBeGreaterThan(5);
-    const probe = bpmnProbe(page, 'demo documentation map');
-    broken.push(...(await exerciseTouch(page, cdp, probe)));
-    broken.push(...(await smallTargets(page.locator('[data-map-view-tools] button'), 'demo documentation map controls')));
-
-    // A double tap on the background fits again.
-    const fitted = await (async () => {
-      await page.locator('[data-map-fit]').first().evaluate((el) => (el as HTMLElement).click());
-      await page.waitForTimeout(300);
-      return probe.read();
-    })();
-    const box = (await probe.surface.boundingBox())!;
-    await touchPinch(cdp, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 60, 200);
-    await doubleTap(cdp, { x: box.x + 6, y: box.y + box.height - 6 });
-    const back = await probe.read();
-    if (Math.abs(back.scale - fitted.scale) > 0.01) broken.push(`demo documentation map: a double tap did not fit (scale ${back.scale.toFixed(2)}, fitted ${fitted.scale.toFixed(2)})`);
-
-    // Full screen: one finger pans in every direction.
-    const toggleFs = page.locator('[data-map-fullscreen-toggle]').first();
-    if ((await toggleFs.count()) === 0) {
-      broken.push('demo documentation map: no full-screen control');
-      console.log(`[mobile-responsive] demo maps:\n${broken.join('\n')}`);
-      expect(broken).toEqual([]);
-    }
-    await toggleFs.evaluate((el) => (el as HTMLElement).click());
-    await expect(page.locator('[data-map-canvas-frame]')).toHaveAttribute('data-map-fullscreen', 'true');
-    const fbox = (await probe.surface.boundingBox())!;
-    const fc = { x: fbox.x + fbox.width / 2, y: fbox.y + fbox.height / 2 };
-    const fBefore = await probe.read();
-    await touchSwipe(cdp, { x: fc.x, y: fc.y + 100 }, { x: fc.x, y: fc.y - 100 });
-    const fAfter = await probe.read();
-    if (Math.abs(fAfter.y - fBefore.y) < 40) broken.push('demo documentation map: in full screen a vertical swipe did not pan the map');
-    broken.push(...(await smallTargets(page.locator('[data-map-view-tools] button'), 'demo documentation map controls in full screen')));
+    await expect(page.locator('[data-process-map-canvas]')).toHaveCount(0);
+    await expect(page.locator('[data-doc-figure-phone]')).toBeVisible({ timeout: 60000 });
+    broken.push(...(await smallTargets(page.locator('[data-doc-step]'), 'demo documentation steps')));
 
     console.log(`[mobile-responsive] demo maps:\n${broken.join('\n') || '(none)'}`);
     expect(broken).toEqual([]);
@@ -497,7 +471,8 @@ test.describe('phone: every map moves under a finger', () => {
     await signIn(page);
     const cdp = await (context as BrowserContext).newCDPSession(page);
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/demo/design', { waitUntil: 'domcontentloaded' });
+    // The drawing is the IT view's since Design shows three views (ADR-130); Business shows today's steps.
+    await page.goto('/demo/design?view=it', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-demo-ready="true"]')).toBeAttached({ timeout: 60000 });
     const probe = designProbe(page);
     await expect(probe.surface).toBeVisible({ timeout: 60000 });
@@ -507,7 +482,7 @@ test.describe('phone: every map moves under a finger', () => {
     expect(broken).toEqual([]);
   });
 
-  test('a signed project: the workspace map, the Documentation map, and a legacy blueprint as one strip', async ({ page, context }) => {
+  test('a signed project: the workspace map, the Documentation steps, and a legacy blueprint as one strip', async ({ page, context }) => {
     test.setTimeout(420 * 1000);
     if (!acct) await seed();
     await signIn(page);
@@ -521,11 +496,10 @@ test.describe('phone: every map moves under a finger', () => {
     broken.push(...(await smallTargets(page.locator('[data-process-map] [role="radiogroup"] [role="radio"]'), 'Map | Steps')));
     broken.push(...(await smallTargets(page.locator('[data-map-view-tools] button'), 'project workspace map controls')));
 
+    // ADR-127: Documentation's Figure 1 is read-only and steps back on a phone; its steps are the targets.
     await page.goto(`/project/${acct.projectId}/documentation`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-process-map]').first()).toBeAttached({ timeout: 90000 });
-    await openMapView(page);
-    broken.push(...(await exerciseTouch(page, cdp, bpmnProbe(page, 'project documentation map'))));
-    broken.push(...(await smallTargets(page.locator('[data-map-view-tools] button'), 'project documentation map controls')));
+    await expect(page.locator('[data-doc-step]').first()).toBeVisible({ timeout: 90000 });
+    broken.push(...(await smallTargets(page.locator('[data-doc-step]'), 'project documentation steps')));
 
     // Roadmap 3.0.7 (ADR-082): a legacy blueprint is no longer drawn — no flow
     // to move under a finger, one strip instead. What a finger needs there is
@@ -724,7 +698,26 @@ async function fullscreenRoundTrip(page: Page, label: string, phone: boolean): P
     await page.waitForTimeout(400);
     if (page.url() !== url) broken.push(`${label}: leaving by ${exit} changed the address to ${page.url()}`);
     const back = await pageScroll(page);
-    if (Math.abs(back.y - where.y) > 4) broken.push(`${label}: after leaving by ${exit} the page moved (${where.y} → ${back.y})`);
+    if (Math.abs(back.y - where.y) > 4) {
+      // Name what moved, so a failure points at the scroller and not only at the distance.
+      const movers = await page.evaluate(() => {
+        const root = document.scrollingElement as HTMLElement;
+        const out: string[] = [`window ${root.scrollTop}`];
+        for (const el of document.querySelectorAll<HTMLElement>('main, main *')) {
+          if (el.scrollTop > 0 && !el.closest('[data-process-map-canvas], [data-canvas-scroll], .react-flow, .cc-editor-canvas')) {
+            const data = Array.from(el.attributes).filter((a) => a.name.startsWith('data-')).map((a) => a.name).slice(0, 3).join(',');
+            out.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}[${data}] ${el.scrollTop}`);
+          }
+        }
+        const active = document.activeElement as HTMLElement | null;
+        if (active) {
+          const data = Array.from(active.attributes).filter((a) => a.name.startsWith('data-')).map((a) => a.name).slice(0, 3).join(',');
+          out.push(`focus on ${active.tagName.toLowerCase()}[${data}] at ${Math.round(active.getBoundingClientRect().top)}`);
+        }
+        return out.join('; ');
+      });
+      broken.push(`${label}: after leaving by ${exit} the page moved (${where.y} → ${back.y}): ${movers}`);
+    }
     if (exit !== 'back') await expect(toggle, `${label}: focus returns to the toggle after ${exit}`).toBeFocused();
   }
   return broken;

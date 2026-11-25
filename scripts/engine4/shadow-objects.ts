@@ -17,7 +17,9 @@ import { callGraph, type CallGraph } from '../../lib/engine4/calls';
 import { engine4Claims } from '../../lib/engine4/claims';
 import { effectSummary } from '../../lib/engine4/effects';
 import { dialogFlow } from '../../lib/engine4/flow';
-import { readSource } from '../../lib/engine4/index';
+// Aliased: engine 4's reader takes no engine version, and `readSource` is the name of a versioned reader
+// (`lib/first-look.ts`) the engine version guard checks.
+import { readSource as readEngine4Source } from '../../lib/engine4/index';
 import { ledger } from '../../lib/engine4/ledger';
 import { readObjects } from '../../lib/engine4/objects';
 import { references } from '../../lib/engine4/references';
@@ -157,7 +159,7 @@ export function runObjectsShadow(corpus: CorpusFile[]): ObjectsShadow {
     const a = keys();
     const b = keys();
     for (const f of files) {
-      const { statements: list, tree } = readSource(f.source, { macros: macros.get(f.name) ?? [] });
+      const { statements: list, tree } = readEngine4Source(f.source, { macros: macros.get(f.name) ?? [] });
       readUnit(list, tree, (row) => `${f.name}:${row}`, r.perFile, a, group);
     }
     const { objects, layout: l } = readObjects(files.map((f) => ({ name: f.name, source: f.source })));

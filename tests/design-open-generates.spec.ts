@@ -10,8 +10,8 @@ import { sha256Hex } from '../lib/artefact-digest';
 import { recomputeStoredRunHash, signRunHash } from '../lib/run-signature';
 import { TERMS_VERSION } from '../lib/constants';
 import { DESIGN_WRITE_COST } from '../lib/model-stages';
-import { PHASE_PURPOSE } from '../lib/workflow-steps';
-import { nextOpenPoint } from '../lib/next-step';
+import { PHASE_PURPOSE, workflowSteps } from '../lib/workflow-steps';
+import { nextOpenPoint, nextOpenPointOf } from '../lib/next-step';
 import type { Project } from '../lib/types';
 
 /**
@@ -114,9 +114,14 @@ async function answerModel(
   });
 }
 
-async function openDesign(page: Page, projectId: string) {
-  await page.goto(`/project/${projectId}/design`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('[data-design-canvas-stage]')).toBeVisible({ timeout: 120_000 });
+/**
+ * Design in one of its three views (ADR-130): the design is written under the business questions in the
+ * Business view, the default one; the document, the canvas and the requirements card stand in the IT view.
+ */
+async function openDesign(page: Page, projectId: string, view: 'business' | 'it' = 'business') {
+  await page.goto(`/project/${projectId}/design?view=${view}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator(`[data-design-view="${view}"]`)).toBeVisible({ timeout: 120_000 });
+  if (view === 'it') await expect(page.locator('[data-design-canvas-stage]')).toBeVisible({ timeout: 120_000 });
 }
 
 /** The owner's click: enabled once the questions are read — the example asks the business none. */
@@ -134,12 +139,15 @@ test.describe('what opening Design costs, said before the click', () => {
     expect(PHASE_PURPOSE.design).toMatch(/not counted against your analysis runs/);
     expect(DESIGN_WRITE_COST).toMatch(/not counted against your analysis runs/);
     const analysed = { name: 'p', legacyCode: 'REPORT z.', activeRunId: 'r', status: 'analyzed', analysis: '{}', cleanCoreScore: 50 } as unknown as Project;
-    const point = nextOpenPoint(analysed);
-    // QA f1d02d0dd36e: the next step is Design here, so the check is never skipped.
+    // In the tool order Economics comes before Design (ADR-128 (5)): right after Analyze the next step is Economics.
+    expect(nextOpenPoint(analysed)?.key).toBe('tco');
+    // Once Economics is done, the next step is Design, and the check is never skipped there.
+    const priced = workflowSteps(analysed).map((s) => (s.key === 'tco' ? { ...s, state: 'done' as const, done: true } : s));
+    const point = nextOpenPointOf(priced, true);
     expect(point?.key).toBe('design');
     expect(point?.reason).toContain(DESIGN_WRITE_COST);
     // With the stage off nothing can be written, and the step says so instead.
-    const off = nextOpenPoint(analysed, { modelStages: { design: false } });
+    const off = nextOpenPointOf(priced, true, { modelStages: { design: false } });
     expect(off?.key).toBe('design');
     expect(off?.reason).not.toContain(DESIGN_WRITE_COST);
   });
@@ -169,15 +177,16 @@ test.describe('opening Design', () => {
     await expect(writing.locator('[data-design-writing-seconds]')).toContainText('120 s at most');
     await expect(writing.locator('[data-design-writing-cost]')).toHaveText(DESIGN_WRITE_COST);
 
-    await expect(page.locator('[data-design-overview]')).toBeVisible({ timeout: 120_000 });
-    await expect(page.locator('[data-design-overview]')).toContainText('Sales order creation');
+    // Written: the Business view says so where the action stood; the document is read in the IT view (ADR-130).
+    await expect(page.locator('[data-design-written]')).toBeVisible({ timeout: 120_000 });
     expect(log.design, 'one design call').toBe(1);
-    expect(log.proposals, 'one call for the non-functional proposals').toBe(1);
+    await expect.poll(() => log.proposals, { message: 'one call for the non-functional proposals' }).toBe(1);
     const stored = await adminGetDoc('projects', seeded.projectId);
     expect(String(stored?.solutionDesign)).toContain('Sales order creation');
 
     // Current and on record: opening it again writes nothing.
-    await openDesign(page, seeded.projectId);
+    await openDesign(page, seeded.projectId, 'it');
+    await expect(page.locator('[data-design-overview]')).toContainText('Sales order creation', { timeout: 120_000 });
     await expect(page.locator('[data-design-overview]')).toBeVisible({ timeout: 120_000 });
     await page.waitForTimeout(3_000);
     expect(log).toEqual({ design: 1, proposals: 1 });
@@ -191,7 +200,7 @@ test.describe('opening Design', () => {
     await answerModel(page, log);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInViaLanding(page, seeded.email, PASSWORD);
-    await openDesign(page, seeded.projectId);
+    await openDesign(page, seeded.projectId, 'it');
     // ADR-078 (04.10.2026): one card instead of the two lists, with what it
     // costs and where it stands, and one way into the workspace.
     const card = page.locator('[data-spec-card]');
@@ -215,7 +224,8 @@ test.describe('opening Design', () => {
     await expect(off).toBeVisible({ timeout: 120_000 });
     await expect(off).toContainText('Turn the design stage back on in Settings to generate it.');
     await expect(off.locator('a[data-design-settings-link]')).toHaveAttribute('href', '/settings');
-    // The engine's parts stand without a model.
+    // The engine's parts stand without a model: the IT view's canvas, alternatives and requirements card.
+    await openDesign(page, seeded.projectId, 'it');
     await expect(page.locator('[data-design-alternative]').first()).toBeVisible({ timeout: 120_000 });
     await expect(page.locator('[data-spec-card]')).toBeVisible({ timeout: 60_000 });
     await page.waitForTimeout(2_000);
@@ -257,8 +267,10 @@ test.describe('opening Design', () => {
     await expect(retry).toHaveText(/Try again/);
     failing = false;
     await retry.click();
-    await expect(page.locator('[data-design-overview]')).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-design-written]')).toBeVisible({ timeout: 120_000 });
     expect(log.design).toBe(2);
+    await openDesign(page, seeded.projectId, 'it');
+    await expect(page.locator('[data-design-overview]')).toBeVisible({ timeout: 120_000 });
   });
 
   test('a tab opened while another writes it waits for that one, and both show it after one call', async ({ context }) => {
@@ -275,7 +287,10 @@ test.describe('opening Design', () => {
     const second = await context.newPage();
     await second.setViewportSize({ width: 1440, height: 900 });
     await second.goto(`/project/${seeded.projectId}/design`, { waitUntil: 'domcontentloaded' });
-    for (const p of [first, second]) await expect(p.locator('[data-design-overview]')).toBeVisible({ timeout: 180_000 });
+    for (const p of [first, second]) await expect(p.locator('[data-design-written]')).toBeVisible({ timeout: 180_000 });
     expect(log.design, 'one design call for two tabs').toBe(1);
+    await openDesign(second, seeded.projectId, 'it');
+    await expect(second.locator('[data-design-overview]')).toBeVisible({ timeout: 120_000 });
+    expect(log.design, 'reading it in the IT view writes nothing').toBe(1);
   });
 });

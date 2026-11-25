@@ -29,15 +29,16 @@ const TCO = 'app/(app)/project/[projectId]/tco/page.tsx';
 
 test.describe('the stage, read', () => {
   test('no worklist, no gaps matrix, no business value fold on Analyze — real page or demo', () => {
+    // Since 3.5.0 (AB-9) the real page draws its IT page through `AnalyzeIt`, which holds the side card and the folds.
     for (const rel of [PAGE, DEMO]) {
-      const src = read(rel);
+      const src = rel === PAGE ? `${read(rel)}\n${read('components/analyze/AnalyzeIt.tsx')}` : read(rel);
       expect(src, rel).not.toMatch(/<GapsWorklist\b|import GapsWorklist/);
       expect(src, rel).not.toMatch(/<BusinessValueAudit\b|<PlainEnglishGuide\b/);
       expect(src, rel).not.toContain('data-stage-output="worklist"');
       expect(src, rel).not.toMatch(/title="Why this route — decision path/);
       // One side card for not determined, one fold each for the summary and the detail.
-      expect(src, rel).toMatch(/<NotDeterminedSide\s+items=\{openItems\}(\s+questions=\{questionsLine\})?\s+summary=\{[\s\S]*?\}\s*\/>/);
-      expect(src.match(/<NotDeterminedSide\b/g)?.length, rel).toBe(rel === PAGE ? 2 : 1);
+      expect(src, rel).toMatch(/<NotDeterminedSide\s+items=\{openItems\}[\s\S]*?\/>/);
+      expect(src.match(/<NotDeterminedSide\b/g)?.length, rel).toBe(1);
       expect(src, rel).toMatch(/title="Technical detail"/);
       expect(src, rel).toMatch(/title="Model summary"/);
       // The big upload panels are gone.
@@ -65,7 +66,7 @@ test.describe('the stage, read', () => {
     expect(read('components/analyze/EvidenceFindingsTable.tsx')).toContain('with successor');
   });
 
-  test('one route card, shared; no route switch; the next action is the decision in Management', () => {
+  test('one route card, shared; no route switch; the next action is the decision in Re-design (ADR-143)', () => {
     for (const rel of [PAGE, DEMO]) {
       const src = read(rel);
       expect(src, rel).toMatch(/<RouteCard\b/);
@@ -75,10 +76,12 @@ test.describe('the stage, read', () => {
     // The page writes `extensibilityRoute` only through the run, never from the browser.
     expect(read(PAGE)).not.toMatch(/updateDoc\([^)]*\{\s*extensibilityRoute/);
     const card = read('components/analyze/RouteCard.tsx');
-    expect(card).toContain('Decide in Management');
+    expect(card).toContain('Decide in Re-design');
     expect(card).not.toMatch(/updateDoc|setDoc|data-route-switch/);
-    expect(read(PAGE)).toContain('?view=management#decision-card');
-    expect(read(DEMO)).toContain('decideHref="/demo/workspace?view=management"');
+    // The decision is made in Re-design's decision step (ADR-143).
+    expect(read(PAGE)).toContain("redesignHref(projectId, 'decide')");
+    // The demo has its own Re-design page (/demo/redesign) since 3.5.0.
+    expect(read(DEMO)).toContain("decideHref={demoRedesignHref('decide')}");
   });
 
   test('the side column has two cards: the route and what is not determined — no severity donut', () => {
@@ -89,7 +92,7 @@ test.describe('the stage, read', () => {
 });
 
 /** The four answers, each once; the two folds closed. */
-async function expectOnePlaceEach(page: Page) {
+async function expectOnePlaceEach(page: Page, objects: RegExp) {
   await expect(page.locator('[data-analysis-answer]')).toHaveCount(1);
   await expect(page.locator('[data-analyze-score]').first()).toBeVisible();
   await expect(page.locator('[data-analysis-findings]')).toHaveCount(1);
@@ -123,9 +126,10 @@ async function expectOnePlaceEach(page: Page) {
   const detail = page.locator('#analyze-technical-detail');
   await expect(detail.getByRole('heading', { level: 3, name: 'Language constructs the engine resolved' })).toBeVisible();
   // The meters left Analyze (ADR-093, owner decision Q3); the inventory and the
-  // data coupling are the IT view's, linked from here (Q4).
+  // data coupling are said once and linked from here (Q4) — since 3.5.0 (AB-9) on the same IT page, "What it touches
+  // in SAP"; the demo still links its workspace's IT view.
   await expect(detail.getByRole('heading', { level: 3, name: 'Complexity and criticality' })).toHaveCount(0);
-  await expect(detail.locator('[data-analyze-objects-link] a')).toHaveAttribute('href', /view=it#it-objects$/);
+  await expect(detail.locator('[data-analyze-objects-link] a')).toHaveAttribute('href', objects);
 }
 
 test.describe('the stage, rendered', () => {
@@ -139,21 +143,26 @@ test.describe('the stage, rendered', () => {
     await page.goto(`/project/${acct.projectId}/analyze?view=it&from=workspace-tools`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-analysis-answer]')).toBeVisible({ timeout: 90000 });
 
-    await expectOnePlaceEach(page);
+    await expectOnePlaceEach(page, /^#analyze-touch$/);
+    await expect(page.locator('#analyze-touch'), 'the link lands on nothing').toHaveCount(1);
     // The model's summary says whose it is while it is closed.
     await expect(page.locator('#analyze-summary')).toContainText('AI-generated');
 
     // The route explains its decision path one action deeper; there is no
-    // switch, and the one next action is the decision in Management.
+    // switch, and the one next action is the decision in Re-design (ADR-143).
     const why = page.locator('[data-route-why]');
     await expect(why).toHaveCount(1);
     await why.locator('[data-cc-disclosure-trigger]').first().click();
     await expect(page.locator('[data-route-switch], [data-route-override]')).toHaveCount(0);
     const next = page.locator('[data-route-next] a');
-    await expect(next).toHaveText(/Decide in Management/);
-    await expect(next).toHaveAttribute('href', new RegExp(`/project/${acct.projectId}\\?view=management#decision-card$`));
-    // Two cards in the side column, not three.
-    await expect(page.locator('aside[aria-label="Route and what is open"] > section')).toHaveCount(2);
+    await expect(next).toHaveText(/Decide in Re-design/);
+    await expect(next).toHaveAttribute('href', new RegExp(`/project/${acct.projectId}/redesign#decide$`));
+    // The side column (3.5.0, IT view): the route and what is open, each once, and the route only there.
+    const side = page.locator('aside[data-analyze-it-side]');
+    await expect(side).toHaveCount(1);
+    await expect(side.locator(':scope > #analyze-route')).toHaveCount(1);
+    await expect(side.locator(':scope > #not-determined')).toHaveCount(1);
+    await expect(page.locator('[data-route-why]')).toHaveCount(1);
 
     // The two optional imports: one "Add evidence" menu (ADR-093, owner decision
     // Q5), each item opening its upload in a dialog.
@@ -174,6 +183,12 @@ test.describe('the stage, rendered', () => {
 
     // Business value and the action plan: on Economics, folded, marked as the model's.
     await page.goto(`/project/${acct.projectId}/tco`, { waitUntil: 'domcontentloaded' });
+    // Since 3.5.0 (ADR-128) it stands in Economics' fold "The model's view", closed, marked as the model's.
+    const modelFold = page.locator('[data-economics-model]');
+    await expect(modelFold).toHaveAttribute('data-economics-fold', 'closed', { timeout: 90000 });
+    await expect(modelFold.locator('[data-economics-fold-toggle]')).toContainText('business value and action plan');
+    await modelFold.locator('[data-economics-fold-toggle]').click();
+    await expect(modelFold).toHaveAttribute('data-economics-fold', 'open');
     const plan = page.locator('[data-business-value-plan]');
     await expect(plan).toHaveCount(1, { timeout: 90000 });
     await expect(plan).toHaveAttribute('id', 'economics-business-value');
@@ -193,6 +208,6 @@ test.describe('the stage, rendered', () => {
     // The score page is the demo's Analyze in IT since v3.1.0 (its Business view is the map page, AB-2, O10).
     await page.goto('/demo/analyze?view=it', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-demo-analyze]')).toBeVisible({ timeout: 120000 });
-    await expectOnePlaceEach(page);
+    await expectOnePlaceEach(page, /view=it#it-objects$/);
   });
 });

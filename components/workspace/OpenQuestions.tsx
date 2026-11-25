@@ -24,6 +24,7 @@ import type { RecordGap } from '@/lib/legacy-project';
 import type { WorkspaceView } from '@/lib/workspace-model';
 import { stageHref, WORKSPACE_RETURN } from '@/lib/workspace-back-href';
 import { RULE_QUESTIONS_ID } from '@/lib/rule-questions';
+import { lineAnchorWords } from '@/lib/analyze-it';
 import { oqAnswerBy, oqAnswerQuote, oqCount, oqLinesTitle, oqOwner, wt } from '@/lib/workspace-messages';
 
 /** What this page wrote since the project was read; `null` for an answer it removed. */
@@ -135,18 +136,7 @@ export default function OpenQuestions({
             {questions.limits}
           </p>
         ) : null}
-        {recorded.length > 0 ? (
-          <div data-not-determined-record-list="" className="mt-3">
-            <p className="m-0 text-[11px] font-semibold tracking-[0.08em] text-cc-ink-muted uppercase">{wt('notDetermined.recordTitle')}</p>
-            <ul className="m-0 mt-1 list-none space-y-1 p-0">
-              {recorded.map((gap) => (
-                <li key={gap.form} data-not-determined-record={gap.form} className="text-[12px] leading-snug font-medium text-cc-ink-muted">
-                  <span className="font-semibold text-cc-ink">{gap.label}</span> — {gap.why}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <RecordGaps recorded={recorded} />
       </CcCard>
     </section>
   );
@@ -163,9 +153,11 @@ function actionHref(action: OpenQuestionAction, projectId: string, view: Workspa
     case 'add-usage':
       return analyze('usage');
     case 'choose-target':
-      // With a signed run the target is changed in the IT view (a new run);
+      // With a signed run the target is changed in Analyze's IT view, at the target profile (a new run);
       // before one it is part of the analysis on Analyze.
-      return hasRun ? `/project/${encodeURIComponent(projectId)}?view=it` : stageHref({ base, path: 'analyze', view, from: WORKSPACE_RETURN.tools });
+      return hasRun
+        ? `/project/${encodeURIComponent(projectId)}/analyze?view=it#it-target-profile`
+        : stageHref({ base, path: 'analyze', view, from: WORKSPACE_RETURN.tools });
     case 'confirm-rules':
       // Owner decision 21.10.2026: the business answers the rules as questions in Design.
       return `${stageHref({ base, path: 'design', view, from: WORKSPACE_RETURN.tools })}#${RULE_QUESTIONS_ID}`;
@@ -359,7 +351,7 @@ function Group({
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-cc-ink">{line.label}</span>
                     {line.anchor ? (
-                      <CcAnchor label={`${wt('notDetermined.sourceLine')} ${line.anchor}`}>{line.anchor}</CcAnchor>
+                      <CcAnchor label={`${wt('notDetermined.sourceLine')} ${lineAnchorWords(line.anchor).replace(/^line /, '')}`}>{lineAnchorWords(line.anchor)}</CcAnchor>
                     ) : null}
                   </span>
                   {line.catalog ? (
@@ -376,5 +368,26 @@ function Group({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * What the project's record does not hold, by the form it was written in (`recordGaps`, `lib/legacy-project.ts`) —
+ * under the open questions, and on Analyze's IT page of a project analysed before signed runs, which has no list of
+ * open questions of its own.
+ */
+export function RecordGaps({ recorded, className = 'mt-3' }: { recorded: readonly RecordGap[]; className?: string }) {
+  if (recorded.length === 0) return null;
+  return (
+    <div data-not-determined-record-list="" className={className}>
+      <p className="m-0 text-[11px] font-semibold tracking-[0.08em] text-cc-ink-muted uppercase">{wt('notDetermined.recordTitle')}</p>
+      <ul className="m-0 mt-1 list-none space-y-1 p-0">
+        {recorded.map((gap) => (
+          <li key={gap.form} data-not-determined-record={gap.form} className="text-[12px] leading-snug font-medium text-cc-ink-muted">
+            <span className="font-semibold text-cc-ink">{gap.label}</span> — {gap.why}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -15,7 +15,9 @@
  * Never reads the holdout.
  */
 import { readCallGraph } from '../../lib/abap/call-graph';
-import { readSource } from '../../lib/engine4/index';
+// Aliased: engine 4's reader takes no engine version, and `readSource` is the name of a versioned reader
+// (`lib/first-look.ts`) the engine version guard checks.
+import { readSource as readEngine4Source } from '../../lib/engine4/index';
 import { dialogFlow } from '../../lib/engine4/flow';
 import { corpusFromArgs, type CorpusFile } from './shadow';
 
@@ -47,7 +49,7 @@ export function runFlowShadow(corpus: CorpusFile[]): FlowShadow {
   };
   for (const file of corpus) {
     r.files += 1;
-    const { statements: list, tree } = readSource(file.source);
+    const { statements: list, tree } = readEngine4Source(file.source);
     const f = dialogFlow(list, tree);
 
     // Screens.

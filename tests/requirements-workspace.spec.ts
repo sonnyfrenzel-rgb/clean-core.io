@@ -114,7 +114,7 @@ test('Design shows one card; the workspace opens on its own address and starts o
   test.setTimeout(300_000);
   const { context, page } = await signedInPage(browser, OWNER);
   const calls = await noModel(page);
-  await page.goto(`/project/${PROJECT}/design`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/project/${PROJECT}/design?view=it`, { waitUntil: 'domcontentloaded' });
   const card = page.locator('[data-spec-card]');
   await expect(card).toBeVisible({ timeout: 120_000 });
   await expect(card).toHaveAttribute('data-spec-card', 'not-started');
@@ -362,12 +362,16 @@ test('Delivery lists the specification among the artefacts — what it holds, ne
   const { context, page } = await signedInPage(browser, OWNER);
   await noModel(page);
   await page.goto(`/project/${PROJECT}/delivery`, { waitUntil: 'domcontentloaded' });
-  const line = page.locator('[data-delivery-spec]');
-  await expect(line).toBeVisible({ timeout: 120_000 });
+  // Since 3.5.0 each part of the package is a row that opens (Delivery's object page): its line is one click deep.
+  const card = page.locator('li[data-package-part="spec"]');
+  await expect(card).toBeVisible({ timeout: 120_000 });
+  await card.locator('summary').click();
+  const line = card.locator('[data-delivery-spec]');
+  await expect(line).toBeVisible({ timeout: 30_000 });
   await expect(line).toContainText(/Requirements specification: \d+ requirements \(\d+ functional, \d+ non-functional\), \d+ open decisions?\./);
-  await expect(line).toContainText('Not part of the signed audit pack.');
-  const card = line.locator('xpath=ancestor::li[1]');
-  await expect(card.locator('[data-provenance="proven"]')).toHaveCount(0);
+  await expect(line).toContainText('Not part of the signed audit pack, and not in the ZIP.');
+  // Never as proven: neither the old chip nor the family's "Signed".
+  await expect(card.locator('[data-provenance="proven"], [data-family-chip="signed"]')).toHaveCount(0);
   await card.scrollIntoViewIfNeeded();
   await shot(page, 'delivery-1440');
   await context.close();
@@ -381,7 +385,7 @@ test('an invited reader reads, opens a decision and exports — and writes nothi
   page.on('request', (r) => {
     if (r.method() === 'POST' && r.url().includes('/requirements-spec')) posts.push(r.url());
   });
-  await page.goto(`/project/${PROJECT}/design`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/project/${PROJECT}/design?view=it`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-spec-card]')).toHaveAttribute('data-spec-card', /draft|ready/, { timeout: 120_000 });
   await openWorkspace(page);
   await expect(page.locator('[data-spec-workspace]')).toHaveAttribute('data-spec-mode', 'reader');
@@ -422,7 +426,7 @@ test('on a phone the owner reads and decides, with no sideways scroll', async ({
   await shot(page, 'trace-matrix-390');
   const after = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(after).toBeLessThanOrEqual(0);
-  await page.goto(`/project/${PROJECT}/design`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/project/${PROJECT}/design?view=it`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-spec-card]').scrollIntoViewIfNeeded({ timeout: 120_000 });
   await shot(page, 'card-390');
   await context.close();
@@ -436,7 +440,7 @@ test('the demo shows the engine’s draft read-only and stores nothing', async (
     if (r.method() === 'POST' && r.url().includes('/api/')) posts.push(r.url());
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/demo/design', { waitUntil: 'domcontentloaded' });
+  await page.goto('/demo/design?view=it', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-demo-ready="true"]')).toBeAttached({ timeout: 90_000 });
   await page.locator('[data-spec-card] [data-spec-open]').click();
   // The App Router changes the address only once the new route's payload has

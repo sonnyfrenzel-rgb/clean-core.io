@@ -148,7 +148,7 @@ agree with the contract.
 | `RC-transformation-generated-not-tested` | Transformation | "Generated — not compiled or tested"; Delivery drops to "Review only" |
 | `RC-documentation-blocked-by-stale-code` | Documentation | the blueprint refuses to describe code built for a previous source, and says so on screen |
 | `RC-testing-draft` | Testing | generated cases with no verdict are a draft in every view; Delivery says "tests not run" |
-| `RC-tco-model-estimate` | Economics | a simulation on assumed coefficients — never `done` |
+| `RC-tco-model-estimate` | Economics | nothing priced yet (the id is historical; ADR-128 removed the estimate the model wrote) — never `done` |
 | `RC-delivery-blocked-source-changed` | Delivery | the source moved: all seven phases `stale`, both downloads disabled |
 
 No reference case triggers a model call, so the whole set runs against the
@@ -240,7 +240,7 @@ register still points at it and that the lock is still closed.
 
 **`G0:R0` · Testing.** Executing generated tests against a connected S/4HANA
 tenant is closed. Running them against mocks in the restricted runner, the
-connection check, the OData metadata read and one read-only OData call stay open.
+connection check and the OData metadata read stay open.
 The reason and the four conditions for reopening are in `lib/locked-paths.ts` and
 `SECURITY.md` §7.1.
 

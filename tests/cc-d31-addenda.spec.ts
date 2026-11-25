@@ -68,7 +68,9 @@ test.describe('D.31 in the source', () => {
     expect(css).toMatch(/@utility cc-text-figure \{[^}]*font-size:\s*22px;[^}]*font-weight:\s*800;[^}]*tabular-nums/);
     const tco = read('app/(app)/project/[projectId]/tco/page.tsx');
     expect(tco).not.toMatch(/text-\[22px\] font-extrabold/);
-    expect(tco.match(/cc-text-figure/g) ?? []).toHaveLength(3);
+    // Economics' key figures stand in the family answer card's facets (ADR-128), which draw them in that role.
+    expect(read('components/tco/EconomicsObjectPage.tsx')).toContain('<AnswerCard');
+    expect(read('components/family/AnswerCard.tsx')).toContain('cc-text-figure');
   });
 
   test('forced-colors has a rule for SVG chart segments', () => {
@@ -84,7 +86,7 @@ test.describe('D.31 in the source', () => {
     const acc = code('components/CollapsibleAccordion.tsx');
     expect(acc).toMatch(/badgeSeverity\?: 'neutral' \| 'warning' \| 'error'/);
     for (const rel of [
-      'app/(app)/project/[projectId]/delivery/page.tsx',
+      // Delivery's pack contents left the accordion with ADR-132: the 13 files fold under Audit pack (CcDisclosure).
       'components/analyze/AbcdClassificationPanel.tsx',
       // CodeInventoryTable, DataCouplingTable and ModuleHeatmap left with
       // ADR-093 (11.10.2026): the IT view's Objects & dependencies says them.
@@ -267,10 +269,12 @@ test.describe('D.31 on paper', () => {
 
     await signInViaLanding(page as Page, email, password, { pauseMs: 3500 });
     await page.goto(`/project/${id}/tco`, { waitUntil: 'domcontentloaded' });
+    // The way back stands in the header and, since 3.5.0, once more in the tool's footer: neither prints.
     const back = page.locator('[data-stage-back]');
-    await expect(back, 'the stage has no way back on screen — the print check would prove nothing').toBeVisible({ timeout: 60000 });
+    await expect(back.first(), 'the stage has no way back on screen — the print check would prove nothing').toBeVisible({ timeout: 60000 });
+    await expect(back).toHaveCount(2);
     await page.emulateMedia({ media: 'print' });
-    await expect(back, '"Back to workspace" prints').toBeHidden();
+    for (const one of await back.all()) await expect(one, '"Back to workspace" prints').toBeHidden();
     await expect(page.locator('[data-stage-title]')).toBeVisible();
   });
 });

@@ -33,20 +33,23 @@ test.describe('the view switch of a tool', () => {
     expect(stageViewOf('?view=admin')).toBe('business');
   });
 
-  test('the shared header draws it beside the way back, for every tool with a way back', () => {
+  test('the shared header draws it beside the way back, on the tools whose views differ (ADR-126, ADR-140)', () => {
     const header = read('components/StageHeader.tsx');
-    expect(header).toContain('<StageViewSwitch search={search} />');
+    // The switch on Analyze and Design; the note "One page for every reader" on the others (lib/family-frame.ts).
+    expect(header).toContain("{mode === 'switch' ? <StageViewSwitch search={search} /> : null}");
+    expect(header).toContain("{mode === 'one-page' ? (");
     // In the row of the way back, which only a project or the demo has.
     const row = header.slice(header.indexOf('data-stage-head-row'), header.indexOf('<StageViewSwitch'));
-    // The way back names where it leads: the project's workspace, or — Analyze in
-    // the Business view only, the project's entry since ADR-109 — My workspace.
-    expect(row).toContain("data-stage-back={toMyWorkspace ? 'my-workspace' : 'workspace'}");
-    expect(header).toMatch(/back\.kind === 'link' && \(\s*(\/\/[^\n]*\n\s*)*<div data-stage-head-row/);
+    // The way back names where it leads (familyBackLink): My workspace, the workspace's place, or the demo workspace.
+    expect(row).toContain('data-stage-back={way.to}');
+    expect(header).toMatch(/back\.kind === 'link' && way\.kind === 'link' && \(\s*<div data-stage-head-row/);
     const sw = read('components/StageViewSwitch.tsx');
     expect(sw).toContain('<CcSegmentedControl');
     expect(sw, 'on a phone the segments share the row').toContain('stretch');
     expect(sw).toContain('cc-no-print');
-    expect(sw).toContain('onChange={switchStageView}');
+    // The change goes through switchStageView; the wrapper only hands the focus on to the next view's switch.
+    expect(sw).toContain('onChange={onChange}');
+    expect(sw).toContain('switchStageView(next);');
   });
 
   test('a view is a view only: the switch writes the address and nothing else', () => {
@@ -84,7 +87,7 @@ test.describe('the view switch of a tool', () => {
       `import React from 'react';
 import { createRoot } from 'react-dom/client';
 import StageViewSwitch from '@/components/StageViewSwitch';
-import StageBackText from '@/components/StageBackText';
+import { familyBackLink } from '@/lib/workspace-back-href';
 import { useLocationSearch } from '@/lib/location-search';
 let renders = 0;
 function App() {
@@ -94,7 +97,7 @@ function App() {
   React.useEffect(() => { (window as unknown as { __mounts: number }).__mounts += 1; }, []);
   return (
     <div>
-      <p data-test-back=""><StageBackText projectName="Order limit check" search={search} /></p>
+      <p data-test-back="">{(() => { const way = familyBackLink({ projectId: 'p-1', search }); return way.kind === 'link' ? way.place : ''; })()}</p>
       <StageViewSwitch search={search} />
       <span data-test-renders={renders} />
     </div>
@@ -132,14 +135,14 @@ createRoot(document.getElementById('root')!).render(<App />);
     expect(errors).toEqual([]);
     await expect(group.getByRole('radio')).toHaveText(['Business', 'IT', 'Management']);
     await expect(group.getByRole('radio', { name: 'Business' })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-test-back]')).toContainText('Business view');
+    await expect(page.locator('[data-test-back]')).toHaveText('Analyze');
 
     await group.getByRole('radio', { name: 'IT' }).click();
     await expect(group.getByRole('radio', { name: 'IT' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-stage-view-switch]')).toHaveAttribute('data-stage-view-switch', 'it');
     expect(page.url()).toBe('http://views.test/project/p-1/design?view=it&from=workspace-tools#architect-sign-off');
     // The way back follows the view, and the tool was not mounted again.
-    await expect(page.locator('[data-test-back]')).toContainText('IT view');
+    await expect(page.locator('[data-test-back]')).toHaveText('Analyze, IT view');
     expect(await page.evaluate(() => (window as unknown as { __mounts: number }).__mounts)).toBe(1);
 
     await page.goBack();

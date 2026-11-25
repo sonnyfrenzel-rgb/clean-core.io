@@ -3,6 +3,7 @@ import { logger, errMessage } from '@/lib/logger';
 import crypto from 'crypto';
 import { mfaRefusal, verifyRequestAuth, getAdminDb, assertAccountActive, QuotaError, reserveRunQuota, refundRunQuota, assertMfaSatisfied, type RunQuotaResult } from '@/lib/firebase-admin';
 import { APP_VERSION } from '@/lib/version';
+import { ENGINE_DIGEST } from '@/lib/engine-digest';
 import { recommendationOfRoute } from '@/lib/project-commands';
 import { getCatalogSnapshotRef, getMergedCatalogVersion } from '@/lib/abap/catalog-service';
 import { buildAbapEvidence } from '@/lib/abap/evidence-model';
@@ -97,7 +98,7 @@ function parseRunBody(raw: string) {
 function bodyTooLarge(): NextResponse {
   return NextResponse.json(
     {
-      error: `The request is larger than ${MAX_RUN_BODY_BYTES / 1024} KB. One analysis run takes at most ${MAX_ANALYSED_SOURCE_BYTES / 1024} KB of source — analyse the object in parts.`,
+      error: `The request is larger than ${MAX_RUN_BODY_BYTES / 1024} KB. One analysis run takes at most ${MAX_ANALYSED_SOURCE_BYTES / 1024} KB of source — analyze the object in parts.`,
       code: 'body-too-large',
     },
     { status: 413 },
@@ -131,7 +132,9 @@ export async function POST(req: NextRequest) {
     const signingKey = getAuditSigningKey();
     if (!signingKey) {
       console.error(MISSING_SIGNING_KEY_LOG);
-      return NextResponse.json({ error: 'System configuration error: Signing key missing.' }, { status: 500 });
+      // The reason goes to the log only; a caller, signed in or not, learns that the
+      // server failed, not which configuration it lacks (tests/signing-key-guard.spec.ts).
+      return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 
     // 2. Authenticate caller
@@ -260,7 +263,7 @@ export async function POST(req: NextRequest) {
     if (sourceBytes > MAX_ANALYSED_SOURCE_BYTES) {
       return NextResponse.json(
         {
-          error: `That source is ${Math.round(sourceBytes / 1024)} KB. One analysis run takes at most ${MAX_ANALYSED_SOURCE_BYTES / 1024} KB — analyse the object in parts.`,
+          error: `That source is ${Math.round(sourceBytes / 1024)} KB. One analysis run takes at most ${MAX_ANALYSED_SOURCE_BYTES / 1024} KB — analyze the object in parts.`,
           code: 'source-too-large',
         },
         { status: 413 },
@@ -697,6 +700,10 @@ export async function POST(req: NextRequest) {
         provider,
         modelId,
         engineVersion: APP_VERSION,
+        // Roadmap 3.4.0 item (3): which engine source computed the evidence, beside its version label. Inside the
+        // signed payload. Absent where the build computed none (never a guessed value); a run signed before 3.4.0
+        // has none and verifies as it was sealed.
+        ...(ENGINE_DIGEST ? { engineDigest: ENGINE_DIGEST } : {}),
         byokUsed,
       },
       /** Roadmap 1.2 — inside the signature, so a run says for itself what it is. */
@@ -787,7 +794,7 @@ export async function POST(req: NextRequest) {
             `The record of this analysis would be ${kb(runSize.bytes)}, more than the ${kb(runSize.budget)} one analysis can hold. ` +
             `Nothing was saved, nothing was charged, and the previous analysis is untouched. ` +
             `The largest parts are ${runSize.largest.map((f) => `${f.field} (${kb(f.bytes)})`).join(', ')}. ` +
-            `To make room, split the program into smaller projects and analyse each one.`,
+            `To make room, split the program into smaller projects and analyze each one.`,
           code: PROJECT_TOO_LARGE_CODE,
           bytes: runSize.bytes,
           budget: runSize.budget,
@@ -985,6 +992,8 @@ export async function POST(req: NextRequest) {
                 model: modelId,
                 modelParticipation,
                 engineVersion: APP_VERSION,
+                // Roadmap 3.4.0 item (3): mirrors the signed run's `model.engineDigest`.
+                ...(ENGINE_DIGEST ? { engineDigest: ENGINE_DIGEST } : {}),
                 catalogVersion,
                 byokUsed,
                 analysisTimestamp: new Date().toISOString(),
@@ -1008,6 +1017,11 @@ export async function POST(req: NextRequest) {
         if (sourceChange) {
           tx.update(projectRef, { 'auditMetadata.sourceChange': sourceChange });
         }
+        // 3.3.0 (lawyer, statement 20c E3 (4)): the previous run's project summary — which carries the old source's
+        // header title line — goes in the same commit that replaces the source and the active run, so no moment
+        // exists in which the new source stands under the old summary. This run's summary is written after the
+        // commit (below); when that fails, the project simply has none.
+        tx.update(projectRef, { summary: FieldValue.delete() });
       });
     } catch (txErr) {
       if (!(txErr instanceof ProjectTooLargeError)) throw txErr;
@@ -1152,7 +1166,9 @@ export async function POST(req: NextRequest) {
     // the map's thumbnail and size, the rules, the score and the recommendation
     // of this run. Admin SDK only, outside the signed run and the audit pack;
     // bound to `runId`, so a summary of an earlier run is never shown for this
-    // one. Its failure fails nothing: the tile then says "Map after the next run".
+    // one. Written only while this run is still the project's active run, so a
+    // late write never lands under a newer run's source.
+    // Its failure fails nothing: the tile then says "Map after the next run".
     try {
       const summary = computeProjectSummary({
         runId,
@@ -1171,6 +1187,8 @@ export async function POST(req: NextRequest) {
         projectId,
         error: errMessage(summaryErr),
       });
+      // Every signed run replaces the summary whole (lawyer, statement 20c): the previous run's went with the commit
+      // above, so a write that failed here leaves the project with none — never with the earlier run's.
     }
 
     return NextResponse.json({

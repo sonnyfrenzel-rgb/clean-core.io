@@ -270,6 +270,8 @@ async function seedOrigin(prefix: string): Promise<{ account: SeededProject; pro
 async function openTesting(page: Page, projectId: string) {
   await page.goto(`/project/${projectId}/testing`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-testing-flow]')).toBeVisible({ timeout: 90000 });
+  // Every scenario, one row each, stands in "For developers", folded (ADR-131 S8).
+  await page.locator('#testing-developers [data-cc-disclosure-trigger]').click();
 }
 
 async function noSidewaysScroll(page: Page, what: string) {
@@ -313,9 +315,9 @@ test.describe('the origin on the Testing stage', () => {
     await expect(first.locator('[data-origin-quote]')).toContainText('IF lv_dev_pct > 5.');
     await expect(first.locator('[data-origin-check="anchored"]')).toContainText('matches BR-009 at L412');
     await expect(first.locator('[data-origin-match="BR-009"]')).toBeVisible();
-    await expect(first.locator('[data-provenance="reconstructed"]')).toBeVisible();
+    await expect(first.locator('[data-family-chip="engine"]')).toBeVisible();
     // The scenario itself stays AI-generated.
-    await expect(rows.nth(0).locator('[data-scenario-details] [data-provenance="proposed"]').first()).toBeVisible();
+    await expect(rows.nth(0).locator('[data-scenario-details] [data-family-chip="ai"]').first()).toBeVisible();
     await first.locator('[data-origin-statement] [data-cc-anchor]').first().click();
     const excerpt = first.locator('[data-origin-excerpt="L412"]');
     await expect(excerpt).toBeVisible();

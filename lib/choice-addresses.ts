@@ -34,6 +34,7 @@ import { DEMO_ROUTE, DEMO_WORKSPACE_ROUTE } from '@/lib/demo-marks';
 import { nav, navViewLabel, type NavigationMessageKey } from '@/lib/messages/navigation';
 import { OPEN_QUESTION_ACTIONS, type OpenQuestionAction } from '@/lib/open-questions';
 import { stageHref } from '@/lib/workspace-back-href';
+import { workspaceRedirectFrom } from '@/lib/workspace-redirect';
 
 /** An id that can stand in a fragment: letters, digits, `_` and `-`, starting with a letter. */
 export const PLACE_ID = /^[A-Za-z][\w-]{0,63}$/;
@@ -150,10 +151,10 @@ export const CHOICES: Readonly<Record<StaticChoiceKey, ChoiceAddress>> = Object.
   // (owner decision 22.10.2026), at the address of ADR-096's Standard fit section.
   'it.standard-fit': c(VIEW('it'), 'standard', 'nav.choice.itStandardFit', VIEW_PLACE('it')),
   // C8–C13 — Economics' four steps and what is inside them.
-  'economics.rates': c(TOOL('tco'), 'economics-step-rates', 'nav.choice.economicsRates', PHASE_LABEL('tco')),
+  'economics.rates': c(TOOL('tco'), 'economics-assumptions', 'nav.choice.economicsRates', PHASE_LABEL('tco')),
   'economics.cadence': c(TOOL('tco'), 'economics-cadence', 'nav.choice.economicsCadence', PHASE_LABEL('tco')),
-  'economics.effort': c(TOOL('tco'), 'economics-step-effort', 'nav.choice.economicsEffort', PHASE_LABEL('tco')),
-  'economics.result': c(TOOL('tco'), 'economics-step-result', 'nav.choice.economicsResult', PHASE_LABEL('tco')),
+  'economics.effort': c(TOOL('tco'), 'economics-effort', 'nav.choice.economicsEffort', PHASE_LABEL('tco')),
+  'economics.result': c(TOOL('tco'), 'economics-answer', 'nav.choice.economicsResult', PHASE_LABEL('tco')),
   'economics.compare': c(TOOL('tco'), 'economics-compare', 'nav.choice.economicsCompare', PHASE_LABEL('tco')),
   // C14–C16
   'testing.run': c(TOOL('testing'), 'testing-verified', 'nav.choice.testingRun', PHASE_LABEL('testing')),
@@ -162,7 +163,7 @@ export const CHOICES: Readonly<Record<StaticChoiceKey, ChoiceAddress>> = Object.
   'testing.hand': c(TOOL('testing'), 'testing-hand', 'nav.choice.testingHand', PHASE_LABEL('testing')),
   // C17, C18 — there is no release command, and none is added (owner decision).
   'delivery.audit-pack': c(TOOL('delivery'), 'audit-pack', 'nav.choice.deliveryAuditPack', PHASE_LABEL('delivery')),
-  'delivery.still-needed': c(TOOL('delivery'), 'still-needed', 'nav.choice.deliveryStillNeeded', PHASE_LABEL('delivery')),
+  'delivery.still-needed': c(TOOL('delivery'), 'before-go-live', 'nav.choice.deliveryStillNeeded', PHASE_LABEL('delivery')),
   // C19 — a query, not an anchor: Analyze opens the matching input.
   'analyze.add-usage': c(TOOL('analyze'), null, 'nav.choice.analyzeAddUsage', PHASE_LABEL('analyze'), { query: { add: 'usage' } }),
   'analyze.add-atc': c(TOOL('analyze'), null, 'nav.choice.analyzeAddAtc', PHASE_LABEL('analyze'), { query: { add: 'atc' } }),
@@ -297,7 +298,7 @@ export const ORIGINS: Readonly<Record<OriginKey, OriginAddress>> = Object.freeze
   // The workspace's own controls stand in every view; the way back keeps the reader's.
   'workspace.tools': o({ kind: 'workspace' }, 'workspace-tools', 'nav.place.tools'),
   'workspace.status': o({ kind: 'workspace' }, 'workspace-status', 'nav.place.projectStatus'),
-  'delivery.still-needed': o(TOOL('delivery'), 'still-needed', 'nav.place.stillNeeded'),
+  'delivery.still-needed': o(TOOL('delivery'), 'before-go-live', 'nav.place.stillNeeded'),
   'delivery.next': o(TOOL('delivery'), 'delivery-next', 'nav.place.nextStep'),
   'analyze.open-questions': o(TOOL('analyze'), 'analyze-open-questions', 'nav.place.openQuestions'),
   'analyze.decide': o(TOOL('analyze'), 'analyze-decide', 'nav.place.whatToDecide'),
@@ -361,7 +362,11 @@ function viewHref(base: string, view: WorkspaceView | null, origin: OriginKey | 
   if (view) params.set('view', view);
   if (origin) params.set('origin', origin);
   const query = params.toString();
-  return `${workspaceOf(base)}${query ? `?${query}` : ''}${anchor && PLACE_ID.test(anchor) ? `#${anchor}` : ''}`;
+  const hash = anchor && PLACE_ID.test(anchor) ? `#${anchor}` : '';
+  // A project's workspace page dissolved into Analyze's views (AB-11): the place goes where the one redirect table
+  // sends it, without the extra hop. The demo keeps its workspace.
+  if (base !== DEMO_ROUTE) return workspaceRedirectFrom(base, query, hash);
+  return `${workspaceOf(base)}${query ? `?${query}` : ''}${hash}`;
 }
 
 /**

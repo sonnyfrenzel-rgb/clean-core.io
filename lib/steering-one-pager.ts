@@ -8,6 +8,7 @@ import type { ProvenanceValue } from './provenance';
 import type { NotDetermined } from './workspace-model';
 import type { Project } from './types';
 import { economicsInWords, pricedOptions } from './economics-record';
+import { usesTypical } from './typical-assumptions';
 import { workflowSteps } from './workflow-steps';
 import {
   decisionOptionsView,
@@ -519,7 +520,7 @@ export function steeringOnePager(src: SteeringSource): SteeringOnePager {
             value: `${econPriced.priced} of ${econPriced.total} priced`,
             absentReason: null,
             meaning:
-              `A scenario on your own figures from Economics (${economicsInWords(econ)})` +
+              `A scenario on ${usesTypical(econ.assumptions) ? 'typical assumptions' : 'your own figures'} from Economics (${economicsInWords(econ)})` +
               (econStale ? ', stored against an earlier score, to be checked' : '') +
               '; amounts stand in Economics, never here.',
             provenance: 'simulation',
@@ -559,7 +560,7 @@ export function steeringOnePager(src: SteeringSource): SteeringOnePager {
   /* -------------------------------------------------------- next steps */
   const steps: SteeringStep[] = [];
   if (src.mode === 'demo') {
-    steps.push({ key: 'own-code', owner: 'IT', text: 'Analyse your own code — a demo is never signed.', link: null });
+    steps.push({ key: 'own-code', owner: 'IT', text: 'Analyze your own code — a demo is never signed.', link: null });
   } else if (!src.hasRun) {
     steps.push({ key: 'run', owner: 'IT', text: 'Run the analysis — every figure here comes from a signed run.', link: to.analyze });
   }

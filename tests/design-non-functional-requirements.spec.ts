@@ -218,7 +218,14 @@ test.describe('a real project', () => {
     test.setTimeout(300_000);
     const modelCalls: string[] = [];
     page.on('request', (r) => {
-      if (/\/api\/gemini/.test(r.url())) modelCalls.push(r.url());
+      if (/\/api\/gemini/.test(r.url())) {
+        const body = (() => { try { return r.postDataJSON() as { stage?: string; prompt?: string; trigger?: string } | null; } catch { return null; } })();
+        // The two steps that run by themselves for an owner (3.0.20; `lib/auto-steps.ts`) are not the requirements'
+        // reading: the plain wording of the business questions Design shows, and the business names of the map.
+        if (body?.trigger === 'automatic' && (body.stage === 'statements' || body.stage === 'naming')) return;
+        // The stage and the start of the prompt name which part of the page asked, should one ever ask.
+        modelCalls.push(`${r.url()} ${body?.stage ?? ''} ${String(body?.prompt ?? '').slice(0, 160)}`);
+      }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInViaLanding(page, EMAIL, PASSWORD);
@@ -240,14 +247,15 @@ test.describe('a real project', () => {
     await expect(specific).toContainText('ZMM_PO_APPR');
     await specific.getByRole('button', { name: /AI-generated/ }).click();
     await expect(specific.getByText(PROPOSALS.dataRetention)).toBeVisible();
-    await expect(specific.locator('[data-provenance="proposed"]')).toBeVisible();
+    // The family's AI-generated chip (lib/family-chips.ts: "proposed").
+    await expect(specific.locator('[data-family-chip="ai"]')).toBeVisible();
 
     expect(modelCalls).toEqual([]);
 
     // The design document points to the requirements module instead of
     // carrying the prose: the group "How it is secured and run" links to its
     // card on Design (03.10.2026; the module since ADR-078, 04.10.2026).
-    await page.goto(`/project/${PROJECT}/design`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT}/design?view=it`, { waitUntil: 'domcontentloaded' });
     await page.locator('[data-design-group-toggle="secure"]').click({ timeout: 120_000 });
     await expect(page.locator('[data-design-group="secure"] [data-nfr-moved] a[href="#requirements"]')).toBeVisible();
     await expect(page.locator('#requirements[data-spec-card]')).toBeVisible();

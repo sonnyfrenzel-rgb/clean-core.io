@@ -6,14 +6,18 @@ import { RotateCcw, ArrowRight } from 'lucide-react';
 import StageHeader from '@/components/StageHeader';
 import StageFrame from '@/components/StageFrame';
 import DemoTesting from '@/components/demo/DemoTesting';
+import DemoAbout from '@/components/demo/DemoAbout';
 import DemoAnalyze from '@/components/demo/DemoAnalyze';
 import CcButton from '@/components/cc/Button';
+import CcLinkButton from '@/components/cc/LinkButton';
 import CcAnchor from '@/components/cc/Anchor';
 import CcMessageStrip from '@/components/cc/MessageStrip';
 import CcTable from '@/components/cc/Table';
 import { CcTag } from '@/components/cc/Tag';
 import DemoEconomics from '@/components/tco/DemoEconomics';
 import type { PhaseKey } from '@/lib/workflow-steps';
+import type { CostAssumptions } from '@/lib/cost-assumptions';
+import { routeLabel } from '@/lib/sap-naming';
 import { DEMO_ANALYSIS_KEY, markAnalysisRead } from '@/lib/analysis-read';
 import type { DemoProject } from '@/lib/demo-project';
 import type { WorklistItem } from '@/lib/types';
@@ -21,7 +25,6 @@ import DemoDelivery from '@/components/delivery/DemoDelivery';
 import TransformationObjectPage from '@/components/transformation/TransformationObjectPage';
 import { trackOfRoute } from '@/lib/transformation-view';
 import DemoDocumentation from './DemoDocumentation';
-import { openQuestions } from '@/lib/open-questions';
 import { FoldedListSection } from '@/components/documentation/FoldedList';
 import { couplingSummary, inventorySummary } from '@/lib/documentation-lists';
 import DemoDesign from './DemoDesign';
@@ -29,8 +32,8 @@ import DemoRequirements from './DemoRequirements';
 import type { DemoDesignData } from '@/lib/demo-design';
 import {
   DEMO_INVITATION,
-  DEMO_QUOTA_NOTICE,
   DEMO_RESET_LABEL,
+  DEMO_SOURCE_FILE,
   DEMO_STORAGE_KEY,
   DEMO_STRIP_NOTICE,
   DEMO_TAG,
@@ -65,12 +68,12 @@ interface DemoState {
    */
   worklist: WorklistItem[] | null;
   targetConfirmed: boolean;
-  /** Assumptions for the Economics stage. Null means nobody entered one. */
-  devRate: number | null;
-  userRate: number | null;
-  upgradeFreq: number;
-  fpFreq: number;
-  oneTimeCost: number | null;
+  /**
+   * The Economics tool's assumptions as the reader stated them (ADR-128) — `null` until anything is entered. The
+   * demonstration forecast's fields of earlier versions (`devRate`, `userRate`, `upgradeFreq`, `fpFreq`,
+   * `oneTimeCost`) may still sit in a stored state; nothing reads them.
+   */
+  economics: CostAssumptions | null;
   // `decision` and `decisionNote` were a Delivery decision the real product
   // does not have (decision-input audit, De2, 10.10.2026). A state stored by an
   // earlier version may still carry them; nothing reads them.
@@ -79,11 +82,7 @@ interface DemoState {
 const EMPTY_STATE: DemoState = {
   worklist: null,
   targetConfirmed: false,
-  devRate: null,
-  userRate: null,
-  upgradeFreq: 1,
-  fpFreq: 2,
-  oneTimeCost: null,
+  economics: null,
 };
 
 function readState(): DemoState {
@@ -170,7 +169,8 @@ export default function DemoWorkspace({
       <StageHeader
         stage={stage}
         tools={{ steps: demo.rail, base: '/demo' }}
-        title={sub === 'requirements' ? `${demo.title} — Requirements specification` : `${demo.title} — ${current.label}`}
+        projectName={demo.title}
+        title={sub === 'requirements' ? 'Requirements specification' : undefined}
         eyebrow={
           <>
             <CcTag>{DEMO_TAG}</CcTag>
@@ -201,8 +201,9 @@ export default function DemoWorkspace({
           <DemoEconomics
             loc={demo.economics.loc}
             scoreBefore={demo.economics.scoreBefore}
-            values={state}
-            onChange={patch}
+            route={demo.design.recommendedRoute ? routeLabel(demo.design.recommendedRoute) : null}
+            value={state.economics}
+            onChange={(economics) => patch({ economics })}
           />
         )}
         {stage === 'delivery' && <Delivery demo={demo} state={state} />}
@@ -235,7 +236,7 @@ function DemoStrip({ onReset }: { onReset: () => void }) {
         <span data-testid="demo-unsigned" className="mt-1 block">
           {DEMO_UNSIGNED_NOTICE}
         </span>
-        <span className="mt-1 block">{DEMO_QUOTA_NOTICE}</span>
+        <DemoAbout />
         <Link
           href="/dashboard"
           data-demo-invitation
@@ -253,9 +254,8 @@ function DemoStrip({ onReset }: { onReset: () => void }) {
 function ModelHalfNotice({ what }: { what: string }) {
   return (
     <CcMessageStrip state="neutral" headline="The demo stops where the model begins.">
-      {what} comes out of a model call against the source in a real run. A demo makes no model call, so there is
-      none here — and writing a convincing one by hand is the one thing this product may never do. What you see
-      above is what the deterministic engine produced, which is the half that carries the line numbers.
+      {what} comes from a model in a real run. The demo calls none and never fakes one; what you see above is the
+      engine&apos;s, with its line numbers.
     </CcMessageStrip>
   );
 }
@@ -301,7 +301,15 @@ function Transformation({ demo }: { demo: DemoProject }) {
         track={track}
         codeKind={track === 'side-by-side' ? 'Node.js (TypeScript)' : 'ABAP Cloud (RAP)'}
         files={null}
+        program={DEMO_SOURCE_FILE.replace(/\.abap$/i, '')}
         openSignOffs={null}
+        hrefOf={(action) => (action === 'business' ? '/demo/analyze?view=business' : `/demo/${action}`)}
+        action={
+          <CcLinkButton variant="primary" href="/dashboard" icon={<ArrowRight size={16} aria-hidden={true} />}>
+            Upload your own program
+          </CcLinkButton>
+        }
+        actionNote="Free. Your code stays in your project."
       />
     </div>
   );
@@ -317,20 +325,7 @@ function Documentation({ demo, source }: { demo: DemoProject; source: string | n
       <DemoDocumentation
         source={source}
         process={demo.documentation.process}
-        gaps={demo.analyze.coverage.unassessed.map((u) => ({ label: u.label, why: u.why, line: u.line }))}
-        levels={demo.analyze.levels}
         businessLayer={<ModelHalfNotice what="The business SOP and RACI layer on top of this description" />}
-        /* The open questions section is the one list (ADR-081, roadmap 3.0.7),
-           over the demo's own coverage sweep; nothing is answered in a demo. */
-        openQuestions={openQuestions({
-          open: {
-            items: demo.analyze.coverage.unassessed.map((u) => ({ label: u.label, why: u.why, anchor: `L${u.line}`, gap: u.gap })),
-            count: demo.analyze.coverage.unassessed.length,
-            noSource: false,
-          },
-          project: null,
-          rules: null,
-        })}
       />
 
       {/* Owner 02.10.2026: the long lists start folded with their count and

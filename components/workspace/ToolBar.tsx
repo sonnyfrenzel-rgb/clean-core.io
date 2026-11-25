@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, Wrench } from 'lucide-react';
+import Link from 'next/link';
+import { Check, ChevronDown, ChevronRight, Wrench } from 'lucide-react';
 import CcButton from '@/components/cc/Button';
 import CcLinkButton from '@/components/cc/LinkButton';
 import { cn } from '@/lib/utils';
@@ -9,13 +10,24 @@ import { nextPhaseKey, PHASE_PURPOSE, phaseNeeds, type PhaseKey, type PhaseState
 import { toolMark, type WorkspaceView } from '@/lib/workspace-model';
 import { useWorkspaceLayer } from '@/hooks/useWorkspaceLayer';
 import { stageHref, WORKSPACE_RETURN, type WorkspaceReturnPoint } from '@/lib/workspace-back-href';
-import { toolsNextHint, wt } from '@/lib/workspace-messages';
+import { toolsNextHint, toolsPosition, toolsPositionLabel, wt } from '@/lib/workspace-messages';
 import InfoPopover from './InfoPopover';
 import { useAnalysisRead } from '@/hooks/useAnalysisRead';
 import { analysisKeyOfBase, resultReadyTag } from '@/lib/analysis-read';
 import { useLocationSearch } from '@/lib/location-search';
 import { useAnalyzeProgress } from '@/hooks/useAnalyzeProgress';
 import { nextTagShown } from '@/lib/analyze-progress';
+
+/**
+ * The "Re-design ›" group of the tool row (ADR-143): on Analyze and on the Re-design page the six tools after Analyze
+ * stand inside one group whose label opens Re-design, `/project/[id]/redesign`. `current` marks the label as the page
+ * the reader is on (the Re-design page itself).
+ */
+export interface ToolGroup {
+  href: string;
+  label: string;
+  current?: boolean;
+}
 
 /** A plain click on a tool link; `event.preventDefault()` holds the navigation. */
 export type ToolClick = (tool: WorkspaceTool, href: string, event: React.MouseEvent<HTMLElement>) => void;
@@ -225,8 +237,11 @@ function ToolsNav({
   readKey,
   compact: compactStage = false,
   onTool,
+  group = null,
 }: {
   tools: WorkspaceTool[];
+  /** The six tools after Analyze grouped under "Re-design ›" (stage surface only, ADR-143). */
+  group?: ToolGroup | null;
   /** Whose analysis "Result ready" is about — the project id or `demo` (`lib/analysis-read.ts`). */
   readKey: string | null;
   /** Everything of a tool's address but its path — every link goes through `stageHref`. */
@@ -370,10 +385,16 @@ function ToolsNav({
     </div>
   ));
 
+  if (surface === 'stage') {
+    return <FamilyToolStrip tools={tools} current={current} items={group ? groupedItems(tools, barItems, group) : barItems} />;
+  }
+
   // Hidden by width, so the open bar and the menu are never both reachable at
   // once. Open: the bar from 601 px, the menu on a phone (§2.9). Otherwise the
   // bar from 1025 px (breakpoint L), the menu below it.
-  const barHidden = open ? 'max-[600px]:hidden' : 'max-[1024px]:hidden';
+  // One breakpoint, its two sides: Tailwind's `max-[N]` is `width < N` and `min-[N]` is `width >= N`, so a pair
+  // of `max-[1024px]` and `min-[1025px]` left exactly 1024 px with both navigations (UX review 22.11.2026, Q9).
+  const barHidden = open ? 'max-[601px]:hidden' : 'max-[1025px]:hidden';
   const menuHidden = open ? 'min-[601px]:hidden' : 'min-[1025px]:hidden';
   const hook = (value: 'open' | 'menu') =>
     surface === 'workspace'
@@ -439,6 +460,123 @@ function ToolsNav({
 }
 
 /**
+ * Analyze first, then the six tools after it inside the "Re-design ›" group (ADR-143): the label opens the Re-design
+ * page, and the tools stay one click away for a reader who knows where to go.
+ */
+function groupedItems(tools: readonly WorkspaceTool[], items: readonly React.ReactNode[], group: ToolGroup): React.ReactNode {
+  const first = items.filter((_, i) => tools[i].key === 'analyze');
+  const rest = items.filter((_, i) => tools[i].key !== 'analyze');
+  return (
+    <>
+      {first}
+      <span
+        data-stage-tools-group="redesign"
+        className={cn(
+          'inline-flex items-center gap-2 rounded-cc-card border py-1 pr-1 pl-2',
+          group.current ? 'border-cc-ink' : 'border-dashed border-cc-field-border',
+        )}
+      >
+        <Link
+          href={group.href}
+          data-stage-tools-group-open=""
+          aria-current={group.current ? 'page' : undefined}
+          className="inline-flex min-h-8 items-center gap-1 rounded-cc-row px-1 cc-text-cell font-bold text-cc-ink no-underline hover:underline aria-[current=page]:px-2"
+        >
+          {group.label}
+          <ChevronRight size={14} aria-hidden={true} />
+        </Link>
+        {rest}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The tool row of the tools' family (mock-ups of 15.11.2026, ADR-140; UX review 22.11.2026, Q9, Q12, L5): the same
+ * row on every tool, at every width — no menu, no second navigation, no hint line under it.
+ *
+ *   - **One row.** "Tools", the seven tools with their marks, and the legend at the end. When the row does not fit,
+ *     the legend steps back (below 1280 px; each mark keeps its words for a screen reader) and the row scrolls
+ *     sideways with a fade on the edge where more tools wait, the current tool scrolled into view.
+ *   - **On a phone, "2 of 7"** (L5) stands where "Tools" stands: where the reader is in the seven, with the state marks
+ *     on every tool in the strip — the old "Tools" menu hid both.
+ *   - **44 px touch targets** (Q12): every tool link is 44 px high on a touch screen and on a phone.
+ *
+ * What each tool is for stays each link's accessible description (`describedBy`), as on the workspace's bar.
+ */
+function FamilyToolStrip({
+  tools,
+  current,
+  items,
+}: {
+  tools: readonly WorkspaceTool[];
+  current?: PhaseKey;
+  items: React.ReactNode;
+}) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState<{ start: boolean; end: boolean }>({ start: false, end: false });
+  const at = current ? tools.findIndex((t) => t.key === current) : -1;
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || typeof window === 'undefined') return undefined;
+    const read = () => {
+      const more = row.scrollWidth - row.clientWidth > 1;
+      setEdges({ start: more && row.scrollLeft > 1, end: more && row.scrollLeft + row.clientWidth < row.scrollWidth - 1 });
+    };
+    // The current tool in view: on a phone the row starts scrolled to it, not to Analyze.
+    const here = row.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (here && row.scrollWidth > row.clientWidth) {
+      const left = here.offsetLeft - row.offsetLeft - 16;
+      row.scrollLeft = Math.max(0, left);
+    }
+    read();
+    row.addEventListener('scroll', read, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    observer?.observe(row);
+    return () => {
+      row.removeEventListener('scroll', read);
+      observer?.disconnect();
+    };
+  }, [current]);
+  // The fade is a utility of `app/globals.css` (`cc-fade-*`): no colour or gradient literal in a component.
+  const fade = edges.start && edges.end ? 'cc-fade-both' : edges.end ? 'cc-fade-end' : edges.start ? 'cc-fade-start' : undefined;
+  return (
+    <nav data-stage-tools="open" aria-label={wt('tools.label')} className="cc-no-print flex min-w-0 items-center gap-2">
+      <span aria-hidden={true} className="shrink-0 cc-text-label text-cc-ink-muted max-sm:hidden">
+        {wt('tools.label')}
+      </span>
+      {at >= 0 ? (
+        <span data-stage-tools-position="" className="shrink-0 cc-text-meta whitespace-nowrap text-cc-ink-muted sm:hidden">
+          <span aria-hidden={true}>{toolsPosition(at + 1, tools.length)}</span>
+          <span className="sr-only">{toolsPositionLabel(at + 1, tools.length, tools[at].label)}</span>
+        </span>
+      ) : null}
+      <div
+        ref={rowRef}
+        data-stage-tools-row=""
+        className={cn(
+          // `relative`: the links' `sr-only` descriptions (position: absolute) stay inside the scrolling row instead of
+          // widening the page on a phone.
+          'relative flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0',
+          '[&_a]:whitespace-nowrap [&_a]:py-1 max-sm:[&_a]:min-h-11',
+          // The current tool filled in ink, as the family draws it; its marks in the light tints that read on ink.
+          '[&_a[aria-current=page]]:border-cc-ink [&_a[aria-current=page]]:bg-cc-ink [&_a[aria-current=page]]:text-cc-on-dark',
+          '[&_a[aria-current=page]_[data-workspace-tool-mark=check]]:text-cc-success-border [&_a[aria-current=page]_[data-workspace-tool-mark=half]]:text-cc-information-border',
+          // The "Next" tag on the current tool reads on ink too (it was ink on ink).
+          '[&_a[aria-current=page]_[data-workspace-tool-next-tag]]:border-cc-on-dark [&_a[aria-current=page]_[data-workspace-tool-next-tag]]:text-cc-on-dark',
+          fade,
+        )}
+      >
+        {items}
+      </div>
+      <div className="ml-auto shrink-0 max-xl:hidden">
+        <ToolsLegend />
+      </div>
+    </nav>
+  );
+}
+
+/**
  * The workspace's bar. Every tool carries the view it was opened from and this
  * bar as its origin (`?view=…&from=workspace-tools`, block D D.29), so the
  * stage's "Back to workspace" returns to the same view and to the bar, not to
@@ -490,10 +628,14 @@ export function StageToolBar({
   base,
   compact = false,
   onTool,
+  group = null,
 }: {
   /** `workflowSteps(project)` — or the demo's rail, which is assignable to it. */
   steps: WorkspaceTool[];
-  current: PhaseKey;
+  /** The tool the reader is on; none on the Re-design page, which is not a tool. */
+  current?: PhaseKey;
+  /** The "Re-design ›" group (ADR-143). */
+  group?: ToolGroup | null;
   /** `/project/<id>`, or `/demo`. */
   base: string;
   /** One row, as the compact bar: the tools, their marks and the legend (Analyze, Business — mockup state 3). */
@@ -517,6 +659,7 @@ export function StageToolBar({
       surface="stage"
       compact={compact}
       onTool={onTool}
+      group={group}
       readKey={analysisKeyOfBase(base)}
       link={{ base, view: params.get('view'), from, layer: params.get('layer') }}
     />

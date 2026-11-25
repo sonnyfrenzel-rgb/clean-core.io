@@ -41,16 +41,19 @@ export function runSplitterNeutrality(corpus: CorpusFile[]): SplitterReport {
     r.files += 1;
     for (const m of variants(file.source)) {
       r.sources += 1;
-      // tokenize reads the source as it is.
+      // tokenize reads the source as it is, in both modes of the 3.3.0 gate (`multiLineTemplates`, ER-01): a
+      // template across lines is a `parseOnceFallback` reason, so the parsed view must equal both scans.
       const t = tokenizeFallback(parseSource(m.source));
       if (t) r.tokenize.fallback[t] = (r.tokenize.fallback[t] ?? 0) + 1;
       else {
         r.tokenize.parsed += 1;
-        const a = JSON.stringify(tokenizeShipping(m.source));
-        const b = JSON.stringify(tokenize(m.source));
-        if (a !== b) {
-          r.tokenize.mismatches += 1;
-          if (r.samples.length < 30) r.samples.push(`tokenize ${file.name} ${m.mutation}\n  shipping ${a.slice(0, 400)}\n  parsed   ${b.slice(0, 400)}`);
+        for (const multiLineTemplates of [false, true]) {
+          const a = JSON.stringify(tokenizeShipping(m.source, { multiLineTemplates }));
+          const b = JSON.stringify(tokenize(m.source, { multiLineTemplates }));
+          if (a !== b) {
+            r.tokenize.mismatches += 1;
+            if (r.samples.length < 30) r.samples.push(`tokenize ${file.name} ${m.mutation} multiLineTemplates=${multiLineTemplates}\n  shipping ${a.slice(0, 400)}\n  parsed   ${b.slice(0, 400)}`);
+          }
         }
       }
       // plain-language reads the source with its line ends normalised and the BOM removed.

@@ -10,8 +10,9 @@
  *     and the decision record (Design phase). Each slot says what is taken,
  *     at which level, from which tool, when, and — where its input is missing
  *     or could be better — a warning line with the place to fix it. Economics
- *     comes after Transformation and is never part of it: the slots' phases are
- *     the phases of `PHASES` *before* Transformation, and a spec holds that.
+ *     is never part of it (it comes before Design since ADR-128, but no cost
+ *     figure enters a generation): the slots' phases are the phases of `PHASES`
+ *     *before* Transformation other than Economics, and a spec holds that.
  *   - **the tips** (`qualityTips`): the open inputs that change what the
  *     generation uses, ordered by impact, each with a real count from this
  *     project, its effect on the code, and one address to the place it is
@@ -91,7 +92,10 @@ export const GENERATION_MAX_MODEL_CALLS = LEASE_MAX_CALLS;
 export type ChainEvidence =
   | { state: 'loading' }
   | { state: 'failed'; reason: string }
-  | { state: 'ready'; findings: ReadonlyArray<{ sapReplacement?: { objectName?: string; confidence?: string } | null }> };
+  | {
+      state: 'ready';
+      findings: ReadonlyArray<{ kind?: string; objectName?: string; title?: string; sapReplacement?: { objectName?: string; confidence?: string } | null }>;
+    };
 
 /** The rule register, or that it is still being read. */
 export type ChainRules = { state: 'loading' } | { state: 'ready'; register: RuleRegister };
@@ -143,9 +147,13 @@ export const CHAIN_SLOTS: ReadonlyArray<{ key: ChainSlotKey; phase: PhaseKey }> 
   { key: 'decision-record', phase: 'design' },
 ]);
 
-/** The phases a generation builds on: those before Transformation. Economics (phase 6) never is one. */
+/**
+ * The phases a generation builds on: those before Transformation, but never Economics. Economics comes second since
+ * ADR-128 (5) and prices the program decision; no cost figure, scenario or revision enters the generation (ADR-101,
+ * owner correction 12.10.2026), so it is left out by name, not by its place in the order.
+ */
 export const CHAIN_PHASES: readonly PhaseKey[] = Object.freeze(
-  PHASES.filter((p) => p.n < (PHASES.find((x) => x.key === 'transformation')?.n ?? 0)).map((p) => p.key),
+  PHASES.filter((p) => p.key !== 'tco' && p.n < (PHASES.find((x) => x.key === 'transformation')?.n ?? 0)).map((p) => p.key),
 );
 
 /**
@@ -220,6 +228,14 @@ export function successorCount(findings: ReadonlyArray<{ sapReplacement?: { obje
     if (typeof name === 'string' && name.trim()) names.add(name.trim().toUpperCase());
   }
   return names.size;
+}
+
+/**
+ * Findings as Analyze and the rest of Transformation count them: one per pattern and object (`findingRows`,
+ * lib/findings-view.ts, same key), never one per place in the code.
+ */
+export function distinctFindingCount(findings: ReadonlyArray<{ kind?: string; objectName?: string; title?: string }>): number {
+  return new Set(findings.map((f) => `${f.kind}::${f.objectName || f.title}`)).size;
 }
 
 /** The SHA-256 of the source the active run signed, or null. */
@@ -334,7 +350,7 @@ function analyzeSlot(inputs: ChainInputs): ChainSlot {
   }
   const successors = successorCount(ev.findings);
   const facts = [
-    fact('score', `${score} · ${plural(ev.findings.length, 'finding')}`, 'reconstructed', PROMPT_READS.analysis),
+    fact('score', `${score} · ${plural(distinctFindingCount(ev.findings), 'finding')}`, 'reconstructed', PROMPT_READS.analysis),
     fact('successors', `${plural(successors, 'released SAP successor')} for the objects it uses`, 'imported', PROMPT_READS.successors),
   ];
   const s = staleness(project);

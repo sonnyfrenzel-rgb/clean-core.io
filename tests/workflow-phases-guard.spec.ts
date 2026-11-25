@@ -65,13 +65,17 @@ const acceptanceProject = (over: Partial<Project> = {}): Project => ({
 const byKey = (p: Project | null) => Object.fromEntries(workflowSteps(p).map((s) => [s.key, s]));
 
 test.describe('the contract', () => {
-  test('seven phases in the roadmap order; Upload is part of Analyze, Economics is sixth', () => {
+  test('seven phases in the tool order; Upload is part of Analyze, Economics is second (ADR-128 (5))', () => {
     expect(PHASES.map((p) => p.key)).toEqual([
-      'analyze', 'design', 'transformation', 'documentation', 'testing', 'tco', 'delivery',
+      'analyze', 'tco', 'design', 'transformation', 'documentation', 'testing', 'delivery',
     ]);
-    expect(PHASES.find((p) => p.key === 'tco')).toMatchObject({ n: 6, label: 'Economics' });
+    expect(PHASES.find((p) => p.key === 'tco')).toMatchObject({ n: 2, label: 'Economics' });
+    expect(PHASES.map((p) => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(PHASES.map((p) => p.label)).not.toContain('Upload');
+    // Every list of phases the product reads comes out in that order — the project's and the demo's.
     expect(workflowSteps(null)).toHaveLength(7);
+    expect(workflowSteps(null).map((s) => s.key)).toEqual(PHASES.map((p) => p.key));
+    expect(workflowSteps(null).map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
   test('generated tests that never ran are a draft, and delivery is not ready on them', () => {
@@ -121,7 +125,7 @@ test.describe('the contract', () => {
   });
 
   test('Economics is visible and never claims to be done without stored figures', () => {
-    expect(byKey(acceptanceProject()).tco).toMatchObject({ state: 'partial', badge: 'Model estimate' });
+    expect(byKey(acceptanceProject()).tco).toMatchObject({ state: 'partial', badge: 'Not priced yet' });
     expect(byKey({ name: 'No run', legacyCode: 'REPORT z.' } as Project).tco.state).toBe('empty');
     // And "continue" does not park the reader there for good.
     const allElse = acceptanceProject({ testCases: draftTests.map((t) => ({ ...t, status: 'Passed' as const })) });
@@ -202,7 +206,7 @@ test.describe('every view reads the contract', () => {
   });
 
   test('the dashboard derives progress from artefacts, not from `status`', () => {
-    const src = read('app/(app)/dashboard/page.tsx');
+    const src = read('app/(app)/dashboard/LegacyDashboard.tsx');
     expect(src).not.toContain('getStatusInfo');
     expect(src).not.toMatch(/project\.status\s*===/);
     expect(src).not.toContain('Testing & QA (85%)');
@@ -210,7 +214,7 @@ test.describe('every view reads the contract', () => {
   });
 
   test('the dashboard no longer writes a test report for a run that never happened', () => {
-    const src = read('app/(app)/dashboard/page.tsx');
+    const src = read('app/(app)/dashboard/LegacyDashboard.tsx');
     // The template that printed the claim; the comment quoting it is allowed.
     expect(src).not.toContain('successfully in the ${');
     expect(src).not.toContain('Verified via ${');
@@ -222,8 +226,10 @@ test.describe('every view reads the contract', () => {
     expect(src).not.toContain('The transformation lifecycle is complete');
     expect(src).not.toContain('All artefacts present');
     // Readiness comes from the phase contract: the page hands the phases to
-    // the handover facets (proposal A), and those read the delivery phase.
-    expect(src).toContain('handoverFacets(hp, phases, chain, handoverState)');
+    // the answer (ADR-132), which reads the still-needed list over the same
+    // phases; the old facets still read the delivery phase.
+    expect(src).toContain('const facts: DeliveryFacts = { program, blockers, exportedAt: handoverState.exportedAt, stillNeeded, chain, phases, parts };');
+    expect(src).toContain('handoverAnswer(hp, facts)');
     const handover = read('lib/handover.ts');
     expect(handover).toContain("const delivery = phase('delivery');");
     expect(handover).toContain('delivery.done');
@@ -281,6 +287,14 @@ test.describe('dashboard, stepper and delivery agree on a test draft', () => {
   test('none of the three calls a generated suite tested', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await page.setViewportSize({ width: 1440, height: 1000 });
+    // 3.3.0 (ADR-123): the home list of 3.2.0 is My workspace's list mode; tiles are the default.
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem('cc.workspace.mode', 'list');
+      } catch {
+        /* storage refused: the tiles stand */
+      }
+    });
 
     await signInViaLanding(page, EMAIL, PASSWORD);
 
@@ -299,21 +313,25 @@ test.describe('dashboard, stepper and delivery agree on a test draft', () => {
     // contract in the words of H-O3 (CHANGELOG [Unreleased], Home page v2 part 2:
     // "Re-design under way (with "N of 6 steps done" and a small six-step bar)").
     // A test draft is started, never done: the row says re-design is under way
-    // with testing not among the steps done, and its next step is "Run the tests".
+    // with testing not among the steps done, and its next step is the tile's own (owner decision 22.11.2026,
+    // `programNextLink`): "Continue: Testing".
     const row = page.locator(`[data-cc-table-row="${PROJECT_ID}"]`);
     await row.waitFor({ timeout: 60000 });
     await expect(row.locator('[data-home-status]')).toHaveAttribute('data-home-status', 'redesign');
     await expect(row.locator('[data-home-status-title]')).toHaveText('Re-design under way');
     await expect(row.locator('[data-home-status-detail]')).toHaveText('3 of 6 steps done');
     await expect(row.locator('[data-home-redesign-bar]')).toHaveAttribute('data-home-redesign-bar', '3');
-    await expect(row.locator('[data-home-next]')).toHaveAttribute('data-home-next', 'testing');
-    await expect(row.locator('[data-home-next]')).toContainText('Run the tests');
+    // The way on leads through Re-design, never straight into a tool (owner decision 23.11.2026, ADR-143 (5)); the
+    // words still name the step the program is at.
+    await expect(row.locator('[data-home-next]')).toHaveAttribute('data-home-next', 'redesign');
+    await expect(row.locator('[data-home-next]')).toContainText('Continue: Testing');
+    await expect(row.locator(`[data-home-next-link="${PROJECT_ID}"]`)).toHaveAttribute('href', `/project/${PROJECT_ID}/redesign`);
     await expect(row).not.toContainText('Re-design done');
     await expect(row).not.toContainText('Completed');
     await expect(row).not.toContainText('100%');
 
     // The tools bar, on a stage page (it replaced the stepper, roadmap 3.0.1) —
-    // and Economics is the sixth tool. A test draft is started, never done:
+    // and Economics is the second tool, after Analyze (ADR-128). A test draft is started, never done:
     // `partial` in the phase state; the bar marks it "started", a half circle,
     // never the check (ADR-060 as amended 03.10.2026: a check means done).
     await page.goto(`/project/${PROJECT_ID}/documentation`, { waitUntil: 'domcontentloaded' });
@@ -321,7 +339,7 @@ test.describe('dashboard, stepper and delivery agree on a test draft', () => {
     await bar.waitFor({ timeout: 30000 });
     const tools = bar.locator('a[data-workspace-tool]');
     await expect(tools).toHaveCount(7);
-    await expect(tools.nth(5)).toHaveAttribute('data-workspace-tool', 'tco');
+    await expect(tools.nth(1)).toHaveAttribute('data-workspace-tool', 'tco');
     const toolTesting = bar.locator('a[data-workspace-tool="testing"]');
     // The bar stands before the project is read (every phase empty); wait for the reading.
     await expect(toolTesting).toHaveAttribute('data-phase-state', 'partial', { timeout: 60000 });

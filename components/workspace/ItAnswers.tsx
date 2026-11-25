@@ -40,7 +40,9 @@ import type { SemanticState } from '@/lib/provenance';
 import type { Project } from '@/lib/types';
 import type { CloudReadinessGrade } from '@/lib/abap/abcd-classification';
 import type { NotDetermined } from '@/lib/workspace-model';
-import type { CoachMarkId } from '@/lib/coach-marks';
+import FoldedText from '@/components/FoldedText';
+/** A place in this view a coach mark of the demo may stand at. */
+type CoachMarkId = 'not-determined' | 'next-step' | 'decision';
 import {
   CHAIN_LABELS,
   chainOf,
@@ -48,6 +50,7 @@ import {
   type ChainLinkId,
   type ItFindingRow,
   type ItFindingsSource,
+  type ItTypeGroup,
 } from '@/lib/it-findings';
 import { catalogLookupTargetOf } from '@/lib/assessment-target';
 import {
@@ -706,6 +709,9 @@ export default function ItAnswers({
                 what is wrong matters more to the IT reader than the inventory. */}
             <ObjectsCard objects={objects} catalogNote={profile.note} />
 
+            {/* 3.4.0 (owner decision 22.11.2026): the DDIC types by level — IT view only, never findings. */}
+            {source?.ddicTypes && source.ddicTypes.length > 0 ? <DdicTypesCard groups={source.ddicTypes} /> : null}
+
             {/* The open questions — in this view, not at the foot of the page
                 (ADR-081): the same list as in Business and Management. */}
             {openQuestions ? (
@@ -818,9 +824,13 @@ function ObjectsCard({ objects, catalogNote }: { objects: ItObjects; catalogNote
   return (
     <div id={IT_SECTION_IDS.objects} className="scroll-mt-28">
       <CcCard title={wt('itv.objectsTitle')} count={objects.recorded ? objects.rows.length : undefined}>
-        <p data-it-lead="objects" className="m-0 text-[13px] leading-snug font-medium text-cc-ink-muted">
-          {wt('itv.objectsLead')}
-        </p>
+        <FoldedText
+          text={wt('itv.objectsLead')}
+          sentences={1}
+          title={wt('itv.leadMore')}
+          leadAttrs={{ 'data-it-lead': 'objects' }}
+          className="m-0 text-[13px] leading-snug font-medium text-cc-ink-muted"
+        />
         {!objects.recorded || objects.rows.length === 0 ? (
           <p data-it-objects-state="not-recorded" className="m-0 mt-2 text-[13px] leading-snug font-medium text-cc-ink">
             {wt('itv.objectsNotRecorded')}
@@ -852,6 +862,56 @@ function ObjectsCard({ objects, catalogNote }: { objects: ItObjects; catalogNote
             </p>
           </div>
         )}
+      </CcCard>
+    </div>
+  );
+}
+
+/**
+ * The DDIC types the code declares with, one folded group per clean core level, worst first (roadmap 3.4.0, owner
+ * decision 22.11.2026). Display only: the groups come from the findings route and are never stored or signed.
+ */
+export function DdicTypesCard({ groups }: { groups: ItTypeGroup[] }) {
+  const total = groups.reduce((n, g) => n + g.types.length, 0);
+  return (
+    <div data-it-ddic-types="" className="scroll-mt-28">
+      <CcCard title={wt('itv.typesTitle')} count={total}>
+        <FoldedText
+          text={wt('itv.typesLead')}
+          sentences={1}
+          title={wt('itv.leadMore')}
+          leadAttrs={{ 'data-it-lead': 'types' }}
+          className="m-0 text-[13px] leading-snug font-medium text-cc-ink-muted"
+        />
+        <div className="mt-2">
+          {groups.map((g) => (
+            <div key={g.level} data-it-ddic-level={g.level}>
+              <CcDisclosure
+                title={`${wt('itv.typesLevel')} ${g.level}`}
+                count={g.types.length}
+                summary={
+                  <span className="font-mono">
+                    {g.types.slice(0, 6).map((t) => t.name).join(', ')}
+                    {g.types.length > 6 ? ' …' : ''}
+                  </span>
+                }
+              >
+                <ul className="m-0 list-none p-0">
+                  {g.types.map((t) => (
+                    <li key={t.name} data-it-ddic-type={t.name} className="text-[12px] leading-snug font-medium text-cc-ink">
+                      <span className="font-mono font-semibold break-all">{t.name}</span>
+                      <span className="text-cc-ink-muted">
+                        {' · '}
+                        {wt('itv.typesLines')} {t.lines.join(', ')}
+                        {t.state ? ` · ${t.state}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CcDisclosure>
+            </div>
+          ))}
+        </div>
       </CcCard>
     </div>
   );

@@ -18,7 +18,9 @@ import { readCallGraph } from '../../lib/abap/call-graph';
 import { reachableWrites } from '../../lib/abap/reachable-writes';
 import { readStatements } from '../../lib/abap/statement-reader';
 import { readTableDependencies } from '../../lib/abap/table-dependencies';
-import { readSource } from '../../lib/engine4/index';
+// Aliased: engine 4's reader takes no engine version, and `readSource` is the name of a versioned reader
+// (`lib/first-look.ts`) the engine version guard checks.
+import { readSource as readEngine4Source } from '../../lib/engine4/index';
 import { effectSummary, type EffectKind } from '../../lib/engine4/effects';
 import { symbols } from '../../lib/engine4/symbols';
 import { corpusFromArgs, type CorpusFile } from './shadow';
@@ -52,13 +54,13 @@ export function runEffectShadow(corpus: CorpusFile[]): EffectShadow {
   // The data objects every upload declares at program level, over all its files: a per-file reading cannot see them.
   const groupData = new Map<string, Set<string>>();
   for (const file of corpus) {
-    const { statements: l, tree: t } = readSource(file.source);
+    const { statements: l, tree: t } = readEngine4Source(file.source);
     const set = groupData.get(file.group) ?? groupData.set(file.group, new Set()).get(file.group)!;
     for (const [name, e] of symbols(l, t).byScope.get('global') ?? []) if (e.kind !== 'tables' && e.kind !== 'nodes') set.add(name);
   }
   for (const file of corpus) {
     r.files += 1;
-    const { statements: list, tree } = readSource(file.source);
+    const { statements: list, tree } = readEngine4Source(file.source);
     const symbolsHere = new Set(symbols(list, tree).symbols.map((e) => e.name));
     const sqlRows = new Set<number>();
     for (const x of list) if (['Select', 'OpenCursor', 'Insert', 'Update', 'Modify', 'Delete', 'Fetch', 'With', 'Tables', 'Nodes', 'Get', 'GetNode', 'ExecSql', 'NativeSql'].includes(x.kind)) for (let row = x.start.row; row <= x.end.row; row++) sqlRows.add(row);

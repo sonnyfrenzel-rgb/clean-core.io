@@ -68,12 +68,12 @@ test.describe('one stage header, defined once', () => {
     expect(code, 'StageHeader writes a size, weight or ink of its own').not.toMatch(
       /\bfont-black\b|\btext-(?:[2-9]xl|gray-\d+|slate-\d+)\b|\bbg-green-/,
     );
-    // The way back, above the title (§2.3).
-    expect(header).toContain('StageBackText');
-    expect(read('lib/messages/navigation.ts')).toContain("'nav.backToProjectWorkspace': 'Back to project workspace'");
+    // The way back, above the title (§2.3) — the family's one form (ADR-140, `familyBackLink`).
+    expect(header).toContain('familyBackLink(');
+    expect(read('lib/messages/navigation.ts')).toContain("'nav.myWorkspace': 'My workspace'");
     expect(code.indexOf('data-stage-back')).toBeGreaterThan(-1);
     expect(code.indexOf('data-stage-back')).toBeLessThan(code.indexOf('data-stage-title'));
-    // The view the tool is read in, with the switch, on the row of the way back (ADR-105).
+    // The view the tool is read in, with the switch where the views differ, on the row of the way back (ADR-105, ADR-126).
     expect(code.indexOf('<StageViewSwitch')).toBeGreaterThan(code.indexOf('data-stage-back'));
     expect(code.indexOf('<StageViewSwitch')).toBeLessThan(code.indexOf('data-stage-title'));
     const sw = read('components/StageViewSwitch.tsx').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -95,7 +95,7 @@ test.describe('one stage header, defined once', () => {
     const src = read('app/(app)/project/[projectId]/documentation/page.tsx');
     expect(src).toContain('<StageHeader stage="documentation"');
     expect(src).not.toContain('Process Blueprint &amp; Mapping');
-    expect(read('lib/workflow-steps.ts')).toContain("{ n: 4, key: 'documentation', label: 'Documentation' }");
+    expect(read('lib/workflow-steps.ts')).toContain("{ n: 5, key: 'documentation', label: 'Documentation' }");
   });
 });
 
@@ -120,7 +120,7 @@ test.describe('every stage renders its title identically', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
 
     await page.goto('/');
-    await page.click('a:has-text("Get Free Access"), button:has-text("Get Free Access")');
+    await page.click('[data-header-sign-in]');
     await page.waitForSelector('input[type="email"]');
     await page.fill('input[type="email"]', EMAIL);
     await page.fill('input[type="password"]', PASSWORD);
@@ -154,12 +154,12 @@ test.describe('every stage renders its title identically', () => {
         if (m.values[prop] !== value) offSpec.push(`${stage}: ${prop} ${m.values[prop]}, §2.3 wants ${value}`);
       }
 
-      // "Back to workspace" above the title — a link, not a button.
-      const back = page.locator('[data-stage-back]');
-      await expect(back, `${stage} has no way back to the workspace`).toHaveCount(1);
-      // ADR-109's one exception: Analyze in the Business view is where a project opens, so its way back is My workspace.
-      if (stage === 'analyze') await expect(back).toHaveText(/Back to My workspace/);
-      else await expect(back).toHaveText(/Back to project workspace/);
+      // The family's one way back above the title (ADR-140) — a link, not a button. Opened without a workspace
+      // place in the address, every tool leads to My workspace; with one, to that place (`familyBackLink`).
+      // The header's: since 3.5.0 the footer draws the same way back at the end of the page (`StageFooter`).
+      const back = page.locator('[data-stage-header] [data-stage-back]');
+      await expect(back, `${stage} has no way back`).toHaveCount(1);
+      await expect(back).toHaveText(/^(My workspace|IT view|Management view|Business view)/);
       expect(await back.evaluate((el) => el.tagName), `${stage}: the way back is not a link`).toBe('A');
       // …and it leads where its kind says (QA 472315d93455, e5483b2e4ca7).
       const kind = await back.getAttribute('data-stage-back');
@@ -174,7 +174,7 @@ test.describe('every stage renders its title identically', () => {
         .poll(
           () =>
             page.evaluate(() => {
-              const b = document.querySelector('[data-stage-back]')?.getBoundingClientRect();
+              const b = document.querySelector('[data-stage-header] [data-stage-back]')?.getBoundingClientRect();
               const t = document.querySelector('[data-stage-title]')?.getBoundingClientRect();
               return Boolean(b && t && b.height > 0 && t.height > 0 && b.bottom <= t.top);
             }),
@@ -182,19 +182,23 @@ test.describe('every stage renders its title identically', () => {
         )
         .toBe(true);
 
-      // An icon, where a stage has one, stands neutral: no surface, 20 px, --cc-ink-muted.
-      const icon = page.locator('[data-stage-icon]');
-      if (await icon.count()) {
-        const look = await icon.first().evaluate((el) => {
-          const svg = el.querySelector('svg');
-          return {
-            background: getComputedStyle(el).backgroundColor,
-            width: svg ? getComputedStyle(svg).width : 'no svg',
-            color: svg ? getComputedStyle(svg).color : 'no svg',
-          };
-        });
+      // An icon, where a stage has one, stands neutral: no surface, --cc-ink-muted. Since 3.5.0 it is the eyebrow's
+      // mark before "Tool · …", 16 px (DESIGN.md §2.12, the family frame), no longer a 20 px header icon.
+      // Found and measured in one read, as the way back above: a stage that swaps its loading header for the loaded
+      // one between a count and a separate read hands the second read a detached node, whose computed style is empty.
+      const look = await page.evaluate(() => {
+        const el = document.querySelector('[data-stage-icon]');
+        if (!el) return null;
+        const svg = el.querySelector('svg');
+        return {
+          background: getComputedStyle(el).backgroundColor,
+          width: svg ? getComputedStyle(svg).width : 'no svg',
+          color: svg ? getComputedStyle(svg).color : 'no svg',
+        };
+      });
+      if (look) {
         if (look.background !== 'rgba(0, 0, 0, 0)') offSpec.push(`${stage}: the icon sits on a surface (${look.background})`);
-        if (look.width !== '20px') offSpec.push(`${stage}: the icon is ${look.width} wide, §2.3 wants 20px`);
+        if (look.width !== '16px') offSpec.push(`${stage}: the icon is ${look.width} wide, §2.12 wants 16px`);
         if (look.color !== 'rgb(75, 85, 99)') offSpec.push(`${stage}: the icon is ${look.color}, §2.3 wants --cc-ink-muted`);
       }
     }
@@ -307,16 +311,17 @@ test.describe('every stage stays on the type scale', () => {
  * Here, on a used project at desktop width: the bar starts at the frame's x
  * and spans the frame, sticks 56 px from the top (under the shell bar), says
  * "On this page", stands above every section it names, and is still in view
- * after scrolling to the last of them. Design and Economics have none.
+ * after scrolling to the last of them. Economics carries one since ADR-128 (mock-up E6), Design since it joined the
+ * family frame (ADR-130, ADR-140: the shared "On this page" bar on every tool).
  */
 test.describe('the "On this page" bar stands in the same place on every tool', () => {
-  test('same x, full width, sticky under the shell bar, above its sections — and none on Design or Economics', async ({ page }) => {
+  test('same x, full width, sticky under the shell bar, above its sections — Design included', async ({ page }) => {
     test.setTimeout(6 * 60 * 1000);
     const seeded = await seedStageProject({ prefix: 'stagebar', admin: true, acceptTerms: true, rich: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInThroughForm(page, { email: seeded.email, password: seeded.password });
 
-    const WITH_BAR = ['analyze', 'transformation', 'testing', 'delivery'];
+    const WITH_BAR = ['analyze', 'design', 'transformation', 'testing', 'tco', 'delivery'];
     const offSpec: string[] = [];
     for (const stage of STAGES) {
       await page.goto(`/project/${seeded.projectId}/${stage}${stage === 'analyze' ? '?view=it' : ''}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
@@ -339,8 +344,11 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
         const targets = Array.from(bar.querySelectorAll('a[href^="#"]')).map((a) => (a.getAttribute('href') || '').slice(1));
         const missing = targets.filter((id) => !document.getElementById(id));
         const tops = targets.map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity);
+        // ADR-126 (3): the strip reaches over the frame's gutter; its content box is the frame.
+        const padL = parseFloat(s.paddingLeft) || 0;
+        const padR = parseFloat(s.paddingRight) || 0;
         return {
-          left: b.left, width: b.width, frameLeft: f.left, frameWidth: f.width,
+          left: b.left + padL, width: b.width - padL - padR, frameLeft: f.left, frameWidth: f.width, height: b.height,
           position: s.position, top: s.top, text: bar.textContent || '', missing, targets,
           aboveAll: tops.every((top) => top >= b.bottom - 1),
         };
@@ -348,6 +356,7 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
       if (Math.abs(m.left - m.frameLeft) > 1) offSpec.push(`${stage}: the bar starts at x=${m.left}, the frame at ${m.frameLeft}`);
       if (Math.abs(m.width - m.frameWidth) > 1) offSpec.push(`${stage}: the bar is ${m.width} px wide, the frame ${m.frameWidth}`);
       if (m.position !== 'sticky' || m.top !== '56px') offSpec.push(`${stage}: the bar is ${m.position} at ${m.top}, wants sticky at 56px`);
+      if (Math.abs(m.height - 48) > 1) offSpec.push(`${stage}: the bar is ${m.height} px high, wants the 48 px strip of ADR-126 (3)`);
       if (!m.text.includes('On this page')) offSpec.push(`${stage}: the bar does not say "On this page"`);
       if (m.missing.length) offSpec.push(`${stage}: the bar names sections that are not on the page: ${m.missing.join(', ')}`);
       if (!m.aboveAll) offSpec.push(`${stage}: the bar stands below a section it names`);
@@ -368,40 +377,41 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
 test.describe('"Back to workspace" leads to the view and layer the stage was opened from (QA 472315d93455, e5483b2e4ca7)', () => {
   test('view and layer are kept, anything unknown is dropped, and the way back is always the workspace', () => {
     expect(workspaceBackHref({ projectId: 'p-1', search: '?view=it&from=it-answers-heading' })).toBe(
-      '/project/p-1?view=it#it-answers-heading',
+      '/project/p-1/analyze?view=it#analyze-answer',
     );
-    expect(workspaceBackHref({ projectId: 'p-1', search: '' })).toBe('/project/p-1');
+    // Since 3.5.0 the workspace page is a redirect (AB-11): the way back lands on Analyze directly.
+    expect(workspaceBackHref({ projectId: 'p-1', search: '' })).toBe('/project/p-1/analyze');
     // A view the workspace does not know, and a layer id that is not an id, are dropped.
-    expect(workspaceBackHref({ projectId: 'p-1', search: '?view=admin&from=%3Cscript%3E' })).toBe('/project/p-1');
-    expect(workspaceBackHref({ projectId: 'p 1', search: '' })).toBe('/project/p%201');
+    expect(workspaceBackHref({ projectId: 'p-1', search: '?view=admin&from=%3Cscript%3E' })).toBe('/project/p-1/analyze');
+    expect(workspaceBackHref({ projectId: 'p 1', search: '' })).toBe('/project/p%201/analyze');
     // Roadmap 3.0.1 (ADR-061): every account has the workspace, so no reader is
     // sent to the dashboard by "Back to workspace" any more.
-    expect(workspaceBackHref({ projectId: 'p-1', search: '?view=it' })).toBe('/project/p-1?view=it');
+    expect(workspaceBackHref({ projectId: 'p-1', search: '?view=it' })).toBe('/project/p-1/analyze?view=it');
   });
 
   test('a workspace account is never sent to the dashboard — no account is, any more (f8d5367e0a00, ba5d2cdeda03)', () => {
     // The wrong way used to be possible while the profile loaded, because the
     // way back depended on the account. Since roadmap 3.0.1 (ADR-061) it does
     // not: the link is the workspace's from the first render, for every reader.
-    expect(stageBackLink({ projectId: 'p-1', search: '?view=it' })).toEqual({ kind: 'link', href: '/project/p-1?view=it' });
-    expect(stageBackLink({ projectId: 'p-1', search: '' })).toEqual({ kind: 'link', href: '/project/p-1' });
+    expect(stageBackLink({ projectId: 'p-1', search: '?view=it' })).toEqual({ kind: 'link', href: '/project/p-1/analyze?view=it' });
+    expect(stageBackLink({ projectId: 'p-1', search: '' })).toEqual({ kind: 'link', href: '/project/p-1/analyze' });
     expect(stageBackLink({ projectId: '', search: '' })).toEqual({ kind: 'none' });
     // …and the header and footer render from that decision, not from a second
     // copy of it, and neither reads the profile to make it.
     for (const rel of ['components/StageHeader.tsx', 'components/StageFooter.tsx']) {
       const src = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
-      // The header adds the demo's flag (its stages lead back to /demo/workspace).
-      expect(src, rel).toMatch(/const back = stageBackLink\(\{ projectId, search(, demo)? \}\);/);
+      // Both draw the family's one way back (ADR-140); the header adds the demo's flag.
+      expect(src, rel).toMatch(/familyBackLink\(\{ projectId, search(, demo)?, toMyWorkspace/);
       expect(src, rel).not.toContain('workspaceBackHref(');
       expect(src, `${rel} decides the way back by account`).not.toContain('useUserProfile');
       expect(src, `${rel} still knows a dashboard way back`).not.toContain("'/dashboard'");
     }
-    // The one way back to My workspace (ADR-109): Analyze in the Business view is the project's entry, so its
-    // way back is the list of all projects — decided by the page's own prop, never by the account.
+    // The family's one way back (ADR-140, `familyBackLink`): My workspace by default and for the project's entry
+    // (Analyze, Business — ADR-109, the page's own prop), the workspace's place while the address carries one;
+    // decided by the address and the page, never by the account.
     const header = fs.readFileSync(path.join(process.cwd(), 'components/StageHeader.tsx'), 'utf8');
-    // The demo's Analyze, Business is where the demo opens (v3.1.0, O10): its way back is My workspace too.
-    expect(header).toContain('const toMyWorkspace = backToMyWorkspace;');
-    expect(header).toContain('href={toMyWorkspace ? myWorkspaceHref() : back.href}');
+    expect(header).toContain('familyBackLink({ projectId, search, demo, toMyWorkspace: backToMyWorkspace })');
+    expect(header).toContain('href={way.href}');
     expect(fs.readFileSync(path.join(process.cwd(), 'components/StageFooter.tsx'), 'utf8')).not.toContain('myWorkspaceHref');
   });
 
@@ -414,14 +424,15 @@ test.describe('"Back to workspace" leads to the view and layer the stage was ope
         const href = stageHref({ base: '/project/p-1', path: 'design', view, from });
         expect(href).toBe(`/project/p-1/design?view=${view}&from=${from}`);
         const search = href.slice(href.indexOf('?'));
-        expect(workspaceBackHref({ projectId: 'p-1', search })).toBe(`/project/p-1?view=${view}#${from}`);
+        // The workspace's return points are the tool header's now (AB-11): back to Analyze in that view, at its top.
+        expect(workspaceBackHref({ projectId: 'p-1', search })).toBe(`/project/p-1/analyze${view === 'business' ? '?view=business' : `?view=${view}`}`);
       }
     }
     // The demo has no workspace to return to, and an unknown view is dropped.
     expect(stageHref({ base: '/demo', path: 'tco' })).toBe('/demo/tco');
     expect(stageHref({ base: '/project/p-1', path: 'tco', view: 'admin', from: WORKSPACE_RETURN.tools })).toBe('/project/p-1/tco');
-    // And the three components build their links through it, not by hand.
-    for (const rel of ['ToolBar', 'StatusLine', 'NextStepCard']) {
+    // And the two components build their links through it, not by hand.
+    for (const rel of ['ToolBar', 'StatusLine']) {
       const src = fs.readFileSync(path.join(process.cwd(), `components/workspace/${rel}.tsx`), 'utf8');
       expect(src, `${rel} builds its stage link by hand`).toMatch(/href=\{stageHref\(\{/);
     }

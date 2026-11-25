@@ -10,7 +10,6 @@ import {
   markAnalysisRead,
   resultReadyTag,
 } from '../lib/analysis-read';
-import { COACH_MARK_IDS, COACH_MARK_STORAGE_KEY } from '../lib/coach-marks';
 import { adminSetDoc } from './helpers/admin-seed';
 import { seedStageProject, signInThroughForm } from './helpers/seed-project';
 
@@ -140,7 +139,9 @@ test.describe('the hint is an addition, never a phase state (source)', () => {
   test('the workspace has no hub any more, and reads no analysis-ready result', () => {
     expect(fs.existsSync(path.join(ROOT, 'components/workspace/WorkspaceHub.tsx'))).toBe(false);
     expect(fs.existsSync(path.join(ROOT, 'components/workspace/AnalysisReady.tsx'))).toBe(false);
-    expect(read('components/workspace/WorkspaceShell.tsx')).not.toMatch(/analysisReadyResult|WorkspaceHub|AnalysisReady/);
+    // The workspace page itself dissolved into Analyze's views (3.5.0, AB-11).
+    expect(fs.existsSync(path.join(ROOT, 'components/workspace/WorkspaceShell.tsx'))).toBe(false);
+    expect(read('components/analyze/AnalyzeIt.tsx')).not.toMatch(/analysisReadyResult|WorkspaceHub|AnalysisReady/);
   });
 
   test('the tool bar tags Analyze from the phase contract and leaves "Next" where it was', () => {
@@ -193,10 +194,8 @@ test.describe('rendered: the Analyze tool says "Result ready" until Analyze has 
   }
 
   async function withoutTips(page: Page) {
-    await page.addInitScript(
-      ([key, ids]) => window.localStorage.setItem(key as string, JSON.stringify(ids)),
-      [COACH_MARK_STORAGE_KEY, [...COACH_MARK_IDS]] as const,
-    );
+    // The coach marks retired with the workspace page (3.5.0, AB-11): nothing to keep out of the way.
+    void page;
   }
 
   test.beforeAll(async () => {
@@ -219,29 +218,31 @@ test.describe('rendered: the Analyze tool says "Result ready" until Analyze has 
     expect(res.ok, `the run was not signed: ${res.status}`).toBe(true);
   });
 
-  test('the IT view\'s tool bar tags Analyze, opening it clears the tag, and the phase does not move', async ({ page }) => {
+  // The workspace page dissolved into Analyze (3.5.0, AB-11) and every project opens there, so the tag is read where it
+  // can still stand: on the tool row of another tool, Economics, the first after Analyze.
+  test('another tool\'s tool bar tags Analyze, opening it clears the tag, and the phase does not move', async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await withoutTips(page);
     await signInThroughForm(page, account);
-    await page.goto(`/project/${projectId}?view=it`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-workspace-shell="it"]')).toBeVisible({ timeout: 90_000 });
+    await page.goto(`/project/${projectId}/tco`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-stage-title]')).toBeVisible({ timeout: 90_000 });
 
-    const analyzeTool = page.locator('[data-workspace-tools="open"] [data-workspace-tool="analyze"]');
+    const analyzeTool = page.locator('[data-stage-tools="open"] [data-workspace-tool="analyze"]');
     await expect(analyzeTool).toHaveAttribute('data-phase-state', 'done', { timeout: 60_000 });
     await expect(analyzeTool).toHaveAttribute('data-workspace-tool-unread', '');
     await expect(analyzeTool.locator('[data-workspace-tool-result-ready]')).toHaveText('Result ready');
 
-    // Analyze with its result on the page marks it read (IT keeps today's score page until AB-9).
+    // Analyze with its result on the page marks it read.
     await page.goto(`/project/${projectId}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-stage-title]')).toBeVisible({ timeout: 90_000 });
     await expect
       .poll(() => page.evaluate(() => window.localStorage.getItem('cc.workspace.analysis.read') ?? ''), { timeout: 60_000 })
       .toContain(projectId);
 
-    // Back in the workspace the tag is gone; the phase is as it was.
-    await page.goto(`/project/${projectId}?view=it`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-workspace-shell="it"]')).toBeVisible({ timeout: 90_000 });
+    // Back on the other tool the tag is gone; the phase is as it was.
+    await page.goto(`/project/${projectId}/tco`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-stage-title]')).toBeVisible({ timeout: 90_000 });
     await expect(analyzeTool).toHaveAttribute('data-phase-state', 'done', { timeout: 60_000 });
     await expect(analyzeTool).not.toHaveAttribute('data-workspace-tool-unread', '');
     await expect(page.locator('[data-workspace-tool-result-ready]')).toHaveCount(0);

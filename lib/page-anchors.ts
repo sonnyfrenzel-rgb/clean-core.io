@@ -20,8 +20,9 @@
  *   - a count where it says something; the label alone where it would not.
  *
  * Which tools carry one, and why the others do not, is ADR-091: Design is a
- * canvas with its own tabs, Economics is a guided four-step flow whose step
- * guide is its navigation, and the Management view has none (ADR-087).
+ * canvas with its own tabs, and the Management view has none (ADR-087).
+ * Economics carries one since it leads with its answer (ADR-128, mock-up E6,
+ * amending ADR-091's exemption of the old guided four-step flow).
  */
 
 /** One in-page jump of the bar: where it goes, what it is called, what is in it. */
@@ -34,7 +35,15 @@ export interface PageAnchor {
   count?: string | null;
   /** The reader question the section answers — the chip's tooltip. */
   title?: string;
+  /**
+   * `open` paints the count amber: open questions, the one count that asks the reader for something (ADR-126 (3)).
+   * Every other count is a quiet grey badge.
+   */
+  tone?: 'open';
 }
+
+/** The most items one "On this page" bar names (ADR-126 (3)). */
+export const PAGE_ANCHOR_MAX = 6;
 
 /**
  * The section ids each tool's bar may name. A guard reads these and finds each
@@ -42,32 +51,68 @@ export interface PageAnchor {
  */
 export const PAGE_ANCHOR_IDS = {
   analyze: {
+    // In the page's order. `moves` and `touch` are the IT page's (AB-9, `lib/analyze-it.ts`); the demo names the rest.
+    moves: 'analyze-moves',
     focus: 'analyze-focus',
     where: 'analyze-where',
     kinds: 'analyze-kinds',
+    touch: 'analyze-touch',
     summary: 'analyze-summary',
     detail: 'analyze-technical-detail',
   },
   transformation: {
     flow: 'tf-flow',
+    open: 'tf-open',
     package: 'tf-package',
-    changes: 'tf-changes',
-    plan: 'tf-plan',
-    side: 'tf-side',
+    checks: 'tf-checks',
+    trace: 'tf-trace',
   },
   testing: {
+    // The five sections of ADR-131 (S14), in page order …
+    tested: 'testing-tested',
+    ran: 'testing-ran',
+    open: 'testing-open',
+    acceptance: 'testing-acceptance',
+    developers: 'testing-developers',
+    // … and the places inside them the choice addresses and Delivery link to (`lib/choice-addresses.ts`).
     write: 'testing-write',
     run: 'testing-verified',
     sapResult: 'testing-sap-result',
     hand: 'testing-hand',
-    scenarios: 'testing-scenarios',
+  },
+  economics: {
+    range: 'economics-range',
+    options: 'economics-compare',
+    firm: 'economics-firm',
+    effort: 'economics-effort',
+    how: 'economics-how',
+    model: 'economics-model',
   },
   delivery: {
-    chain: 'evidence-chain',
-    needed: 'still-needed',
-    artefacts: 'artefacts',
+    open: 'before-go-live',
+    package: 'in-the-package',
+    proof: 'proof',
     pack: 'audit-pack',
-    slides: 'presentation-preview',
+    import: 'import-into-sap',
+    timeline: 'timeline',
+  },
+  /**
+   * Design (ADR-130, G12): each view and decision case names its own sections (`designAnchors` in
+   * `lib/design-views.ts`), in this order, at most six.
+   */
+  design: {
+    answer: 'design-answer',
+    board: 'design-board',
+    questions: 'design-questions',
+    next: 'design-next',
+    canvas: 'design-canvas',
+    contract: 'design-contract',
+    objects: 'design-objects',
+    dependencies: 'design-dependencies',
+    notRead: 'design-not-read',
+    requirements: 'design-requirements',
+    checklist: 'design-checklist',
+    options: 'design-options',
   },
 } as const;
 
@@ -76,7 +121,9 @@ export const PAGE_ANCHOR_LABELS = {
   analyze: 'Sections of Analyze',
   transformation: 'Sections of Transformation',
   testing: 'Sections of Testing',
+  economics: 'Sections of Economics',
   delivery: 'Sections of Delivery',
+  design: 'Sections of Design',
 } as const;
 
 const n = (count: number) => String(count);
@@ -111,103 +158,129 @@ export function analyzeAnchors(content: {
 
 /* ----------------------------------------------------------- Transformation */
 
+/**
+ * Transformation (ADR-129, mock-up T10): Findings · Open · Package · Checks · Trace — the page's five sections in their
+ * order. Open counts in amber (it asks the reader for something), and so does a failed check; the package counts its
+ * objects once one is stored. The code is in a drawer, not a section, and has no anchor.
+ */
 export function transformationAnchors(content: {
-  /** Files in the stored package; null where no model can have run (the demo). */
-  files: number | null;
   findings: number;
-  /** Kinds in the plan — 0 hides the anchor. */
-  kinds: number;
-  /** Extra sections the page adds under the two columns: [id, label]. */
-  extra?: ReadonlyArray<readonly [string, string]>;
+  /** Items of "Still open"; 0 says "none". */
+  open: number;
+  /** Objects of the stored package; null where none is stored (nothing yet, being written, the demo). */
+  objects: number | null;
+  /** Checks that failed on the stored package. */
+  checksFailed: number;
 }): PageAnchor[] {
   const ids = PAGE_ANCHOR_IDS.transformation;
-  const out: PageAnchor[] = [
-    { key: 'flow', target: ids.flow, label: 'Code to package', title: 'From your code to the generated package' },
+  return [
+    { key: 'flow', target: ids.flow, label: 'Findings', count: content.findings > 0 ? n(content.findings) : 'none', title: 'Where each finding went' },
+    { key: 'open', target: ids.open, label: 'Open', count: content.open > 0 ? n(content.open) : 'none', title: 'What is still open', ...(content.open > 0 ? { tone: 'open' as const } : {}) },
+    { key: 'package', target: ids.package, label: 'Package', count: content.objects ? n(content.objects) : null, title: 'The generated package, by object' },
     {
-      key: 'package',
-      target: ids.package,
-      label: 'Generated package',
-      count: content.files === null ? null : content.files > 0 ? n(content.files) : 'none',
-      title: 'The files the model wrote',
+      key: 'checks',
+      target: ids.checks,
+      label: 'Checks',
+      count: content.checksFailed > 0 ? `${content.checksFailed} failed` : null,
+      title: 'Every check, who ran it, and its outcome',
+      ...(content.checksFailed > 0 ? { tone: 'open' as const } : {}),
     },
-    { key: 'changes', target: ids.changes, label: 'Finding to change', count: content.findings > 0 ? n(content.findings) : 'none', title: 'Each finding, its target and the generated code' },
+    { key: 'trace', target: ids.trace, label: 'Trace', count: content.findings > 0 ? n(content.findings) : null, title: 'Finding by finding, old lines to new code' },
   ];
-  if (content.kinds > 0) out.push({ key: 'plan', target: ids.plan, label: 'Plan by kind', count: n(content.kinds), title: 'One line per kind of finding' });
-  for (const [id, label] of content.extra ?? []) out.push({ key: id, target: id, label });
-  return out;
 }
 
 /* ------------------------------------------------------------------ Testing */
 
 export function testingAnchors(content: {
-  /** Scenarios written — "Scenarios" is drawn only once there are any. */
-  scenarios: number;
-  /** Hand checks listed under step 3; null where no source was read. */
-  handChecks: number | null;
-  /** The ABAP Cloud route's "Record the result from your SAP system" is drawn. */
-  sapResult: boolean;
+  /** Business rules the page lists under "What was tested"; null while none are read. */
+  rules: number | null;
+  /** "Where it ran" is drawn (not in the demo). */
+  ran: boolean;
+  /** Points of the *Not proven* list — amber, an open count. */
+  notProven: number;
+  /** Rules with acceptance checks; 0 or null hides the anchor. */
+  acceptance: number | null;
+  /** "For developers" is drawn (not in the demo). */
+  developers: boolean;
 }): PageAnchor[] {
   const ids = PAGE_ANCHOR_IDS.testing;
   const out: PageAnchor[] = [
-    { key: 'write', target: ids.write, label: 'Write', title: 'Step 1 — write the scenarios' },
-    { key: 'run', target: ids.run, label: 'Run', title: 'Step 2 — run them' },
+    { key: 'tested', target: ids.tested, label: 'What was tested', count: content.rules && content.rules > 0 ? n(content.rules) : null, title: 'Every business rule with the scenarios that test it' },
   ];
-  if (content.sapResult) out.push({ key: 'sap-result', target: ids.sapResult, label: 'Your SAP result', title: 'The result from your own SAP system' });
+  if (content.ran) out.push({ key: 'ran', target: ids.ran, label: 'Where it ran', title: 'Here against SAP mocks, or in your SAP system' });
   out.push({
-    key: 'hand',
-    target: ids.hand,
-    label: 'Check by hand',
-    count: content.handChecks === null ? null : content.handChecks > 0 ? n(content.handChecks) : 'none',
-    title: 'Step 3 — what no generated test covers',
+    key: 'open',
+    target: ids.open,
+    label: 'Not proven',
+    count: content.notProven > 0 ? n(content.notProven) : null,
+    tone: content.notProven > 0 ? 'open' : undefined,
+    title: 'What no result on this page proves',
   });
-  if (content.scenarios > 0) out.push({ key: 'scenarios', target: ids.scenarios, label: 'Scenarios', count: n(content.scenarios), title: 'Every scenario, one row each' });
+  if (content.acceptance && content.acceptance > 0) {
+    out.push({ key: 'acceptance', target: ids.acceptance, label: 'Acceptance checks', count: n(content.acceptance), title: 'How a business tester checks each rule, without ABAP' });
+  }
+  if (content.developers) out.push({ key: 'developers', target: ids.developers, label: 'For developers', title: 'Test code, run output and the checks of the suite' });
+  return out;
+}
+
+/* ---------------------------------------------------------------- Economics */
+
+/**
+ * Economics (ADR-128, mock-up E6): the range chart, the options, *How firm is the answer?*, the effort in days, how
+ * it is calculated, and the model's view — the last only where the analysis wrote one.
+ */
+export function economicsAnchors(content: {
+  /** The model's business value and action plan is on record. */
+  model: boolean;
+}): PageAnchor[] {
+  const ids = PAGE_ANCHOR_IDS.economics;
+  const out: PageAnchor[] = [
+    { key: 'range', target: ids.range, label: 'Cost range', title: 'What each choice costs, as a range' },
+    { key: 'options', target: ids.options, label: 'Options', title: 'The four answers, with the difference to keeping' },
+    { key: 'firm', target: ids.firm, label: 'How firm', title: 'Which of your figures could change the order' },
+    { key: 'effort', target: ids.effort, label: 'Effort', title: 'The days behind every amount' },
+    { key: 'how', target: ids.how, label: 'Method', title: 'How it is calculated' },
+  ];
+  if (content.model) out.push({ key: 'model', target: ids.model, label: "Model's view", title: 'Business value and action plan, AI-generated' });
   return out;
 }
 
 /* ----------------------------------------------------------------- Delivery */
 
+/**
+ * Delivery (ADR-132 L13, the mock-up of 15.11.2026): Before go-live (an amber count while something blocks the
+ * handover) · Package · Proof · Audit pack · Import · Timeline. The demo has no import and no timeline: nothing leaves
+ * a demo and nothing is recorded in one (L12).
+ */
 export function deliveryAnchors(content: {
-  stillNeeded: number;
-  artefacts: number;
-  /** The audit pack's state word ("Available", "Not available"); null hides the anchor. */
-  pack: string | null;
-  /** The stakeholder slides are drawn. */
-  slides: boolean;
+  /** What blocks the handover — the amber count; 0 draws none. */
+  blocking: number;
+  /** Parts of the package that exist (of six); null in the demo, which makes none. */
+  parts: number | null;
+  /** The audit pack's state when it needs attention ("check failed", "blocked"); null otherwise. */
+  packNote?: string | null;
+  /** Dated events in the timeline; null hides Import and Timeline (the demo). */
+  events: number | null;
 }): PageAnchor[] {
   const ids = PAGE_ANCHOR_IDS.delivery;
   const out: PageAnchor[] = [
-    { key: 'chain', target: ids.chain, label: 'Evidence chain', title: 'Requirement → decision → receipt → artefact' },
-    { key: 'needed', target: ids.needed, label: 'Still needed', count: content.stillNeeded > 0 ? n(content.stillNeeded) : 'none', title: 'What a real handover still needs' },
-    { key: 'artefacts', target: ids.artefacts, label: 'Artefacts', count: content.artefacts > 0 ? n(content.artefacts) : null, title: 'What leaves with the package — not signed' },
+    {
+      key: 'open',
+      target: ids.open,
+      label: 'Before go-live',
+      count: content.blocking > 0 ? n(content.blocking) : null,
+      tone: content.blocking > 0 ? 'open' : undefined,
+      title: 'What blocks the handover, what travels open, what stays yours',
+    },
+    { key: 'package', target: ids.package, label: 'Package', count: content.parts === null ? null : content.parts > 0 ? n(content.parts) : 'none', title: 'The six parts of the package — not signed' },
+    { key: 'proof', target: ids.proof, label: 'Proof', title: 'What is proven, and what is not' },
+    { key: 'pack', target: ids.pack, label: 'Audit pack', count: content.packNote ?? null, tone: content.packNote ? 'open' : undefined, title: 'The one file the server signs' },
   ];
-  if (content.pack !== null) out.push({ key: 'pack', target: ids.pack, label: 'Audit pack', count: content.pack.toLowerCase(), title: 'The one artefact the server signs' });
-  if (content.slides) out.push({ key: 'slides', target: ids.slides, label: 'Stakeholder slides', title: 'The deck built from the signed run' });
+  if (content.events !== null) {
+    out.push({ key: 'import', target: ids.import, label: 'Import', title: 'Import into SAP with abapGit' });
+    out.push({ key: 'timeline', target: ids.timeline, label: 'Timeline', count: content.events > 0 ? n(content.events) : null, title: 'Who did what, when' });
+  }
   return out;
-}
-
-/* ------------------------------------------------------------ Documentation */
-
-/**
- * The AI-generated proposals of the Documentation stage — the business SOP and the
- * RACI — as a chapter of its bar (owner 16.10.2026). The seven chapters are
- * the description's (`documentOutline`); the proposals card stands after the
- * open questions and before the appendix, so it is named there. Without its
- * own anchor, a reader in the RACI saw "Open questions" marked: the scroll
- * spy kept the last section it had passed.
- */
-export const DOCUMENTATION_PROPOSALS_ID = 'model-proposals';
-
-export function documentationProposalsAnchor(content: {
-  /** Business steps of the SOP on record; null while none is. */
-  steps: number | null;
-}): PageAnchor {
-  return {
-    key: 'proposals',
-    target: DOCUMENTATION_PROPOSALS_ID,
-    label: 'SOP & RACI',
-    count: content.steps && content.steps > 0 ? n(content.steps) : null,
-    title: 'Who does what, who is accountable — an AI-generated draft',
-  };
 }
 
 /* ------------------------------------------------------------ the scroll spy */

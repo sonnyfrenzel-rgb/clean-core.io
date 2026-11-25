@@ -42,23 +42,17 @@ test('the seeded project counts findings as Analyze does and names the places in
   const tool = page.locator('[data-transformation-object-page]');
   await expect(tool).toBeVisible({ timeout: 120_000 });
 
-  const plan = tool.locator('[data-transformation-facet="Plan from the engine"]');
-  await expect(plan).toContainText(`of ${findings} findings with a target option`);
-  await expect(plan).toContainText(`${places} places in the code`);
-  await expect(tool.locator('[data-transformation-facet="Released successors"]')).toContainText(`of ${findings} named`);
-  await expect(tool.locator('[data-transformation-flow] svg')).toContainText(`YOUR CODE · ${findings} FINDINGS`);
+  // ADR-129 (T3): the answer counts released targets of the findings, never the places.
+  await expect(tool.locator('[data-facet="released"]')).toContainText(`of ${findings} findings`);
+  await expect(tool.locator('[data-facet="released"] [data-transformation-places]')).toHaveAttribute('data-transformation-places', String(places));
+  await expect(tool.locator('[data-transformation-flow] svg[role="img"]')).toContainText(`YOUR CODE · ${findings} FINDINGS`);
   await expect(tool.locator('[data-code-status]')).toContainText(`${findings} findings at ${places} places in the code`);
   // The anchor bar's count chip (PageAnchorBar, ADR-091) — the number alone, no parentheses.
-  await expect(tool.locator('a[href="#tf-changes"] [data-tf-anchor-count]')).toHaveText(String(findings));
+  await expect(tool.locator('a[href="#tf-flow"] [data-tf-anchor-count]')).toHaveText(String(findings));
   await expect(tool).not.toContainText(`${places} findings`);
-  // The repeated read is one change with its three places, not three changes.
-  const showAll = tool.getByRole('button', { name: /Show all \d+ changes/ });
-  if (await showAll.count()) {
-    await expect(showAll).toHaveText(`Show all ${findings} changes`);
-    await showAll.click();
-  }
-  await expect(tool.locator('[data-change-row]')).toHaveCount(findings);
-  await expect(tool.locator('[data-change-places="3"]')).toHaveCount(1);
+  // The repeated read is one finding with its three places, not three rows (the trace, ADR-129 T9).
+  await tool.locator('#tf-trace > summary').click();
+  await expect(tool.locator('[data-trace-row]')).toHaveCount(findings);
 });
 
 test('the demo counts its distinct findings wherever it counts findings, never its places in the code',async ({ page }) => {
@@ -82,9 +76,10 @@ test('the demo counts its distinct findings wherever it counts findings, never i
   // distinct findings (ENQUEUE, ELBK, EKKO/EKPO, ZMM_BUDGET, ADR6/USR21, the second EBAN write); the review task stays.
   // 23 and 22 since the demo record was regenerated under the 3.0.18 engine (4d0f9cef): E6 (03f0ffe6) makes the
   // calls of SAP_WAPI_CREATE_EVENT and BAPI_PO_CREATE1, classic APIs not released for ABAP Cloud, two classic-api
-  // findings, each with target routes.
-  const DEMO_DISTINCT_FINDINGS = 23;
-  const DEMO_FINDINGS_WITH_TARGET = 22;
+  // findings, each with target routes. 24 and 23 since v3.4.0: the class gap (ER-03, owner decision 22.11.2026)
+  // makes the use of CL_MM_INTERNAL one `unreleased-class` finding for the whole file, with target routes.
+  const DEMO_DISTINCT_FINDINGS = 24;
+  const DEMO_FINDINGS_WITH_TARGET = 23;
   expect(distinctFindings, 'the demo was regenerated: re-derive the pinned counts below').toBe(DEMO_DISTINCT_FINDINGS);
   const demo = buildDemoProject();
   const rows = findingRows(demo.analyze.findings);

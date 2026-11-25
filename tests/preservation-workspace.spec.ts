@@ -18,6 +18,7 @@ import {
 import { sha256Hex, artefactDigest, type TrackedArtefact } from '../lib/artefact-digest';
 import { STATUS_FACETS, workspaceStatusLine, workspaceTools, type WorkspaceStatus } from '../lib/workspace-model';
 import { nextOpenPoint } from '../lib/next-step';
+import { nextTagShown } from '../lib/analyze-progress';
 import type { Project } from '../lib/types';
 import { signInViaLanding } from './helpers/sign-in';
 
@@ -206,7 +207,7 @@ const ALLOWED: Record<PhaseState, string[]> = {
   stale: ['partial'],
 };
 
-/** "Regenerate it in stage 3 first." → transformation. */
+/** "Regenerate it in stage 4 first." → transformation (ADR-128: Economics is stage 2). */
 function stageNamedBy(message: string): PhaseKey {
   const m = /stage (\d)/.exec(message);
   expect(m, `a blocker names no stage: "${message}"`).not.toBeNull();
@@ -432,11 +433,12 @@ test.describe('the open gaps are still open — closing one has to update the re
     expect(gap('WG-01'), 'WG-01 is closed by 3.0.1 — the register still lists it').toBeUndefined();
     expect(gap('WG-02'), 'WG-02 is closed by 3.0.1 — the register still lists it').toBeUndefined();
     expect(register.workspace.reachability).toContain('3.0.1');
+    // Since 3.5.0 (AB-11) the project's page is Analyze; the workspace route is a redirect that reads nothing.
     const page = raw(register.workspace.page);
-    expect(page).toContain('const enabled = profile != null;');
     expect(page).not.toMatch(/workspaceShell|isAdmin/);
+    expect(raw('app/(app)/project/[projectId]/page.tsx')).toContain('workspaceRedirectHref(');
     const back = stageBackLink({ projectId: 'p-1', search: '' });
-    expect(back).toEqual({ kind: 'link', href: '/project/p-1' });
+    expect(back).toEqual({ kind: 'link', href: '/project/p-1/analyze' });
     // …and the stage header renders exactly that decision as its link (QA 1a44e754567b).
     const header = raw('components/StageHeader.tsx');
     expect(header).toContain('const back = stageBackLink({ projectId, search, demo });');
@@ -445,12 +447,15 @@ test.describe('the open gaps are still open — closing one has to update the re
     // The flag is off by default and set by that one page — and by the demo's Analyze, Business, which is where the
     // demo opens since v3.1.0 (O10, the demo opens like a project).
     expect(register.workspace.reachability).toContain('ADR-109');
-    expect(header).toContain('href={toMyWorkspace ? myWorkspaceHref() : back.href}');
+    // Since 3.5.0 the family's one way back (ADR-140, `familyBackLink`) leads to My workspace by default as well; the
+    // flag still forces it whatever the address carries.
+    expect(header).toContain('familyBackLink({ projectId, search, demo, toMyWorkspace: backToMyWorkspace })');
     expect(header).toContain('backToMyWorkspace = false,');
-    expect(header).toContain('const toMyWorkspace = backToMyWorkspace;');
     const setters = ['app', 'components', 'lib'].flatMap((dir) => grepTsx(dir, /(?<![.\w])backToMyWorkspace\b/))
-      .filter((f) => f !== 'components/StageHeader.tsx');
-    expect(setters.sort()).toEqual(['components/analyze/AnalyzeBusiness.tsx', 'components/demo/DemoAnalyzeBusiness.tsx']);
+      // The footer names the header's flag in its comment; Analyze hands it `toMyWorkspace` (StageFooter).
+      .filter((f) => f !== 'components/StageHeader.tsx' && f !== 'components/StageFooter.tsx');
+    // Since 3.5.0 Analyze is the entry in every view (AB-11): its IT frame sets the flag too.
+    expect(setters.sort()).toEqual(['app/(app)/project/[projectId]/analyze/page.tsx', 'components/analyze/AnalyzeBusiness.tsx', 'components/demo/DemoAnalyzeBusiness.tsx']);
   });
 
   test('WG-03: the "Why?" of a status is still its own 24-px target (3.0.4)', () => {
@@ -465,7 +470,6 @@ test.describe('the open gaps are still open — closing one has to update the re
       register.workspace.shell,
       'components/workspace/StatusLine.tsx',
       'components/workspace/ToolBar.tsx',
-      'components/workspace/NextStepCard.tsx',
       'lib/next-step.ts',
     ].map(raw);
     for (const text of sources) {
@@ -530,77 +534,33 @@ test.describe('the reference cases, opened in the workspace', () => {
 
     for (const rc of register.referenceCases) {
       const projectId = projectIdOf(rc);
-      // The status line is one folded row in every view since 04.10.2026
-      // (ADR-026 note); one click opens the seven, each its own "Why?".
+      // The workspace page and its folded status line retired with 3.5.0 (AB-11): the old address lands on Analyze,
+      // and the state of every phase is the tool row's, each tool marked and its mark said in words (the "Why?" of
+      // the status line), at its route.
       await page.goto(`/project/${projectId}?view=it`, { waitUntil: 'domcontentloaded' });
-      await page.locator('[data-workspace-status-toggle][aria-expanded="false"]').click({ timeout: 60000 });
-      await page.waitForSelector('[data-workspace-status-line]', { timeout: 60000 });
+      await expect(page).toHaveURL(new RegExp(`/project/${projectId}/analyze\\?view=it`), { timeout: 60000 });
+      const bar = page.locator('[data-stage-tools="open"]');
+      await bar.waitFor({ timeout: 60000 });
 
-      for (const [facet, value] of Object.entries(rc.workspace.statusLine)) {
-        await expect(
-          page.locator(`[data-workspace-status="${facet}"]`),
-          `${rc.id}: ${facet} on screen`,
-        ).toHaveAttribute('data-status', value.split('/')[0]);
-      }
-
-      // Every tool, at its route.
       for (const stage of register.stages) {
-        await expect(
-          page.locator(
-            `[data-workspace-tools] a[href="/project/${projectId}/${stage.route.split('/').pop()}?view=it&from=workspace-tools"]`,
-          ),
-          `${rc.id}: the ${stage.key} tool`,
-        ).toHaveCount(1);
-      }
-
-      // Handover's "Why?" states the two phases without a facet, with their tools.
-      const handover = page.locator('[data-workspace-status="handover"]');
-      await handover.locator('[data-cc-why]').click();
-      for (const key of ['delivery', 'transformation', 'documentation'] as const) {
-        await expect(handover.locator(`[data-workspace-status-phase="${key}"]`)).toBeVisible();
-        await expect(handover.locator(`[data-workspace-status-tool="${key}"]`)).toHaveAttribute(
-          'href',
-          `/project/${projectId}/${key}?view=it&from=workspace-status`,
-        );
-      }
-      for (const [key, badge] of Object.entries(rc.expect.badges)) {
-        const facet = register.workspace.phaseFacets[key as PhaseKey] ?? register.workspace.unfacetedPhasesReadBy;
-        if (facet !== 'handover') continue;
-        await expect(handover.locator(`[data-workspace-status-phase="${key}"]`)).toContainText(badge);
-      }
-      await page.keyboard.press('Escape');
-
-      // And every other status: its "Why?" opens, names each phase it rests
-      // on with that phase's badge, and links to that phase's tool. Opening
-      // only Handover's left a broken control or a wrong detail on the other
-      // four invisible to this test (QA review of 4b4586aff273, b30189096d30).
-      const stageRoute = (key: string) =>
-        register.stages.find((stage: { key: string }) => stage.key === key)?.route.split('/').pop() ?? key;
-      for (const facet of Object.keys(rc.workspace.statusLine)) {
-        if (facet === 'handover') continue;
-        const status = page.locator(`[data-workspace-status="${facet}"]`);
-        await status.locator('[data-cc-why]').click();
-        await expect(status.locator('[data-workspace-status-basis]'), `${rc.id}: ${facet} "Why?"`).toBeVisible();
-        const phases = (Object.keys(register.workspace.phaseFacets) as PhaseKey[]).filter(
-          (key) => (register.workspace.phaseFacets[key] ?? register.workspace.unfacetedPhasesReadBy) === facet,
-        );
-        for (const key of phases) {
-          await expect(status.locator(`[data-workspace-status-phase="${key}"]`), `${rc.id}: ${facet} names ${key}`).toBeVisible();
-          await expect(status.locator(`[data-workspace-status-tool="${key}"]`)).toHaveAttribute(
-            'href',
-            `/project/${projectId}/${stageRoute(key)}?view=it&from=workspace-status`,
-          );
-          const badge = (rc.expect.badges as Record<string, string>)[key];
-          if (badge) await expect(status.locator(`[data-workspace-status-phase="${key}"]`)).toContainText(badge);
-        }
-        await page.keyboard.press('Escape');
+        const tool = bar.locator(`a[data-workspace-tool="${stage.key}"]`);
+        await expect(tool, `${rc.id}: the ${stage.key} tool`).toHaveAttribute('data-phase-state', rc.expect.phaseStates[stage.key as PhaseKey]);
+        await expect(tool, `${rc.id}: the ${stage.key} tool's address`).toHaveAttribute('href', new RegExp(`/project/${projectId}/${stage.route.split('/').pop()}(\\?|$)`));
+        expect((await tool.getAttribute('data-workspace-tool-mark-meaning')) ?? '', `${rc.id}: ${stage.key} says its state in words`).not.toBe('');
       }
 
       if (rc.workspace.nextStep) {
-        await expect(page.locator('[data-next-step-state="open"]')).toHaveAttribute(
-          'data-next-step-key',
-          rc.workspace.nextStep,
-        );
+        // A fresh browser that has only analysed sees no "Next" tag until a later tool was opened once (plan AB-4,
+        // `nextTagShown`); every other case names the register's next tool.
+        const tools = register.stages.map((st) => ({ key: st.key, state: rc.expect.phaseStates[st.key as PhaseKey] }));
+        if (nextTagShown(tools, rc.workspace.nextStep, false)) {
+          await expect(bar.locator('a[data-workspace-tool-next]'), `${rc.id}: the next tool`).toHaveAttribute(
+            'data-workspace-tool',
+            rc.workspace.nextStep,
+          );
+        } else {
+          await expect(bar.locator('a[data-workspace-tool-next]'), `${rc.id}: no Next tag for an analysis-only reader`).toHaveCount(0);
+        }
       }
     }
   });

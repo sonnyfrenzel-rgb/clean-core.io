@@ -81,7 +81,7 @@ test.describe('the approval gate is gone, not merely bypassed', () => {
   });
 
   test('the dashboard no longer tells anyone to wait for an administrator', () => {
-    const s = read('app/(app)/dashboard/page.tsx');
+    const s = read('app/(app)/dashboard/LegacyDashboard.tsx');
     expect(s).not.toContain('manually approve');
     expect(s).not.toContain('under review');
     // The pending branch offers the same idempotent call instead of a wait.
@@ -246,7 +246,7 @@ test.describe('the optional motivation field', () => {
 
   test('it is never required', () => {
     const s = read('components/LandingModals.tsx');
-    const field = s.slice(s.indexOf('Motivation / Use Case'));
+    const field = s.slice(s.indexOf('Motivation or use case'));
     const textarea = field.slice(field.indexOf('<textarea'), field.indexOf('</div>'));
     // Optional means optional: a `required` here would turn a helpful question
     // into a registration barrier, which is the opposite of the change that

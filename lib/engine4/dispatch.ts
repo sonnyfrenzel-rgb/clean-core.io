@@ -11,7 +11,8 @@
  *     symbol table, per scope) → targets;
  *   - `methodSites`: every call site of every method of the source, with what it passes (`methodArguments`).
  *
- * Pure and inert: imports only `./`.
+ * Pure: imports only `./`. On the product path from engine 3.4.0 through `values.ts` and `references.ts` (the
+ * class gap, ADR-141).
  */
 import type { Declarations, MethodDeclaration, TypeDeclaration } from './declarations';
 import type { Statement } from './statements';

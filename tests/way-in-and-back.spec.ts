@@ -87,10 +87,11 @@ test.describe('(1) a project link signed out goes to sign-in and back; without a
     expect(frame).toContain('}, [signedIn, projectId, uid]);');
     expect(frame).toContain('access.projectId === projectId && access.uid === uid');
     expect(frame).toMatch(/if \(signedIn === true && uid === null\) \{\s*return <div data-project-gate="signed-out"/);
+    // The workspace page is a redirect into Analyze since 3.5.0 (AB-11): it reads nothing, so it has nothing to refuse;
+    // the frame above answers a missing project, and the page it lands on reads with the same frame around it.
     const page = read('app/(app)/project/[projectId]/page.tsx');
-    expect(page).toContain('if (profileLoading || (!enabled && !getAuth().currentUser)) {');
-    const missing = page.slice(page.indexOf("if (state === 'missing')"));
-    expect(missing.slice(0, missing.indexOf('}'))).toContain('return <ProjectNoAccess />;');
+    expect(page).toContain('workspaceRedirectHref(');
+    expect(page).not.toMatch(/await loadProjectAndHydrate|getDoc\(/);
     const noAccess = read('components/ProjectNoAccess.tsx');
     expect(noAccess).toContain('{NO_ACCESS_SENTENCE}');
     expect(noAccess).toContain('href="/dashboard"');
@@ -115,7 +116,7 @@ test.describe('(1) a project link signed out goes to sign-in and back; without a
   test('the shell\'s Sign in link and the dashboard\'s signed-out redirect carry the way back', () => {
     const layout = read('app/(app)/layout.tsx');
     expect(layout).toMatch(/href=\{signInLinkFor\(pathname \?\? '\/'\)\}\s*\n\s*data-shell-sign-in=""/);
-    const dashboard = read('app/(app)/dashboard/page.tsx');
+    const dashboard = read('app/(app)/dashboard/LegacyDashboard.tsx');
     expect(dashboard).toContain("router.push(signInLinkFor('/dashboard'));");
     expect(dashboard).not.toContain("router.push('/');");
   });
@@ -139,7 +140,8 @@ test.describe('(13) an invited reader sees one strip, on the workspace and on ev
     ]) {
       expect(read(rel), `${rel} still repeats the strip as a note`).not.toContain('<OwnerOnlyNote');
     }
-    for (const rel of ['components/process-map/ProcessMap.tsx', 'components/ArchitectSignOff.tsx', 'components/design/DesignCanvasStage.tsx', 'components/documentation/BusinessLayer.tsx']) {
+    // Documentation has no input of its own since 3.5.0 (Documentation v2), so its business layer has no owner-only control.
+    for (const rel of ['components/process-map/ProcessMap.tsx', 'components/ArchitectSignOff.tsx', 'components/design/DesignCanvasStage.tsx']) {
       expect(read(rel), `${rel} lost the note beside its control`).toContain('<OwnerOnlyNote');
     }
   });
@@ -356,7 +358,8 @@ test.describe('(15) the sign-in dialog: a neutral title, a way on from "already 
 
   test('the sign-up fields are the ones they were — names, address, passwords, the optional motivation and both agreements', () => {
     const signup = src.slice(src.indexOf("authMode === 'signup' ? ("), src.indexOf('/* Sign In Screen (Default) */'));
-    for (const label of ['label="First Name" required', 'label="Last Name" required', 'label="Email Address" required', 'label="Motivation / Use Case (Optional)"']) {
+    // Sentence case since 3.5.0 (UX review 22.11.2026, Q11); the fields themselves are unchanged.
+    for (const label of ['label="First name" required', 'label="Last name" required', 'label="E-mail address" required', 'label="Motivation or use case (optional)"']) {
       expect(signup, label).toContain(label);
     }
     expect(signup.match(/<CcCheckbox/g)).toHaveLength(2);
@@ -391,7 +394,7 @@ test.describe('(2) the quota has one name — analysis runs, counted as left', (
     for (const rel of [
       'app/(app)/layout.tsx',
       'app/(app)/settings/page.tsx',
-      'app/(app)/dashboard/page.tsx',
+      'app/(app)/dashboard/LegacyDashboard.tsx',
       'app/(app)/first-run/page.tsx',
       'components/StarterExamples.tsx',
       'components/GlossaryChatbot.tsx',
@@ -421,7 +424,7 @@ test.describe('(3) the way to an own key links every hop', () => {
     const strip = starter.slice(starter.indexOf('headline="Limit reached."'), starter.indexOf('</CcMessageStrip>', starter.indexOf('headline="Limit reached."')));
     expect(strip).toContain('href={OWN_KEY_HREF}');
     expect(strip).toContain('{OWN_KEY_ACTION}');
-    const dashboard = read('app/(app)/dashboard/page.tsx');
+    const dashboard = read('app/(app)/dashboard/LegacyDashboard.tsx');
     const limitStrips = dashboard.split('headline="Limit reached."').slice(1);
     expect(limitStrips.length).toBe(3);
     for (const after of limitStrips) {

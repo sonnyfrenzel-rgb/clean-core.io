@@ -13,7 +13,6 @@ import { buildReadingExports } from '../lib/bpmn/export';
 import { buildProcessMapModel } from '../lib/process-map';
 import { applyNaming, namingContextOf, NAMING_FORMAT_VERSION } from '../lib/process-naming';
 import { nextOpenPoint } from '../lib/next-step';
-import { COACH_MARK_IDS, COACH_MARK_STORAGE_KEY } from '../lib/coach-marks';
 import type { ProcessStateView, StateEntry } from '../lib/process-states';
 import type { Project } from '../lib/types';
 import { adminGetDoc, adminMergeDoc, adminSetDoc } from './helpers/admin-seed';
@@ -252,10 +251,8 @@ test.describe('the Business view on screen', () => {
    * (`coach-mark-placement.spec.ts`); here the layout is measured without it.
    */
   async function withoutTips(page: Page) {
-    await page.addInitScript(
-      ([key, ids]) => window.localStorage.setItem(key as string, JSON.stringify(ids)),
-      [COACH_MARK_STORAGE_KEY, [...COACH_MARK_IDS]] as const,
-    );
+    // The coach marks retired with the workspace page (3.5.0, AB-11): nothing to keep out of the way.
+    void page;
   }
 
   /**
@@ -283,10 +280,13 @@ test.describe('the Business view on screen', () => {
     await confirmAllRules(ids.confirmed);
   });
 
-  /** The IT view at the rule register — where the full register and its answering screen live since 21.10.2026. */
+  /**
+   * The IT view at the rule register — where the full register and its answering screen live since 21.10.2026; the
+   * IT view is Analyze's IT page since 3.5.0 (AB-9), and the old address lands there with the register open.
+   */
   async function openRegister(page: Page, id: string) {
     await page.goto(`/project/${id}?view=it#business-rules`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-workspace-shell="it"]')).toBeVisible({ timeout: 90_000 });
+    await expect(page.locator('[data-analyze-it]')).toBeVisible({ timeout: 90_000 });
     await expect(page.locator('#business-rules[data-it-rules] [data-rules-editor="view"]')).toBeVisible({ timeout: 90_000 });
   }
 
@@ -419,19 +419,16 @@ test.describe('the Business view on screen', () => {
     expect(visible).not.toMatch(ABAP_TOKENS);
     expect(visible).not.toContain('Linked to the code');
 
-    // "Ask this case" left the Business view (owner decision 22.10.2026, DESIGN.md §5.3) and stands in IT:
-    // plain on top, the code under "Show the code".
-    await expect(page.locator('[data-analyze-business] [data-ask-this-case]')).toHaveCount(0);
-    await page.goto(`/project/${ids.po}?view=it`, { waitUntil: 'domcontentloaded' });
-    const ask = page.locator('[data-ask-this-case="answered"]');
-    await expect(ask).toBeVisible({ timeout: 90_000 });
-    await expect(ask).toHaveAttribute('data-ask-wording', 'plain');
-    const question = (await ask.locator('[data-ask-question]').innerText()).trim();
-    expect(question).not.toMatch(ABAP_TOKENS);
-    await expect(ask.locator('[data-ask-plain] [data-cc-anchor]').first()).toBeVisible();
-    await expect(ask.locator('[data-ask-code-question]')).toBeHidden();
-    await ask.getByRole('button', { name: /Show the code/ }).click();
-    await expect(ask.locator('[data-ask-code-question]')).toHaveText(ABAP_TOKENS);
+    // Every sentence's line opens the code beside the map, on request only: the code panel is not on top before it.
+    await expect(page.locator('[data-analyze-code-panel]')).toHaveCount(0);
+    await steps.first().locator('[data-cc-anchor]').first().click();
+    await expect(page.locator('[data-analyze-code-panel]')).toBeVisible({ timeout: 30_000 });
+
+    // "Ask this case" is retired (owner decisions AB-9, AB-11): it comes back in neither view.
+    await expect(page.locator('[data-ask-this-case]')).toHaveCount(0);
+    await page.goto(`/project/${ids.po}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-analysis-answer]')).toBeVisible({ timeout: 90_000 });
+    await expect(page.locator('[data-ask-this-case]')).toHaveCount(0);
   });
 
   test('Business has no section and no bar; an old section address lands where it lives now (ADR-096, AB-2)', async ({ page }) => {
@@ -451,7 +448,11 @@ test.describe('the Business view on screen', () => {
     await page.goto(`/project/${ids.po}?view=business#standard`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL((url) => url.searchParams.get('view') === 'it' && url.hash === '#standard', { timeout: 60_000 });
     await expect(page.locator('#standard[data-it-standard]')).toBeVisible({ timeout: 90_000 });
-    await expect(page.locator('[data-it-anchor="standard"]')).toBeVisible();
+    // Analyze IT's bar (3.5.0) has no entry of its own for Standard fit: the section stands in Technical detail,
+    // and that entry is the one the bar marks as the reader's place.
+    const detail = page.locator('[data-analyze-anchor="detail"]');
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute('data-analyze-anchor-state', 'on');
 
     // A link into a section Business no longer shows lands where it lives now.
     await page.goto(`/project/${ids.po}?view=business#costs`, { waitUntil: 'domcontentloaded' });

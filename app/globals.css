@@ -220,6 +220,8 @@
   --cc-radius-segment: calc(var(--cc-radius-row) - 2px);
   --cc-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
   --cc-shadow-dialog: 0 16px 48px rgb(11 28 48 / 0.18);
+  /* Under a sticky strip ("On this page", ADR-126 (3)): a rule is not enough once the page scrolls under it. */
+  --cc-shadow-strip: 0 2px 4px rgb(11 28 48 / 0.06);
 
   /* The line grid under the landing hero's mesh (block D, D.27, E-5: mesh is a
      public-page form). Decoration at 18 % opacity, never text or a border
@@ -457,6 +459,25 @@
 }
 
 /* -------------------------------------------------------------
+ * A sideways row that scrolls (the family's tool row and "On this page",
+ * ADR-140, ADR-126 (3)): a 48 px fade on the edge where more items wait. A mask,
+ * not a colour — it fades whatever the row draws. Set by the component from the
+ * row's own scroll position.
+ * ------------------------------------------------------------- */
+@utility cc-fade-end {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+@utility cc-fade-start {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px);
+  mask-image: linear-gradient(90deg, transparent, #000 48px);
+}
+@utility cc-fade-both {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+/* -------------------------------------------------------------
  * Generated long-form text on the type scale — `cc-prose` (D.30)
  *
  * Markdown the product renders (a model's design document, the analysis
@@ -595,6 +616,21 @@
       outline-offset: 2px;
     }
   }
+}
+
+/* -------------------------------------------------------------
+ * Nothing scrolls in under the sticky bars — WCAG 2.4.11
+ *
+ * A page with "On this page" (`components/PageAnchorBar.tsx`) keeps two sticky
+ * strips at its top: the shell bar (56 px) and the anchor bar under it (48 px).
+ * Where the bar stands above the answer card (Design), a control in the card
+ * that the browser scrolls or focuses into view could stop inside those 104 px,
+ * "in view" for the browser and covered for the reader (Confirm target was).
+ * The scroll padding takes the strips out of the area the browser scrolls a
+ * focused or targeted element into.
+ * ------------------------------------------------------------- */
+html:has([data-page-anchors]) {
+  scroll-padding-top: 6.5rem;
 }
 
 /* -------------------------------------------------------------
@@ -1278,13 +1314,24 @@
   .doc-table,
   .doc-table tbody,
   .doc-table tr,
-  .doc-table td {
+  .doc-table td,
+  .doc-table th[scope='row'] {
     display: block;
     width: 100%;
   }
 
   .doc-table {
     min-width: 0;
+  }
+
+  /* A column the table itself drops on a phone (`max-[720px]:hidden`, the
+     Economics options table) stays dropped when the table stacks: the
+     `display: block` above is unlayered and used to beat the utility, so every
+     dropped column came back as a labelled row of its own — four options times
+     five rows of "—" on a phone (mobile readability, 24.11.2026). */
+  .doc-table td.max-\[720px\]\:hidden,
+  .doc-table th.max-\[720px\]\:hidden {
+    display: none;
   }
 
   /* Hidden from the eye, not from the accessibility tree (roadmap 3.0.4,
@@ -1312,7 +1359,8 @@
     border-bottom: 0;
   }
 
-  .doc-table td {
+  .doc-table td,
+  .doc-table th[scope='row'] {
     padding: 0.25rem 1rem;
   }
 
@@ -1358,4 +1406,28 @@
 [data-touch-viewport='free'] .react-flow__pane,
 [data-touch-viewport='free'] .react-flow__node {
   touch-action: none;
+}
+
+/* -------------------------------------------------------------
+ * Line anchors under a finger (mobile readability, 24.11.2026)
+ *
+ * A line anchor is 17-20 px high on purpose — it sits inside a sentence
+ * (DESIGN.md §3) — and was the most frequent target under 24 px on every tool
+ * page on a phone (WCAG 2.5.8). On a touch screen the box a finger hits grows
+ * by 8 px above and below; what the eye sees does not change, and a mouse
+ * keeps the exact box. The same rule as the segments' `pointer-coarse:min-h-11`
+ * (components/cc/SegmentedControl.tsx), without moving the line it sits in.
+ * ------------------------------------------------------------- */
+@media (pointer: coarse) {
+  button[data-cc-anchor],
+  a[data-doc-anchor] {
+    position: relative;
+  }
+
+  button[data-cc-anchor]::after,
+  a[data-doc-anchor]::after {
+    content: '';
+    position: absolute;
+    inset: -8px -2px;
+  }
 }

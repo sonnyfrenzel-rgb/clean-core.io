@@ -77,7 +77,7 @@ test.describe('own code: choose, check, start', () => {
     await expect(page.locator('[data-shell-path] [aria-current="page"]').last()).toHaveText('New project');
     // The one-line footer of a project step, not the marketing footer.
     await expect(page.locator('footer')).toContainText('Privacy Policy');
-    await expect(page.locator('footer')).not.toContainText('Knowledge Base');
+    await expect(page.locator('footer')).not.toContainText(/knowledge base/i);
   });
 
   test('choosing own code writes nothing and opens the upload page', async ({ page }) => {
@@ -147,7 +147,7 @@ test.describe('own code: choose, check, start', () => {
     await expect(paid.locator('input')).toHaveCount(0);
     await expect(paid.locator('[data-own-code-paid-statement]')).toHaveText('Free. This run uses one of your 5 analyses; 3 left after it.');
     await expect(paid.locator('[data-own-code-settings]')).toHaveAttribute('href', '/settings');
-    await expect(page.locator('[data-own-code-same-source]')).toContainText('this source was already analysed');
+    await expect(page.locator('[data-own-code-same-source]')).toContainText('this source was already analyzed');
   });
 
   test('"Start analysis" writes one project with the joined source, and the workspace signs it', async ({ page }) => {

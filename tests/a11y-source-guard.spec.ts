@@ -223,13 +223,15 @@ test.describe('the workspace (roadmap 3.0.4)', () => {
     const inline = tour.slice(tour.indexOf('export function ProcessTourInline'));
     expect(inline.indexOf('data-tour-sheet=""')).toBeLessThan(inline.indexOf('data-tour-inline-map=""'));
     expect(inline).not.toMatch(/\border-(first|last|\d+)\b/);
-    // The workspace shell keeps no Business order to drift from it.
-    expect(read('components/workspace/WorkspaceShell.tsx')).not.toContain('BUSINESS_ORDER');
+    // The workspace shell is gone (3.5.0, AB-11); Analyze's IT page keeps no Business order to drift from it.
+    expect(read('components/analyze/AnalyzeIt.tsx')).not.toContain('BUSINESS_ORDER');
   });
 
   test('on a phone the toolbar is a menu in every view (§2.9)', () => {
     const src = code('components/workspace/ToolBar.tsx');
-    expect(src).toContain('max-[600px]:hidden');
+    // One breakpoint, its two sides (Tailwind v4: `max-[N]` is width < N, `min-[N]` is width >= N), so no width
+    // shows both the bar and the menu (UX review 22.11.2026, Q9).
+    expect(src).toContain('max-[601px]:hidden');
     expect(src).toContain('min-[601px]:hidden');
   });
 
@@ -316,15 +318,15 @@ test.describe('the map in full screen on Analyze, Business (AB-5, 3.2.0)', () =>
 
   test('the focus moves in on open (to the way out), Tab stays inside, and the focus comes back on leaving', () => {
     // In: the hook focuses `toggleRef`; in full screen that is the bar's "Leave full screen".
-    expect(hook).toContain('toggleRef.current?.focus();');
+    expect(hook).toContain('toggleRef.current?.focus({ preventScroll: true });');
     expect(canvas).toContain('const leaveRef = toggleRef;');
     expect(bar).toContain('buttonRef={tools.leaveRef}');
     // Inside: Tab and Shift+Tab wrap at the dialog's edges.
     expect(canvas).toContain('onKeyDown={filled ? keepTabInside : undefined}');
     expect(canvas).toMatch(/const keepTabInside = useCallback\(\(event[\s\S]*?event\.key !== 'Tab'[\s\S]*?last\.focus\(\)[\s\S]*?first\.focus\(\)/);
-    // Out: back to the toggle, or to the control that asked for full screen ("Edit model").
-    expect(hook).toMatch(/if \(lost\) toggleRef\.current\?\.focus\(\);/);
-    expect(canvas).toContain('if (opener.isConnected && opener.getClientRects().length > 0) opener.focus();');
+    // Out: back to the toggle, or to the control that asked for full screen ("Edit model"), without moving the page.
+    expect(hook).toContain('if (lost) toggleRef.current?.focus({ preventScroll: true });');
+    expect(canvas).toContain('if (opener.isConnected && opener.getClientRects().length > 0) opener.focus({ preventScroll: true });');
   });
 
   test('Escape leaves it — except inside the editor, where Escape ends a tool', () => {

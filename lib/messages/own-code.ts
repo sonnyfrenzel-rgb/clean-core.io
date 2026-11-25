@@ -42,11 +42,11 @@ export const OWN_CODE_MESSAGES = {
   'ownCode.notDeterminedLead': 'Named in the code, not uploaded — the analysis lists them as not read:',
   'ownCode.paidLegend': 'How this analysis is paid',
   'ownCode.payOwnKey': 'Runs on your own Gemini key',
-  'ownCode.payOwnKeyOn': 'No limit and not counted against the free runs. Change the key in',
+  'ownCode.payOwnKeyOn': 'No limit and not counted against the free analysis runs. Change the key in',
   'ownCode.payOwnKeyOffBefore': 'To run on your own Gemini key instead, with no limit, add it in',
   'ownCode.payOwnKeyOffLink': 'Settings',
   'ownCode.sameSource':
-    'If this exact source was analysed before, the button says “Free — this source was already analysed” instead.',
+    'If this exact source was analyzed before, the button says “Free — this source was already analyzed” instead.',
   'ownCode.whereModel': 'Where a model is called',
   'ownCode.namesTitle': 'Business names',
   'ownCode.namesBody': 'Names for steps and lanes, and the plain-language sentence. Shown as',
@@ -102,9 +102,17 @@ const KB = (bytes: number) => `${Math.ceil(bytes / 1024).toLocaleString('en')} K
 const MB = (bytes: number) => `${Math.round(bytes / (1024 * 1024)).toLocaleString('en')} MB`;
 const list = (names: readonly string[]) => names.join(', ');
 
+/**
+ * The one wording of the size limit wherever a program is added — the home page, the own-code import and Analyze
+ * (UX review 22.11.2026, Q5): "up to 256 KB of ABAP source". The limit is the server's (`lib/source-limit.ts`).
+ */
+export function sourceSizeLimit(limitBytes: number): string {
+  return `up to ${KB(limitBytes)} of ABAP source`;
+}
+
 /** The drop zone's second line — the limit is the server's, printed from the constant. */
 export function ownCodeDropLimit(limitBytes: number): string {
-  return `ABAP source files (.abap, .txt), their includes, or one ZIP with both · up to ${KB(limitBytes)} of source`;
+  return `ABAP source files (.abap, .txt), their includes, or one ZIP with both · ${sourceSizeLimit(limitBytes)}`;
 }
 
 export function ownCodeFilesAdded(n: number): string {
@@ -145,7 +153,7 @@ export function ownCodeIssueText(issue: OwnCodeIssue): string {
     case 'duplicate-same':
       return `Same source twice — the copy in ${issue.keptFrom} is used.`;
     case 'duplicate-different':
-      return `${issue.object} is also in ${issue.other}, with different text. Remove the copy you do not want analysed.`;
+      return `${issue.object} is also in ${issue.other}, with different text. Remove the copy you do not want analyzed.`;
     case 'zip-unreadable':
       return 'This ZIP could not be opened. Remove it, or upload the files on their own.';
     case 'zip-limit':
@@ -155,7 +163,7 @@ export function ownCodeIssueText(issue: OwnCodeIssue): string {
     case 'zip-skipped':
       return `Not read — not ABAP source: ${list(issue.names)}.`;
     case 'zip-abapgit-metadata':
-      return `abapGit description files not read (${issue.count}): they describe the objects, the .abap files hold the code that is analysed.`;
+      return `abapGit description files not read (${issue.count}): they describe the objects, the .abap files hold the code that is analyzed.`;
     case 'second-program':
       return `${issue.object} is a second program besides ${issue.main}. One project holds one program with its includes — remove one.`;
     case 'not-referenced':
@@ -177,7 +185,7 @@ export function ownCodeAttention(n: number): string {
 }
 
 export function ownCodeTooLarge(bytes: number, limit: number): string {
-  return `Together the files are ${KB(bytes)} of source; one analysis reads at most ${KB(limit)}. Analyse the program in parts.`;
+  return `Together the files are ${KB(bytes)} of source; one analysis reads at most ${KB(limit)}. Analyze the program in parts.`;
 }
 
 /**

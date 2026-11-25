@@ -102,14 +102,14 @@ test.describe('the contract', () => {
     const design = workflowSteps(redesigned).find((x) => x.key === 'design')!;
     expect(design).toMatchObject({ state: 'partial', badge: 'Re-confirm' });
     expect(generationBlockers(redesigned, 'transformation')).toEqual([
-      'The architecture sign-off was given for a previous source. Confirm it again in stage 2.',
+      'The architecture sign-off was given for a previous source. Confirm it again in stage 3.',
     ]);
 
     const reconfirmed = afterChange({ solutionDesign: 'design for B', architectSignOffAt: '2026-09-11T09:00:00.000Z' });
     expect(generationBlockers(reconfirmed, 'transformation')).toEqual([]);
     // Documentation and testing still wait for code built on the current design.
     expect(generationBlockers(reconfirmed, 'documentation')).toEqual([
-      'The code was generated from a previous source. Regenerate it in stage 3 first.',
+      'The code was generated from a previous source. Regenerate it in stage 4 first.',
     ]);
 
     const all = afterChange({
@@ -219,7 +219,7 @@ test.describe('server side', () => {
     });
   });
 
-  test('re-analysing the same source records nothing', async ({ request }) => {
+  test('re-analyzing the same source records nothing', async ({ request }) => {
     expect((await run(request, SOURCE_A)).status()).toBe(200);
     expect((await run(request, SOURCE_A)).status()).toBe(200);
     const p = await readProject();
@@ -295,9 +295,12 @@ test.describe('server side', () => {
   });
 
   test('a source written without a new run is refused by the pack', async ({ request }) => {
-    // The analyze page never does this. A direct write can — legacyCode is in
-    // the client allowlist — so the server checks the digest itself.
-    await clientWrite('legacyCode', 'REPORT z_c.\n');
+    // The analyze page never does this. Since 3.3.0 the rules refuse a browser
+    // that changes the source of a project with a signed run (firestore.rules,
+    // isValidProjectFieldChange); a write that gets past them anyway (the Admin
+    // SDK stands in for it here) still meets the server's own digest check.
+    await clientWrite('legacyCode', 'REPORT z_c.\n', 403);
+    await adminMergeDoc('projects', PROJECT_ID, { legacyCode: 'REPORT z_c.\n' });
     const res = await pack(request);
     expect(res.status()).toBe(409);
     expect((await res.json()).blockers).toContain('source-changed');

@@ -45,27 +45,27 @@ test.describe('every choice has one address', () => {
   // The inventory of the plan, C1–C21: key → the address it must produce from the IT view.
   const EXPECTED: Record<string, string> = {
     'design.target-signoff': `${BASE}/design?view=it&origin=it.next-step#architect-sign-off`,
-    'management.options': `${BASE}?view=management&origin=it.next-step#decision-options`,
-    'management.confirm': `${BASE}?view=management&origin=it.next-step#decision-card`,
+    'management.options': `${BASE}/redesign?view=management&origin=it.next-step#decide`,
+    'management.confirm': `${BASE}/redesign?view=management&origin=it.next-step#decide`,
     // Owner decision 21.10.2026: the rules are answered as questions for the business in Design.
     'business.rules': `${BASE}/design?view=it&origin=it.next-step#rule-questions`,
-    'business.walk': `${BASE}?view=business&origin=it.next-step#process-map`,
-    'business.open-questions': `${BASE}?view=business&origin=it.next-step#not-determined`,
-    'it.open-questions': `${BASE}?view=it&origin=it.next-step#not-determined`,
-    'management.open-questions': `${BASE}?view=management&origin=it.next-step#not-determined`,
-    'it.target': `${BASE}?view=it&origin=it.next-step#it-target-profile`,
-    'it.standard-fit': `${BASE}?view=it&origin=it.next-step#standard`,
-    'economics.rates': `${BASE}/tco?view=it&origin=it.next-step#economics-step-rates`,
+    'business.walk': `${BASE}/analyze?view=business&origin=it.next-step#process-map`,
+    'business.open-questions': `${BASE}/analyze?view=it&origin=it.next-step#not-determined`,
+    'it.open-questions': `${BASE}/analyze?view=it&origin=it.next-step#not-determined`,
+    'management.open-questions': `${BASE}/analyze?view=management&origin=it.next-step#mgmt-still-open`,
+    'it.target': `${BASE}/analyze?view=it&origin=it.next-step#it-target-profile`,
+    'it.standard-fit': `${BASE}/analyze?view=it&origin=it.next-step#standard`,
+    'economics.rates': `${BASE}/tco?view=it&origin=it.next-step#economics-assumptions`,
     'economics.cadence': `${BASE}/tco?view=it&origin=it.next-step#economics-cadence`,
-    'economics.effort': `${BASE}/tco?view=it&origin=it.next-step#economics-step-effort`,
-    'economics.result': `${BASE}/tco?view=it&origin=it.next-step#economics-step-result`,
+    'economics.effort': `${BASE}/tco?view=it&origin=it.next-step#economics-effort`,
+    'economics.result': `${BASE}/tco?view=it&origin=it.next-step#economics-answer`,
     'economics.compare': `${BASE}/tco?view=it&origin=it.next-step#economics-compare`,
     'testing.run': `${BASE}/testing?view=it&origin=it.next-step#testing-verified`,
     'testing.write': `${BASE}/testing?view=it&origin=it.next-step#testing-write`,
     'testing.sap-result': `${BASE}/testing?view=it&origin=it.next-step#testing-sap-result`,
     'testing.hand': `${BASE}/testing?view=it&origin=it.next-step#testing-hand`,
     'delivery.audit-pack': `${BASE}/delivery?view=it&origin=it.next-step#audit-pack`,
-    'delivery.still-needed': `${BASE}/delivery?view=it&origin=it.next-step#still-needed`,
+    'delivery.still-needed': `${BASE}/delivery?view=it&origin=it.next-step#before-go-live`,
     'analyze.add-usage': `${BASE}/analyze?view=it&origin=it.next-step&add=usage`,
     'analyze.add-atc': `${BASE}/analyze?view=it&origin=it.next-step&add=atc`,
     'requirements.nfr-questions': `${BASE}/design/requirements?view=it&origin=it.next-step#spec-s4`,
@@ -74,7 +74,7 @@ test.describe('every choice has one address', () => {
     'requirements.decision.D-3': `${BASE}/design/requirements?view=it&origin=it.next-step#decision-D-3`,
     'requirements.req.FR-01': `${BASE}/design/requirements?view=it&origin=it.next-step#req-FR-01`,
     'requirements.nfr-questions.security': `${BASE}/design/requirements?view=it&origin=it.next-step#nfr-q-security`,
-    'it.open-questions.add-atc': `${BASE}?view=it&origin=it.next-step#oq-add-atc`,
+    'it.open-questions.add-atc': `${BASE}/analyze?view=it&origin=it.next-step#oq-add-atc`,
   };
 
   test('each key of the inventory leads to its control', () => {
@@ -88,7 +88,7 @@ test.describe('every choice has one address', () => {
 
   test('the anchors are the ids the pages already render, where they exist', () => {
     expect(CHOICES['delivery.audit-pack'].anchor).toBe(PAGE_ANCHOR_IDS.delivery.pack);
-    expect(CHOICES['delivery.still-needed'].anchor).toBe(PAGE_ANCHOR_IDS.delivery.needed);
+    expect(CHOICES['delivery.still-needed'].anchor).toBe(PAGE_ANCHOR_IDS.delivery.open);
     expect(CHOICES['testing.run'].anchor).toBe(PAGE_ANCHOR_IDS.testing.run);
     expect(CHOICES['testing.write'].anchor).toBe(PAGE_ANCHOR_IDS.testing.write);
     expect(CHOICES['testing.sap-result'].anchor).toBe(PAGE_ANCHOR_IDS.testing.sapResult);
@@ -107,8 +107,8 @@ test.describe('every choice has one address', () => {
     expect(read('components/design/DesignCanvasStage.tsx')).toContain('id="architect-sign-off"');
     expect(read('components/workspace/DecisionOptions.tsx')).toContain('id="decision-options"');
     expect(read('components/workspace/BusinessRulesEditor.tsx')).toContain("BUSINESS_RULES_ID = 'business-rules'");
-    const tco = read('app/(app)/project/[projectId]/tco/page.tsx');
-    for (const id of ['economics-step-rates', 'economics-step-effort', 'economics-step-result', 'economics-compare']) {
+    const tco = read('components/tco/EconomicsObjectPage.tsx');
+    for (const id of ['economics-assumptions', 'economics-effort', 'economics-answer', 'economics-compare']) {
       expect(tco, id).toContain(id);
     }
     expect(read('components/requirements/SpecDocument.tsx')).toContain('id={`req-${r.id}`}');
@@ -117,14 +117,14 @@ test.describe('every choice has one address', () => {
 
   test('a tool keeps the reader\'s view; a view surface takes its own; without a view nothing is invented', () => {
     for (const view of ['business', 'it', 'management'] as const) {
-      expect(choiceHref({ base: BASE, choice: 'economics.rates', view })).toBe(`${BASE}/tco?view=${view}#economics-step-rates`);
+      expect(choiceHref({ base: BASE, choice: 'economics.rates', view })).toBe(`${BASE}/tco?view=${view}#economics-assumptions`);
       // The decision lives in Management, whichever view asked.
-      expect(choiceHref({ base: BASE, choice: 'management.confirm', view })).toBe(`${BASE}?view=management#decision-card`);
+      expect(choiceHref({ base: BASE, choice: 'management.confirm', view })).toBe(`${BASE}/redesign?view=management#decide`);
     }
-    expect(choiceHref({ base: BASE, choice: 'economics.rates' })).toBe(`${BASE}/tco#economics-step-rates`);
-    expect(choiceHref({ base: BASE, choice: 'economics.rates', view: 'admin' })).toBe(`${BASE}/tco#economics-step-rates`);
+    expect(choiceHref({ base: BASE, choice: 'economics.rates' })).toBe(`${BASE}/tco#economics-assumptions`);
+    expect(choiceHref({ base: BASE, choice: 'economics.rates', view: 'admin' })).toBe(`${BASE}/tco#economics-assumptions`);
     expect(choiceHref({ base: BASE, choice: 'economics.rates', origin: 'delivery.next' })).toBe(
-      `${BASE}/tco?origin=delivery.next#economics-step-rates`,
+      `${BASE}/tco?origin=delivery.next#economics-assumptions`,
     );
   });
 
@@ -168,7 +168,7 @@ test.describe('every choice has one address', () => {
       expect(isChoiceKey(bad), bad).toBe(false);
     }
     // …and its link degrades to the surface, never to a fragment of the bad id.
-    expect(choiceHref({ base: BASE, choice: 'economics.option.a b' as ChoiceKey, view: 'it' })).toBe(`${BASE}?view=it`);
+    expect(choiceHref({ base: BASE, choice: 'economics.option.a b' as ChoiceKey, view: 'it' })).toBe(`${BASE}/analyze?view=it`);
     // Every open-question action has its group.
     for (const action of OPEN_QUESTION_ACTIONS) {
       expect(choiceAddress(`business.open-questions.${action}`)?.anchor, action).toBe(`oq-${action}`);
@@ -237,7 +237,7 @@ test.describe('the origin is a key of a closed list, or nothing', () => {
   test('a link never carries an origin that is not on the list', () => {
     for (const bad of ['//evil', 'https://evil.example', 'delivery.chain.payroll', '']) {
       const href = choiceHref({ base: BASE, choice: 'economics.rates', view: 'it', origin: bad as OriginKey });
-      expect(href, bad).toBe(`${BASE}/tco?view=it#economics-step-rates`);
+      expect(href, bad).toBe(`${BASE}/tco?view=it#economics-assumptions`);
       expect(stageHref({ base: BASE, path: 'tco', view: 'it', origin: bad as OriginKey }), bad).toBe(`${BASE}/tco?view=it`);
     }
   });
@@ -273,18 +273,18 @@ test.describe('the origin is a key of a closed list, or nothing', () => {
 
 test.describe('the way back goes one level, to the place that asked', () => {
   test('to a view, to a tool, to the workspace in the reader\'s view', () => {
-    expect(originBackHref({ base: BASE, origin: 'management.options' })).toBe(`${BASE}?view=management#decision-options`);
+    expect(originBackHref({ base: BASE, origin: 'management.options' })).toBe(`${BASE}/redesign?view=management#decide`);
     expect(originBackHref({ base: BASE, origin: 'management.rests-on.contract', search: '?view=management&origin=management.rests-on.contract' })).toBe(
-      `${BASE}?view=management#decision-rests-on-contract`,
+      `${BASE}/redesign?view=management#decide`,
     );
     expect(originBackHref({ base: BASE, origin: 'delivery.still-needed', search: '?view=it&origin=delivery.still-needed' })).toBe(
-      `${BASE}/delivery?view=it#still-needed`,
+      `${BASE}/delivery?view=it#before-go-live`,
     );
     expect(originBackHref({ base: BASE, origin: 'delivery.chain.tests', search: '' })).toBe(`${BASE}/delivery#evidence-chain-tests`);
     expect(originBackHref({ base: BASE, origin: 'workspace.tools', search: '?view=business&origin=workspace.tools' })).toBe(
-      `${BASE}?view=business#workspace-tools`,
+      `${BASE}/analyze?view=business`,
     );
-    expect(originBackHref({ base: BASE, origin: 'workspace.status', search: '' })).toBe(`${BASE}#workspace-status`);
+    expect(originBackHref({ base: BASE, origin: 'workspace.status', search: '' })).toBe(`${BASE}/analyze`);
     expect(originBackHref({ base: '/demo', origin: 'management.options' })).toBe('/demo/workspace?view=management#decision-options');
     expect(originBackHref({ base: '/demo', origin: 'delivery.next', search: '?view=it' })).toBe('/demo/delivery?view=it#delivery-next');
     expect(originBackHref({ base: BASE, origin: 'evil' as OriginKey })).toBeNull();
@@ -300,7 +300,7 @@ test.describe('the way back goes one level, to the place that asked', () => {
 
   test('the words: "Back to" and the place', () => {
     expect(originBackLabel('management.options')).toEqual({ lead: 'Back to', place: 'Management view, Options' });
-    expect(originBackLabel('delivery.still-needed')).toEqual({ lead: 'Back to', place: 'Delivery, Still needed' });
+    expect(originBackLabel('delivery.still-needed')).toEqual({ lead: 'Back to', place: 'Delivery, Before go-live' });
     expect(originBackLabel('management.rests-on.cost')?.place).toBe('Management view, What it rests on: Costs');
     expect(originBackLabel('workspace.tools', '?view=it')?.place).toBe('IT view, Tools');
     expect(originBackLabel('workspace.tools', '')?.place).toBe('Tools');
@@ -313,15 +313,15 @@ test.describe('the way back goes one level, to the place that asked', () => {
     const back = stageBackLink({ projectId: 'p-1', search: '?view=management&origin=management.rests-on.contract' });
     expect(back).toEqual({
       kind: 'link',
-      href: '/project/p-1?view=management',
+      href: '/project/p-1/analyze?view=management',
       origin: {
         key: 'management.rests-on.contract',
-        href: '/project/p-1?view=management#decision-rests-on-contract',
+        href: '/project/p-1/redesign?view=management#decide',
         label: { lead: 'Back to', place: 'Management view, What it rests on: Architecture contract' },
       },
     });
     // No origin, or one not on the list: exactly what it was.
-    expect(stageBackLink({ projectId: 'p-1', search: '?view=it' })).toEqual({ kind: 'link', href: '/project/p-1?view=it' });
+    expect(stageBackLink({ projectId: 'p-1', search: '?view=it' })).toEqual({ kind: 'link', href: '/project/p-1/analyze?view=it' });
     expect('origin' in stageBackLink({ projectId: 'p-1', search: '?view=it&origin=//evil' })).toBe(false);
     expect(stageBackLink({ projectId: 'p 1', search: '?origin=delivery.next' })).toMatchObject({
       origin: { href: '/project/p%201/delivery#delivery-next' },

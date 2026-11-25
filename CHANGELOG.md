@@ -7,22 +7,317 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Operations
-- The 3.2.0 Firestore rules are deployed and verified on every database (16.11.2026,
-  `docs/registers/rules-deployment.json`); the TTL on `erased_accounts.expiresAt` is active and
-  `scripts/retention-verify.ts` passes.
-- The privacy policy 1.3 notice to every account is sent on the morning of 16.11.2026.
+### Changed
 
-### Reviews
-- Security audit of v3.2.0: SEC-2026-992 to -999 refuted; SEC-2026-1000 and -1001 scheduled for the next
-  patch, SEC-2026-1002 for the next rules deploy (`docs/ROADMAP.md` §12).
-- QA full review of v3.2.0: the one high finding refuted; the QA review of 72ff92919908 recorded.
+- Economics: one click on **Use typical assumptions** (3.5.1, ADR-144; owner 24.11.2026) fills every figure still
+  missing with a typical value and prices all four options at once: EUR, 1,000 a developer day, 700 a key-user day,
+  5 years and 1 release a year, each with its source in `lib/typical-assumptions.ts`, and the effort per option from
+  the existing size proposal (Keep's upgrade deferral stated as not determined). It never overwrites a figure the
+  reader stated or a proposal they took over, and gives key-user extensibility no days (none are proposed for it).
+  Every typical value stays marked as one (dashed chip, a note under the field, "Simulation · typical assumption" on
+  the effort cards) until the reader changes it in place; the marks are stored with the figures, are part of the
+  assumptions revision, and reach the print, the delivery package's cost revision, Management, Analyze's Management
+  view, the steering one-pager and the handover, which no longer call such a scenario "your own figures". Priced, the
+  next step is the decision in Re-design, then Design.
+- Economics is simpler: the answer and the comparison first; *How firm is the answer?* joins the folds (closed by
+  default) under them; the first-visit box "I have my figures" is gone (its button is the answer's "Enter my own
+  figures"); the side column has two cards, "Saved" moved into "What the figures rest on", and the decision link
+  stands once. "1 release a year" is no longer "1 releases a year".
+
+- Mobile readability (owner, 24.11.2026), phone breakpoints only: a provenance chip in a narrow column puts its
+  note on a line of its own instead of breaking it one letter per line; the Economics options table keeps the
+  columns it drops below 720 px dropped when it stacks on a phone (no more rows of "—"); line anchors get a finger
+  box 8 px taller on touch screens, with nothing drawn differently. The phone step of the type scale waits.
+
+- Shorter texts on top, everything still one click deeper (owner feedback 24.11.2026: "viel zu lang", but no
+  content may go missing). Display and copy only — no engine output, signed run, audit pack, export or legal text
+  changes:
+  - `components/FoldedText.tsx` (with `lib/text-fold.ts`) shows the first sentences of a long paragraph and folds
+    the rest with `CcDisclosure`, never cutting a word. Used for the router's rationale in the route card (418 words
+    for the demo program, now 44 on top), a decision checkpoint's evaluation, and the IT objects/types leads and the
+    business-rules lead (one sentence on top).
+  - The demo strip says what the screen is and that it is never signed in 42 words instead of 93; why a demo cannot be
+    signed and that it costs no analysis run moved into an "About the demo" fold (`components/demo/DemoAbout.tsx`).
+  - The demo's "the demo stops where the model begins" notices and its Testing, Delivery and Re-design answer cards
+    say the same in roughly half the words.
+  - New model texts get length budgets: the analysis narrative (summary at most 3 sentences / 60 words, as-is context
+    100 words, gap rationale 40, next steps 5 × 20 words; `ANALYSIS_LENGTH_RULE`), the design overview (2–3
+    sentences, 70 words), business statements (aim for 25 words) and SOP claims (25 words). Texts already written
+    keep their length.
+  - `tests/text-fold.spec.ts` holds it.
+
+### Security
+
+- Security audit of v3.5.0 (653cff96abb5) taken in: nine findings, four fixed with tests, five refuted with evidence
+  (sealed register; IDs in `docs/ROADMAP.md` §12). SEC-653cff9-01 (P2), -03 (P3), -04 (P3) and -05 (P3) are fixed:
+  `tests/export-manifest-required.spec.ts`, `tests/acceptance-local-only.spec.ts`, a new case in
+  `tests/signing-key-guard.spec.ts`; comments that stated more than code or tests show now cite the spec that holds
+  them, and `tests/firestore-rules-readers.spec.ts` gains the case its rules comment promised. `docs/ux/ux-brief.md`
+  says where a security observation goes instead of only that it is out of scope. No `firestore.rules` change.
+- The four QA full-review findings scheduled for the two Testing OData routes removed in v3.5.0 are closed by that
+  removal (`docs/ROADMAP.md` §14).
+
+### Fixed
+
+- Re-design no longer dead-ends after a decision that builds nothing (decision-flow S1). After a confirmed Keep, Move
+  to SAP standard or Retire, Design reads "Not needed" too (before, only Transformation to Delivery did, and Design
+  stayed "Not started" with nothing to write), every step without a record says why ("Not needed: Retire builds
+  nothing"), and the one action is "Open the decision" with "Done. … no step is waiting" instead of "Open Design" for
+  ever. A step that already holds something keeps its own state; an option only chosen reads "Not needed once … is
+  confirmed" and the decision stays the next step. Rebuild is unchanged (`lib/redesign.ts`;
+  `tests/redesign-way-on.spec.ts`, rendered `tests/redesign-decision-ends.spec.ts`).
+- Economics' "Take it to the decision" opens Re-design's decision step directly instead of an old address and a
+  redirect, and its condition line says the decision is taken in Re-design, not in Management.
+- Testing: writing the scenarios for the starter example Z_MM_PO_APPROVAL could end in an error message (owner report
+  24.11.2026), with every server call answered 200. The model filled the input of `run( )` as ABAP Cloud writes it,
+  `VALUE zcl_mm_po_approv_logic=>ty_run_selection( … )`, and the declaration check of the model's ABAP Unit class read
+  that constructor expression's type as a call of an undeclared static method `ty_run_selection`. The class was
+  refused, the repair round was asked to remove a call that was not there, and when that answer was refused too the
+  page showed "The ABAP Unit test class does not fit the class under test". Reproduced with the real model: three of
+  six answers to the same prompt were refused; all six, and the one the walk stored, pass the check now. A constructor operator (`VALUE`, `CONV`, `CORRESPONDING`, `NEW`, `REF`,
+  `CAST`, `EXACT`, `REDUCE`, `FILTER`, `COND`, `SWITCH`) before `class=>name(` now makes the name a type; a call of a
+  method the class does not declare is still refused, inside such an expression too (`lib/testing-abap-unit.ts`,
+  `tests/testing-abap-constructor-type.spec.ts`). Every project on the ABAP Cloud (RAP) route whose package declares
+  its selection type on the logic class shared the path; the Node.js (CAP) route does not run this check.
+
+### Engine 4 (inert until the switch)
+
+- Engine 4.0, L6 external review (inert): an external frontier model reviewed the process reading adversarially; all 30 findings reproduced, 23 worked in (selection-screen checks before START-OF-SELECTION, `RAISE EVENT` into its handlers, `STOP` into END-OF-SELECTION, update-task and `ON COMMIT` registrations no longer drawn as run in place, a routine that never returns ends its caller's path, a way past a run switch, classic exceptions back to a mapping caller, calls inside conditions, whole-table writes as caller changes, and smaller ones). Learn halves: steps 98.2 → 98.4 %, arrows 95.4 → 96.0 %, agreeing cases 60 → 63, no wave lower. The reading is frozen for the one-time holdout run (`docs/design/engine4-external-review.md`).
+
+## [v3.5.0] — 2026-11-24
+
+### Security
+
+- Accepting or previewing an invitation to read a project or a portfolio selection now needs the second factor, as
+  every other signed-in route does: a first-factor token of an account with MFA could read the invitation and turn it
+  into read access (QA full review of v3.4.0; also prepared as a hotfix for `main` on `hotfix/3.4.1`).
+
+### 3.5.0, the Christmas release (built on `integrate/3.5.0`, 23.11.2026)
+
+The new UX along the accepted mock-ups, every proposal of the UX review of 22.11.2026 taken up (owner, 23.11.2026).
+
+- **One frame for every tool.** Each tool opens under the program's business name with the tool above it, one back link
+  to My workspace, one row of tools at every width ("2 of 7" with each tool's state on a phone), one "On this page" bar,
+  an answer card with four figures, six provenance chips instead of many, and "Invite to view" for the owner.
+- **Tool order Analyze → Economics → Design → Transformation → Documentation → Testing → Delivery** everywhere.
+- **Analyze, Management** is a page of its own: "Keep, rebuild or retire?", the analysis' indication (an indication, not
+  a decision), distance to clean core with the Level A–D mix, cost from Economics only, risk if nothing changes and what
+  we need from you; one button, "Re-design this program".
+- **Re-design** (`/project/<id>/redesign`): the six tools after Analyze in order, the program decision as step 2 after
+  Economics has priced the options, one button for the next step. Every way on from Analyze leads here instead of
+  jumping into a single tool (owner, 23.11.2026).
+- **Analyze, IT** is one page, code first: the score and what moves it, the findings that matter most beside their code,
+  everything the program touches in SAP, risks for a change and the open technical questions. The workspace page is
+  gone: every old project address, bookmark and mail link lands on the matching place in Analyze.
+- **Economics** answers first (keeping, the cheapest change, the lowest overall, each with its condition), assumptions
+  as chips edited in place, a range chart with keeping as the reference, "How firm is the answer?" in plain words; one
+  cost model, the demonstration forecast (payback, ROI) is gone.
+- **Design** shows a different page for Business (today's steps marked by your answers), IT (the canvas full width,
+  every object with its level and released successor) and Management ("Is the design ready to sign off?").
+- **Transformation** answers "What became of the program?", one flow finding → target → object, the code in a drawer
+  with every line marked engine or model, one checks table; generating runs inside the page.
+- **Documentation** is one page in the order of the Word file, Analyze's process map as Figure 1 on screen and in every
+  export, no inputs and no view switch.
+- **Testing** answers "Is this program tested?" and always says where the result ran; results by business rule and one
+  "Not proven" list replace the charts. **Delivery** answers "Can this program be handed over?" with one table of what is
+  proven and what is not; a pack reads "Sealed", never "Handed over", and nothing unconfirmed reads as confirmed.
+- **My workspace**: "Continue where you left off" with the map miniature and "In short"; a list on a phone.
+  **Profile settings**: one name, sections for profile, sign-in security, AI model, your SAP test system, mail, ending
+  the account. One wording for free analysis runs and one size limit (up to 256 KB of ABAP source).
+- **Start page and demo**: seven sections, about eight screens on a laptop instead of 21; the first button opens the
+  public demo at `/demo` with no account; no old product pictures.
+- **Engine 3.5.0** (gated; runs signed before keep what they signed): `PERFORM … ON COMMIT` drawn where the commit runs
+  it, `LEAVE PROGRAM` a normal end, `CALL SCREEN` names its modules, `sy-tabix` no return code, `WAIT UNTIL` joins only
+  what it waits for, ALV event rows filled after the call no callback, method parameters read in their own interface
+  or superclass; an unstamped run reads as the oldest engine everywhere; customer texts give up after 4 s.
+
+### Changed
+
+- One spelling, "Analyze", wherever the product speaks English (owner, 23.11.2026): "Analyze another Z program",
+  "Not analyzed yet", "Analyzed", "analyze the object in parts" and every other user-visible "analyse",
+  "analysed" and "analysing" in pages, messages, API errors, mails, the whitepaper and `llms.txt`. Addresses,
+  ids and stored values are unchanged; the legal texts are untouched, and the engine's own wording in signed
+  results ("Not established for the analysed code") stays until an engine release gates it.
+
+### Removed
+
+- **The Testing OData explorer** (owner, 23.11.2026). Its page part had left Testing with ADR-131; its two routes go now:
+  `/api/fetch-odata-metadata` (a service's metadata for the explorer) and `/api/test-s4-odata-read` (the entity-set
+  check), with `lib/s4-entity-set-metadata.ts` and the specs that held only them. The connection check in Settings
+  ("Your SAP test system", `/api/test-s4-connection`) stays as it was. Help, Settings, the access mail, the chatbot
+  and the locked-path text no longer promise "one read-only call".
+- The charts under the map count FORM and method names apart: a FORM named like a method finds its `PERFORM`
+  callers again, and only `PERFORM` calls a FORM (`lib/process-fact-charts.ts`, display only; QA d0f38d1a7bc7).
+- The UX review workflow runs on `main` only; started on any other ref, every job is skipped (SEC-35f5c34-01).
+- Roadmap: the eight "family" mock-ups accepted by the owner on 15.11.2026 are on `dev` with their decisions and
+  3.5.0 items (they had stayed on a side branch): Documentation v2 (ADR-127), Economics (ADR-128, Economics
+  before Design in the tool order — recorded, not built), Transformation (ADR-129), Design (ADR-130), Testing
+  (ADR-131), Delivery (ADR-132), Profile settings (ADR-139) and Analyze in the family (ADR-140), with one page for
+  every reader and one "On this page" bar on every tool (ADR-126); `docs/roadmap/*-next-mockup.html`,
+  `documentation-v2-mockup.html`, `analyze-family-mockup.html`; ROADMAP 3.5.0 items (6)–(6i). Documentation only.
+
+### Fixed
+
+- An engine reading gated for 3.5.0 (`ENGINE_READS_350_FROM`); runs signed before keep what they signed (SEC-2026-1005).
+- Found while bringing the rendered suite onto 3.5.0:
+  - Re-design and Analyze (Business view) show which revision of the process they are on, and a notice when
+    another tab moved it; a decision is never dropped silently.
+  - Analyze's Management view opens the steering one-pager again, old links to it keep working, and its
+    Level A–D marks explain themselves on hover, keyboard focus and tap.
+  - Re-design says when a step's model is switched off for your account; Design, Economics and Transformation
+    send the decision to Re-design.
+  - Usage and ATC data can be added before the first run; open
+    questions and "In short" use the one line notation ("line 42").
+  - The process map fits a phone again for runs without an engine stamp; no tool page is wider than a 360 px
+    phone; a view switch starts the new view at its top; the demo's way back no longer leads to itself.
+  - Design's sign-off dialog closes on confirm, and a stored route setting that disagrees with the code is named.
+  - Economics keeps every proposal on "Take over all", and a choice's link opens the assumptions editor.
+  - Delivery: an Economics not yet priced no longer holds back the audit pack seal (ADR-022).
+  - Testing: a result imported from your SAP system reads "imported", never as an engine reading.
+  - The whitepaper PDF is rebuilt from the current page.
+  - Analyze IT draws the dependency graph again above "What it touches in SAP"; a node or line label jumps to its
+    row. The Public-Cloud-Fit card (four buckets) is back, under Technical detail.
+  - Switching views with the arrow keys keeps the keyboard focus on the view switch.
+  - Projects analysed before signed runs show again what their record does not hold.
+  - Re-design: the Need row says again what the process map counts; a link to the decision (`#decide`) scrolls to
+    it once the page has loaded; long action links wrap on a phone instead of widening the page.
+  - A program name without spaces wraps in the tool title instead of widening the page on a phone.
+  - Transformation counts findings, not the places in the code, in "What this generation will use".
+  - The BPMN editor in full screen keeps its canvas when the check hints are open, gives the canvas more height on
+    a short window, and lets you switch "Technical names" while editing on Analyze.
+  - Delivery's Tests part says who stands behind the result on record (imported from your system, or your
+    self-declaration).
+  - Documentation: the RACI matrix with six role columns fits at 1440 px without scrolling sideways.
+  - Design: the "On this page" bar stands above the answer it names first, as in the mockup; on every page with
+    that bar, a control brought into view or focused no longer lands under the bar.
+  - Analyze IT no longer fails on an old project whose stored usage import or code list is incomplete, and an old
+    project with no run names what its record does not hold above the upload.
+  - Line anchors read "line 8" in the standard-touch and fit cards too; the Public-Cloud-Fit part uses the current
+    edition name; the dependency graph's heading follows its section's level.
+  - On a page with the process map, Ctrl+K goes to the map's step search; the project search is the search button
+    in the bar.
+  - Sign-up with e-mail: the button reads "Create my workspace", the label the sign-up notice names.
+
+### Fixed
+
+UX review of 22.11.2026, the defects that are wrong whatever the 3.5.0 redesign brings (quick wins Q1, Q4, Q6):
+
+- **Delivery says the status, not the kind of coverage.** "The pack's own chain" showed "Decision — Confirmed · your
+  statement" and "Receipt — Proven · signed" on a project with no decision and no test, directly above "Nobody has
+  confirmed anything on this project yet". Each link now carries the status of this project with one plain line: the
+  decision is a statement only once the target is signed off, and the receipt row says it is the model's receipt —
+  where the narrative came from — and not a test run. The Audit pack card says whether the pack is sealed yet ("Not
+  sealed yet · the first download seals its 13 files"), and the Delivery bundle card says what the ZIP holds now and
+  what is not in it yet, instead of promising code, tests and documentation the project does not have.
+- **No dead ends.** On Analyze, "No process map yet" no longer offers "Open Analyze", which only opened the page the
+  reader was on. Transformation shows "Copy Code" only once there is code to copy. Documentation's progress card no
+  longer reads "Nothing more to write — Not written yet." while the SOP and RACI wait for the click; it says the
+  process description is done and the SOP and RACI wait for *Generate draft*.
+- **The process map on Analyze opens readable on a desktop.** It opened at 42 % on a 1440 px screen, names about
+  5 px high. On a canvas from 640 px up it now opens no smaller than 80 % — the floor the other maps read at — from
+  the top of the process, and the reader pans; *Fit*, full screen, the walk-through and the Documentation map still
+  show the whole level. The phone keeps its 40 % floor.
+
+## [v3.4.0] — 2026-11-23
+
+The engine release. What changes for anyone who analyses a program:
+
+- **Faster analysis of large programs.** The engine reads a source once and every reader shares that reading, and the
+  process outline is built in passes that no longer repeat work. Measured on a program of 25,000 lines: the evidence
+  takes about 5 seconds instead of 32, the process outline well under a second instead of about 20. This rebuild
+  alone changes no result: on the frozen corpus (evidence 330 of 330, process skeleton 1,656) its output is the same
+  byte for byte. The new readings below do change results, from engine 3.4.0 on.
+- **SAP classes and interfaces are graded.** Every SAP class, interface and exception class a program names, and that
+  SAP's files place at level C or D, is now a finding of its own with every line it stands on. Before, almost all of
+  them went unmentioned. The data types the code declares with are shown by level in the IT view.
+- **An engine fingerprint on every run.** The model card names the exact engine build that read the code, beside the
+  version, and the signed run and the audit pack carry it, so a reader can tell which engine answered.
+- **Honest coverage for files saved with CR-only line ends or a byte order mark.** Such a file used to be read as one
+  comment line: no finding, and a coverage that said "complete". It is now read line by line like any other file.
+- **Fewer false findings.** `INSERT REPORT`, `DELETE REPORT` and `READ REPORT` (and their `TEXTPOOL` and `DYNPRO`
+  forms) are no longer reported as a critical write to a table called `REPORT`. A constant declared in one
+  subroutine no longer decides which table a dynamic statement in another subroutine touches: `DELETE FROM (name)`
+  was reported as a critical write to a table the statement never names; it is now listed as not determined. A
+  subroutine that declares the name itself, also inline with `DATA( )` or `FINAL( )`, hides a global constant of it.
+- Runs signed by an earlier engine keep exactly what they signed: every change above applies from engine 3.4.0 on.
+
+### 3.4.0 — the engine release (owner decision 22.11.2026)
+Every reading below is gated by engine version (`ENGINE_READS_340_FROM`, `lib/abap/engine-reads-340-gate.ts`): a run of
+an earlier engine rebuilds as it signed, and the v3.2.0 frozen digests are unchanged (330 of 330).
+
+- **The class gap is closed** (ER-03). Every SAP class, interface and exception class a program writes by name and
+  SAP's files grade at level C or D is one finding per object, kind `unreleased-class`, listing every line it stands on
+  (`lines`). The names come from the L4 reference table, static references only: a name read from a constant, a start
+  value or an assignment never becomes a finding (ADR-141, draft). An object another finding already names is said
+  there. The finding cites SAP's state, never the A–D letter; it costs no score points and is rework on the ABAP
+  Cloud track, named in the route's rationale. Measured on the starter examples and the reference corpus: 4 new
+  findings (one starter, two corpus cases), no score and no route moved.
+- **DDIC types by level in the IT view.** The data elements, structures and table types a program declares with are
+  graded and shown grouped by level, worst first ("DDIC types the code declares with"); not findings, never signed.
+- **`engineDigest` on the model card** beside `engineVersion`: a SHA-256 over the TypeScript modules the three engine
+  entry points reach (`scripts/engine/engine-digest.cjs` defines the files), computed at build time by
+  `next.config.mjs`, signed in the run (`model.engineDigest`) and mirrored on the project's model card and in the
+  audit pack's model card and engine metadata, with the release it matches or "unreleased build". A run signed before
+  3.4.0 has none and verifies as it was sealed. v3.2.0's digest is recorded after the fact from its release merge.
+- **Frozen digests per release, captured in the release workflow**: `.github/workflows/engine-release-capture.yml`
+  runs on every push to `main` whose version has no fixture yet (a manual run too, from `main` only: dispatched on any
+  other ref the capture and the push job are skipped, QA 8bcde2dc4871), captures the starters, the benchmark learn halves
+  and the probes (never the holdout) in a new format 3 that adds the process skeleton, the business statements and the
+  engine digest, and pushes the fixture and `lib/engine-releases.json` to the bot branch
+  `chore/engine-release-capture`. `tests/engine-frozen-digests.spec.ts` checks every release fixture,
+  `tests/engine-digest.spec.ts` the registry against the fixtures. A release recorded after the fact is recomputed
+  from its commit in a test of its own; a commit missing from the clone skips only that release locally and fails
+  under CI, whose test jobs fetch the full history (QA 92721e404824, c8edce86c25e, 1754b7686e51, 5303a617dcd8,
+  ae3f17cccba5, b5af81fb7c3f, 0b53bd088269). The engine-version guard accepts the release replay of
+  `frozen-digests.ts#digestOf` only with its own `engine` parameter (QA c68319d48404), and the engine 4 value
+  reading's metamorphic test counts an answer that disappears as a violation (QA 7393c7330fbb). The replay's skip
+  is conditioned on not running under CI (`CI` or `GITHUB_ACTIONS`) in the skip itself, so it cannot pass vacuously
+  there (QA 4ba42a53b0a7). A new capture no longer force-pushes over a capture still waiting on the bot branch: the
+  push job fails while `chore/engine-release-capture` is ahead of `main` (QA 03ae7fa40a1e).
+- **Input hygiene** (`lib/abap/input-hygiene.ts`): from 3.4.0 a byte order mark is dropped and a lone CR ends a line
+  before the engine reads a source, so a program saved with CR-only line ends is read line by line. Before 3.4.0 such
+  a program was read as one comment line — no finding and a "complete" coverage; a run signed by an earlier engine
+  still rebuilds that way. A `\r\n` line end is left as it is, so no line number of any other source moves. The
+  business statements and the map's walk-through read the source the same way when an engine is named
+  (`buildBusinessStatements(source, { engineVersion })`, passed by the documentation build and the workspace map), so
+  the Business view of a CR-only file no longer loses every statement after its first comment (QA 3813c52d1c6c); a
+  call naming no engine — the frozen business digests — reads the source as given.
+- **`INSERT REPORT` is no table write**: `INSERT/DELETE/READ REPORT`, `TEXTPOOL` and `DYNPRO` were read as a CRITICAL
+  write to a standard table named `REPORT`.
+- **A constant closes a dynamic target only in its own scope** (B1 of the engine review of 22.11.2026): the table
+  dependencies looked a constant up in the whole source, so `CONSTANTS lv_other … VALUE 'VBAK'` in one `FORM` made
+  `DELETE FROM (lv_other)` in another `FORM` a CRITICAL write to VBAK. A constant of a `FORM`, method or function
+  module is now seen only there; a global one is hidden in a routine that declares the name itself — a `DATA`, a
+  `STATICS`, an inline `DATA( )`, a `FORM` parameter or a method's formal parameter from its `METHODS` declaration
+  (QA 7db68ed0ee64: the method parameter was missed, so a parameter named like a global constant still closed the
+  target on that constant). A hidden name is never closed by an assignment elsewhere: it stays an open target and
+  such a value is only a possible one (pinned for QA 9fdd7c97ca76). The statement
+  becomes a `dynamic-target` gap (`readTableDependencies` option `scopedConstants`, passed by the evidence engine and
+  its coverage; `tests/engine-340-scoped-constants.spec.ts`). Display readers without the option keep the old lookup.
+  A constant of a class (`CONSTANTS` in its definition) is seen inside that class only, where it hides a global one
+  of the same name; outside it, it is no global constant (QA 5734c73ebeb0).
+- The class-gap finding stands where every other finding stands: at the first line of the statement that names the
+  class, quoting the statement as read (no comment), and in line order among the findings
+  (`tests/abap-metamorphic.spec.ts` P2 and P3 at 3.4.0). Being one finding per object for the whole file (owner
+  decision 22.11.2026), it is exempt from P4's row union like the call graph and the coverage summary: a program
+  joined to itself names each object once. P4 asserts instead that the objects of the joined file are the union of
+  the parts' objects (for `A + A`, exactly those of `A`), each with both parts' lines.
+- **The skeleton builder as typed passes** (engine 4 phase 3, `lib/abap/skeleton/`): `process-skeleton.ts` split into
+  passes and its hotspot removed (25k lines: 20.2 s to 0.3–0.5 s), byte-neutral on 1,656 frozen skeleton digests
+  (`tests/fixtures/skeleton-v3.2.0-frozen.json`, `tests/skeleton-frozen-digests.spec.ts`).
+- The L4 reference table no longer reads a RAP entity alias (`FOR order~set_status`, EML) as an interface.
+- The class gap no longer loses an SAP class or interface the program announces with `CLASS x DEFINITION LOAD`, `CLASS x LOAD`, `CLASS x DEFINITION DEFERRED` or `INTERFACE x LOAD|DEFERRED`: an announcement names an object defined elsewhere, so only the source's own `CLASS x DEFINITION` or `INTERFACE x` makes a name local (QA ba12b4543f85; `tests/engine-340-class-gap.spec.ts`).
+- The 3.4.0 scoped constant reading of dynamic table names scans a routine once per constant name instead of once per dynamic statement, and not at all for a name no constant carries; same answers (QA 142df2df5404).
+- L2 blocks: a module implementation (`MODULE x OUTPUT|INPUT.`) written after dynpro flow logic in the same upload opens its block again; before, every `MODULE` after the first `PROCESS` was taken as a flow-logic call (QA 46b7cc0e1754).
+- Engine guard specs: the line-break metamorphic test asserts its input really changed (QA b0dfc6b1aa41); the layer guard rejects a computed `import()`/`require()` (QA e223d01ebdb5) and checks every module under `lib/knowledge/`, subdirectories included (QA 475338d3c389).
+- The scaling guard measures the process skeleton and the business statements too, at today's curve (5k → 10k lines) plus a noise margin, so a
+  regression fails; both are super-linear today (25k lines: about 19 s and 25 s).
 
 ### Engine (3.5.0 line, ADR-133)
-- Parse once, wired and proven neutral: `readStatements` reads the engine 4.0 strand's `ParsedSource` and falls back to the 3.x scanner wherever the two could differ; every build reads a source once, `containerAt` answers from an index. Signed output does not change (a new frozen-digest fixture for v3.2.0, the v3.0.11 and v3.0.12 oracles, the golden masters, and 52,950 mutated sources in verify mode). `buildAbapEvidence` on 25,000 lines takes 5 s instead of 32 s; a scaling guard keeps twice the input under 2.4 times the time (`tests/engine-scaling-guard.spec.ts`), and frozen digests per release are checked on every run (`tests/engine-frozen-digests.spec.ts`).
+- Parse once, wired and proven neutral: `readStatements` reads the engine 4.0 strand's `ParsedSource` and falls back to the 3.x scanner wherever the two could differ; every build reads a source once (the 3.4.0 class gap included: its reference table reads the same `ParsedSource` as the statement reader, QA f73d9d8a7a2b), `containerAt` answers from an index. Signed output does not change (a new frozen-digest fixture for v3.2.0, the v3.0.11 and v3.0.12 oracles, the golden masters, and 52,950 mutated sources in verify mode). `buildAbapEvidence` on 25,000 lines takes 5 s instead of 32 s; a scaling guard keeps twice the input under 2.4 times the time (`tests/engine-scaling-guard.spec.ts`), and frozen digests per release are checked on every run (`tests/engine-frozen-digests.spec.ts`).
 
 ### Engine 4.0 strand (inert)
-Built beside the shipping engine and wired into nothing apart from the parse-once reader above (ADR-133): no run, signature, audit pack, page or route reads the rest (ADR-125).
+Built beside the shipping engine and wired into nothing apart from the parse-once reader above (ADR-133) and, from engine 3.4.0, the L4 reference table behind the class gap (`lib/abap/sap-class-references.ts`, ADR-141): no run, signature, audit pack, page or route reads the rest (ADR-125).
 
 - Engine 4.0, first step: an own lexer (L0) and statement layer (L1) in `lib/engine4/`, with a table of 237 statement kinds, chain expansion, macros and native SQL as kinds, and `Unknown` isolated to one statement. A shadow comparison against the shipping statement reader over the starter examples and the benchmark learn halves aligns 99.85 % of statements; every difference is explained in `docs/design/engine4.md`.
 - Engine 4.0, L2: a block layer (`lib/engine4/blocks.ts`) nests the statements into routines, classes, event blocks and control blocks with their branches, in linear time. It recovers from damage in one place: unclosed blocks are flagged and end where they were ended, an event block ends at the next event or routine, and a lost inner closer is located by indentation. On the clean corpus it matches the shipping block reader on all 2,729 blocks, 1,221 containers and every enclosing chain. On 962 deliberately damaged files it flags the block that lost its closer in 961 cases (shipping reader: 907), and it raises 2 false unterminated reports (shipping reader: 35). Alongside it: aggregate-only `SELECT`s are no longer loop candidates, a `DEFINE` ends a macro body that lost its `END-OF-DEFINITION`, and an unquoted decimal gets a warning.
@@ -30,12 +325,162 @@ Built beside the shipping engine and wired into nothing apart from the parse-onc
 - Engine 4.0, L3 upload layout: `lib/engine4/layout.ts` reads the files of an upload — one paste, several files, an abapGit folder, or a joined project source cut back at its markers — into programs, function groups, function modules, classes and interfaces with their parts, the order SAP reads them in, the includes that are missing, and the macro names every part sees (an HR program's `RP_PROVIDE_FROM_LAST` included). On the starter examples and benchmark learn halves it reads all 394 files (the shipping join leaves 86 out) and recognises every macro call; every difference from the shipping upload path is categorised in `docs/design/engine4.md`, which also gains an inventory of the engine's knowledge sources and how engine 4 will consume them.
 - Engine 4.0, real-code sample: L2 was run over 312 ABAP files and 174,591 lines that stay outside the repository. 300 of the files come from 17 MIT and Apache-2.0 repositories; the other 12 are owner programs. L2 reports no false unterminated block; its one report is a real typo. The shipping block reader reports 166 false ones. The shadow scripts take `--corpus <MANIFEST.json>`, and the damage shadow counts apart the flags an engine already gives on the undamaged file. `docs/design/engine4.md` records the numbers and the evidence on open questions 5 to 9, with a recommendation for each.
 - Engine 4.0, L4 first step (inert): a reference table (`lib/engine4/references.ts`) lists every SAP object a program points at — classes, interfaces, exception classes, types, tables, function modules, message classes, authorisation objects, transactions, programs, transformations, type pools — with its line, its use and how the name was found; a dynamic name (`CALL FUNCTION lv_fm`, `FROM (lv_tab)`) is resolved where the source sets it on the straight path or as a constant, and otherwise lists every value the source writes. A shadow against today's evidence confirms a reviewer's finding: of 925 class, interface and exception references in the corpus, today's findings name 7. Also designed: a statement ledger that makes `coverage.complete` provable (`docs/design/engine4.md`).
-- Engine 4.0, L6 external review (inert): an external frontier model reviewed the process reading adversarially; all 30 findings reproduced, 23 worked in (selection-screen checks before START-OF-SELECTION, `RAISE EVENT` into its handlers, `STOP` into END-OF-SELECTION, update-task and `ON COMMIT` registrations no longer drawn as run in place, a routine that never returns ends its caller's path, a way past a run switch, classic exceptions back to a mapping caller, calls inside conditions, whole-table writes as caller changes, and smaller ones). Learn halves: steps 98.2 → 98.4 %, arrows 95.4 → 96.0 %, agreeing cases 60 → 63, no wave lower. The reading is frozen for the one-time holdout run (`docs/design/engine4-external-review.md`).
+- QA review of the v3.4.0 candidate (inert modules, no signed output moves): a dynamic `PERFORM (name)` the value reading fixes to a FORM the source does not define is an unresolved edge, so reachability is no longer called certain (`calls.ts`, QA 365a3f83ed04); a receiver that is a class attribute resolves to its own class's attribute type before another class's of the same name (`calls.ts`, QA f4b1eb13816a); without a reference table the ledger reads `INSERT`/`UPDATE`/`MODIFY`/`DELETE` as `unknown` instead of guessing a database write (`ledger.ts`, QA 1fa0b4ed2e9e); `ParsedSource.maskNonCode` masks a literal with an astral character to its full length, as the shipping mask does (`parsed-source.ts`, QA 188cda29e6b5), and so does the mask of each statement (`compat.ts`, QA e495a5d09166). `abapGitName` types its result with the full object-type union (QA 538c8a806453). The headers of `index.ts`, `compat.ts`, `values.ts` and two specs no longer call modules on the product path inert (QA 63fec651e2e9, 88ca06da5ca3); the layer guard reads subdirectories of `lib/engine4/` and every module the product reaches (QA f080c61f61d4). Code comments under `lib/` say what the code does and cite no finding fingerprint, so the comment hygiene guard holds again (a round-1 comment in `statement-reader.ts` had broken it).
+
+## [v3.3.0] — 2026-11-23
+
+My workspace offers two products, Analyse and Re-design, and a returning account sees its programs as tiles. The
+privacy policy 1.4 takes effect with it. Engine 3.3.0 carries two readings of the engine review of 22.11.2026
+(ER-01, ER-02), gated from 3.3.0: a run signed before 3.3.0 keeps what it signed; a run signed by engine 3.3.0
+carries them, so some of its findings and its coverage differ (see Fixed). How runs are signed and what the audit
+pack holds do not change. With it: the 3.2.0 rules deployed, the privacy policy 1.3 notice sent, the weekly secret
+scan green again.
+
+### Added (3.3.0 — My workspace, two products; integrated on 3.2.0)
+- 3.3.0, step 1 (ADR-123): a new account's My workspace offers two equal products. "Analyse it" holds the
+  two starts side by side, the example and your own code, with what an analysis costs. "Re-design it" shows its six
+  tools, says it is not counted against your runs, and starts with "Re-design an example end to end": the example's
+  analysis runs, then Design opens on it. The intent stays in this session's memory and is never stored. Nothing
+  says "optional" any more. After the demo, a banner continues it ("Run Z_MM_PO_APPROVAL yourself"). The slice of
+  the demo map left the page, so no bpmn-js loads on My workspace.
+- 3.3.0, step 2 (ADR-123 (5), W11): the project summary every signed run has written since 3.2.0 (AB-14c) is what
+  the tiles read — the map's top level as compact geometry, its number of elements, the run's score, recommendation
+  and the process's business name. The own rows of My workspace (`GET /api/workspace-rows`) now carry each project's
+  tile, computed on the server like the row itself: still no source code, no artefact and no model text
+  (`lib/home-rows.ts`, `tests/home-rows.spec.ts`).
+- 3.3.0, step 3a (ADR-123 (4)): a returning account sees its programs as tiles in three sections. "Next step" holds
+  the page's one filled button and a line for another program that waits. "At a glance" shows five count tiles from
+  three programs on; they are the filter, and they count changes in the last 7 days. "Your programs" gives each
+  program a tile of one size: its map as a thumbnail, three facts (steps, clean core score, decision), and a line for
+  Analyse and for Re-design, each with one action. A decision other than Rebuild reads "Not needed — decided: …"
+  (W5). "Read as Business · IT · Management" only marks one fact (W9); the analysis opens as always, because privacy policy 1.4 says the view decides nothing else. The home
+  list of 3.2.0 (AB-14b: tabs, "Needs your attention", the Figures switch, the two doors) is the list mode, one click
+  away; its levels and rules are read per row in that mode only. The last tile and
+  "Analyse another Z program" start the next analysis. Lens and mode are remembered by this browser only
+  (`cc.workspace.lens`, `cc.workspace.mode`). The example gallery and the sharing card moved behind the start panel
+  and "Sharing".
+- 3.3.0, step 4 (ADR-123 (5)): My workspace no longer renders the old dashboard while the profile loads. It shows
+  its own frame at final sizes, and the account shell holds a screen-high place while it waits for the sign-in
+  answer, so the footer no longer jumps. The old dashboard moved to `app/(app)/dashboard/LegacyDashboard.tsx` and
+  loads only for the accounts that get it (suspended, being activated, no profile yet). The invite dialog loads on
+  first use. Measured on production builds against the emulators, before (integrate/3.2.0) → after, 1440 / 390:
+  CLS 0.52–0.99 → ≤ 0.007; JavaScript decoded 4.8–5.0 MB → 2.9–3.7 MB (transferred 1.25–1.57 MB → 0.93–1.19 MB);
+  bpmn-js on a new account's page yes → no; first tile or start card 120–300 ms in both (local emulator).
+  `tests/workspace-performance.spec.ts` measures it and runs unchanged against a checkout of the release before.
+- 3.3.0, owner answers of 14.11.2026 (ADR-123 (7)): a program tile is titled with the business name of its process —
+  the title line of the source's header as the engine reads it from engine 3.0.21 ("Emergency purchase approval"),
+  never a model's answer — with the project's name small below it; without a title line, or where both are the same,
+  the project's name is the title, said once. The name travels in the server-written project summary
+  (`processTitle`); `scripts/backfill-project-summary.ts` also gives an earlier summary its name. Delete and Invite
+  still name the project. The unused slice of the demo map is gone (`lib/home-map-slice.ts`,
+  `components/process-map/MapSlice.tsx` and the cut `lib/bpmn/slice.ts` only it used, with the export's `view`
+  hook). The stored lens, mode and demo mark are read hydration-safe instead of in a `useState` initialiser. The two
+  storage keys stay; `PRIVACY_PENDING_STORAGE_KEYS` in `lib/workspace-prefs.ts` registers them for the Privacy
+  Policy's list until the lawyer's text names them (privacy texts not changed here).
+- Privacy policy 1.4, built word for word from the lawyer's statement 20c (E4: "1.4 with 3.3.0: the workspace keys,
+  E2, E3"). Section 7 names `cc.workspace.lens` and `cc.workspace.mode` in the wording of document 20, 2.1/2.2
+  (approved in E1), right after `cc.workspace.analysis.read`, and closes the local-storage list with the E2 sentence
+  that the view says nothing about the reader's role. Section 3 appends the E3 sentence on the project summary,
+  with the title line (the summary carries `processTitle`). The head carries document 20's change note 2.4. Archived
+  at `/datenschutz/versions/1.4` and `/1.4/de` (`docs/privacy/1.4*.md`, digests in `lib/legal/privacy-versions.ts`);
+  1.1 to 1.3 render byte for byte as archived. The sign-up box now takes version, date and address from the version
+  record. The date is one constant, `PRIVACY_14_DATE_ISO`: 23.11.2026, the release day of 3.3.0.
+  `PRIVACY_PENDING_STORAGE_KEYS` is empty and the storage register marks both keys as named. No notice mail
+  (20c E5).
+- The project summary never outlives the source it was taken from (lawyer, statement 20c E3 (4)). `POST
+  /api/runs/create` removes the previous run's summary in the same transaction that writes the new source and active
+  run, then writes this run's summary whole; a failed write leaves none (the separate clean-up after a failed write is
+  gone). `firestore.rules` lets a browser change `legacyCode` only on a project without a summary and without a signed run, and `summary`
+  stays off the client allowlist. No app path writes the source of an existing project from the browser; the rule
+  closes the door the allowlist still left open. Recorded as pending in `docs/registers/rules-deployment.json`: the
+  rules go live **before** the 3.3.0 code (lawyer). Specs: `tests/project-summary.spec.ts` (server-free),
+  `tests/firestore-rules-field-validation.spec.ts` (emulator).
+- 3.3.0, owner decisions of 22.11.2026: the list mode and the tiles now say the same thing.
+  - "Needs attention" has one meaning in both places: the code changed since the analysis, or the program was not
+    analysed yet. Before, the count tile said 2 and the list's "Needs your attention" box said 1, because the box
+    counted changed code only. The box, its Status filter and the count tile now use one predicate,
+    `needsAttention`/`attentionOf` in `lib/workspace-tiles.ts`. Each row of the box still names its reason.
+  - Each program's next step has one source, `programNextStep`/`programNextLink`. The tile's actions, the list's
+    Next step column and the Next step card's button all read it. A signed program reads "Re-design this program" in
+    the list too (before: "Nothing open"). A retired one reads "Open the decision" with "Not needed — decided:
+    Retire" under it. A re-design under way reads "Continue: Testing".
+  - On a new account's Analyse card, the recommended example's text is clamped to three lines from 601 px on, as in
+    the mock-up, so the Re-design card beside it has no empty band at 1440.
+  - Map thumbnails have one maximum scale (`thumbDisplayViewBox`, at least 600 × 500 BPMN units, the mock-up's
+    reference density). A small map is drawn centred at that scale, so twenty steps folded into four sub-processes
+    no longer show as four boxes the size of the tile. Large maps still fit their frame.
+  - Specs: `tests/home-rows.spec.ts`, `tests/workspace-tiles.spec.ts`, `tests/home-list.spec.ts`,
+    `tests/workflow-phases-guard.spec.ts`.
+
+### Operations
+- The 3.2.0 Firestore rules are deployed and verified on every database (16.11.2026,
+  `docs/registers/rules-deployment.json`); the TTL on `erased_accounts.expiresAt` is active and
+  `scripts/retention-verify.ts` passes.
+- The one-time privacy policy 1.3 notice was sent on 22.11.2026 with the owner's go, to 68 accounts in two runs
+  (40 + 28, none failed). The scheduled send of 16.11.2026 had been switched off because nobody could supervise
+  it; since then two accounts had joined, so the guard on the recipient count stopped the first attempt and was
+  re-run with the current count.
+- The weekly full-history secret scan (`security-ci.yml`, gitleaks) was red on `main` since 12.10.2026 on eight
+  false positives, no leaked secret: a fake token in the redaction spec, a local perf placeholder, two camelCase
+  keys and public SAP interface names in the synced catalog. Each is allowlisted in `.gitleaks.toml` by rule, path
+  and shape, not by fingerprint.
+- The SAP identifier sync of 16.11.2026 is merged: no identifier added or removed, only timestamps, the SAP docs
+  source revision and its attribution links.
+- The UX review agent runs on `openai/gpt-6-luna-pro` instead of `openai/gpt-6-luna` (owner request 22.11.2026):
+  the same price per token, image input, the same parameters.
+
+### Planned
+- An external review of the engine was reproduced claim by claim and scheduled as ER-01 to ER-07
+  (`docs/ROADMAP.md`): two defects, fixed in this release (ER-01, ER-02, see Fixed), a reference inventory and a statement ledger for engine 4,
+  curated exit successors, a behaviour diff with the 3.5.1 quality row; abaplint at analysis time declined.
+
+### Reviews
+- Security audit of v3.2.0: SEC-2026-992 to -999 refuted; SEC-2026-1000 and -1001 scheduled for the next
+  patch, SEC-2026-1002 for the next rules deploy (`docs/ROADMAP.md` §12).
+- QA full review of v3.2.0: the one high finding refuted; the QA review of 72ff92919908 recorded.
+
+### Fixed
+- Engine 3.3.0 (ER-01, gated from `ENGINE_READS_330_FROM`, `lib/abap/engine-reads-330-gate.ts`): a string template
+  whose embedded expression `{ … }` spans lines, with a `"` in the template text of its last line, no longer swallows
+  the rest of the source. The statement reader under the findings, the table dependencies and the coverage started
+  its comment scan afresh on every line, took that `"` for a comment, lost the closing `|` and its period, and read
+  the rest of the file as one statement: the coverage reported no gap and `complete: true` over code no rule had
+  read. The comment scan now carries the literal state of the line before (`tokenize`, `multiLineTemplates`). A run
+  of 3.2.0 or older keeps what it signed (`tests/engine-reads-330.spec.ts`).
+- Engine 3.3.0 (ER-02, same gate): a dynamic `CALL FUNCTION name` whose name the source closes — a constant, a
+  `DATA … VALUE '…'` the source never names again, or a literal or constant assigned on the straight line right
+  before the call — is read as the call of that module (`lib/abap/dynamic-call-resolution.ts`): the catalog answers it
+  as it answers a literal call, its findings stand at the call, and it is no `dynamic-invocation` gap. The ALV,
+  frontend-file and SAPoffice findings no longer stand on the `CONSTANTS` line while the call itself is listed as not
+  determined. A reassignment in a branch or loop, a parameter, a second declaration, any other mention of the
+  variable, a structure component or a `DESTINATION` keeps the call dynamic. Reference corpus: CC-006 and CC-011 now
+  agree on the level when measured at 3.3.0 (`KORPUS_ENGINE_VERSION=3.3.0`; `tests/helpers/korpus-comparison.ts` now
+  passes that version to the evidence too); `tests/korpus/baseline.json` strikes the two entries with the version
+  bump. `SELECT … FROM (lv_tab)` with `DATA lv_tab … VALUE '…'` is read by another resolver
+  (`readTableDependencies`) and stays a `dynamic-target` gap.
+- QA review of 6cbb4fd5d133, round 1. The project summary a signed run writes after its commit is written only while
+  that run is still the project's active run (`writeProjectSummary` in a transaction): two runs of one project could
+  commit one after the other and write their summaries in the other order, leaving the earlier run's summary under
+  the newer run's source (ddce067b4191; lawyer, statement 20c E3 (4); behavioural test in
+  `tests/project-summary.spec.ts`, 5dfd492bd01d). `firestore.rules` also refuses a browser's `legacyCode` change on a
+  project with a signed run (`activeRunId`), not only on one with a summary — a failed summary write leaves a signed
+  run without one (1d658b69a3d6; emulator test in `tests/firestore-rules-field-validation.spec.ts`). The pending
+  record in `docs/registers/rules-deployment.json` carries the new text; the rules still go live before the 3.3.0
+  code. The workspace's lens and mode controls answer the arrow keys with one tab stop, as a radio group does
+  (9c44faece6d3). `homeAnalyseCostLine` says the start tile's line through `wsQuotaLine` (e88165b56339). Tests:
+  `full-pipeline` requires an actionable, enabled start again, not the tiles container (92ba4ba017dc, 38a985dd8002);
+  the rendered workspace spec requires both products' starts enabled, a 16 px side gutter, and that Design opens on
+  the same project whose run is signed (33418c4b3b46, 89dc729101ad, afa4774ce08d); the affected-rendered fixture
+  keeps the dashboard route beside `LegacyDashboard.tsx` (35ee16103b6a); `tests/workspace-performance.spec.ts`
+  reports CLS by session windows as web-vitals does, and transferred JavaScript by `transferSize` only, with the
+  compressed size its own figure (03a0ca726c01, f9ba67e85085). The step-4 figures above were taken before that
+  change: their CLS summed every shift (an upper bound of the standard figure), and their "transferred" sizes
+  counted a cached script's compressed size.
 
 ### Under investigation
 - An owner report of 16.11.2026: after the footer link "Tenant Security" on the landing page the product shell
   can look half signed in. Not reproduced yet for a signed-out visitor (production) or a signed-in account
-  (emulator); the fix goes into 3.2.1 once the state that shows it is known.
+  (emulator); the fix goes into the next patch once the state that shows it is known.
 
 ## [v3.2.0] — 2026-11-16
 

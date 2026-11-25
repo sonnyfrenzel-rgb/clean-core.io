@@ -12,6 +12,7 @@ import CcCard from '@/components/cc/Card';
 import CcCodeSurface, { type CcCodeLine } from '@/components/cc/CodeSurface';
 import CcDisclosure from '@/components/cc/Disclosure';
 import CcMessageStrip from '@/components/cc/MessageStrip';
+import DemoAbout from '@/components/demo/DemoAbout';
 import CcProvenanceChip from '@/components/cc/ProvenanceChip';
 import { CcTag } from '@/components/cc/Tag';
 import AroundTheMap, { WhatThisProgramDoes } from '@/components/analyze/AroundTheMap';
@@ -64,6 +65,7 @@ import {
 } from '@/lib/demo-workspace-state';
 import type { DemoWorkspaceData } from '@/lib/demo-workspace';
 import { bizLinesLabel, tourContinuesIn, tourPausedAt, WALKED_BEFORE, walkedAll, wt } from '@/lib/workspace-messages';
+import { demoRedesignHref } from '@/lib/redesign';
 
 /** The map pulls bpmn-js: client only and on demand, as in a project's Analyze. */
 const ProcessMap = dynamic(() => import('@/components/process-map/ProcessMap'), { ssr: false });
@@ -232,7 +234,7 @@ export default function DemoAnalyzeBusiness({ data }: { data: DemoWorkspaceData 
       variant={variant}
       owner={true}
       rules={reading ? rules.length : null}
-      designHref={stageHref({ base: '/demo', path: 'design', view: 'business', from: WORKSPACE_RETURN.tools })}
+      designHref={demoRedesignHref()}
       anotherHref={myWorkspaceHref()}
     >
       {children}
@@ -307,13 +309,14 @@ export default function DemoAnalyzeBusiness({ data }: { data: DemoWorkspaceData 
               {DEMO_INVITATION}
             </Link>
           )}
+          <DemoAbout />
         </CcMessageStrip>
       </div>
 
       <StageHeader
         stage="analyze"
         tools={{ steps: demo.rail, current: 'analyze', base: '/demo' }}
-        title={`${demo.title} — ${demo.rail.find((r) => r.key === 'analyze')?.label ?? 'Analyze'}`}
+        projectName={demo.title}
         eyebrow={<CcTag>{DEMO_TAG}</CcTag>}
         backToMyWorkspace
         toolsNote={softGateShown(progress) ? wt('abiz.softGate') : null}

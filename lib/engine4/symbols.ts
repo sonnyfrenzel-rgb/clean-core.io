@@ -22,7 +22,8 @@
  * A name the table does not hold is not declared in the source (an SAP structure component, a system field, a
  * name of another include); `scopeKey` answers `global` for it, as the value reading always did.
  *
- * Pure and inert (ADR-125): imports only within `lib/engine4/`.
+ * Pure (ADR-125): imports only within `lib/engine4/`. On the product path from engine 3.4.0 through `values.ts`
+ * and `references.ts` (the class gap, ADR-141).
  */
 import type { Block, BlockTree } from './blocks';
 import { declarations as readDeclarations, typeAt, type Declarations, type TypeUse, type Visibility } from './declarations';

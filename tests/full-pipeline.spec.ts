@@ -156,7 +156,7 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     await expect(page).toHaveTitle(/Clean-Core/i);
 
     // Open Sign-In Modal
-    await page.click('a:has-text("Get Free Access"), button:has-text("Get Free Access")');
+    await page.click('[data-header-sign-in]');
     await page.waitForSelector('input[type="email"]');
 
     // Fill Credentials
@@ -204,8 +204,12 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     // from the Analyze stage's own upload on, so it checks that "New project"
     // is there and then starts from an empty project of this account.
     console.log('Creating a new E2E transformation project...');
-    // A new account's first view has the start built in (AB-14a); the list has "New project".
-    await expect(page.locator('[data-workspace-new-project], [data-home-start]').first()).toBeVisible({ timeout: 60000 });
+    // A new account's first view has the start built in (AB-14a); the list has "New project"; the tiles of a
+    // returning account (3.3.0) have "Analyse another Z program". An actionable start, not a container (QA review
+    // 92ba4ba017dc, 38a985dd8002).
+    const start = page.locator('[data-workspace-new-project], [data-home-start-example], [data-ws-analyse-another]').first();
+    await expect(start).toBeVisible({ timeout: 60000 });
+    await expect(start).toBeEnabled();
 
     const { adminMergeDoc } = await import('./helpers/admin-seed');
     const projectId = `e2e-pipeline-${branchSuffix}-${Date.now()}`;
@@ -319,13 +323,19 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     // are read (owner decision 22.10.2026); with questions open, the secondary
     // action writes it and names them as open. Its document opens on the group
     // "What we build", which holds the blueprint.
+    // Since Design shows three views (ADR-130) the design is written in the Business view, under the business
+    // questions, and read in the IT view, whose canvas holds the document and "Confirm target".
+    const viewRadio = (name: string) => page.locator('[data-stage-view-switch] [role="radio"]', { hasText: name });
+    await viewRadio('Business').click({ timeout: 60000 });
     const gate = page.locator('[data-design-write-gate]');
     await expect(gate).toHaveAttribute('data-design-write-gate', /^(ready|open)$/, { timeout: 120_000 });
     if ((await gate.getAttribute('data-design-write-gate')) === 'open') await page.locator('[data-design-generate-without]').click();
     else await page.locator('[data-design-generate]').click();
     // Design and its NFR proposals are two model calls in sequence, saved in one
     // write (eb8987e0): wait as long as the product itself waits, not 45 s.
-    await expect(page.locator('[data-design-section="blueprint"]')).toBeVisible({ timeout: DESIGN_GENERATION_CEILING_MS + 15_000 });
+    await expect(page.locator('[data-design-written]')).toBeVisible({ timeout: DESIGN_GENERATION_CEILING_MS + 15_000 });
+    await viewRadio('IT').click();
+    await expect(page.locator('[data-design-section="blueprint"]')).toBeVisible({ timeout: 60_000 });
     await page.locator('[data-design-section="blueprint"]').click();
     await page.waitForSelector('text=Target Project Blueprint', { timeout: 45000 });
     
@@ -337,7 +347,11 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     // Confirm target architecture sign-off
     console.log('Confirming target architecture sign-off...');
     // "Confirm target" asks first, in a small box whose own button confirms
-    // the recommendation (owner 02.10.2026).
+    // the recommendation (owner 02.10.2026). Since 3.5.0 it is the Management view's one primary action, behind
+    // its checklist (ADR-130 (1), G8).
+    await viewRadio('Management').click();
+    await expect(page.locator('[data-design-view="management"] [data-design-checklist]')).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-design-confirm]')).toBeEnabled({ timeout: 120_000 });
     await page.locator('[data-design-confirm]').click();
     const lockBtn = page.locator('[data-cc-message-box] button:has-text("Confirm target")');
     await lockBtn.scrollIntoViewIfNeeded();
@@ -350,18 +364,19 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     
     await lockBtn.click();
     console.log('Lock button clicked, waiting for confirmation...');
-    // A confirmation closes the dialog; the panel answers with the confirmed target.
-    await page.waitForSelector('[data-design-answer="confirmed"]', { timeout: 30000 });
+    // A confirmation closes the box; the answer card says the target is confirmed.
+    await expect(page.locator('#design-answer [data-answer]')).toHaveText('The target is confirmed.', { timeout: 60000 });
     console.log('Architecture confirmed.');
 
     // --- STAGE 3: TRANSFORMATION ---
     console.log('Navigating to Stage 3: Transformation...');
     await openTool(page, 'transformation');
-    await page.waitForSelector('button:has-text("Sync Scroll:")', { timeout: 45000 });
-    
-    // Verify proportional side-by-side scrolls toggles
-    await expect(page.locator('button:has-text("Sync Scroll:")')).toBeVisible({ timeout: 45000 });
-    console.log('Stage 3 Complete: Side-by-Side transformation scroll verification passed.');
+    // Since 3.5.0 (ADR-129 (4)) the code beside the original, with its Sync Scroll, is the drawer "All code side by
+    // side", offered with a generated package; this walk generates none. The stage opens on its answer: no code yet,
+    // and Generate code offered to the owner.
+    await expect(page.locator('[data-transformation-answer="none"]')).toBeAttached({ timeout: 45000 });
+    await expect(page.locator('[data-generate-code]')).toBeVisible({ timeout: 45000 });
+    console.log('Stage 3 Complete: Transformation opens on its answer, Generate code offered.');
 
     // The canonical order (roadmap §7.0, lib/workflow-steps.ts): Documentation is
     // phase 4, Testing 5, Economics 6. Transformation used to hand over to Testing
@@ -372,28 +387,25 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     console.log('Navigating to Stage 4: Documentation...');
     await openTool(page, 'documentation');
     // One name for the stage everywhere (UX-169): the title is the stepper's label.
-    await page.waitForSelector('h1[data-stage-title]:has-text("Documentation")', { timeout: 45000 });
+    await page.waitForSelector('[data-stage-header="documentation"] h1[data-stage-title]', { timeout: 45000 });
 
     // Roadmap 3.0.5: the documentation is read out of the code by the engine;
     // since 03.10.2026 opening the stage writes it, without a click.
 
-    await expect(page.locator('[data-engine-documentation]')).toBeVisible({ timeout: 60000 });
+    // Since 3.5.0 the engine's reading stands in the document's appendix fold, closed until the reader opens it:
+    // it is written on opening (attached), not shown first.
+    await expect(page.locator('[data-engine-documentation]')).toBeAttached({ timeout: 60000 });
     console.log('Stage 4 Complete: process documentation read from the code.');
 
     // --- STAGE 5: TESTING SANDBOX ---
     console.log('Navigating to Stage 5: Testing Sandbox...');
     await openTool(page, 'testing');
-    // "Generate Test Suite" is the empty state's own button. This used to look for
-    // "Generate Suite" — the card header's — which was the same action offered a
-    // second time on the same screen and is now shown only once a suite exists,
-    // as "Regenerate Suite". The selector followed the duplicate; it follows the
-    // real one now.
-    // Step 1 of the guided flow: the scenarios, generated unless the seed preloaded them.
+    // The answer first (ADR-131): with no scenario its one action is "Write the scenarios", beside the answer.
     await page.waitForSelector('[data-testing-flow]', { timeout: 60000 });
-    if ((await page.locator('[data-testing-step="write"]').getAttribute('data-step-state')) !== 'done') {
-      console.log('Test suite not preloaded. Clicking Generate scenarios...');
-      await page.click('button:has-text("Generate scenarios")');
-      await expect(page.locator('[data-testing-step="write"]')).toHaveAttribute('data-step-state', 'done', { timeout: 60000 });
+    if ((await page.locator('[data-testing-answer="not-started"]').count()) > 0) {
+      console.log('Test suite not preloaded. Clicking Write the scenarios...');
+      await page.locator('[data-answer-card]').getByRole('button', { name: 'Write the scenarios' }).click();
+      await expect(page.locator('[data-testing-answer="not-started"]')).toHaveCount(0, { timeout: 60000 });
     } else {
       console.log('Test suite preloaded.');
     }
@@ -414,12 +426,11 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     page.on('request', (r) => {
       if (r.url().includes('/api/run-tests')) runTestsRequests.push(r.method());
     });
-    const runStep = page.locator('[data-testing-step="run"]');
-    await expect(runStep).toHaveAttribute('data-step-state', 'unavailable');
-    await expect(runStep.locator('[data-testing-run-unavailable]')).toContainText('ABAP Unit test classes run only inside an ABAP system');
-    // No run is offered. The ADR-094 closure ("Close testing — not verified") may stand here: on a
-    // route where nothing runs, an impossible run is exactly what it concludes.
-    await expect(runStep.locator('button:not([data-testing-close]):not([data-testing-reopen])')).toHaveCount(0);
+    // "Where it ran" marks your SAP system and offers no run here (ADR-131 S3, S5).
+    const ran = page.locator('[data-testing-ran]');
+    await expect(ran.locator('[data-test-place="your-system"][data-test-place-active]')).toBeVisible();
+    await expect(ran.locator('[data-test-place="here"]')).toContainText('cannot run an ABAP Unit class');
+    await expect(page.getByRole('button', { name: /against SAP mocks$/ })).toHaveCount(0);
     // No result card appears from nowhere.
     await expect(page.locator('div.group', { has: page.locator('h4', { hasText: 'Extract Invoice Headers' }) })).toHaveCount(0);
     expect(runTestsRequests).toEqual([]);
@@ -434,13 +445,16 @@ test.describe('Clean-Core.io End-to-End Pipeline & Safe Examples Verification', 
     // --- STAGE 7: MODULAR HANDOVER DELIVERY ---
     console.log('Navigating to Stage 7: Delivery...');
     await openTool(page, 'delivery');
-    await page.waitForSelector('button:has-text("Download Bundle")', { timeout: 45000 });
+    // Since 3.5.0 the bundle button says what it hands over: the package, or the review version while the
+    // handover is not complete.
+    const bundleButton = page.getByRole('button', { name: /^Download the (package|review version)$/ }).first();
+    await expect(bundleButton).toBeVisible({ timeout: 45000 });
 
     // Setup download event listener
     const downloadPromise = page.waitForEvent('download');
     
     // Click ZIP Download Handover Bundle
-    await page.click('button:has-text("Download Bundle")');
+    await bundleButton.click();
     const download = await downloadPromise;
 
     // Assert download is successful

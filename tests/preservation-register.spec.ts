@@ -968,7 +968,8 @@ test.describe('the register matches the code', () => {
     const docsPage = src('app/(app)/project/[projectId]/documentation/page.tsx');
     expect(docsPage, 'the documentation stage slices its input again — L-04 is back').not.toContain('.substring(0, 1000)');
     expect(docsPage).toContain("import('@/lib/process-documentation-build')");
-    expect(src('lib/process-documentation-build.ts')).toContain('buildBusinessStatements(source)');
+    // The whole source, and since 3.4.0 with the engine version the run was built with.
+    expect(src('lib/process-documentation-build.ts')).toMatch(/buildBusinessStatements\(source, \{ engineVersion: /);
 
     // L-05: Economics is still the one stage without a StaleNotice; Analyze has
     // one since 10.10.2026 (audit M-8).
@@ -995,16 +996,16 @@ test.describe('the register matches the code', () => {
     const writers = [
       ...register.stages.map((s) => stageSource(s)),
       src('app/api/runs/create/route.ts'),
-      src('app/(app)/dashboard/page.tsx'),
+      src('app/(app)/dashboard/LegacyDashboard.tsx'),
     ];
     for (const text of writers) {
       expect(text, 'something writes `presentation` now — update L-09').not.toMatch(/\bpresentation:\s/);
     }
 
-    // L-08: Economics is skipped by "continue", is done only from stored
-    // figures that complete its four steps (03.10.2026), and is never proven.
+    // L-08: Economics is the next step after Analyze until a later tool holds a record (ADR-128 (5)), is done only
+    // from stored figures that price every option (ADR-128 (2)), and is never proven.
     expect(limit('L-08').subject).toBe('economics');
-    expect(contract).toContain("s.key !== 'tco'");
+    expect(contract).toContain('!(skipEconomics && s.key === \'tco\')');
     const economics = contract.slice(contract.indexOf('const economics ='), contract.indexOf('const gaps ='));
     expect(economics.length).toBeGreaterThan(0);
     expect(economics, 'Economics is done from something else now — update L-08').toMatch(/econProgress\.complete\s*\?\s*phase\('tco', \{\s*state: 'done'/);
@@ -1146,15 +1147,18 @@ test.describe('the reference cases, seeded and opened', () => {
         }
         for (const name of [entry.opensWith ?? []].flat()) {
           // A report section is an ARIA tab since D.10b (CcTabs); the other
-          // stages open their part with a button. Either role, the same name.
+          // stages open their part with a button, and Delivery's package parts
+          // (3.5.0) with the row of a <details>, its <summary>. The same name.
           const opener = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
           const control = page
             .getByRole('tab', { name: opener })
             .or(page.getByRole('button', { name: opener }))
+            .or(page.locator('summary').filter({ hasText: opener }))
             .first();
           // A disclosure an earlier entry of the same stage already opened
           // stays open: a second click would close it again.
           if ((await control.getAttribute('aria-expanded')) === 'true') continue;
+          if (await control.evaluate((el) => el.tagName === 'SUMMARY' && (el.parentElement as HTMLDetailsElement | null)?.open === true)) continue;
           await control.click();
         }
         await expect(

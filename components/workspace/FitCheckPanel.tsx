@@ -12,7 +12,8 @@ import { saveAs } from '@/lib/fileSaver';
 import { useProcessStates, publishProcessStates } from '@/hooks/useProcessStates';
 import { confirmProcessStates, confirmOutcomeSentence } from '@/lib/process-states-client';
 import { signedSourceOf } from '@/lib/signed-source';
-import { DEPARTURE_LABELS, STANDARD_TOUCH_LIMITS, anchorText, type StandardTouch } from '@/lib/standard-touch';
+import { DEPARTURE_LABELS, STANDARD_TOUCH_LIMITS, type StandardTouch } from '@/lib/standard-touch';
+import { lineAnchorText } from '@/lib/analyze-it';
 import {
   FIT_CHECK_ANSWERS,
   FIT_CHECK_LABELS,
@@ -26,6 +27,7 @@ import {
 } from '@/lib/fit-check';
 import type { ItFindingRow } from '@/lib/it-findings';
 import type { Project } from '@/lib/types';
+import { engineVersionOfProject } from '@/lib/run-engine-version';
 
 /**
  * The guided fit-to-standard check and the workshop package — stage 2 of the
@@ -110,7 +112,10 @@ export default function FitCheckPanel({
       const fromSource = signed ?? (demo && typeof project?.legacyCode === 'string' ? { source: project.legacyCode, fileName: projectName } : null);
       if (!xml && fromSource) {
         const { buildBpmnExportFromSource } = await import('@/lib/bpmn/export');
-        xml = buildBpmnExportFromSource(fromSource.source, { processName: projectName, sourceFileName: fromSource.fileName }).xml;
+        // The engine of the project's run, as the map draws it; a run without a stamp reads as the oldest engine.
+        xml = buildBpmnExportFromSource(fromSource.source, {
+          processName: projectName, sourceFileName: fromSource.fileName, exporterVersion: engineVersionOfProject(project),
+        }).xml;
       }
       if (!xml) throw new Error('no process');
       await saveAs(new Blob([xml], { type: 'application/xml;charset=utf-8' }), workshopFileName(projectName, 'bpmn'));
@@ -203,7 +208,7 @@ export default function FitCheckPanel({
                 <span>{d.label}</span>
                 {d.anchors.slice(0, 8).map((a) => (
                   <CcAnchor key={a.lineStart} tone="unlinked">
-                    {anchorText(a)}
+                    {lineAnchorText(a.lineStart, a.lineEnd)}
                   </CcAnchor>
                 ))}
               </li>

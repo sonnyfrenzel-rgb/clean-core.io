@@ -253,7 +253,8 @@ function blank(text: string): string {
  * is an offset in the real one.
  */
 export function maskLiterals(text: string): string {
-  // Parse once (3.5.0): inside a build the same text is masked once (a pure function, so neutral).
+  // Parse once (3.5.0): inside a build the same text is masked once and the result reused; the neutrality run
+  // (`scripts/engine/parse-once-neutrality.ts`) checks that the reuse changes nothing.
   const memo = maskScope?.get(text);
   if (memo !== undefined) return memo;
   const out = maskLiteralsScan(text);
@@ -626,10 +627,10 @@ export function readStatementsShipping(source: string): AbapStatement[] {
 //
 // `readStatements` hands every reader the statements of one `ParsedSource`
 // (lib/engine4/parsed-source.ts, the engine 4.0 strand's L0–L2) instead of
-// scanning the text again. It is a pure refactor: on every source where the
-// parsed view could differ from the shipping scanner, it falls back to
-// `readStatementsShipping`, and the frozen digests, the goldens and the verify
-// mode prove the rest byte for byte.
+// scanning the text again. It is meant to change no reading: on every source
+// where the parsed view could differ from the shipping scanner, it falls back to
+// `readStatementsShipping`; the frozen digests, the goldens and the verify mode
+// are the checks that compare the rest with the shipping scanner.
 //
 //   - **Fallback** (`parseOnceFallback`): a lexer error (an unterminated
 //     literal, template or native SQL block, a stray brace, an unknown
@@ -845,6 +846,17 @@ export function readStatements(source: string): AbapStatement[] {
     scope?.set(source, list);
   }
   return list.map((s) => ({ ...s }));
+}
+
+/**
+ * The parse-once reading of a source itself, for a reader that needs the L1 statements and the L2 block tree
+ * rather than the shipping statement view — from 3.4.0 the reference table behind the class gap
+ * (`sap-class-references.ts`, ADR-141). Inside `withParsedSource` it is the same reading `readStatements` and the
+ * other splitters share (`parsedSource`), so the class gap does not parse the source a second time;
+ * the reference table only reads it (`lib/engine4/references.ts` copies what it keeps).
+ */
+export function parsedSourceOf(source: string): ParsedSource {
+  return parsedSource(source);
 }
 
 /** The text of a statement with its leading keyword removed. */

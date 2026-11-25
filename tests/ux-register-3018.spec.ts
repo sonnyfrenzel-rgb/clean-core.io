@@ -70,9 +70,10 @@ test('UX-053: the root error page is the workspace card, with details folded and
   expect(src).toContain('onClick={() => reset()}');
 });
 
-test('UX-079: a closed Register says why, like the Google button', () => {
+test('UX-079: a closed "Create my workspace" says why, like the Google button; its label is the one the notice names', () => {
   const src = code('components/LandingModals.tsx');
-  const at = src.indexOf("{isSubmitting ? 'Registering...' : 'Register'}");
+  const at = src.indexOf("{isSubmitting ? 'Setting up your workspace...' : 'Create my workspace'}");
+  expect(at, 'the e-mail form button carries the label the signup notice names (C1)').toBeGreaterThan(-1);
   const button = src.slice(src.lastIndexOf('<CcButton', at), at);
   expect(button).toContain("aria-describedby={!agreedGDPR || !agreedTerms ? 'register-consent-hint' : undefined}");
   expect(src).toMatch(/<p id="register-consent-hint"[^>]*>\s*Accept the data protection notice and the terms above to register\./);
@@ -109,16 +110,15 @@ test('UX-119, UX-166: without a signed run the documentation shows one state, wi
   const at = page.indexOf(') : !signedSource ? (');
   expect(at, 'no single no-run state').toBeGreaterThan(-1);
   const state = page.slice(at, page.indexOf('</CcEmptyState>', at));
-  expect(state).toContain('title="Run the analysis first"');
+  // ADR-127, mock-up state 5: one sentence, one action.
+  expect(state).toContain('title="Nothing to document yet"');
   expect(state).toMatch(/<CcLinkButton\s+href=\{`\/project\/\$\{[^}]+\}\/analyze`\}/);
   // The contradiction: a "Replace" title over a closed button beside "run the analysis first".
   expect(page).not.toContain('There is no source here that the active run signed');
   const generate = page.slice(page.lastIndexOf('<CcButton', page.indexOf('data-generate-blueprint')), page.indexOf('data-generate-blueprint'));
   expect(generate, 'the read button is closed for a missing run again').toContain('disabled={!processMap.model}');
-  // The empty map frame collapses to one line.
-  const explore = page.slice(page.indexOf('id="documentation-explore"'), page.indexOf('<HandbookStage'));
-  expect(explore).toContain('{!signedSource ? (');
-  expect(explore).toContain('data-documentation-explore-empty');
+  // The empty map frame is gone with the map (ADR-127): Figure 1 stands in chapter 1 only when there is a document.
+  expect(page).not.toMatch(/id="documentation-explore"|<HandbookStage\b/);
 });
 
 test('UX-120, UX-128, UX-137: the remaining one-off radii and the scroll height are on the scale', () => {
@@ -134,7 +134,7 @@ test('UX-120, UX-128, UX-137: the remaining one-off radii and the scroll height 
 });
 
 test('UX-136, UX-158: Invite on a dashboard row carries its name', () => {
-  const src = code('app/(app)/dashboard/page.tsx');
+  const src = code('app/(app)/dashboard/LegacyDashboard.tsx');
   const at = src.indexOf('data-invite-open=""');
   const open = src.lastIndexOf('<Cc', at);
   expect(src.slice(open, open + 10), 'Invite is an icon-only button again').toMatch(/^<CcButton\s/);
@@ -144,7 +144,8 @@ test('UX-136, UX-158: Invite on a dashboard row carries its name', () => {
 
 test('UX-155, UX-159: the workspace loading gate is visible, not only spoken', () => {
   const src = code('app/(app)/project/[projectId]/page.tsx');
-  expect(src.match(/<WorkspaceLoading \/>/g) ?? []).toHaveLength(2);
+  // One gate since 3.5.0: the page only redirects into Analyze (AB-11), and shows the gate while it does.
+  expect(src.match(/<WorkspaceLoading \/>/g) ?? []).toHaveLength(1);
   expect(src).toContain("import WorkspaceLoading from '@/components/workspace/WorkspaceLoading';");
   const gate = code('components/workspace/WorkspaceLoading.tsx');
   expect(gate).toContain('role="status"');

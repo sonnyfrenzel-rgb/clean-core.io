@@ -4,8 +4,6 @@ import type { EvidenceFinding } from '../lib/abap/evidence-model';
 import { findingRows } from '../lib/findings-view';
 import DEMO_RELEASE from '../lib/demo-release.json';
 import {
-  changeExcerpt,
-  changeOrder,
   fileCard,
   findingTarget,
   planByKind,
@@ -107,27 +105,12 @@ test.describe('the figures are counts of what the engine and the package hold', 
     expect(flow.links.reduce((n, l) => n + l.count, 0)).toBe(units.length);
     expect(flow.targets.reduce((n, t) => n + t.count, 0)).toBe(units.length);
     expect(planByKind(f).reduce((n, k) => n + k.total, 0)).toBe(units.length);
-    expect(changeOrder(f, track)).toHaveLength(units.length);
   });
 
-  test('the demo figures are the release file’s: 26 findings at 32 places in the code', () => {
+  test('the demo figures are the release file’s: 24 findings at 27 places in the code (v3.4.0)', () => {
     const fig = transformationFigures(buildDemoProject().analyze.findings);
     expect(fig.findings).toBe(DEMO_RELEASE.figures.distinctFindings);
     expect(fig.places).toBe(DEMO_RELEASE.figures.findings);
-  });
-
-  test('a change excerpt is a real line of a stored file, or nothing', () => {
-    const files = [
-      { path: 'package.json', content: '{\n  "name": "x"\n}' },
-      { path: 'srv/service.ts', content: 'import x from "y";\n\nconst api = "API_PURCHASEREQUISITION_SRV";\nexport default api;' },
-    ];
-    const f = finding({ objectName: 'EBAN', sapReplacement: { objectName: 'API_PURCHASEREQUISITION_SRV', objectType: 'OData API', confidence: 'Verified' } });
-    const hit = changeExcerpt(f, files)!;
-    expect(hit).toMatchObject({ path: 'srv/service.ts', line: 3, term: 'API_PURCHASEREQUISITION_SRV' });
-    expect(hit.lines.find((l) => l.highlighted)!.text).toContain('API_PURCHASEREQUISITION_SRV');
-    // A substring of a longer name is not a mention.
-    expect(changeExcerpt(finding({ objectName: 'EBA' }), files)).toBeNull();
-    expect(changeExcerpt(finding({ objectName: 'LFA1' }), files)).toBeNull();
   });
 
   test('a file card reads its role off the path and its size off the content', () => {
@@ -146,21 +129,21 @@ test.describe('the demo Transformation renders the Object Page', () => {
     await expect(tool.locator('[data-transformation-flow]')).toBeVisible();
     // One count under one word: findings are the 25 Analyze lists; the 31 are places in the code.
     const { distinctFindings, findings: places } = DEMO_RELEASE.figures;
-    const plan = tool.locator('[data-transformation-facet="Plan from the engine"]');
-    await expect(plan).toContainText(`of ${distinctFindings} findings with a target option`);
-    await expect(plan).toContainText(`${places} places in the code`);
-    await expect(tool.locator('[data-transformation-facet="Released successors"]')).toContainText(`of ${distinctFindings} named`);
-    await expect(tool.locator('[data-transformation-flow] svg')).toContainText(`YOUR CODE · ${distinctFindings} FINDINGS`);
+    // ADR-129 (T3): the answer counts released targets, not target options.
+    const released = tool.locator('[data-facet="released"]');
+    await expect(released).toContainText(`of ${distinctFindings} findings`);
+    await expect(tool.locator('[data-answer]')).toContainText('The demo stops where the model begins');
+    await expect(tool.locator('[data-transformation-flow] svg[role="img"]')).toContainText(`YOUR CODE · ${distinctFindings} FINDINGS`);
     await expect(tool.locator('[data-code-status]')).toContainText(`${distinctFindings} findings at ${places} places in the code`);
     // The anchor bar's count chip (PageAnchorBar, ADR-091) — the number alone, no parentheses.
-    await expect(tool.locator('a[href="#tf-changes"] [data-tf-anchor-count]')).toHaveText(String(distinctFindings));
+    await expect(tool.locator('a[href="#tf-flow"] [data-tf-anchor-count]')).toHaveText(String(distinctFindings));
     await expect(tool).not.toContainText(`${places} findings`);
     await expect(tool.locator('[data-demo-package]')).toContainText('The demo stops where the model begins');
     // No generated file is shown in a demo.
     await expect(tool.locator('[data-package-file]')).toHaveCount(0);
-    // The first changes show different targets, among them a released successor.
+    // The trace, folded: every finding with its own target, among them a released successor (ADR-129, T9).
+    await tool.locator('#tf-trace > summary').click();
     await expect(tool.locator('[data-finding-target="successor"]').first()).toBeVisible();
-    await tool.getByRole('button', { name: /Show all \d+ changes/ }).click();
     const kinds = await tool.locator('[data-finding-target]').evaluateAll((els) => els.map((e) => e.getAttribute('data-finding-target')));
     expect(new Set(kinds).size).toBeGreaterThan(1);
   });

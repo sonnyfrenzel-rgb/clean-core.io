@@ -249,46 +249,27 @@ test.describe('levels in full screen and inline — desktop', () => {
     expect(await levelOf(frame), 'leaving full screen restored an earlier level').toBe('top');
   });
 
-  test('the Documentation map keeps the level in the address in full screen; the editor walks its own levels there', async ({ page }) => {
+  // The Documentation map kept its level in the address (`#map=…`); that map and its address retired with
+  // Documentation v2 (ADR-127, DOC-N0/N2: Figure 1, read-only). Analyze's map walks its levels in full screen (the
+  // test above); what is left to hold here is the editor's own levels in full screen, on the page that edits now.
+  test('the editor walks its own levels in full screen, on the page that edits the map', async ({ page }) => {
     test.setTimeout(300_000);
     await signIn(page, acct);
-    await page.goto(`/project/${acct.projectId}/documentation`, { waitUntil: 'domcontentloaded' });
-    const frame = page.locator('[data-map-canvas-frame]').first();
-    await expect.poll(async () => frame.locator('[data-map-node]').count(), { timeout: 120_000 }).toBeGreaterThan(5);
-    await page.waitForTimeout(800);
-    const sub = await subProcessOnLevel(frame);
-    const toggle = frame.locator('[data-map-fullscreen-toggle]');
+    await openWorkspaceMap(page, acct);
 
-    await toggle.click();
-    await expect(frame).toHaveAttribute('data-map-fullscreen', 'true');
-    await frame.locator(`[data-map-node="${sub}"]`).click();
-    await expect.poll(() => levelOf(frame)).toBe(sub);
-    await expect(frame).toHaveAttribute('data-map-fullscreen', 'true');
-    await expect.poll(() => page.evaluate(() => location.hash)).toContain(`map=${sub}`);
-    await expectPathAt(frame, sub);
-    await frame.locator('[data-process-up]').click();
-    await expect.poll(() => levelOf(frame)).toBe('top');
-    await frame.locator(`.djs-overlays[data-container-id="${sub}"] .bjs-drilldown`).click();
-    await expect.poll(() => levelOf(frame)).toBe(sub);
-    await toggle.click();
-    await expect(frame).toHaveAttribute('data-map-fullscreen', 'false');
-    await page.waitForTimeout(400);
-    expect(await levelOf(frame)).toBe(sub);
-    expect(await page.evaluate(() => location.hash)).toContain(`map=${sub}`);
-    await frame.locator('[data-process-up]').click();
-    await expect.poll(() => levelOf(frame)).toBe('top');
-
-    // The editor: its own levels, the same path and way up, in full screen.
+    // The editor: its own levels, the same path and way up, in full screen. On Analyze *Edit model* opens full screen
+    // with the editor in it (AB-5): the editor is full screen's, and the bar's *Leave full screen* is the way out.
+    const frame = page.locator('[data-workspace-process] [data-map-canvas-frame]').first();
     await page.locator('[data-process-edit-toggle]').click();
     const editor = page.locator('[data-process-editor]');
     await expect.poll(async () => editor.locator('[data-process-editor-canvas] .djs-shape').count(), { timeout: 60_000 }).toBeGreaterThan(5);
-    await editor.locator('[data-editor-fullscreen-toggle]').click();
-    await expect(editor).toHaveAttribute('data-editor-fullscreen', 'true');
+    await expect(frame).toHaveAttribute('data-map-fullscreen', 'true');
+    await expect(frame).toHaveAttribute('data-map-fullscreen-editing', 'true');
     const editorSub = await subProcessOnLevel(editor.locator('[data-process-editor-canvas]'));
     await editor.locator(`.djs-overlays[data-container-id="${editorSub}"] .bjs-drilldown`).click();
     const editorPath = editor.locator('[data-process-path] [aria-current="true"]');
     await expect(editorPath).toHaveAttribute('data-process-crumb', editorSub);
-    await expectOnScreen(page, editor.locator('[data-process-up]'), 'the editor\'s way up in full screen');
+    await expectOnScreen(page, editor.locator('[data-process-up]'), "the editor's way up in full screen");
     await editor.locator('[data-process-up]').click();
     await expect(editor.locator('[data-process-path]')).toHaveCount(0);
     await editor.locator(`.djs-overlays[data-container-id="${editorSub}"] .bjs-drilldown`).click();
@@ -297,9 +278,11 @@ test.describe('levels in full screen and inline — desktop', () => {
     await expect(editor.locator('[data-process-path]')).toHaveCount(0);
     await editor.locator(`.djs-overlays[data-container-id="${editorSub}"] .bjs-drilldown`).click();
     await expect(editorPath).toHaveAttribute('data-process-crumb', editorSub);
-    await editor.locator('[data-editor-fullscreen-toggle]').click();
-    await expect(editor).toHaveAttribute('data-editor-fullscreen', 'false');
-    await expect(editorPath).toHaveAttribute('data-process-crumb', editorSub);
+    // Every level change stayed in full screen; leaving it ends editing on Analyze.
+    await expect(frame).toHaveAttribute('data-map-fullscreen', 'true');
+    await page.locator('[data-map-fullscreen-toggle]').click();
+    await expect(frame).toHaveAttribute('data-map-fullscreen', 'false');
+    await expect(editor).toHaveCount(0);
   });
 
   test('the map takes the width: the code only when a step is chosen, beside the map; the outline folds and is remembered', async ({ page }) => {
@@ -399,7 +382,8 @@ test.describe('levels in full screen and inline — desktop', () => {
   test('Design full screen: a box opens its evidence inside full screen; Escape closes it first, then full screen', async ({ page }) => {
     test.setTimeout(300_000);
     await signIn(page, acct);
-    await page.goto(`/project/${acct.projectId}/design`, { waitUntil: 'domcontentloaded' });
+    // The architecture canvas is Design's IT view since 3.5.0 (ADR-130: three views from the program decision).
+    await page.goto(`/project/${acct.projectId}/design?view=it`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('svg[data-architecture-canvas]')).toBeVisible({ timeout: 120_000 });
     const card = page.locator('[data-canvas-card]');
     await card.locator('[data-canvas-fullscreen-toggle]').click();

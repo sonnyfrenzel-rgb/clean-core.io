@@ -3,11 +3,13 @@
 import React from 'react';
 import { Cloud } from 'lucide-react';
 import CcAnchor from '@/components/cc/Anchor';
+import FoldedText from '@/components/FoldedText';
 import CcDisclosure from '@/components/cc/Disclosure';
 import CcLinkButton from '@/components/cc/LinkButton';
-import CcProvenanceChip from '@/components/cc/ProvenanceChip';
+import FamilyChip from '@/components/family/FamilyChip';
 import GlossaryTerm from '@/components/GlossaryTerm';
 import ObjectSection from '@/components/analyze/ObjectSection';
+import { lineAnchorText } from '@/lib/analyze-it';
 import { SapIdentifierChecks } from '@/components/SapIdentifierCheck';
 import type { RouteDriver, StatedRouteBasis } from '@/lib/abap/extensibility-router';
 import { BTP, SIDE_BY_SIDE_LABEL, isSideBySideRoute, routeLabel } from '@/lib/sap-naming';
@@ -19,7 +21,7 @@ import { BTP, SIDE_BY_SIDE_LABEL, isSideBySideRoute, routeLabel } from '@/lib/sa
  *   the route and its target · the confidence as a neutral meter · "Driven
  *   off the stack by" with a line anchor per construct · "Holds if" with the
  *   first three assumptions open · one muted line for what the run did not
- *   record · one next action, "Decide in Management".
+ *   record · one next action, "Decide in Re-design" (ADR-143).
  *
  * Drivers and assumptions are the router's (`routeDrivers`, `assumptions` in
  * `lib/abap/extensibility-router.ts`), recomputed from the signed run's
@@ -106,11 +108,11 @@ export default function RouteCard({
       title="Extensibility route"
       data-route-card=""
       right={overridden
-        ? <CcProvenanceChip value="confirmed" note="your choice" />
+        ? <FamilyChip value="confirmed" note="your choice" />
         : route
-          ? <CcProvenanceChip value="reconstructed" note="fixed rules" />
+          ? <FamilyChip value="reconstructed" note="fixed rules" />
           // No route on record is not a reconstructed one.
-          : <CcProvenanceChip value="not-determined" />}
+          : <FamilyChip value="not-determined" />}
     >
       <div className="flex items-center gap-3 rounded-cc-card border border-cc-line bg-cc-surface-muted p-3">
         <span aria-hidden={true} className="grid h-10 w-10 shrink-0 place-items-center rounded-cc-card border border-cc-line bg-cc-surface text-cc-ink">
@@ -169,7 +171,13 @@ export default function RouteCard({
               <span className="cc-text-meta font-semibold text-cc-ink">{confidence}%</span>
             </div>
           ) : null}
-          {rationale ? <p className="m-0 mt-2 cc-text-cell text-cc-ink">{rationale}</p> : null}
+          {/* Short on top, complete underneath (owner 24.11.2026): the router's rationale runs to 400 words on a
+              program with many findings; its first two sentences carry the route, the rest is one click deeper. */}
+          {rationale ? (
+            <div className="mt-2" data-route-rationale="">
+              <FoldedText text={rationale} className="m-0 cc-text-cell text-cc-ink" title="The full reasoning" />
+            </div>
+          ) : null}
         </>
       )}
 
@@ -186,7 +194,7 @@ export default function RouteCard({
                   <CcAnchor
                     label={`Source line ${r.lineStart}${openLine ? ', open the source' : ''}`}
                     onOpen={openLine ? () => openLine(r.lineStart) : undefined}
-                  >{`L${r.lineStart}`}</CcAnchor>
+                  >{lineAnchorText(r.lineStart)}</CcAnchor>
                 </React.Fragment>
               ))}
               .
@@ -203,7 +211,7 @@ export default function RouteCard({
                   <CcAnchor
                     label={`Source line ${d.firstLine}${openLine ? ', open the source' : ''}`}
                     onOpen={openLine ? () => openLine(d.firstLine) : undefined}
-                  >{`L${d.firstLine}`}</CcAnchor>
+                  >{lineAnchorText(d.firstLine)}</CcAnchor>
                   {d.count > 1 ? <span className="cc-text-meta text-cc-ink-muted">{` +${d.count - 1}`}</span> : null}
                 </React.Fragment>
               ))}
@@ -268,10 +276,10 @@ export default function RouteCard({
 
       <div className="mt-3" data-route-next="">
         <CcLinkButton href={decideHref} variant="secondary" density="compact">
-          Decide in Management
+          Decide in Re-design
         </CcLinkButton>
         <p className="m-0 mt-1 cc-text-meta font-medium text-cc-ink-muted">
-          Keep, rebuild, move to standard or retire — the program decision is made there.
+          Keep, rebuild, move to standard or retire: the program decision is made there, after Economics prices the options.
         </p>
       </div>
 

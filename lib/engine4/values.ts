@@ -39,7 +39,8 @@
  * Every answer carries its provenance: the writes (and call sites) it read.
  * Scopes and declarations come from the symbol table (`symbols.ts`): a dialog
  * module is a processing unit of its own but has no local data.
- * Pure and inert (ADR-125): imports only within `lib/engine4/`.
+ * Pure (ADR-125): imports only within `lib/engine4/`. On the product path from engine 3.4.0 through
+ * `references.ts` (the class gap, ADR-141), which reads its static references only.
  */
 import type { Block, BlockTree } from './blocks';
 import { classModel, methodDeclarationOf, methodSites, type ClassModel, type MethodSites } from './dispatch';

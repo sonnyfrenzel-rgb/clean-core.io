@@ -135,8 +135,9 @@ test.describe('a stored analysis with amounts in its prose', () => {
     await signInViaLanding(page, EMAIL, PASSWORD);
 
     await page.goto(`/project/${PROJECT_ID}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
-    // The Confluence page is an item of the one Export menu since ADR-093 (11.10.2026).
-    await page.locator('[data-analyze-export-menu]').click({ timeout: 60000 });
+    // The Confluence page is an item of the one Export menu since ADR-093 (11.10.2026); since ADR-140 (A11) the IT
+    // page draws that menu twice, in the answer card and at the end of the anchor bar: the first is the answer card's.
+    await page.locator('[data-analyze-export-menu]').first().click({ timeout: 60000 });
     const exportButton = page.getByRole('button', { name: /Export Confluence/ });
     await expect(exportButton).toBeVisible({ timeout: 60000 });
     // Closed again, so the page is read as shown; it is opened once more for the download below.
@@ -149,7 +150,7 @@ test.describe('a stored analysis with amounts in its prose', () => {
     // Not vacuous: the prose is on the page, with its amount replaced.
     expect(text).toContain(NO_AMOUNT);
 
-    await page.locator('[data-analyze-export-menu]').click();
+    await page.locator('[data-analyze-export-menu]').first().click();
     const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
     const html = fs.readFileSync(await download.path(), 'utf8');
     expect(html).toContain('Business Analysis Report');
@@ -163,6 +164,9 @@ test.describe('a stored analysis with amounts in its prose', () => {
     await page.goto(`/project/${PROJECT_ID}/tco`, { waitUntil: 'domcontentloaded' });
     const plan = page.locator('[data-business-value-plan="model"]');
     await expect(plan).toHaveCount(1, { timeout: 60000 });
+    // Since ADR-126 the model's view is a fold of the Economics page, closed when the page opens: open it first.
+    await page.locator('#economics-model [data-economics-fold-toggle]').click();
+    await expect(page.locator('#economics-model')).toHaveAttribute('data-economics-fold', 'open');
     await plan.locator('[data-cc-disclosure-trigger]').first().click();
     await expect(plan.locator('[data-action-plan-origin="model"]')).toBeVisible();
     const text = await plan.innerText();
@@ -258,7 +262,7 @@ test('no page promises an outcome nobody measured', () => {
   const PROMISES: { re: RegExp; why: string }[] = [
     { re: /\b\d+\s*%\s*(faster|quicker|cheaper|less|lower|fewer|reduction|savings?)\b/i, why: 'a percentage nothing measured' },
     { re: /\b(save|saves|saving)\s+(you\s+)?(days|weeks|hours|months)\b/i, why: 'a time saving nobody can check' },
-    { re: /\bpredict(s|ing)?\s+(your\s+)?(tco|roi|savings?|costs?)\b/i, why: 'a forecast lib/tco-model.ts refuses to make' },
+    { re: /\bpredict(s|ing)?\s+(your\s+)?(tco|roi|savings?|costs?)\b/i, why: 'a forecast the product does not make (ADR-128 (2))' },
     { re: /\breduces?\s+(your\s+)?(tco|total cost of ownership)\b/i, why: 'a TCO reduction nothing computes' },
     { re: /\bcalculates?\s+the\s+reduction\s+in\b/i, why: 'a reduction nothing calculates' },
     { re: /\bpays?\s+for\s+itself\b/i, why: 'a payback nobody measured' },

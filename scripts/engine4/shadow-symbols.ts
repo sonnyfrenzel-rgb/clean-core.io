@@ -15,7 +15,9 @@
  */
 import { readReferenceTypes } from '../../lib/abap/method-resolution';
 import { readStatements } from '../../lib/abap/statement-reader';
-import { readSource } from '../../lib/engine4/index';
+// Aliased: engine 4's reader takes no engine version, and `readSource` is the name of a versioned reader
+// (`lib/first-look.ts`) the engine version guard checks.
+import { readSource as readEngine4Source } from '../../lib/engine4/index';
 import { methodCalls } from '../../lib/engine4/dispatch';
 import { lookup, symbols } from '../../lib/engine4/symbols';
 import { corpusFromArgs, type CorpusFile } from './shadow';
@@ -38,7 +40,7 @@ export function runSymbolShadow(corpus: CorpusFile[]): SymbolShadow {
   };
   for (const file of corpus) {
     r.files += 1;
-    const { statements: list, tree } = readSource(file.source);
+    const { statements: list, tree } = readEngine4Source(file.source);
     const t = symbols(list, tree);
     for (const e of t.symbols) r.declarations[e.kind] = (r.declarations[e.kind] ?? 0) + 1;
     for (const s of t.scopes.values()) r.scopes[s.kind] = (r.scopes[s.kind] ?? 0) + 1;

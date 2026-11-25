@@ -24,6 +24,8 @@ export const NAVIGATION_MESSAGES = {
   'nav.allProjects': 'all projects',
   'nav.goToMyWorkspace': 'Go to My workspace',
   'nav.backToProjectWorkspace': 'Back to project workspace',
+  // The demo's workspace, as the family's way back names it (`familyBackLink`).
+  'nav.demoWorkspace': 'Demo workspace',
   // The eyebrow of every in-page anchor bar (`components/PageAnchorBar.tsx`, ADR-091): one wording on every tool.
   'nav.onThisPage': 'On this page',
   // The way back from a choice to the place that asked for it (`lib/choice-addresses.ts`,
@@ -42,7 +44,7 @@ export const NAVIGATION_MESSAGES = {
   'nav.place.linksOut': 'Links to other views',
   'nav.place.tools': 'Tools',
   'nav.place.projectStatus': 'Project status',
-  'nav.place.stillNeeded': 'Still needed',
+  'nav.place.stillNeeded': 'Before go-live',
   'nav.place.evidenceChain': 'Evidence chain',
   'nav.place.whatToDecide': 'What to decide',
   'nav.place.requirements': 'Requirements',
@@ -67,7 +69,7 @@ export const NAVIGATION_MESSAGES = {
   'nav.choice.testingSapResult': 'Add your SAP test result',
   'nav.choice.testingHand': 'Check by hand',
   'nav.choice.deliveryAuditPack': 'Export the audit pack',
-  'nav.choice.deliveryStillNeeded': 'See what is still needed',
+  'nav.choice.deliveryStillNeeded': 'See what is open before go-live',
   'nav.choice.analyzeAddUsage': 'Add usage data',
   'nav.choice.analyzeAddAtc': 'Add an ATC result',
   'nav.choice.requirementsDecision': 'Decide the open point',

@@ -23,6 +23,7 @@ import { useAccountPage, useAuthWanted } from '@/hooks/useAuthWanted';
 import GlossaryChatbot from '@/components/GlossaryChatbot';
 import SapTrademarkNotice from '@/components/SapTrademarkNotice';
 import SiteFooter from '@/components/SiteFooter';
+import { LIST_WIDTH_CLASS, SHELL_WIDTH_CLASS, TOOL_WIDTH_CLASS } from '@/lib/family-frame';
 import { END_CONTRACT_FOOTER_CLASS, END_CONTRACT_HREF, END_CONTRACT_LABEL, END_CONTRACT_LABEL_DE } from '@/lib/contract-withdrawal';
 import { APP_VERSION } from '@/lib/version';
 import UserOnboarding from '@/components/UserOnboarding';
@@ -126,7 +127,7 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
    * Whether anyone is signed in: undefined until Firebase has answered. A
    * visitor nobody signed in for (the public pages under this shell — About,
    * Knowledge …) gets a "Sign in" link, not an account menu with an empty name,
-   * "Settings & Profile" and "Sign Out", which read as a pseudo account (owner
+   * "Profile settings" and "Sign Out", which read as a pseudo account (owner
    * report 21.10.2026).
    */
   const [firebaseSignedIn, setFirebaseSignedIn] = useState<boolean | undefined>(undefined);
@@ -215,7 +216,7 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
   const pathCurrent = ((): string | null => {
     const stage = /^\/project\/[^/]+\/([^/?#]+)/.exec(pathname ?? '')?.[1];
     if (stage) return PHASES.find((p) => p.key === stage)?.label ?? null;
-    if (pathname?.startsWith('/settings')) return 'Settings & Profile';
+    if (pathname?.startsWith('/settings')) return 'Profile settings';
     // The 3.0 list report is "My workspace" itself, and a new project is a step
     // of it — neither is the Admin Console, whatever folder they live in.
     if (pathname?.startsWith('/admin/workspace')) return null;
@@ -261,7 +262,9 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
           assistant, Help and the account menu on the right. White surface and a
           1 px rule — no blur, no shadow, no green hover (ADR-007). */}
       <header className="cc-no-print sticky top-0 z-cc-sticky border-b border-cc-line bg-cc-surface">
-        <div className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8', isWidePage ? 'max-w-screen-2xl' : 'max-w-7xl')}>
+        {/* One shell width on every page (ADR-140 W1, UX review Q9): the logo, the path and the account menu stand in
+            the same place on a list and on a tool; only the content below keeps the reading width of a list. */}
+        <div className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8', SHELL_WIDTH_CLASS)}>
           {/* Home means the dashboard for someone signed in and the landing page
               for everyone else. The same shell serves both, and a hard link to
               /dashboard was a dead end for a visitor who arrived on /knowledge
@@ -430,7 +433,7 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
                     )}
 
                     <Link href="/settings" role="menuitem" tabIndex={-1} onClick={() => closeAccountMenu(false)}>
-                      <Settings size={16} aria-hidden={true} /> Settings & Profile
+                      <Settings size={16} aria-hidden={true} /> Profile settings
                     </Link>
 
                     <button
@@ -501,13 +504,19 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
       <TermsReacceptGate />
 
       <main id="main-content" tabIndex={-1} className={cn(
-          'flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-32',
-          isWidePage ? 'max-w-screen-2xl' : 'max-w-7xl',
+          'flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pb-32',
+          // A tool opens with its frame 16 px under the shell bar, as the family mock-ups draw it; other pages keep 40.
+          isStagePage ? 'pt-4' : 'pt-10',
+          isWidePage ? TOOL_WIDTH_CLASS : LIST_WIDTH_CLASS,
         )}
       >
         {/* A tab left open across a deploy says so when it comes back into view, and waits for the reader's click (roadmap 3.0.21 (8)). */}
         <NewVersionWatcher />
         {holdAccountPage ? null : children}
+        {/* While an account page is held for the sign-in answer, its place keeps
+            the height of a screen, so the footer does not stand at the top and
+            jump down when the page arrives (3.3.0, ADR-123 (5): CLS 0). */}
+        {holdAccountPage ? <div aria-hidden={true} data-account-page-held="" className="min-h-screen" /> : null}
       </main>
       {/* The legal links of every page in this shell live here, in one of
           the two branches below — never behind the login. This shell also wraps
@@ -525,8 +534,9 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
           middle of a seven-stage flow. The legally required links stay, and the
           complete footer keeps its place on every other page. */}
       {isAppPage ? (
-        <footer className="cc-no-print border-t border-cc-line bg-cc-surface">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12px] font-medium text-cc-ink-muted">
+        // The slim footer (UX review Q9): one line at the shell's width, 12 px above and below.
+        <footer className="cc-no-print border-t border-cc-line bg-cc-surface" data-app-footer="slim">
+          <div className={cn('mx-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6 lg:px-8 text-[12px] font-semibold text-cc-ink-muted', SHELL_WIDTH_CLASS)}>
             <Link href="/impressum" className="text-cc-ink-muted hover:text-cc-ink hover:underline">Legal Notice</Link>
             <Link href="/datenschutz" className="text-cc-ink-muted hover:text-cc-ink hover:underline">Privacy Policy</Link>
             <Link href="/terms" className="text-cc-ink-muted hover:text-cc-ink hover:underline">Terms</Link>

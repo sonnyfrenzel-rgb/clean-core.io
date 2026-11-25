@@ -1,4 +1,4 @@
-import { phaseActionLabel, staleness, workflowSteps, type PhaseKey, type RailStep } from '@/lib/workflow-steps';
+import { PHASE_KEYS, phaseActionLabel, staleness, workflowSteps, type PhaseKey, type RailStep } from '@/lib/workflow-steps';
 import type { ProgressTone } from '@/lib/project-progress';
 import type { Project } from '@/lib/types';
 
@@ -15,8 +15,10 @@ import type { Project } from '@/lib/types';
  * Read from the phase contract (`workflowSteps`, `staleness`) and never from `project.status`, a string a client can
  * write. The dot keeps its three looks (`ProgressTone`), never green.
  *
- * "Needs your attention" has exactly three reasons (H-O3, plan AB-14b): the code changed since the analysis, the
- * design no longer matches the analysis, a test run failed. Nothing else puts a project there.
+ * `attention` names what the status line warns about: the code changed since the analysis, the design no longer
+ * matches the analysis, a test run failed. Since 3.3.0 it no longer decides the "Needs your attention" box, and the
+ * list's Next step column no longer reads `next`: both come from the program tile (`needsAttention` and
+ * `programNextLink` in `lib/workspace-tiles.ts`, owner decision 22.11.2026), so the list and the tiles cannot differ.
  *
  * Pure: no React, no Firestore. The server's row source (`/api/workspace-rows`) and the browser both read it.
  */
@@ -26,7 +28,7 @@ export type HomeStatusKind = 'nocode' | 'notrun' | 'analysed' | 'redesign' | 'co
 export type AttentionReason = 'code-changed' | 'design-outdated' | 'test-failed';
 
 /** The six tools of re-design, in the order of the phase contract. */
-export const REDESIGN_KEYS: readonly PhaseKey[] = ['design', 'transformation', 'documentation', 'testing', 'tco', 'delivery'];
+export const REDESIGN_KEYS: readonly PhaseKey[] = PHASE_KEYS.filter((key) => key !== 'analyze');
 
 export const REDESIGN_TOTAL = REDESIGN_KEYS.length;
 
@@ -59,8 +61,8 @@ export interface HomeStatus {
 /** The status words, by kind — what the Status filter offers, in the order a project moves. */
 export const HOME_STATUS_LABEL: Readonly<Record<HomeStatusKind, string>> = Object.freeze({
   nocode: 'No code yet',
-  notrun: 'Not analysed yet',
-  analysed: 'Analysed',
+  notrun: 'Not analyzed yet',
+  analysed: 'Analyzed',
   redesign: 'Re-design under way',
   complete: 'Re-design done',
   handed: 'Handed over',

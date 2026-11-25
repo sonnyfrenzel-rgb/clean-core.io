@@ -27,7 +27,9 @@ import { readStatements } from '../../lib/abap/statement-reader';
 import { buildBpmnExport } from '../../lib/bpmn/export';
 import { attachTo, buildBusinessStatements } from '../../lib/abap/business-statement';
 import { bpmnlintHints } from '../../lib/process-hints';
-import { readSource } from '../../lib/engine4/index';
+// Aliased: engine 4's reader takes no engine version, and `readSource` is the name of a versioned reader
+// (`lib/first-look.ts`) the engine version guard checks.
+import { readSource as readEngine4Source } from '../../lib/engine4/index';
 import { processSkeleton } from '../../lib/engine4/process';
 import { processFacets } from '../../lib/engine4/process-facets';
 import { SKELETON_BRIDGES } from '../../tests/helpers/korpus-comparison';
@@ -39,7 +41,7 @@ const FIXTURE = join(__dirname, '..', '..', 'tests', 'fixtures', 'skeleton-v3.2.
 const ENGINE = 'v3.2.0';
 
 export function l6AsSkeleton(source: string): ProcessSkeleton {
-  const r = readSource(source);
+  const r = readEngine4Source(source);
   const sk = processSkeleton(r.statements, r.tree);
   return toProcessSkeleton(r.statements, r.tree, sk, processFacets(r.statements, r.tree, sk));
 }

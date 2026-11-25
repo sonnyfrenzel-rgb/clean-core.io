@@ -70,13 +70,18 @@ test('a stage names the project and the view it returns to', () => {
   expect(stageBackPlace('?view=management')).toBe('Management view');
 });
 
-test('the stage header and footer both draw the project label', () => {
-  for (const rel of ['components/StageHeader.tsx', 'components/StageFooter.tsx']) {
-    const src = code(rel);
-    expect(src, rel).toContain('<StageBackText');
-    expect(src, rel).toContain('useShellProjectName(');
-  }
-  expect(read('components/StageBackText.tsx')).toContain('stageBackLabel(');
+test('the stage header and footer both draw the family way back with the program title', () => {
+  // The header draws the family's one way back (`familyBackLink`, ADR-140): the place, then the program's title.
+  const header = code('components/StageHeader.tsx');
+  expect(header).toContain('familyBackLink(');
+  expect(header).toContain('data-stage-back-project=""');
+  expect(header).toContain('useShellProjectName(');
+  // The footer draws the same family way back as the header: the place, then the program's title.
+  const footer = code('components/StageFooter.tsx');
+  expect(footer).toContain('familyBackLink(');
+  expect(footer).toContain('data-stage-back-project=""');
+  expect(footer).toContain('useShellProjectName(');
+  expect(footer).not.toContain('StageBackText');
 });
 
 test('every way back to the list says "My workspace"', () => {
@@ -86,8 +91,7 @@ test('every way back to the list says "My workspace"', () => {
     );
   }
   expect(code('components/BackLink.tsx')).toContain("nav('nav.backToMyWorkspace')");
-  const shell = code('components/workspace/WorkspaceShell.tsx');
-  expect(shell).toMatch(/href="\/dashboard"[\s\S]{0,200}?data-workspace-back=""[\s\S]{0,300}?wt\('nav\.backToMyWorkspace'\)[\s\S]{0,200}?wt\('nav\.allProjects'\)/);
+  // The workspace page's own way back went with the page (3.5.0, AB-11): every tool's header says it (`StageHeader`).
   expect(code('app/(app)/layout.tsx')).toContain("nav('nav.myWorkspace')");
 });
 

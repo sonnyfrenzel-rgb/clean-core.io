@@ -18,7 +18,10 @@ import {
   type HomeRow,
 } from '../lib/home-rows';
 import { homeStatus, ATTENTION_LABEL, HOME_STATUS_LABEL, REDESIGN_TOTAL } from '../lib/home-status';
+import { attentionOf, programNextLink, tileCounts, tileMatches } from '../lib/workspace-tiles';
 import { computeProjectInShort, inShortOf, inShortSentencesOf, PROJECT_IN_SHORT_VERSION } from '../lib/project-in-short';
+import { IN_SHORT_SENTENCES } from '../lib/project-in-short-read';
+import { DOES_SENTENCES } from '../lib/around-the-map';
 import { STORAGE_KEYS } from '../lib/storage-keys';
 import { sha256Hex, artefactDigest } from '../lib/artefact-digest';
 import { STARTER_EXAMPLES } from '../lib/starter-examples';
@@ -34,7 +37,8 @@ import type { Project } from '../lib/types';
  *   - every project is listed (H-O9, QA `c559b61a9b31`): no `limit(25)` anywhere on the way, the rows come lean from
  *     the server — no source code in a row;
  *   - the new status words (H-O3): analysed alone is complete, re-design is named only once started, never offered;
- *   - "Needs your attention" only with one of three reasons, at most three;
+ *   - "Needs your attention" only with a reason — the tiles' own (code changed, not analysed yet), at most three;
+ *   - the Next step column reads the tile's own next step (owner decision 22.11.2026);
  *   - "In short" is written by the server with the run, from the engine only, outside the signed run.
  */
 
@@ -55,17 +59,17 @@ const analysed = (id: string, extra: Partial<Project> = {}, source = DEMO): P =>
   } as Partial<Project>);
 
 test.describe('the status words — lib/home-status.ts (H-O3)', () => {
-  test('no code, not analysed, analysed: the analysis alone is a complete result with nothing open', () => {
+  test('no code, not analyzed, analyzed: the analysis alone is a complete result with nothing open', () => {
     const none = homeStatus(base('a'));
     expect([none.kind, none.title, none.detail, none.tone]).toEqual(['nocode', 'No code yet', 'Upload the program to start', 'waiting']);
     expect(none.next).toMatchObject({ label: 'Upload the code', tool: 'Analyze', run: false });
 
     const staged = homeStatus(base('b', { legacyCode: 'REPORT z.' }));
-    expect([staged.kind, staged.title, staged.detail]).toEqual(['notrun', 'Not analysed yet', 'Code uploaded']);
+    expect([staged.kind, staged.title, staged.detail]).toEqual(['notrun', 'Not analyzed yet', 'Code uploaded']);
     expect(staged.next).toMatchObject({ label: 'Run the analysis', tool: 'Analyze', run: true });
 
     const done = homeStatus(analysed('c'));
-    expect([done.kind, done.title, done.detail, done.tone]).toEqual(['analysed', 'Analysed', 'Map, findings and score ready', 'moving']);
+    expect([done.kind, done.title, done.detail, done.tone]).toEqual(['analysed', 'Analyzed', 'Map, findings and score ready', 'moving']);
     // Re-design is never offered as a next step on the home page.
     expect(done.next).toBeNull();
     expect(done.attention).toBeNull();
@@ -74,7 +78,7 @@ test.describe('the status words — lib/home-status.ts (H-O3)', () => {
 
   test('the code changed since the analysis: "Run the analysis again", and a reason for attention', () => {
     const s = homeStatus(analysed('d', { legacyCode: `${DEMO}\n* changed` }));
-    expect([s.kind, s.title, s.detail, s.detailTone, s.tone]).toEqual(['analysed', 'Analysed', 'The code changed since', 'warn', 'outdated']);
+    expect([s.kind, s.title, s.detail, s.detailTone, s.tone]).toEqual(['analysed', 'Analyzed', 'The code changed since', 'warn', 'outdated']);
     expect(s.next).toMatchObject({ label: 'Run the analysis again', tool: 'Analyze', run: true });
     expect(s.attention).toBe('code-changed');
   });
@@ -127,7 +131,7 @@ test.describe('the status words — lib/home-status.ts (H-O3)', () => {
 
   test('the status filter names the words of the mockup, in the order a project moves', () => {
     expect(Object.values(HOME_STATUS_LABEL)).toEqual([
-      'No code yet', 'Not analysed yet', 'Analysed', 'Re-design under way', 'Re-design done', 'Handed over',
+      'No code yet', 'Not analyzed yet', 'Analyzed', 'Re-design under way', 'Re-design done', 'Handed over',
     ]);
   });
 });
@@ -189,21 +193,62 @@ test.describe('the rows — lib/home-rows.ts (H-O9: every project, lean)', () =>
     expect(kept.map((r) => r.id)).toEqual(['p1', 'p2']);
   });
 
-  test('"Needs your attention" lists only rows with a reason, own ones, at most three', () => {
+  test('"Needs your attention" lists only rows with a reason, own ones, at most three — the tiles\' own reason', () => {
     const changed = (id: string, day: string) =>
       toHomeRow(analysed(id, { legacyCode: `${DEMO}\n* ${id}`, updatedAt: day } as Partial<Project>));
-    const rows = [...thirty, changed('c1', '2026-11-01'), changed('c2', '2026-11-03'), changed('c3', '2026-11-02'), changed('c4', '2026-10-30')];
+    const signedOnly = thirty.filter((r) => r.hasRun);
+    const rows = [...signedOnly, changed('c1', '2026-11-01'), changed('c2', '2026-11-03'), changed('c3', '2026-11-02'), changed('c4', '2026-10-30')];
     const shared = { ...changed('s1', '2026-11-05'), access: 'shared' as const };
     const { shown, total } = attentionRows([...rows, shared]);
     expect(total).toBe(4);
     expect(shown.map((r) => r.id)).toEqual(['c2', 'c3', 'c1']);
+    expect(shown.map((r) => attentionOf(r.tile))).toEqual(['code-changed', 'code-changed', 'code-changed']);
     expect(ATTENTION_SHOWN).toBe(3);
-    // No reason, no card: thirty projects analysed or staged carry none.
-    expect(attentionRows(thirty).total).toBe(0);
-    // The status filter offers "Needs attention" only when there is one.
-    expect(homeStatusOptions(thirty).map((o) => o.value)).not.toContain(ATTENTION_FILTER);
+    // No reason, no card: signed programs whose code did not change carry none.
+    expect(attentionRows(signedOnly).total).toBe(0);
+    expect(homeStatusOptions(signedOnly).map((o) => o.value)).not.toContain(ATTENTION_FILTER);
     expect(homeStatusOptions(rows).map((o) => o.value)).toContain(ATTENTION_FILTER);
     expect(filterHomeRows(rows, { ...EMPTY_HOME_FILTER, status: ATTENTION_FILTER })).toHaveLength(4);
+    // Owner decision 22.11.2026: a program not analysed yet needs attention too — the twenty staged ones of the thirty.
+    expect(attentionRows(thirty).total).toBe(20);
+    expect(attentionOf(thirty[1].tile)).toBe('not-analysed');
+  });
+
+  test('the box and the count tile say the same number, from one predicate (owner decision 22.11.2026)', () => {
+    const changed = toHomeRow(analysed('c9', { legacyCode: `${DEMO}\n* c9` } as Partial<Project>));
+    const rows = [...thirty, changed];
+    const tiles = rows.map((r) => r.tile);
+    expect(attentionRows(rows).total).toBe(tileCounts(tiles).attention);
+    expect(attentionRows(rows).total).toBe(21);
+    expect(filterHomeRows(rows, { ...EMPTY_HOME_FILTER, status: ATTENTION_FILTER }).map((r) => r.id).sort()).toEqual(
+      tiles.filter((t) => tileMatches(t, 'attention')).map((t) => t.id).sort(),
+    );
+    // One predicate: the box and the Status filter read the tiles' `needsAttention`, not a status of their own.
+    const lib = code('lib/home-rows.ts');
+    expect(lib).toContain('needsAttention(r.tile)');
+    expect(lib).toContain('needsAttention(row.tile)');
+    expect(lib).not.toContain('status.attention');
+    const card = code('components/workspace/HomeAttentionCard.tsx');
+    expect(card).toContain('attentionOf(row.tile)');
+    expect(card).toContain('ATTENTION_REASON_LABEL[reason]');
+  });
+
+  test('the Next step column reads the tile\'s own next step and goes through Re-design (owner decisions 22.11. and 23.11.2026)', () => {
+    // A signed program reads "Re-design this program" in both places, not "Nothing open" in the list, and leads to
+    // the Re-design page as the tile does, never straight into a tool.
+    expect(programNextLink(thirty[0].tile)).toEqual({ label: 'Re-design this program', tool: 'Re-design', path: 'redesign', run: false, note: null });
+    // A retired one: "Open the decision", with the tile's "Not needed — decided: Retire" under it.
+    const retired = toHomeRow(analysed('r1', { targetArchitecture: 'retire', approvedByArchitect: true } as Partial<Project>));
+    expect(programNextLink(retired.tile)).toEqual({ label: 'Open the decision', tool: 'Re-design', path: 'redesign#decide', run: false, note: 'Not needed — decided: Retire' });
+    // Not analysed and changed code are runs, through the dialog.
+    expect(programNextLink(thirty[1].tile)).toMatchObject({ label: 'Run the analysis', path: 'analyze', run: true });
+    const changed = toHomeRow(analysed('c8', { legacyCode: `${DEMO}\n* c8` } as Partial<Project>));
+    expect(programNextLink(changed.tile)).toMatchObject({ label: 'Run the analysis again', path: 'analyze', run: true });
+    // No code at all: add it, nothing to run.
+    expect(programNextLink(toHomeRow(base('n1')).tile)).toMatchObject({ label: 'Add the code', path: 'analyze', run: false });
+    const list = code('components/workspace/WorkspaceListReport.tsx');
+    expect(list).toContain('next={programNextLink(row.tile)}');
+    expect(list).not.toContain('row.status.next');
   });
 
   test('the route\'s answer is read back strictly: a row of another shape is dropped', () => {
@@ -301,9 +346,11 @@ test.describe('the row source — app/api/workspace-rows/route.ts and the list',
     expect(list).toContain('<CcRunCost cost={costFor(confirming.callModel)} />');
   });
 
-  test('"New analysis" is the page\'s only filled button (H-O13); the row menu has no "Open project"', () => {
+  test('the list mode adds no filled button (H-O13; since 3.3.0 the page\'s one is "Next step"); the row menu has no "Open project"', () => {
     const list = code('components/workspace/WorkspaceListReport.tsx');
-    expect(list.match(/variant="primary"/g) ?? []).toHaveLength(1);
+    // 3.3.0 (ADR-123): the head is the tiles' head in both modes, and the page's one filled action is the next step
+    // (`tests/workspace-tiles.spec.ts`), so the list adds none.
+    expect(list.match(/variant="primary"/g) ?? []).toHaveLength(0);
     expect(list).toContain('showOpen={false}');
     expect(code('components/workspace/HomeAttentionCard.tsx')).not.toContain('variant="primary"');
     expect(code('components/workspace/HomeDoors.tsx')).not.toContain('variant="primary"');
@@ -319,7 +366,7 @@ test.describe('the row source — app/api/workspace-rows/route.ts and the list',
   });
 });
 
-test.describe('"In short" — stored with the run, not shown yet (AB-14c data, H-O6)', () => {
+test.describe('"In short" — stored with the run, shown on the Continue card (AB-14c, H-O6)', () => {
   test('the engine\'s "What this program does", each sentence with its line — every shipped example', () => {
     const demo = inShortSentencesOf(DEMO, APP_VERSION);
     expect(demo.length).toBeGreaterThan(0);
@@ -347,6 +394,25 @@ test.describe('"In short" — stored with the run, not shown yet (AB-14c data, H
     expect(inShortOf({ activeRunId: 'run-a', inShort: { ...rec, sentences: [{ text: 'Hi <b>x</b>.', anchor: 'L1' }] } })).toBeNull();
     expect(inShortOf({ activeRunId: 'run-a', inShort: { ...rec, sentences: [{ text: 'Fine.', anchor: 'line 1' }] } })).toBeNull();
     expect(inShortOf({ activeRunId: 'run-a' })).toBeNull();
+  });
+
+  test('3.5.0: the row carries it for the active run only, read back strictly; the reader needs no engine', () => {
+    const rec = computeProjectInShort({ runId: 'run-s', sourceSha256: 'x', source: DEMO, engineVersion: APP_VERSION }, new Date('2026-11-15T00:00:00Z'));
+    const withIt = toHomeRow(analysed('s', { inShort: rec } as Partial<Project>));
+    expect(withIt.inShort).toEqual(rec.sentences.length > 0 ? rec.sentences : null);
+    // Another run's sentences are never shown.
+    expect(toHomeRow(analysed('t', { inShort: { ...rec, runId: 'run-0' } } as Partial<Project>)).inShort).toBeNull();
+    // The route's answer is read back strictly: markup, a third sentence or an extra key drop the row.
+    const good = JSON.parse(JSON.stringify(withIt));
+    expect(homeRowsOf({ rows: [good] })).toHaveLength(1);
+    expect(homeRowsOf({ rows: [{ ...good, inShort: [{ text: '<b>x</b>.', anchor: 'L1' }] }] })).toHaveLength(0);
+    expect(homeRowsOf({ rows: [{ ...good, inShort: [{ text: 'A.', anchor: 'L1', by: 'model' }] }] })).toHaveLength(0);
+    expect(homeRowsOf({ rows: [{ ...good, inShort: [1, 2, 3].map(() => ({ text: 'A.', anchor: 'L1' })) }] })).toHaveLength(0);
+    // The browser reads it through the engine-free reader; the two limits are one.
+    expect(IN_SHORT_SENTENCES).toBe(DOES_SENTENCES);
+    expect(code('lib/home-rows.ts')).toContain("from '@/lib/project-in-short-read'");
+    expect(code('lib/home-rows.ts')).not.toMatch(/from '@\/lib\/project-in-short'/);
+    expect(code('lib/project-in-short-read.ts').match(/^import .*$/gm)).toEqual(["import type { AroundSentence } from '@/lib/around-the-map';"]);
   });
 
   test('runs/create writes it after the signed transaction, Admin SDK only, never into the run or the audit pack', () => {

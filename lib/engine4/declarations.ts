@@ -11,7 +11,8 @@
  * implementation maps each method it implements (`m`, `intf~m`) to its L2 block.
  *
  * The statement layer has already read chains, comments, literals and `LOCAL FRIENDS`/`DEFERRED`/`LOAD` (none
- * opens a block), so this layer only reads units. Pure and inert: imports only `./`.
+ * opens a block), so this layer only reads units. Pure: imports only `./`. On the product path from engine 3.4.0
+ * through `symbols.ts` and `dispatch.ts` (the class gap, ADR-141).
  */
 import type { Block, BlockTree } from './blocks';
 import { unitsOf } from './statement-kinds';
