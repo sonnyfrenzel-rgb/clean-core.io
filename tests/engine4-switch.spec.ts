@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { buildProcessSkeleton, buildProcessSkeletonFrom, skeletonReadFor } from '../lib/abap/process-skeleton';
 import { buildProcessFacts } from '../lib/abap/process-facts';
-import { ENGINE_READS_360_FROM, engineReads360Apply } from '../lib/abap/engine-reads-360-gate';
+import { ENGINE_READS_352_FROM, engineReads352Apply } from '../lib/abap/engine-reads-352-gate';
 import { buildBpmnExportFromSource } from '../lib/bpmn/export';
 import { deriveBusinessRules } from '../lib/abap/business-rule-set';
 import { attachTo, buildBusinessStatements } from '../lib/abap/business-statement';
@@ -11,7 +11,7 @@ import { APP_VERSION } from '../lib/version';
 import { engineVersionAtLeast } from '../lib/score-rule';
 
 /**
- * The switch of engine 3.6.0 (`lib/abap/engine-reads-360-gate.ts`, `lib/abap/engine4-process.ts`,
+ * The switch of engine 3.5.2 (`lib/abap/engine-reads-352-gate.ts`, `lib/abap/engine4-process.ts`,
  * `docs/design/engine4-go-live.md`): from that engine version engine 4 draws the process map, below it today's
  * builder does, and every consumer of the skeleton reads either one.
  */
@@ -20,26 +20,28 @@ const STARTERS = path.join(__dirname, '..', 'public', 'starter-examples');
 const starters = fs.readdirSync(STARTERS).filter((f) => /\.(abap|txt)$/.test(f)).sort();
 const read = (f: string) => fs.readFileSync(path.join(STARTERS, f), 'utf8');
 const BEFORE = '3.5.1';
-const FROM = ENGINE_READS_360_FROM;
+const FROM = ENGINE_READS_352_FROM;
 
-test('the gate opens at 3.6.0, never for a missing or older version', () => {
-  expect(FROM).toBe('3.6.0');
-  expect(engineReads360Apply('3.6.0')).toBe(true);
-  expect(engineReads360Apply('v3.6.0')).toBe(true);
-  expect(engineReads360Apply('3.7.0')).toBe(true);
-  expect(engineReads360Apply('3.5.9')).toBe(false);
-  expect(engineReads360Apply(null)).toBe(false);
-  expect(engineReads360Apply(undefined)).toBe(false);
+test('the gate opens at 3.5.2, never for a missing or older version', () => {
+  expect(FROM).toBe('3.5.2');
+  expect(engineReads352Apply('3.5.2')).toBe(true);
+  expect(engineReads352Apply('v3.5.2')).toBe(true);
+  expect(engineReads352Apply('3.7.0')).toBe(true);
+  expect(engineReads352Apply('3.5.9')).toBe(true);
+  expect(engineReads352Apply('3.5.1')).toBe(false);
+  expect(engineReads352Apply('3.5.0')).toBe(false);
+  expect(engineReads352Apply(null)).toBe(false);
+  expect(engineReads352Apply(undefined)).toBe(false);
 });
 
 test('this release does not draw with engine 4 yet: the switch waits for the version bump', () => {
-  // When APP_VERSION reaches 3.6.0 this test is deleted with the bump; until then the default build is today's.
+  // When APP_VERSION reaches 3.5.2 this test is deleted with the bump; until then the default build is today's.
   test.skip(engineVersionAtLeast(APP_VERSION, FROM), 'APP_VERSION has reached the gate');
   const src = read('Z_MM_PO_APPROVAL.abap');
   expect(JSON.stringify(buildProcessSkeleton(src))).toBe(JSON.stringify(buildProcessSkeleton(src, { engineVersion: BEFORE })));
 });
 
-test.describe('engine 3.6.0 on every starter example', () => {
+test.describe('engine 3.5.2 on every starter example', () => {
   for (const f of starters) {
     test(`${f}: anchors stand on today's statements, ids follow today's rule, the graph is whole`, () => {
       const src = read(f);
@@ -92,7 +94,7 @@ test('a skeleton of one engine is rebuilt for the other, across the gate both wa
   expect(JSON.stringify(skeletonReadFor(now, facts, BEFORE))).toBe(JSON.stringify(old));
 });
 
-test('facts that do not know their source cannot draw an engine 3.6.0 map', () => {
+test('facts that do not know their source cannot draw an engine 3.5.2 map', () => {
   const facts = { ...buildProcessFacts(read('Z_SALES_ORDER_CREATOR.txt')) };
   expect(() => buildProcessSkeletonFrom(facts, { engineVersion: FROM })).toThrow(/buildProcessFacts/);
   expect(() => buildProcessSkeletonFrom(facts, { engineVersion: BEFORE })).not.toThrow();

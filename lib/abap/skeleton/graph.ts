@@ -32,8 +32,8 @@ export interface SkeletonReadings {
   reads320: boolean;
   /** Engine 3.5.0 (`ENGINE_READS_350_FROM`): the skeleton readings listed in `engine-reads-350-gate.ts`. */
   reads350: boolean;
-  /** Engine 3.6.0 (`ENGINE_READS_360_FROM`): engine 4 draws the map (`lib/abap/engine4-process.ts`). */
-  reads360: boolean;
+  /** Engine 3.5.2 (`ENGINE_READS_352_FROM`): engine 4 draws the map (`lib/abap/engine4-process.ts`). */
+  reads352: boolean;
 }
 
 /** A way out of what the walk drew last, not yet connected to what comes next. */

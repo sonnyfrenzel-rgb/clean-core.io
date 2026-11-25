@@ -22,8 +22,8 @@
  * technical helper") decides on its own list (`lib/abap/skeleton/effects.ts`, `directEffects`); the shadow names
  * where that list and this summary differ.
  *
- * Pure: imports only `./`. On the product path from engine 3.6.0 through the switch
- * (`lib/abap/engine4-process.ts`, `engine-reads-360-gate.ts`).
+ * Pure: imports only `./`. On the product path from engine 3.5.2 through the switch
+ * (`lib/abap/engine4-process.ts`, `engine-reads-352-gate.ts`).
  */
 import type { Block, BlockTree } from './blocks';
 import { callGraph, type CallGraph } from './calls';

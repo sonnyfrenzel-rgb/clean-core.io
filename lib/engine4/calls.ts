@@ -19,8 +19,8 @@
  *
  * Reachability runs from the entries (event blocks, the program level, dialog modules, function modules,
  * public methods of a global class, class constructors, event handlers). It is `certain` only when no edge is
- * dynamic or unresolved. Pure: imports only `./`. On the product path from engine 3.6.0 through the switch
- * (`lib/abap/engine4-process.ts`, `engine-reads-360-gate.ts`).
+ * dynamic or unresolved. Pure: imports only `./`. On the product path from engine 3.5.2 through the switch
+ * (`lib/abap/engine4-process.ts`, `engine-reads-352-gate.ts`).
  */
 import type { Block, BlockTree } from './blocks';
 import { declarations, type Declarations } from './declarations';

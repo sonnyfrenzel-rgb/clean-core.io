@@ -69,7 +69,7 @@ test.describe('the flag step of engine 3.1.0, carried into engine 4', () => {
   ].join('\n');
 
   test('an arm that only sets a flag a later decision reads is a task of that decision, as today', () => {
-    for (const engineVersion of ['3.5.1', '3.6.0']) {
+    for (const engineVersion of ['3.5.1', '3.5.2']) {
       const step = buildProcessSkeleton(ORDER, { engineVersion }).nodes.find((n) => n.detail?.flagStep === true);
       expect(step, engineVersion).toBeDefined();
       expect(step!.anchor!.lineStart).toBe(7);
@@ -80,8 +80,8 @@ test.describe('the flag step of engine 3.1.0, carried into engine 4', () => {
   test('the Business view names it in the program\'s words on engine 4 too', () => {
     const names = (engineVersion: string) => [...buildBpmnExportFromSource(ORDER, { processName: 'P', sourceFileName: 'z', exporterVersion: engineVersion, names: 'plain', source: ORDER })
       .xml.matchAll(/<bpmn:task [^>]*name="([^"]*)"/g)].map((m) => m[1]);
-    expect(names('3.6.0')).toContain('Released without signature');
-    expect(names('3.6.0')).toEqual(names('3.5.1'));
+    expect(names('3.5.2')).toContain('Released without signature');
+    expect(names('3.5.2')).toEqual(names('3.5.1'));
   });
 
   test('a class constant is a flag value; a copied variable is not', () => {
@@ -97,7 +97,7 @@ test.describe('the flag step of engine 3.1.0, carried into engine 4', () => {
       "    CALL FUNCTION 'Z_B'.",
       '  ENDIF.',
     ].join('\n');
-    const flag = (value: string) => buildProcessSkeleton(src(value), { engineVersion: '3.6.0' }).nodes.find((n) => n.detail?.flagStep === true);
+    const flag = (value: string) => buildProcessSkeleton(src(value), { engineVersion: '3.5.2' }).nodes.find((n) => n.detail?.flagStep === true);
     expect(flag('zcl_modes=>c_rush')?.detail?.value).toBe('zcl_modes=>c_rush');
     expect(flag('lv_other')).toBeUndefined();
   });
@@ -113,6 +113,6 @@ test.describe('the flag step of engine 3.1.0, carried into engine 4', () => {
       '  ENDIF.',
       "  CALL FUNCTION 'Z_GO'.",
     ].join('\n');
-    expect(buildProcessSkeleton(src, { engineVersion: '3.6.0' }).nodes.some((n) => n.kind === 'gateway')).toBe(false);
+    expect(buildProcessSkeleton(src, { engineVersion: '3.5.2' }).nodes.some((n) => n.kind === 'gateway')).toBe(false);
   });
 });

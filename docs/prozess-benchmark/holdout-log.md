@@ -39,3 +39,29 @@ holdout figure; each has a probe of its own (`tests/engine4-owner-2511.spec.ts`)
 halves only (steps 98.4 → 97.9 %, arrows 96.0 → 95.8 %, whole maps 63 → 57, v1 case book). The 24.11.2026 holdout
 numbers above belong to the reading before these changes; waves 1–3 are not measured again for this release.
 
+## 25.11.2026: engine 4, wave 4
+
+| | |
+|---|---|
+| Date | 25.11.2026, 09:39 (Europe/Berlin) |
+| Reading | `c0445e9a8` on `build/engine4-live` (the frozen reading with the owner decisions of 25.11.2026); working tree clean |
+| Runner | `tests/prozess-benchmark/wave4/engine4-bench.ts` on `bench/wave4` at `2ed3b2047`, `BM_SPLIT=holdout`, through `holdout-gate.ts` (logged in `holdout-log.jsonl` before the first case was read; aggregates only) |
+| Approved by | Sonny Frenzel (owner), 25.11.2026: accept case book v2, run the wave-4 holdout once on the frozen reading |
+| Event | The **first** wave-4 holdout run; the second holdout event for engine 4 |
+| Runs | One |
+| Criteria, fixed before the run | (a) ADR-125: engine 4 at least today on all expected nodes, business steps, edges and agreeing maps; (b) owner's rule: holdout no more than about 5 points below learn (learn on the same reading: all nodes 95.6 %, steps 88.6 %) |
+
+| Wave 4 (77 cases with an answer) | Today's engine | Engine 4 |
+|---|---|---|
+| All expected nodes, v2 bridges | 11,279 / 12,665 = 89.1 % | **12,125 / 12,665 = 95.7 %** |
+| Business steps | 3,218 / 3,761 = 85.6 % | **3,365 / 3,761 = 89.5 %** |
+| Comparable v1 | 91.9 % | 98.9 % |
+| Edges hit / comparable | 7,547 / 12,281 | **9,150 / 14,230** |
+| Whole maps agree | 0 | 0 |
+| Engine errors | — | 0 |
+
+(a) **PASS**: engine 4 is ahead on nodes, steps and edges; no map agrees whole on either side (wave-4 cases are
+large; the criterion holds as equal). (b) **PASS**: holdout vs learn +0.1 points (all nodes) and +0.9 points (steps).
+Engine 4 draws more nodes on statements no expected node claims (18,110 vs 16,450): the precision question of
+WAVE4.md §7 stays open as a measure, not a criterion.
+

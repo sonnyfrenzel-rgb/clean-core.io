@@ -1,5 +1,5 @@
 /**
- * Engine 4's process map in today's shape — the switch of engine 3.6.0 (`engine-reads-360-gate.ts`,
+ * Engine 4's process map in today's shape — the switch of engine 3.5.2 (`engine-reads-352-gate.ts`,
  * `docs/design/engine4-go-live.md`). `buildProcessSkeleton` calls `engine4ProcessSkeleton` for a run of that engine
  * version and later; every consumer of `ProcessSkeleton` then reads engine 4 unchanged.
  *

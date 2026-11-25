@@ -15,8 +15,8 @@
  *   - A part whose last statement has no period would swallow the first statement of the next part: the reading
  *     keeps the text as it is and says so (`part-ends-open`), it does not invent a period.
  *
- * Pure: imports only `./`. On the product path from engine 3.6.0 through the switch
- * (`lib/abap/engine4-process.ts`, `engine-reads-360-gate.ts`).
+ * Pure: imports only `./`. On the product path from engine 3.5.2 through the switch
+ * (`lib/abap/engine4-process.ts`, `engine-reads-352-gate.ts`).
  */
 import { blocks, type BlockTree } from './blocks';
 import { layout, type UploadFile, type UploadLayout, type UploadObject, type UploadPart } from './layout';

@@ -40,8 +40,8 @@ export function buildProcessFacts(source: string): ProcessFacts {
 const sourceOf = new WeakMap<ProcessFacts, string>();
 
 /**
- * The source `facts` were read from, or undefined for facts not built by `buildProcessFacts`. Engine 3.6.0 draws the
- * process map from the source with engine 4 (`engine-reads-360-gate.ts`), so a caller that hands over facts must hand
+ * The source `facts` were read from, or undefined for facts not built by `buildProcessFacts`. Engine 3.5.2 draws the
+ * process map from the source with engine 4 (`engine-reads-352-gate.ts`), so a caller that hands over facts must hand
  * over facts that know their text.
  */
 export function sourceOfFacts(facts: ProcessFacts): string | undefined {

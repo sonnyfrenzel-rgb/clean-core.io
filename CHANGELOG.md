@@ -88,8 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the same detail and Business-view label; a decision whose arms only set flags no later decision reads is not
   drawn. Learn halves of waves 1–3: steps 98.4 → 97.9 %, arrows 96.0 → 95.8 %, whole maps 63 → 57 (v1 case book,
   which draws those decisions). Probes: `tests/engine4-owner-2511.spec.ts`; logged in `holdout-log.md`.
-- Engine 4 switch, built and gated (inert until `APP_VERSION` reaches 3.6.0; owner 25.11.2026): from engine 3.6.0
-  (`ENGINE_READS_360_FROM`, `lib/abap/engine-reads-360-gate.ts`) `buildProcessSkeleton` returns engine 4's process
+- Engine 4 switch, built and gated (inert until `APP_VERSION` reaches 3.5.2; owner 25.11.2026): from engine 3.5.2
+  (`ENGINE_READS_352_FROM`, `lib/abap/engine-reads-352-gate.ts`) `buildProcessSkeleton` returns engine 4's process
   reading (L6) in today's `ProcessSkeleton` shape (`lib/abap/engine4-process.ts`, the adapter moved out of
   `scripts/engine4/`), so the Business view's map, the BPMN files, the rules, the business statements and the
   documentation read engine 4 without a change of their own. Rows go back to the source the run signed and statement
