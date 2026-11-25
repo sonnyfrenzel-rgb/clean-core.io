@@ -136,3 +136,18 @@ test('an include that is also an object of its own is drawn once, in the rows of
   expect(writes[0].anchor!.lineStart).toBe(15);
   expect(sk.nodes.find((n) => n.kind === 'read')!.anchor!.lineStart).toBe(5);
 });
+
+test('a chain of PERFORMs deeper than the floor is drawn and noted, not a stack overflow', () => {
+  const lines = ['REPORT z_deep.', 'START-OF-SELECTION.', '  PERFORM step_0001.'];
+  const depth = 1200;
+  for (let i = 1; i <= depth; i++) {
+    const n = String(i).padStart(4, '0');
+    lines.push(`FORM step_${n}.`, `  IF gv_amount > ${1000 + i}.`, '    WRITE / gv_amount.', '  ENDIF.');
+    if (i < depth) lines.push(`  PERFORM step_${String(i + 1).padStart(4, '0')}.`);
+    lines.push('ENDFORM.');
+  }
+  const sk = buildProcessSkeleton(lines.join('\n'), { engineVersion: FROM });
+  const cut = sk.notes.filter((n) => n.reason === 'expansion-depth-reached');
+  expect(cut).toHaveLength(1);
+  expect(cut[0].detail).toContain('200 calls deep');
+});

@@ -139,6 +139,8 @@ interface RegionCtx { returns: string[]; key: string; routine: string; container
 
 const text = (s: Statement, from = 1) => s.tokens.slice(from).map((t) => t.text).join(' ');
 /** Engine 3.1.0 (`flagStep`): the built-in values a flag is set to; any other bare name must be a constant. */
+/** How deep a chain of calls is opened (today's `MAX_PERFORM_EXPANSION`); deeper, the call stays one box and a note. */
+const MAX_EXPANSION = 200;
 const FLAG_VALUES = new Set(['ABAP_TRUE', 'ABAP_FALSE', 'ABAP_UNDEFINED', 'SPACE']);
 /** The statements whose condition decides (the readers of a flag). */
 const DECIDING = new Set(['If', 'ElseIf', 'Case', 'When', 'Check', 'While']);
@@ -563,6 +565,14 @@ class ProcessBuilder {
     if (ctx.stack.includes(key)) {
       const open = this.regionOf.get(key);
       return this.seq(this.emit(ctx, incoming, this.ruleOnly.has(key) ? 'business-rule-task' : 'sub-process', s, r.name, open ? { expandsTo: open.key, detail: { recursive: true } } : { detail: { recursive: true } }));
+    }
+    // A chain of calls is read by recursion, so its depth is the depth of the call stack: past the floor the call is
+    // drawn and the routine is not opened, and a note says so (today's floor, `skeleton/walk/regions.ts`).
+    if (ctx.stack.length >= MAX_EXPANSION && !this.regionOf.has(key)) {
+      const b = this.blockById.get(r.block);
+      const at = b?.opener !== null && b?.opener !== undefined ? this.list[b.opener] : s;
+      this.note('expansion-depth-reached', at, `${r.name} is performed ${MAX_EXPANSION} calls deep, in a chain that starts at ${this.routineByKey.get(ctx.stack[1] ?? ctx.stack[0])?.name ?? ctx.stack[0]}. The call is drawn; what this routine does is not read, so no step inside it is in this skeleton.`);
+      return this.seq(this.emit(ctx, incoming, 'sub-process', s, r.name, { detail: { notOpened: true } }));
     }
     const region = this.regionFor(key, 'sub-process', ctx.stack);
     const n = this.emit(ctx, incoming, this.ruleOnly.has(key) ? 'business-rule-task' : 'sub-process', s, r.name, region ? { expandsTo: region.key } : {});
