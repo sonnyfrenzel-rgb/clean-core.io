@@ -96,21 +96,114 @@ draws no step for (so its CATCH has nothing to hang on).
 
 Today's skeleton contracts (`tests/abap-process-skeleton.spec.ts` and the other map specs) that engine 4 does not meet
 as drawn. Owner 25.11.2026 first decided "keep today's contracts"; with the numbers above, each is to be decided again
-for 3.6.0. Each is a switch of `ENGINE4_CONTRACTS` (`lib/abap/engine4-process.ts`); all six are on. Cost: against the
+for 3.6.0. Each is a switch of `ENGINE4_CONTRACTS` (`lib/abap/engine4-process.ts`); all seven are on (B7 added
+26.11.2026 evening, see "Readability first" below; the costs in this table were measured before it and before the
+rule-6 fix). Cost: against the
 adapter alone, learn halves; specs: failing map specs with the contract alone (adapter alone: 140).
 
 | # | Contract | What it buys a business reader | Cost against the case book (learn halves) | Status |
 |---|---|---|---|---|
 | B1 | Entries: only real beginnings (event blocks, modules, callbacks, exits, RAP handlers); an unperformed FORM or a private, local or interface-only method is "not reached", not a start | One clear beginning per program; no start events for code nobody calls from here | with B5: steps 91.8 → 85.8 %, arrows 78.9 → 80.6 %, whole maps 34 → 34 (the case book draws those routines); specs 140 → 123 | built (`todaysFacets`; entries matched by key, else by row) |
-| B2 | Purely technical gateways (the `sy-subrc` check after a call) fold into the call as a boundary event | Fewer diamonds that only say "did the call work"; contract "27 of 68 → 7 of 48" | steps 91.8 → 87.4 %, arrows 78.9 → 76.2 %, whole maps 34 → 17; with the other five 30 → 14; specs 140 → 138 | built (today's `foldTechnicalGateways` on engine 4's graph); the contract count still fails (113 gateways where today draws 48) |
+| B2 | Purely technical gateways (the `sy-subrc` check after a call) fold into the call as a boundary event | Fewer diamonds that only say "did the call work"; contract "27 of 68 → 7 of 48" | steps 91.8 → 87.4 %, arrows 78.9 → 76.2 %, whole maps 34 → 17; with the other five 30 → 14; specs 140 → 138 | built (today's `foldTechnicalGateways` on engine 4's graph). **Kept on (owner 26.11.: the readability contract).** With the rule-6 fix and B7 it reaches its target: 7 technical gateways of 40, the same seven as today; the 8 fewer are decisions whose arms all meet (below) |
 | B3 | A `CATCH` hangs as an error boundary on the step it guards | The failure path starts at the step that can fail; no end event with an outgoing flow (a `RAISE` in a `TRY` flowed on into its handler) | none (91.8 % / 78.9 % / 34); specs 140 → 136 | **built 26.11.** (`catchOnStep`): one boundary per guarded step, anchored on the `CATCH`; host the call engine 4 found raising, else the last call of the protected part, else its first activity, else what entered the `TRY`. Not covered: `CLEANUP` (engine 4 does not walk it) |
 | B4 | A `CHECK` in an event block or FORM is a conditional flow to the normal end, not an early end | No extra end events for guard checks; the leaving arm carries `NOT ( … )` | arrows 78.9 → 78.6 %, whole maps 34 → 30 — all 20 lost arrows are a `CHECK` inside a loop, now `loop-back` (today's rule 5) where the case book counts "else" as `default`/`conditional`; the arrow on the map is the same; specs 140 → 135 | **built 26.11.** (`checkFlow`): engine 4 already leads the arm to the normal end; B4 writes today's kind, condition and reason (`check-leaves-event/-form/-loop`). Rule 5 specs pass |
 | B5 | Entries in runtime order (INITIALIZATION, AT SELECTION-SCREEN, START-OF-SELECTION, GET in source order …) | The map reads in the order the program runs | none (order only) | built with B1 |
 | B6 | Lanes per today's contract (two lanes on the 1,000-line example, evidence only in reachable code) | Who performs the steps, from evidence | none (lanes are not scored); specs 140 → 139 | built (today's lanes on engine 4's nodes) |
+| B7 | Today's shape: levels, steps, arms and ends as today's map draws them on the same statements (owner 26.11.: today is the readability reference) | No message codes, object names or list lines as steps, no empty or extra levels, no run switch as a second arm, no "… or else?", no loop arrow onto its own step | full set 81.4 / 77.5 % / 12 → 77.8 / 73.6 % / 6 (level with today's 78.2 / 71.4 % / 7); specs 111 → 69 | **built 26.11. evening** (`todaysShape`); 0 of 387 learn sources read worse than today |
 
-With all six the product map scores above today's engine on every measure (81.7 / 77.6 % / 14 against 78.2 / 71.4 % /
-7); without B2 it scores 85.8 / 80.2 % / 30. Pictures of three shipped examples on each variant, and the readability
+With B1–B6 the product map scored above today's engine on every case-book measure (81.7 / 77.6 % / 14 against 78.2 /
+71.4 % / 7; without B2 85.8 / 80.2 % / 30) and below it on readability; with B1–B7 it reads as today and scores level
+with it (below). Pictures of three shipped examples on each variant, and the readability
 gaps they show beyond B1–B6, are in the owner's handover of 26.11.2026 (`scripts/engine4/side-by-side.ts` draws them).
+
+## Readability first: B7, today's shape (owner 26.11.2026)
+
+Owner, 26.11.2026: "Lesbarkeit ist ein wichtiger Usability-Faktor" — readability of the map for a business reader
+outranks agreement with the case book — and, after the side-by-side pictures, "Lesbarkeit in today ist deutlich
+besser". Today's product map is the readability reference: on every readability measure engine 4 must be at least as
+good as today on every example, and where engine 4 draws something harder to read, it draws it the way today does,
+even where the case book counts otherwise. B2 stays on: it is the readability contract.
+
+**B7** (`readable` in `ENGINE4_CONTRACTS`, `todaysShape` in `lib/abap/engine4-process.ts`) does that. Engine 4 keeps
+its reading; what it draws follows today's map of the same facts (already built for the labels), statement by
+statement: a run switch is a condition on its step, not a second arm; a call opens a level only where today's does
+(today's kind; a step without a level where today draws one; nothing where today draws nothing); a message code, an
+authorization object or a `WRITE` line is a step only where today draws one; no empty level and no loop with an arrow
+onto itself; the error boundary today hangs on a `CALL FUNCTION … EXCEPTIONS` is hung on engine 4's call, so B2 folds
+the check behind it; one end per plane where today has one; no decision whose arms all meet and which today does not
+draw either. Rule 6 for every set (not a switch): an `ELSE` or `WHEN OTHERS` arm carries no invented condition
+(`else`, `OTHERS`). That word was the "… or else?" / "Else" naming, and it kept B2 from folding: the fold's rule
+reads a bare `ELSE` as the other half of a return-code check, never a worded one.
+
+**B2 against its target.** The contract "27 of 68 → 7 of 48" (`tests/abap-process-skeleton.spec.ts`, pinned
+3.0.17 examples) on engine 4 with B1–B7: **7 technical gateways of 40**, the same seven today keeps on the same lines
+(LEGACY 3, PO 3, INVOICE 1 — the spec's split). The total is 40, not 48: the eight gateways today draws and engine 4
+does not are decisions whose arms all meet again (they only set fields; owner 25.11.2026, item 10): LEGACY L185
+(`p_lim`), L191 (`p_file`), L304 (`DERIVE_CUSTOMER_RISK`), L327 (`MARD` stock), L388 (risk class), BP_SYNC L55,
+STOCK L57 (`CASE gs_stock-mtart`), PO L381 (`lv_ok`). The "113 gateways" of the first measurement no longer stand:
+with the rule-6 fix B1–B6 alone draw 47 (6 technical).
+
+**Readability, measured** (`npx tsx scripts/engine4/l6-bench.ts --readability --examples`). Gateways and technical
+gateways on the skeleton; the rest on the Business view's BPMN model (plain names). "Before" is `1b93be683` (B1–B6, no
+rule-6 fix); "after" is B1–B7.
+
+| Learn halves, waves 1–3 (387 sources) | Gateways | Technical | Same-label arms | Code/object steps | Empty levels | Max depth | "…or else?" | Switch arms | Self-loops | Activities | Levels |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Today (3.5.1) | 895 | 168 | 5 | 9 | 1 | 3 | 0 | 0 | 1 | 1,891 | 550 |
+| Engine 4, B1–B6 (before) | 895 | 154 | 0 | 261 | 3 | 3 | 96 | 0 | 28 | 2,119 | 568 |
+| Engine 4, B1–B7 (after) | 866 | 163 | 0 | 9 | 1 | 3 | 0 | 0 | 0 | 1,817 | 548 |
+
+Sources that read worse than today on any of the harder-to-read measures: 192 before, **0 after**. Sources with more
+steps than today: 153 before, 7 after; more levels: 18 before, 0 after.
+
+| Shipped example (today → before → after) | Gateways | Technical | Code/object steps | Empty levels | Depth | "…or else?" | Switch arms | Self-loops | Activities | Levels |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ZLEGACY_ORDER_FULFILLMENT_AUDIT_1000LOC | 41 → 41 → 36 | 5 → 4 → 5 | 0 → 3 → 0 | 0 → 3 → 0 | 4 → 5 → 4 | 0 → 3 → 0 | 0 → 4 → 0 | 0 → 2 → 0 | 55 → 86 → 56 | 19 → 30 → 19 |
+| Z_MM_PO_APPROVAL | 23 → 24 → 22 | 3 → 2 → 3 | 0 → 6 → 0 | 0 | 3 | 0 → 2 → 0 | 0 → 1 → 0 | 0 | 45 → 51 → 45 | 12 |
+| Z_SALES_ORDER_CREATOR | 1 | 0 | 0 → 1 → 0 | 0 → 1 → 0 | 3 | 0 → 1 → 0 | 0 | 0 | 8 → 10 → 8 | 3 → 4 → 3 |
+| Z_INVOICE_EXTRACTOR | 1 | 1 | 0 → 3 → 0 | 0 | 3 | 0 | 0 | 0 | 7 → 12 → 7 | 3 → 4 → 3 |
+| Z_MATERIAL_STOCK_CALC | 1 → 0 → 0 | 0 | 0 → 2 → 0 | 0 | 3 | 0 | 0 | 0 → 1 → 0 | 9 → 8 → 8 | 5 → 4 → 4 |
+| Z_SD_DELIVERY_PRIORITY | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 → 1 → 0 | 7 | 4 |
+| Z_SD_FREIGHT_RATE_CHECK | 19 → 18 → 17 | 1 | 0 → 4 → 0 | 0 | 3 | 0 → 1 → 0 | 0 | 0 → 1 → 0 | 23 → 26 → 22 | 8 |
+
+The pictures (`scripts/engine4/side-by-side.ts`, owner's handover of 26.11.2026, `engine4-maps-v2/`): the PO and the
+sales order example draw the same picture as today on every level; the 1,000-line example draws the same top level and
+the same 19 levels, four decisions and one boundary fewer (each one whose arms all meet again). One place reads less
+well than today: in `VALIDATE_SELECTION` the two real checks now stand next to each other, and the Business view's
+check-chain fold (`lib/bpmn`, the same rule that draws "2 checks" in the PO example's `CHECK_REQUISITION` today) joins
+them into one step with one stop event; the second stop ("days cannot be negative") is inside the step. That is an
+export rule, not an engine 4 one; changing it would change today's maps too.
+
+**The case book, after** (`l6-bench.ts --product`, learn halves, v1 case book):
+
+| Set | Steps found | Arrows found | Whole maps agree |
+|---|---|---|---|
+| Today's engine (3.5.1) | 78.2 % | 71.4 % | 7 |
+| Full set B1–B6 (with the rule-6 fix) | 81.4 % | 77.5 % | 12 |
+| + B7 alone (adapter + today's shape) | 85.4 % | 76.8 % | 16 |
+| **Full set B1–B7** | **77.8 %** | **73.6 %** | **6** |
+
+B7 costs the case book what today's map costs it: the full set is now level with today (steps −0.4 points, arrows
++2.2 points, one whole map fewer). The steps the case book counts and B7 does not draw are the ones today does not draw
+either (message steps, authorization checks, list lines, effect-free helpers). By the owner's direction that is the
+price of a map a business reader reads as easily as today's.
+
+**Map specs** (`APP_VERSION` 3.6.0 in a throwaway copy, server-free, the nine specs, 392 tests):
+
+| Set | Failing | `abap-process-skeleton` | `bpmn-export` | `bpmn-layout-quality` | others |
+|---|---|---|---|---|---|
+| Full set B1–B6, `1b93be683` | 115 | 46 | — | — | — |
+| Full set B1–B6 with the rule-6 fix | 111 | 46 | 16 | 26 | 23 |
+| **Full set B1–B7** | **69** | **40** | **8** | **0** | 21 |
+
+`bpmn-layout-quality` is clean: all 26 were "Next row" drawn over a loop step with an arrow onto itself. What remains
+is pinned numbers of today's map that engine 4 moves (node, edge and region counts; palettes; 48 gateways and 16 folds
+in the 2.15 block — engine 4 draws 40 and 12, see above; plane counts of BP_SYNC and STOCK, whose flag-only loop body
+is one step with the loop marker), rules no contract covers (early RETURN/EXIT/STOP ends per ADR-054, `RAISE EVENT`
+handlers, `LEAVE TO SCREEN`, `SUBMIT`/`LEAVE TO TRANSACTION` not coming back, an unclosed FORM's guessed end, the
+ADBC step, an AMDP body, `ON END OF TASK` and `SET HANDLER` entries, ALV callbacks and enhancement blocks as entries),
+the business rules of three programs (rule candidates engine 4 does not draw as decisions), and one rendered test in
+`process-map` that needs a server.
 
 ## Changes after the wave-3 holdout (owner 25.11.2026)
 

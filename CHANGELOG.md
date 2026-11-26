@@ -126,6 +126,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engine 4 (inert until the switch)
 
+- Engine 4 reads like today's map (owner 26.11.2026: readability outranks agreement with the case book; today's map is
+  the reference). Contract B7 (`todaysShape`, on in `ENGINE4_CONTRACTS`): a run switch is a condition on its step, not
+  a second arm; a call opens a level only where today's does; message codes, authorization objects and `WRITE` lines are
+  steps only where today draws one; no empty level, no loop arrow onto its own step; one end per plane where today has
+  one; no decision whose arms all meet that today does not draw. An `ELSE`/`WHEN OTHERS` arm no longer carries the
+  invented condition `else`/`OTHERS` (the "… or else?" decisions, and what kept B2 from folding). B2 stays on and meets
+  its target: 7 technical gateways of 40 on the pinned examples, today's seven. Learn halves: 0 of 387 sources read
+  worse than today on any readability measure (were 192); the PO and sales order examples draw today's picture; the
+  1,000-line example is 19 levels deep, not 30. Case book: 77.8 % steps / 73.6 % arrows / 6 whole maps, level with
+  today (78.2 / 71.4 % / 7); map specs at 3.6.0: 69 of 392 failing (were 115). New: `l6-bench.ts --readability`
+  (`engine4-go-live.md`, "Readability first").
 - Engine 4 contracts B3 and B4 built, each of B1–B6 a switch of its own (`ENGINE4_CONTRACTS`, inert until 3.6.0): a
   `CATCH` is one error boundary on the step it guards, anchored on the `CATCH`; a failed `CHECK` is a conditional flow
   `NOT ( … )` to the normal end (back to its loop inside one). B1 now keeps a dialog module entry today keys with its
