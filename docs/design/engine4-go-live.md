@@ -45,43 +45,72 @@ tests — reads engine 4 without a change of its own. Nothing changes until `APP
 
 The waves 1–3 holdout ran once on 24.11.2026 and passed both criteria (`holdout-log.md`). It is not run again.
 
-## What a user would see: the product map, measured (25.11.2026)
+## What a user would see: the product map, measured (25.11.2026, contracts measured one by one 26.11.2026)
 
 Both holdouts scored the **raw** L6 reading, read flat as the case book is written: a call flows into its callee's
 start and the callee's ends flow back. The product shows L6 in today's planes (`toProcessSkeleton`): a call is one
-box, the routine a plane of its own, no flow between planes. The learn halves of waves 1–3 (v1 case book), scored the
-same way (`scripts/engine4/l6-bench.ts`, today's column built with `engineVersion` 3.6.0):
+box, the routine a plane of its own, no flow between planes. The learn halves of waves 1–3 (v1 case book, 150 cases),
+scored the same way: `npx tsx scripts/engine4/l6-bench.ts --product`, which builds each product map with
+`engineVersion` 3.6.0 and one contract set (`Engine4Contracts`, `SkeletonBuildOptions.engine4Contracts`).
 
 | Learn halves, waves 1–3 | Steps found | Arrows found | Whole maps agree |
 |---|---|---|---|
 | Today's engine (3.5.1) | 78.2 % (4,345 / 5,557) | 71.4 % (2,685 / 3,759) | 7 |
 | Raw L6 (the basis of both holdouts) | 97.9 % (5,441 / 5,557) | 95.8 % (5,627 / 5,871) | 57 |
-| Product map, adapter only (planes, today's labels and facets) | 91.8 % (5,099) | 78.9 % (4,056 / 5,139) | 34 |
-| + B2 today's technical-gateway fold | 87.4 % (4,859) | 76.2 % (3,423 / 4,491) | 17 |
-| + B1/B5 today's entries and their order (no fold) | 79.9 % (4,441) | 80.4 % (3,533 / 4,396) | 30 |
-| + B1/B5 + B2 | 75.9 % (4,220) | 77.6 % (2,948 / 3,797) | 15 |
+| Product map, adapter only (planes, today's labels and ids) | 91.8 % (5,099) | 78.9 % (4,056 / 5,139) | 34 |
+| + B3 (CATCH on its step) | 91.8 % (5,099) | 78.9 % (4,056 / 5,139) | 34 |
+| + B4 (CHECK as conditional flow) | 91.8 % (5,099) | 78.6 % (4,038 / 5,139) | 30 |
+| + B1/B5 (today's entries, their order) | 85.8 % (4,768) | 80.6 % (3,805 / 4,721) | 34 |
+| + B2 (technical-gateway fold) | 87.4 % (4,859) | 76.2 % (3,423 / 4,491) | 17 |
+| + B3 + B4 (+ B6: same) | 91.8 % (5,099) | 78.6 % (4,038 / 5,139) | 30 |
+| + B1/B5 + B3 + B4 + B6 (all but the fold) | 85.8 % (4,768) | 80.2 % (3,788 / 4,721) | 30 |
+| Full set B1–B6 | 81.7 % (4,538) | 77.6 % (3,177 / 4,096) | 14 |
 
-Arrows are scored between nodes both sides resolved, so their denominator moves with the nodes drawn. The wave-4
+Arrows are scored between nodes both sides resolved, so their denominator moves with the nodes drawn. B1/B5 measured
+79.9 % / 30 on 25.11.: until `b9c68b0a3` B1 dropped a dialog module entry today keys with its direction
+(`entry:status_9000 OUTPUT@685` against engine 4's `entry:STATUS_9000@685`) and everything only it reaches. The wave-4
 learn half was not re-measured at product level (its bench builds today's side from the `bench/wave4` checkout).
+
+**The map specs per contract set** (`APP_VERSION` set to 3.6.0 in a throwaway copy, server-free; on 3.5.x all pass):
+`abap-process-skeleton`, `bpmn-export`, `bpmn-layout-quality`, `process-map`, `process-skeleton-framework-entries`,
+`process-skeleton-qa220`, `process-skeleton-residuals`, `abap-business-rule-set`, `abap-engine-review-307` — 392 tests.
+
+| Set | Failing of 392 | of which `abap-process-skeleton` (119) |
+|---|---|---|
+| Adapter only | 140 | 64 |
+| + B3 | 136 | 61 |
+| + B4 | 135 | 59 |
+| + B3 + B4 | 132 | 57 |
+| + B1/B5 | 123 | 55 |
+| + B2 | 138 | 61 |
+| + B6 | 139 | 62 |
+| All but B2 | 116 | 48 |
+| Full set B1–B6 | 115 | 46 |
+
+The rest are pinned numbers of today's map (node, edge and region counts of the shipped programs, gateway counts,
+layout overlaps) and rules no contract covers: early RETURN/EXIT/STOP ends (ADR-054), RAISE EVENT handlers, LEAVE TO
+SCREEN, an ON END OF TASK FORM as an entry, a CLEANUP's propagating end, and the ADBC call in an assignment that engine 4
+draws no step for (so its CATCH has nothing to hang on).
 
 ## Contracts to decide for 3.6.0
 
 Today's skeleton contracts (`tests/abap-process-skeleton.spec.ts` and the other map specs) that engine 4 does not meet
 as drawn. Owner 25.11.2026 first decided "keep today's contracts"; with the numbers above, each is to be decided again
-for 3.6.0. Measured on the learn halves where a pass exists (product map, table above).
+for 3.6.0. Each is a switch of `ENGINE4_CONTRACTS` (`lib/abap/engine4-process.ts`); all six are on. Cost: against the
+adapter alone, learn halves; specs: failing map specs with the contract alone (adapter alone: 140).
 
 | # | Contract | What it buys a business reader | Cost against the case book (learn halves) | Status |
 |---|---|---|---|---|
-| B1 | Entries: only real beginnings (event blocks, modules, callbacks, exits, RAP handlers); an unperformed FORM or a private, local or interface-only method is "not reached", not a start | One clear beginning per program; no start events for code nobody calls from here | with B5: steps 91.8 → 79.9 %, whole maps 34 → 30 (the case book draws those routines) | built in the adapter (`todaysFacets`) |
-| B2 | Purely technical gateways (the `sy-subrc` check after a call) fold into the call as a boundary event | Fewer diamonds that only say "did the call work"; contract "27 of 68 → 7 of 48" | steps 91.8 → 87.4 %, arrows 78.9 → 76.2 %, whole maps 34 → 17 | built (today's `foldTechnicalGateways` on engine 4's graph); the contract count still fails (113 gateways where today draws 48) |
-| B3 | A `CATCH` hangs as an error boundary on the call it guards | The failure path starts at the step that can fail | not measured (not built) | open |
-| B4 | A `CHECK` in an event block or FORM is a conditional flow to the normal end, not an early end | No extra end events for guard checks | not measured (not built) | open |
+| B1 | Entries: only real beginnings (event blocks, modules, callbacks, exits, RAP handlers); an unperformed FORM or a private, local or interface-only method is "not reached", not a start | One clear beginning per program; no start events for code nobody calls from here | with B5: steps 91.8 → 85.8 %, arrows 78.9 → 80.6 %, whole maps 34 → 34 (the case book draws those routines); specs 140 → 123 | built (`todaysFacets`; entries matched by key, else by row) |
+| B2 | Purely technical gateways (the `sy-subrc` check after a call) fold into the call as a boundary event | Fewer diamonds that only say "did the call work"; contract "27 of 68 → 7 of 48" | steps 91.8 → 87.4 %, arrows 78.9 → 76.2 %, whole maps 34 → 17; with the other five 30 → 14; specs 140 → 138 | built (today's `foldTechnicalGateways` on engine 4's graph); the contract count still fails (113 gateways where today draws 48) |
+| B3 | A `CATCH` hangs as an error boundary on the step it guards | The failure path starts at the step that can fail; no end event with an outgoing flow (a `RAISE` in a `TRY` flowed on into its handler) | none (91.8 % / 78.9 % / 34); specs 140 → 136 | **built 26.11.** (`catchOnStep`): one boundary per guarded step, anchored on the `CATCH`; host the call engine 4 found raising, else the last call of the protected part, else its first activity, else what entered the `TRY`. Not covered: `CLEANUP` (engine 4 does not walk it) |
+| B4 | A `CHECK` in an event block or FORM is a conditional flow to the normal end, not an early end | No extra end events for guard checks; the leaving arm carries `NOT ( … )` | arrows 78.9 → 78.6 %, whole maps 34 → 30 — all 20 lost arrows are a `CHECK` inside a loop, now `loop-back` (today's rule 5) where the case book counts "else" as `default`/`conditional`; the arrow on the map is the same; specs 140 → 135 | **built 26.11.** (`checkFlow`): engine 4 already leads the arm to the normal end; B4 writes today's kind, condition and reason (`check-leaves-event/-form/-loop`). Rule 5 specs pass |
 | B5 | Entries in runtime order (INITIALIZATION, AT SELECTION-SCREEN, START-OF-SELECTION, GET in source order …) | The map reads in the order the program runs | none (order only) | built with B1 |
-| B6 | Lanes per today's contract (two lanes on the 1,000-line example, evidence only in reachable code) | Who performs the steps, from evidence | none (lanes are not scored) | built (today's lanes on engine 4's nodes) |
+| B6 | Lanes per today's contract (two lanes on the 1,000-line example, evidence only in reachable code) | Who performs the steps, from evidence | none (lanes are not scored); specs 140 → 139 | built (today's lanes on engine 4's nodes) |
 
-With B1, B2 and B5 the product map scores **below today's engine on steps** (75.9 vs 78.2 %). State of the contract
-specs at that point: `abap-process-skeleton.spec.ts` 56 of 119 failing (85 at the start); the other map specs were
-not worked yet.
+With all six the product map scores above today's engine on every measure (81.7 / 77.6 % / 14 against 78.2 / 71.4 % /
+7); without B2 it scores 85.8 / 80.2 % / 30. Pictures of three shipped examples on each variant, and the readability
+gaps they show beyond B1–B6, are in the owner's handover of 26.11.2026 (`scripts/engine4/side-by-side.ts` draws them).
 
 ## Changes after the wave-3 holdout (owner 25.11.2026)
 

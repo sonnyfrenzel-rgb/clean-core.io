@@ -126,6 +126,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Engine 4 (inert until the switch)
 
+- Engine 4 contracts B3 and B4 built, each of B1–B6 a switch of its own (`ENGINE4_CONTRACTS`, inert until 3.6.0): a
+  `CATCH` is one error boundary on the step it guards, anchored on the `CATCH`; a failed `CHECK` is a conditional flow
+  `NOT ( … )` to the normal end (back to its loop inside one). B1 now keeps a dialog module entry today keys with its
+  direction. Learn halves, product map: all but the fold 85.8 % steps / 80.2 % arrows / 30 whole maps, full set
+  81.7 / 77.6 % / 14, today 78.2 / 71.4 % / 7 (`scripts/engine4/l6-bench.ts --product`; `engine4-go-live.md`).
 - Engine 4 moves to 3.6.0 (owner 25.11.2026): 3.5.2 ships without it; the switch is `ENGINE_READS_360_FROM`. The
   honest basis for 3.6.0 is the product map, not the raw reading both holdouts scored: on the learn halves of waves
   1–3 the map a user would see finds 91.8 % of the steps and 78.9 % of the arrows with engine 4 in today's planes
