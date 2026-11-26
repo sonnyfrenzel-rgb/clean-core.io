@@ -34,19 +34,167 @@ import { processFacets, type L6Facets } from '../engine4/process-facets';
 import type { Statement } from '../engine4/statements';
 
 /**
- * The process map of `source` drawn by engine 4, anchored in `source` and in today's statement numbers (`today`).
- * `labels`, when given, is today's map of the same facts: its labels are taken over (`relabel`).
+ * Today's skeleton contracts engine 4's map is held to (`docs/design/engine4-go-live.md`, "Contracts to decide for
+ * 3.6.0", B1–B6). Each is a switch of its own, so its cost can be measured alone and in combination
+ * (`scripts/engine4/l6-bench.ts --product`). All off is the adapter alone: planes, today's labels, ids and anchors.
  */
-export function engine4ProcessSkeleton(source: string, today: readonly AbapStatement[], labels?: ProcessSkeleton): ProcessSkeleton {
+export interface Engine4Contracts {
+  /** B1 and B5: only today's entries, in today's runtime order; what only a dropped entry reaches goes with it. */
+  entries: boolean;
+  /** B2: a purely technical gateway (the `sy-subrc` check after a call) folds into its call as a boundary event. */
+  technicalFold: boolean;
+  /** B3: a `CATCH` is one error boundary on the step it guards, anchored on the `CATCH`; a raise in the body ends there. */
+  catchOnStep: boolean;
+  /** B4: a failed `CHECK` is a conditional flow (`NOT ( … )`) to the normal end of its block, or back to its loop. */
+  checkFlow: boolean;
+  /** B6: today's lanes and lane evidence, on engine 4's nodes. */
+  lanes: boolean;
+}
+
+/** The contracts engine 3.6.0 draws with. */
+export const ENGINE4_CONTRACTS: Readonly<Engine4Contracts> = {
+  entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true,
+};
+
+/**
+ * The process map of `source` drawn by engine 4, anchored in `source` and in today's statement numbers (`today`).
+ * `labels`, when given, is today's map of the same facts: its labels are taken over (`relabel`). `contracts` overrides
+ * `ENGINE4_CONTRACTS` (measurement only; the product never passes it).
+ */
+export function engine4ProcessSkeleton(source: string, today: readonly AbapStatement[], labels?: ProcessSkeleton, contracts?: Partial<Engine4Contracts>): ProcessSkeleton {
+  const c: Engine4Contracts = { ...ENGINE4_CONTRACTS, ...(contracts ?? {}) };
   const objects = drawnObjects(readObjects([{ name: 'SOURCE', source }]).objects);
   if (!objects.length) return emptySkeleton();
   const drawn = objects.length === 1
     ? [{ o: objects[0], sk: processSkeleton(objects[0].statements, objects[0].tree) }]
     : processUpload(objects).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
-  const parts = drawn.map(({ o, sk }) => reanchor(toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts)), o, today));
+  const parts = drawn.map(({ o, sk }) => {
+    let mapped = toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts));
+    if (c.catchOnStep) mapped = catchOnStep(mapped, o.statements, o.tree);
+    if (c.checkFlow) mapped = checkFlow(mapped, o.statements);
+    return reanchor(mapped, o, today);
+  });
   const drawnMap = renumber(parts.length === 1 ? parts[0] : merge(parts));
   if (!labels) return drawnMap;
-  return todaysFacets(todaysContracts(relabel(drawnMap, labels, today)), labels);
+  return todaysFacets(todaysContracts(relabel(drawnMap, labels, today), c), labels, c);
+}
+
+/* ------------------------------------------------------------------ *
+ *  B3 and B4 on engine 4's own reading (before re-anchoring)
+ * ------------------------------------------------------------------ */
+
+const NOT_AN_ACTIVITY = new Set(['gateway', 'parallel-gateway', 'loop', 'start', 'end', 'end-error', 'error-boundary']);
+const isCall = (n: SkeletonNode) => !!n.expandsTo || ['call-activity', 'call-opaque', 'service-task', 'send-task', 'sub-process', 'transaction'].includes(n.kind);
+
+/**
+ * B3, today's `walkTry` (`skeleton/walk/try.ts`) on engine 4's drawing: every `CATCH` is an error boundary event,
+ * anchored on the `CATCH`, hanging on the step it guards, and its handler starts there.
+ *
+ * Engine 4 enters a handler three ways: from a boundary it hung on a call whose callee raises what the `CATCH` takes
+ * (pass 5), from a `RAISE` in the protected part (an error end flowing on into the handler), or — nothing routed — from
+ * a boundary on the last call of the protected part. Under B3 the step it guards is the call engine 4 found raising,
+ * else the last call of the protected part, else its first activity; one boundary per guarded step. A raise in the
+ * protected part stays the error end it is and no longer flows on (an end event has no outgoing flow); the boundary
+ * carries the failure path. A protected part without an activity hangs the boundary on what entered the `TRY`, as
+ * today does. A handler that draws nothing, and `CLEANUP` (which engine 4 does not walk), are left as drawn.
+ */
+function catchOnStep(sk: ProcessSkeleton, list: readonly Statement[], tree: BlockTree): ProcessSkeleton {
+  const byId = new Map(sk.nodes.map((n) => [n.id, n]));
+  const at = (n: SkeletonNode, from: number, to: number) => !!n.anchor && n.anchor.statementIndex >= from && n.anchor.statementIndex <= to;
+  const drop = new Set<string>();
+  for (const b of tree.blocks) {
+    if (b.kind !== 'try') continue;
+    const body = b.branches[0];
+    if (!body) continue;
+    const bodyFrom = body.first + 1;
+    const bodyTo = body.last;
+    for (const br of b.branches.slice(1)) {
+      if (br.head === null || list[br.head]?.kind !== 'Catch') continue;
+      const handler = new Set(sk.nodes.filter((n) => n.kind !== 'error-boundary' && at(n, br.first + 1, br.last)).map((n) => n.id));
+      if (!handler.size) continue;
+      const entering = sk.edges.filter((e) => handler.has(e.to) && !handler.has(e.from));
+      if (!entering.length) continue;
+      const targets = [...new Set(entering.map((e) => e.to))];
+      const region = byId.get(targets[0])!.region;
+      const sources = entering.map((e) => byId.get(e.from)).filter((n): n is SkeletonNode => !!n);
+      // The steps it guards: the calls engine 4 hung a boundary on, in source order.
+      const guarded = [...new Set(sources.filter((n) => n.kind === 'error-boundary').map((n) => String(n.detail?.attachedTo ?? '')))]
+        .map((id) => byId.get(id)).filter((n): n is SkeletonNode => !!n && n.region === region && !NOT_AN_ACTIVITY.has(n.kind))
+        .sort((x, y) => (x.anchor?.statementIndex ?? 0) - (y.anchor?.statementIndex ?? 0));
+      if (!guarded.length) {
+        const steps = sk.nodes.filter((n) => n.region === region && !NOT_AN_ACTIVITY.has(n.kind) && at(n, bodyFrom, bodyTo))
+          .sort((x, y) => (x.anchor?.statementIndex ?? 0) - (y.anchor?.statementIndex ?? 0));
+        const host = [...steps].reverse().find(isCall) ?? steps[0];
+        if (host) guarded.push(host);
+      }
+      // What entered the TRY: the flows into the protected part's first node from before it.
+      let entered: string[] = [];
+      if (!guarded.length) {
+        const first = sk.nodes.filter((n) => n.region === region && at(n, bodyFrom, bodyTo))
+          .sort((x, y) => (x.anchor?.statementIndex ?? 0) - (y.anchor?.statementIndex ?? 0))[0];
+        entered = first
+          ? sk.edges.filter((e) => e.to === first.id && !at(byId.get(e.from) ?? first, bodyFrom, bodyTo)).map((e) => e.from)
+          : sources.filter((n) => n.kind !== 'error-boundary' && n.kind !== 'end-error').map((n) => n.id);
+        if (!entered.length) continue;
+      }
+      // Engine 4's ways in are replaced by today's one.
+      const gone = new Set(entering);
+      sk.edges = sk.edges.filter((e) => !gone.has(e));
+      for (const s of sources) {
+        if (s.kind === 'error-boundary' && !sk.edges.some((e) => e.from === s.id)) drop.add(s.id);
+      }
+      const catchText = list[br.head].tokens.slice(1).map((t) => t.text).join(' ') || 'CATCH';
+      const anchor = stAnchor(list, br.head);
+      const hosts = guarded.length ? guarded.map((g) => g.id) : [null];
+      hosts.forEach((host, i) => {
+        const id = `b3-${br.head}-${i}`;
+        const node: SkeletonNode = { id, kind: 'error-boundary', label: catchText, anchor, region, container: byId.get(targets[0])!.container, detail: { attachedTo: host ?? '', source: 'CATCH' } };
+        sk.nodes.push(node);
+        byId.set(id, node);
+        if (host) sk.edges.push({ from: host, to: id, kind: 'boundary', condition: '' });
+        else for (const from of entered) sk.edges.push({ from, to: id, kind: 'boundary', condition: '' });
+        for (const to of targets) sk.edges.push({ from: id, to, kind: 'sequence', condition: '' });
+      });
+    }
+  }
+  if (drop.size) {
+    sk.nodes = sk.nodes.filter((n) => !drop.has(n.id));
+    sk.edges = sk.edges.filter((e) => !drop.has(e.from) && !drop.has(e.to));
+  }
+  return sk;
+}
+
+/**
+ * B4, today's `walkCheck` (`skeleton/walk/statement.ts`, rule 5) on engine 4's drawing. Engine 4 already leads a failed
+ * `CHECK` to the normal end of its block (or back to its loop) and draws no early end for it; what it writes differs:
+ * the arm is a `default` flow without words, and an event block's `CHECK` says it leaves a FORM. Under B4 the arm is a
+ * `conditional` flow carrying `NOT ( <condition> )` (a `loop-back` inside a loop), its reason names what it leaves —
+ * `check-leaves-event`, `check-leaves-form` or `check-leaves-loop` — and the gateway carries today's
+ * `detail.source = 'CHECK'` and its condition.
+ */
+function checkFlow(sk: ProcessSkeleton, list: readonly Statement[]): ProcessSkeleton {
+  const byId = new Map(sk.nodes.map((n) => [n.id, n]));
+  const regionKind = new Map(sk.regions.map((g) => [g.key, g]));
+  for (const g of sk.nodes) {
+    if (g.kind !== 'gateway' || g.detail?.check !== true || !g.anchor) continue;
+    const s = list[g.anchor.statementIndex];
+    const condition = s ? s.tokens.slice(1).map((t) => t.text).join(' ') : g.label;
+    g.detail = { ...g.detail, source: 'CHECK', condition };
+    const region = regionKind.get(g.region);
+    for (const e of sk.edges) {
+      if (e.from !== g.id) continue;
+      if (e.reason !== 'check-leaves-form' && e.reason !== 'check-leaves-loop') continue;
+      e.condition = `NOT ( ${condition} )`;
+      // In a multi-instance body (its own plane) the iteration ends at the plane's end.
+      if (e.reason === 'check-leaves-loop') {
+        e.kind = byId.get(e.to)?.kind === 'loop' ? 'loop-back' : 'conditional';
+      } else {
+        e.reason = region?.kind === 'entry' ? 'check-leaves-event' : 'check-leaves-form';
+        e.kind = 'conditional';
+      }
+    }
+  }
+  return sk;
 }
 
 /**
@@ -59,14 +207,14 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
  *   - Lanes and lane evidence are today's; a lane names the engine 4 nodes on the statements of its nodes.
  *   - Notes are today's, plus engine 4's of a reason today never writes.
  */
-function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton): ProcessSkeleton {
+function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Contracts): ProcessSkeleton {
   const norm = (k: string) => k.toUpperCase();
   const todayRegion = new Map(today.regions.map((g) => [norm(g.key), g]));
   const todayEntries = new Set(today.entries.map(norm));
   // B1: entries per today's contract.
   const drop = new Set<string>();
   for (const g of sk.regions) {
-    if (g.kind !== 'entry') continue;
+    if (g.kind !== 'entry' || !c.entries) continue;
     if (!todayEntries.has(norm(g.key))) drop.add(g.key);
   }
   // A region only a dropped entry reaches goes with it.
@@ -91,11 +239,12 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton): ProcessSkele
     const t = todayRegion.get(norm(g.key));
     if (!t) continue;
     if (t.key !== g.key) rename.set(g.key, t.key);
+    if (!c.entries) continue;
     if (t.runtimeRank !== undefined) g.runtimeRank = t.runtimeRank; else delete g.runtimeRank;
   }
   if (rename.size) renameRegions(sk, rename);
   const have = new Set(sk.regions.map((g) => g.key));
-  sk.entries = today.entries.filter((k) => have.has(k));
+  if (c.entries) sk.entries = today.entries.filter((k) => have.has(k));
   // What is not drawn, notes, lanes and LUW: today's.
   sk.notDrawn = structuredClone(today.notDrawn);
   const todaysReasons = new Set(today.notes.map((n) => n.reason));
@@ -107,8 +256,10 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton): ProcessSkele
     const id = n.anchor ? byStatement.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
     if (id) twinOf.set(n.id, id);
   }
-  sk.lanes = today.lanes.map((l) => ({ ...structuredClone(l), nodeIds: l.nodeIds.map((id) => twinOf.get(id)).filter((x): x is string => !!x) }));
-  sk.laneEvidence = structuredClone(today.laneEvidence);
+  if (c.lanes) {
+    sk.lanes = today.lanes.map((l) => ({ ...structuredClone(l), nodeIds: l.nodeIds.map((id) => twinOf.get(id)).filter((x): x is string => !!x) }));
+    sk.laneEvidence = structuredClone(today.laneEvidence);
+  }
   sk.luw = structuredClone(today.luw);
   for (const r of sk.luw.registrations) r.nodeId = r.nodeId ? twinOf.get(r.nodeId) ?? null : null;
   sk.anchoredNodes = sk.nodes.filter((n) => n.anchor).length;
@@ -126,8 +277,10 @@ function spelled(condition: string): string {
  * Each step is one of today's passes run on engine 4's graph, or the same rule written for it; listed in
  * `docs/design/engine4-go-live.md`, "Today's contracts".
  */
-function todaysContracts(sk: ProcessSkeleton): ProcessSkeleton {
+function todaysContracts(sk: ProcessSkeleton, c: Engine4Contracts): ProcessSkeleton {
   for (const e of sk.edges) if (e.condition) e.condition = spelled(e.condition);
+  for (const n of sk.nodes) if (typeof n.detail?.condition === 'string') n.detail.condition = spelled(n.detail.condition);
+  if (!c.technicalFold) return sk;
   // B2: a purely technical gateway (the sy-subrc check after a call) folds into its call (`foldTechnicalGateways`).
   const graph = new SkeletonGraph();
   graph.nodes = sk.nodes;

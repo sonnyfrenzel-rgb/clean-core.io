@@ -3,6 +3,7 @@
  * process benchmark's **learn halves** only.
  *
  *   npx tsx scripts/engine4/l6-bench.ts [--samples] [--json <out.json>]
+ *   npx tsx scripts/engine4/l6-bench.ts --product [--only 0,2,5]   (the product map per contract set, PRODUCT_SETS)
  *
  * Reads `split.json`'s `learn` (waves 1 and 2) and `w3_learn` (wave 3) lists and nothing else of it; the holdout
  * halves are never opened. Each case is scored as `tests/prozess-benchmark/evaluate.ts` scores it — an expected node
@@ -15,6 +16,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { buildProcessSkeleton } from '../../lib/abap/process-skeleton';
+import type { Engine4Contracts } from '../../lib/abap/engine4-process';
 import { readStatements, type AbapStatement } from '../../lib/abap/statement-reader';
 import { readObjects, type ObjectReading } from '../../lib/engine4/objects';
 import { processUpload } from '../../lib/engine4/process';
@@ -115,11 +117,11 @@ export function l6Side(sources: Array<{ name: string; code: string }>): { side: 
   return { side: { files, edges }, objects, folded };
 }
 
-export function todaySide(sources: Array<{ name: string; code: string }>): Side {
+export function todaySide(sources: Array<{ name: string; code: string }>, engineVersion?: string): Side {
   const files = new Map<string, FileSide>();
   const edges: EEdge[] = [];
   for (const s of sources) {
-    const sk = buildProcessSkeleton(s.code);
+    const sk = buildProcessSkeleton(s.code, engineVersion === undefined ? {} : { engineVersion });
     files.set(s.name, { file: s.name, nodes: sk.nodes.map((n) => ({ id: n.id, kind: n.kind, anchor: n.anchor ? { lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd } : null })), statements: readStatements(s.code) });
     edges.push(...sk.edges);
   }
@@ -208,7 +210,72 @@ export function summarise(scores: CaseScore[]) {
   return waves;
 }
 
-if (require.main === module) {
+/**
+ * The product map (engine 3.6.0: L6 in today's planes through `engine4-process.ts`) per file, held to the given
+ * contracts (`Engine4Contracts`, B1–B6 of `docs/design/engine4-go-live.md`); built as the product builds it.
+ */
+export function productSide(sources: Array<{ name: string; code: string }>, contracts: Partial<Engine4Contracts>): Side {
+  const files = new Map<string, FileSide>();
+  const edges: EEdge[] = [];
+  for (const s of sources) {
+    const sk = buildProcessSkeleton(s.code, { engineVersion: '3.6.0', engine4Contracts: contracts });
+    files.set(s.name, { file: s.name, nodes: sk.nodes.map((n) => ({ id: n.id, kind: n.kind, anchor: n.anchor ? { lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd } : null })), statements: readStatements(s.code) });
+    edges.push(...sk.edges);
+  }
+  return { files, edges };
+}
+
+const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false };
+
+/** The contract sets of the go-live table: the adapter alone, each contract alone, and all of them. */
+export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> = [
+  { name: 'adapter only', contracts: NONE },
+  { name: '+ B3 (CATCH on its step)', contracts: { ...NONE, catchOnStep: true } },
+  { name: '+ B4 (CHECK as conditional flow)', contracts: { ...NONE, checkFlow: true } },
+  { name: '+ B1/B5 (entries, order)', contracts: { ...NONE, entries: true } },
+  { name: '+ B2 (technical fold)', contracts: { ...NONE, technicalFold: true } },
+  { name: '+ B3 + B4', contracts: { ...NONE, catchOnStep: true, checkFlow: true } },
+  { name: '+ B3 + B4 + B6', contracts: { ...NONE, catchOnStep: true, checkFlow: true, lanes: true } },
+  { name: '+ B1/B5 + B3 + B4 + B6 (no fold)', contracts: { entries: true, technicalFold: false, catchOnStep: true, checkFlow: true, lanes: true } },
+  { name: 'full set B1-B6', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true } },
+];
+
+/** Steps found, arrows found and whole maps that agree, per side, as the go-live table counts them. */
+function productTable(cases: BenchCase[]): void {
+  const sides: Array<{ name: string; build: (c: BenchCase) => Side }> = [
+    { name: "today's engine (3.5.1)", build: (c) => todaySide(c.sources, '3.5.1') },
+    { name: 'raw L6', build: (c) => l6Side(c.sources).side },
+    ...PRODUCT_SETS.map((s) => ({ name: `product map, ${s.name}`, build: (c: BenchCase) => productSide(c.sources, s.contracts) })),
+  ];
+  const only = process.argv.indexOf('--only');
+  const pick = only > 0 ? new Set(process.argv[only + 1].split(',').map(Number)) : null;
+  console.log('| Side | Steps found | Arrows found | Whole maps agree |\n|---|---|---|---|');
+  sides.forEach((side, k) => {
+    if (pick && !pick.has(k)) return;
+    let expected = 0; let hit = 0; let comp = 0; let eHit = 0; let eComp = 0; let agree = 0;
+    for (const c of cases) {
+      const r = score(c.expected, c.sources, side.build(c));
+      const outs = [...r.nodes.values()].map((x) => x.outcome);
+      const compar = (o: Outcome) => o === 'hit' || o === 'missed' || o === 'wrong-kind';
+      const cc = outs.filter(compar).length;
+      expected += outs.length;
+      comp += cc;
+      hit += outs.filter((o) => o === 'hit').length;
+      eHit += r.hit;
+      eComp += r.comparable;
+      if (cc > 0 && cc * 2 >= outs.length && outs.every((o) => !compar(o) || o === 'hit') && r.hit === r.comparable) agree += 1;
+    }
+    const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)} %` : '—');
+    console.log(`| ${side.name} | ${pct(hit, comp)} (${hit} / ${comp}) | ${pct(eHit, eComp)} (${eHit} / ${eComp}) | ${agree} |`);
+  });
+}
+
+if (require.main === module && process.argv.includes('--product')) {
+  const t0 = Date.now();
+  const cases = learnCases();
+  productTable(cases);
+  console.log(`\n${cases.length} cases in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+} else if (require.main === module) {
   const t0 = Date.now();
   const scores = runL6Bench();
   const waves = summarise(scores);

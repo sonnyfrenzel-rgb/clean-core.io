@@ -10,7 +10,7 @@ import { engineReads310Apply } from './engine-reads-310-gate';
 import { engineReads320Apply } from './engine-reads-320-gate';
 import { engineReads350Apply } from './engine-reads-350-gate';
 import { engineReads360Apply } from './engine-reads-360-gate';
-import { engine4ProcessSkeleton } from './engine4-process';
+import { engine4ProcessSkeleton, type Engine4Contracts } from './engine4-process';
 import { engineReads352FixesApply } from './engine-reads-352-fixes-gate';
 import { APP_VERSION } from '../version';
 import { SkeletonGraph, type SkeletonReadings } from './skeleton/graph';
@@ -484,6 +484,12 @@ export interface SkeletonLuw {
  */
 export interface SkeletonBuildOptions {
   engineVersion?: string | null;
+  /**
+   * From engine 3.6.0 only: which of today's contracts engine 4's map is held to (`Engine4Contracts`, default
+   * `ENGINE4_CONTRACTS`). For measuring each contract's cost (`scripts/engine4/l6-bench.ts --product`); the product
+   * never passes it, and a build for an older engine ignores it.
+   */
+  engine4Contracts?: Partial<Engine4Contracts>;
 }
 
 export function buildProcessSkeleton(source: string, options: SkeletonBuildOptions = {}): ProcessSkeleton {
@@ -507,7 +513,7 @@ export function buildProcessSkeletonFrom(facts: ProcessFacts, options: SkeletonB
     if (text === undefined) throw new Error('buildProcessSkeletonFrom: engine 3.6.0 needs facts built by buildProcessFacts (they carry their source).');
     // Today's map of the same facts lends engine 4 its labels (`relabel`): the words every consumer reads stay.
     const labels = withParsedSource(() => new SkeletonBuilder(facts.statements, facts.structure, facts.control, facts.calls, reads.reads310, reads.reads320, reads.reads350, reads.reads352Fixes).build());
-    const drawn = engine4ProcessSkeleton(text, facts.statements, labels);
+    const drawn = engine4ProcessSkeleton(text, facts.statements, labels, options.engine4Contracts);
     readFor.set(drawn, reads);
     return drawn;
   }
