@@ -49,11 +49,18 @@ export interface Engine4Contracts {
   checkFlow: boolean;
   /** B6: today's lanes and lane evidence, on engine 4's nodes. */
   lanes: boolean;
+  /**
+   * B7 (owner 26.11.2026, "Lesbarkeit ist ein wichtiger Usability-Faktor"): today's map is the readability reference.
+   * Levels, steps and arms as today draws them on the same statements (`todaysShape`): a call opens a level only where
+   * today's does, a step today does not draw (a message code, an authorization object, a `WRITE`) is not drawn, a run
+   * switch is a condition on its step and not an extra arm, a level with no step is not opened.
+   */
+  readable: boolean;
 }
 
 /** The contracts engine 3.6.0 draws with. */
 export const ENGINE4_CONTRACTS: Readonly<Engine4Contracts> = {
-  entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true,
+  entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true,
 };
 
 /**
@@ -76,7 +83,248 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
   });
   const drawnMap = renumber(parts.length === 1 ? parts[0] : merge(parts));
   if (!labels) return drawnMap;
-  return todaysFacets(todaysContracts(relabel(drawnMap, labels, today), c), labels, c);
+  return todaysFacets(todaysContracts(relabel(drawnMap, labels, today), labels, today, c), labels, c);
+}
+
+/* ------------------------------------------------------------------ *
+ *  B7: today's shape, the readability reference
+ * ------------------------------------------------------------------ */
+
+const STEP_KINDS_TODAY_DECIDES = new Set(['output', 'task']);
+const NOT_A_STEP = new Set(['gateway', 'parallel-gateway', 'start', 'end', 'end-error', 'error-boundary']);
+
+
+/** A node id in today's rule (`nd-<statement>-<slot>`) that the map does not use yet. */
+function freeId(sk: ProcessSkeleton, statementIndex: number): string {
+  let slot = 0;
+  while (sk.nodes.some((n) => n.id === `nd-${statementIndex}-${slot}`)) slot += 1;
+  return `nd-${statementIndex}-${slot}`;
+}
+
+/** Renames a node everywhere the skeleton names it. */
+function renameNode(sk: ProcessSkeleton, from: string, to: string): void {
+  if (from === to) return;
+  for (const n of sk.nodes) {
+    if (n.id === from) n.id = to;
+    if (n.detail?.attachedTo === from) n.detail.attachedTo = to;
+  }
+  for (const e of sk.edges) { if (e.from === from) e.from = to; if (e.to === from) e.to = to; }
+  for (const g of sk.regions) { if (g.entryNodeId === from) g.entryNodeId = to; if (g.endNodeId === from) g.endNodeId = to; }
+}
+
+/**
+ * Takes `x` out of the flow: every way into it is joined to every way out of it. The way in keeps its kind and
+ * condition (an arm stays an arm); an unconditional way in takes the way out's. Returns false, and changes nothing, when
+ * `x` has no way out or carries a boundary event (taking it out would end a path or orphan the boundary).
+ */
+function bypass(sk: ProcessSkeleton, id: string): boolean {
+  const outs = sk.edges.filter((e) => e.from === id);
+  if (!outs.length || outs.some((e) => e.kind === 'boundary')) return false;
+  if (sk.regions.some((g) => g.endNodeId === id)) return false;
+  // A plane whose start was folded away begins at its first step: it then begins at the next one.
+  const entryOf = sk.regions.filter((g) => g.entryNodeId === id);
+  if (entryOf.length && outs.length !== 1) return false;
+  for (const g of entryOf) g.entryNodeId = outs[0].to;
+  const ins = sk.edges.filter((e) => e.to === id);
+  const joined: SkeletonEdge[] = [];
+  for (const i of ins) {
+    for (const o of outs) {
+      if (o.to === id || i.from === id) continue;
+      const carries = i.kind !== 'sequence' || !!i.condition;
+      const e: SkeletonEdge = carries
+        ? { ...i, to: o.to }
+        : { ...o, from: i.from };
+      if (!joined.some((x) => x.from === e.from && x.to === e.to && x.kind === e.kind && x.condition === e.condition)
+        && !sk.edges.some((x) => x.from === e.from && x.to === e.to && x.kind === e.kind && x.condition === e.condition)) joined.push(e);
+    }
+  }
+  sk.edges = [...sk.edges.filter((e) => e.from !== id && e.to !== id), ...joined];
+  sk.nodes = sk.nodes.filter((n) => n.id !== id);
+  return true;
+}
+
+/**
+ * B7, today's shape (owner 26.11.2026: "Lesbarkeit in today ist deutlich besser" — today's map is the readability
+ * reference; agreement with the case book does not justify a harder map). Engine 4 keeps what it reads; what it draws
+ * follows today's map of the same source (`today`), statement by statement:
+ *
+ *   1. **A run switch is a condition on its step, not an arm.** Engine 4 draws the way past a guarded routine
+ *      (`CHECK p_file IS NOT INITIAL` as its first statement) as a second arm (`guard-skip`); today writes the switch on
+ *      the flow into the call and draws no arm past it. The arm goes; the routine keeps its guard.
+ *   2. **Levels as today.** A call takes today's shape on its statement: a level where today opens one (today's kind),
+ *      a step without a level where today draws one (`ADD_LOG`, a call drawn by its effect), nothing where today draws
+ *      nothing (an effect-free helper such as `BUILD_FIELDCATALOG`, `PREPARE_ORDER_DATA`). A level no call opens any
+ *      more goes, with everything in it.
+ *   3. **Steps as today.** A message (`E001`, `W003`), an authorization object (`M_BANF_EKG`) or a list line (`WRITE`)
+ *      is a step only where today draws one of that kind on the statement; a list output today draws one statement
+ *      apart (`FORMAT` against `WRITE`) is the same step, with today's name. A `MESSAGE … TYPE 'E'` is its end event,
+ *      as today.
+ *   4. **No empty level.** A level that holds nothing between its start and its end after 2 and 3 is not opened; a
+ *      loop whose body draws nothing is one step with the loop marker (2.17 (b)), never an arrow back onto itself.
+ *   5. **Error boundaries as today** on a `CALL FUNCTION … EXCEPTIONS` whose return code is read next, so B2 folds the
+ *      check behind it as today's fold does.
+ *   6. **One end per plane** where today has one: an end engine 4 draws where today's flow runs on to the normal end
+ *      (a `RETURN` with nothing after it, a call that never comes back) is that normal end.
+ *   7. **No decision without a consequence**: a decision none of whose arms draws anything, and which today does not
+ *      draw either, is taken out of the flow.
+ */
+function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readonly AbapStatement[]): ProcessSkeleton {
+  // 1. Run switches.
+  sk.edges = sk.edges.filter((e) => (e.reason as string | undefined) !== 'guard-skip');
+  const todayAt = new Map<number, SkeletonNode[]>();
+  for (const n of today.nodes) if (n.anchor) (todayAt.get(n.anchor.statementIndex) ?? todayAt.set(n.anchor.statementIndex, []).get(n.anchor.statementIndex)!).push(n);
+  const todayRegions = new Set(today.regions.map((g) => g.key.toUpperCase()));
+  // 2. Levels: every call (a node that opens a routine's plane, not a loop's) in today's shape.
+  for (const n of [...sk.nodes]) {
+    if (!n.expandsTo || n.kind === 'loop' || !n.anchor) continue;
+    const twin = (todayAt.get(n.anchor.statementIndex) ?? []).find((t) => !NOT_A_STEP.has(t.kind) && t.kind !== 'loop');
+    if (twin && twin.expandsTo && todayRegions.has(n.expandsTo.toUpperCase())) {
+      if (twin.kind !== n.kind) n.detail = { ...structuredClone(twin.detail ?? {}), ...(n.detail ?? {}) };
+      n.kind = twin.kind;
+      continue;
+    }
+    if (twin) {
+      n.detail = { ...structuredClone(twin.detail ?? {}), ...(n.detail ?? {}) };
+      n.kind = twin.kind;
+      n.label = twin.label;
+      delete n.expandsTo;
+      if (n.detail) delete n.detail.subProcess;
+      continue;
+    }
+    if (!bypass(sk, n.id)) { n.kind = 'task'; delete n.expandsTo; }
+  }
+  const dropOrphans = () => {
+    for (let moved = true; moved;) {
+      moved = false;
+      const opened = new Set(sk.nodes.filter((n) => n.expandsTo).map((n) => n.expandsTo!));
+      const gone = new Set(sk.regions.filter((g) => g.kind !== 'entry' && !opened.has(g.key)).map((g) => g.key));
+      if (!gone.size) break;
+      const ids = new Set(sk.nodes.filter((n) => gone.has(n.region)).map((n) => n.id));
+      sk.nodes = sk.nodes.filter((n) => !ids.has(n.id));
+      sk.edges = sk.edges.filter((e) => !ids.has(e.from) && !ids.has(e.to));
+      sk.regions = sk.regions.filter((g) => !gone.has(g.key));
+      moved = true;
+    }
+  };
+  dropOrphans();
+  // 3. Steps: output, plain task and a message's dialog box only where today draws that kind on the statement, or a
+  //    list output beside it; a step today draws in another kind takes today's kind.
+  const at = (n: SkeletonNode) => n.anchor?.statementIndex ?? -1;
+  const pairedToday = new Set<string>();
+  for (const n of sk.nodes) {
+    if (!STEP_KINDS_TODAY_DECIDES.has(n.kind) || n.expandsTo) continue;
+    const t = (todayAt.get(at(n)) ?? []).find((x) => x.kind === n.kind);
+    if (t) pairedToday.add(t.id);
+  }
+  const todayStep = (n: SkeletonNode) => (todayAt.get(at(n)) ?? []).find((x) => !NOT_A_STEP.has(x.kind) && x.kind !== 'loop' && !x.expandsTo);
+  for (const n of [...sk.nodes].sort((a, b) => at(a) - at(b))) {
+    if (NOT_A_STEP.has(n.kind) || n.kind === 'loop' || n.expandsTo) continue;
+    // A step today draws on the same statement in another kind (a dialog box as a user task, an upload as an output):
+    // today's kind and name.
+    const other = (todayAt.get(at(n)) ?? []).some((x) => x.kind === n.kind) ? undefined : todayStep(n);
+    if (other) { n.kind = other.kind; n.label = other.label; n.detail = { ...structuredClone(other.detail ?? {}), ...(n.detail ?? {}) }; continue; }
+    const dialogMessage = n.kind === 'user-task' && /^MESSAGE\b/i.test(statements[at(n)]?.text ?? '');
+    if (!STEP_KINDS_TODAY_DECIDES.has(n.kind) && !dialogMessage) continue;
+    if ((todayAt.get(at(n)) ?? []).some((x) => x.kind === n.kind)) continue;
+    // A list output today anchors one statement apart: the same step, today's name.
+    const beside = n.kind === 'output'
+      ? today.nodes.find((t) => t.kind === 'output' && !t.expandsTo && !pairedToday.has(t.id) && t.region.toUpperCase() === n.region.toUpperCase()
+        && t.anchor && !(todayAt.get(at(n)) ?? []).length && Math.abs(t.anchor.statementIndex - at(n)) <= 2 && !sk.nodes.some((x) => x !== n && x.anchor?.statementIndex === t.anchor!.statementIndex))
+      : undefined;
+    if (beside) {
+      // Today's step: its name, and its statement (a plain name is read from the statement the step stands on).
+      pairedToday.add(beside.id);
+      n.label = beside.label;
+      n.anchor = { ...beside.anchor! };
+      n.detail = { ...(n.detail ?? {}), ...structuredClone(beside.detail ?? {}) };
+      renameNode(sk, n.id, freeId(sk, beside.anchor!.statementIndex));
+      continue;
+    }
+    bypass(sk, n.id);
+  }
+  // 5 (before 7, so the check behind the call stays B2's to fold). The error boundary today's walk hangs on a `CALL FUNCTION … EXCEPTIONS` whose return code the next statement
+  //    reads: hung on engine 4's step of the same statement, so B2 folds the check behind it as today's fold does
+  //    (the double drawing: the boundary takes the error arm, the gateway goes).
+  for (const b of today.nodes) {
+    if (b.kind !== 'error-boundary' || b.detail?.foldedGateway || !Array.isArray(b.detail?.exceptions)) continue;
+    const host = today.nodes.find((t) => t.id === b.detail?.attachedTo);
+    if (!host?.anchor) continue;
+    const step = sk.nodes.find((n) => n.anchor?.statementIndex === host.anchor!.statementIndex && !NOT_A_STEP.has(n.kind) && n.kind !== 'loop');
+    if (!step || sk.nodes.some((n) => n.kind === 'error-boundary' && n.detail?.attachedTo === step.id)) continue;
+    const outs = sk.edges.filter((e) => e.from === step.id);
+    const gateway = outs.length === 1 ? sk.nodes.find((n) => n.id === outs[0].to && n.kind === 'gateway') : undefined;
+    if (!gateway) continue;
+    const id = freeId(sk, host.anchor.statementIndex);
+    sk.nodes.push({ id, kind: 'error-boundary', label: b.label, anchor: b.anchor ? { ...b.anchor } : null, region: step.region, container: step.container, detail: { ...structuredClone(b.detail), attachedTo: step.id } });
+    sk.edges.push({ from: step.id, to: id, kind: 'boundary', condition: '' }, { from: id, to: gateway.id, kind: 'sequence', condition: '' });
+  }
+  // 7 (before 4, a level holding only such a decision is then empty). A decision none of whose arms draws anything (every arm leads to the same node) and that today does not draw
+  //    either is no decision for a reader (owner 25.11.2026: arms that only set fields). Taken out of the flow. One
+  //    today draws stays: the risk rules of the 1,000-line example are such decisions, and a reader looks for them.
+  for (const g of [...sk.nodes]) {
+    if (g.kind !== 'gateway' || !g.anchor || (todayAt.get(g.anchor.statementIndex) ?? []).some((t) => t.kind === 'gateway')) continue;
+    const outs = sk.edges.filter((e) => e.from === g.id);
+    if (outs.length < 2 || new Set(outs.map((e) => e.to)).size !== 1 || outs[0].to === g.id) continue;
+    // The return-code check behind a boundary (5) is B2's to fold, as today does.
+    if (sk.edges.some((e) => e.to === g.id && sk.nodes.find((x) => x.id === e.from)?.kind === 'error-boundary')) continue;
+    const to = outs[0].to;
+    for (const e of sk.edges) if (e.to === g.id) e.to = to;
+    sk.edges = sk.edges.filter((e) => e.from !== g.id);
+    sk.nodes = sk.nodes.filter((n) => n.id !== g.id);
+    for (const r of sk.regions) if (r.entryNodeId === g.id) r.entryNodeId = to;
+  }
+  // 4, loops. A loop whose body draws nothing is one step with the loop marker (2.17 (b)), not a step with an arrow back onto
+  //    itself ("Next row" drawn over its own shape).
+  for (const n of sk.nodes) {
+    if (n.kind !== 'loop' || n.expandsTo || !sk.edges.some((e) => e.from === n.id && e.to === n.id)) continue;
+    sk.edges = sk.edges.filter((e) => !(e.from === n.id && e.to === n.id));
+    for (const e of sk.edges) if (e.from === n.id && e.kind === 'default') { e.kind = 'sequence'; e.condition = ''; }
+    n.detail = { ...(n.detail ?? {}), multiInstance: true };
+  }
+  // 4, levels. Empty levels.
+  // A call that cannot be taken out of the flow stays a step without a level.
+  for (;;) {
+    const empty = sk.regions.filter((g) => g.kind !== 'entry' && !sk.nodes.some((n) => n.region === g.key && n.kind !== 'start' && n.kind !== 'end'));
+    if (!empty.length) break;
+    for (const g of empty) {
+      // A loop whose body draws nothing is one step with the loop marker, as today (2.17 (b)).
+      if (g.multiInstance) {
+        for (const loop of sk.nodes.filter((n) => n.expandsTo === g.key)) delete loop.expandsTo;
+        continue;
+      }
+      for (const call of sk.nodes.filter((n) => n.expandsTo === g.key)) {
+        // Today draws the call as a step (its routine only sets fields, a decision engine 4 does not draw): the step
+        // stays, without a level (`DERIVE_CUSTOMER_RISK`). Otherwise the call goes.
+        const kept = call.anchor ? todayStep(call) ?? (todayAt.get(call.anchor.statementIndex) ?? []).find((t) => t.expandsTo && !NOT_A_STEP.has(t.kind)) : undefined;
+        if (kept || !bypass(sk, call.id)) {
+          if (kept) { call.kind = kept.kind; call.label = kept.label; } else call.kind = 'task';
+          delete call.expandsTo;
+          if (call.detail) delete call.detail.subProcess;
+        }
+      }
+    }
+    dropOrphans();
+  }
+  // 6. Ends as today: an end engine 4 draws where today's flow goes on to the plane's normal end (a `RETURN` with
+  //    nothing drawn after it, a call whose routine never comes back) is that normal end — one end, as today.
+  for (const n of [...sk.nodes]) {
+    if (n.kind !== 'end' || !n.anchor) continue;
+    if ((todayAt.get(n.anchor.statementIndex) ?? []).some((t) => t.kind === 'end')) continue;
+    const g = sk.regions.find((x) => x.key === n.region);
+    const normal = g && g.endNodeId !== n.id ? sk.nodes.find((x) => x.id === g.endNodeId && x.kind === 'end') : undefined;
+    if (!normal) continue;
+    for (const e of sk.edges) if (e.to === n.id) e.to = normal.id;
+    sk.nodes = sk.nodes.filter((x) => x.id !== n.id);
+  }
+  const seen = new Set<string>();
+  sk.edges = sk.edges.filter((e) => {
+    const k = `${e.from}>${e.to}>${e.kind}>${e.condition}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  sk.entries = sk.entries.filter((k) => sk.regions.some((g) => g.key === k));
+  return sk;
 }
 
 /* ------------------------------------------------------------------ *
@@ -252,6 +500,7 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
     const t = todayRegion.get(norm(g.key));
     if (!t) continue;
     if (t.key !== g.key) rename.set(g.key, t.key);
+    g.label = t.label;
     if (!c.entries) continue;
     if (t.runtimeRank !== undefined) g.runtimeRank = t.runtimeRank; else delete g.runtimeRank;
   }
@@ -290,9 +539,15 @@ function spelled(condition: string): string {
  * Each step is one of today's passes run on engine 4's graph, or the same rule written for it; listed in
  * `docs/design/engine4-go-live.md`, "Today's contracts".
  */
-function todaysContracts(sk: ProcessSkeleton, c: Engine4Contracts): ProcessSkeleton {
+function todaysContracts(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readonly AbapStatement[], c: Engine4Contracts): ProcessSkeleton {
   for (const e of sk.edges) if (e.condition) e.condition = spelled(e.condition);
+  // Rule 6: a condition is the source's words. An `ELSE` or `WHEN OTHERS` arm has none (today writes ''); engine 4
+  // wrote 'else' and 'OTHERS'. 'else' read as a condition nobody wrote: it kept B2 from seeing the arm as the bare other
+  // half of a return-code check, and named the decision "… or else?" with an "Else" arm; 'OTHERS' put "Others" on the
+  // map where today says "Other".
+  for (const e of sk.edges) if (/^else$/i.test(e.condition.trim()) || (e.kind === 'default' && /^others$/i.test(e.condition.trim()))) e.condition = '';
   for (const n of sk.nodes) if (typeof n.detail?.condition === 'string') n.detail.condition = spelled(n.detail.condition);
+  if (c.readable) todaysShape(sk, today, statements);
   if (!c.technicalFold) return sk;
   // B2: a purely technical gateway (the sy-subrc check after a call) folds into its call (`foldTechnicalGateways`).
   const graph = new SkeletonGraph();
