@@ -4,6 +4,7 @@
  *
  *   npx tsx scripts/engine4/l6-bench.ts [--samples] [--json <out.json>]
  *   npx tsx scripts/engine4/l6-bench.ts --product [--only 0,2,5]   (the product map per contract set, PRODUCT_SETS)
+ *   npx tsx scripts/engine4/l6-bench.ts --readability [--examples]   (what a business reader meets, `readabilityOf`)
  *
  * Reads `split.json`'s `learn` (waves 1 and 2) and `w3_learn` (wave 3) lists and nothing else of it; the holdout
  * halves are never opened. Each case is scored as `tests/prozess-benchmark/evaluate.ts` scores it — an expected node
@@ -15,7 +16,9 @@
  */
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { buildProcessSkeleton } from '../../lib/abap/process-skeleton';
+import { buildProcessSkeleton, type ProcessSkeleton } from '../../lib/abap/process-skeleton';
+import { businessLevelOf } from '../../lib/bpmn/export';
+import { buildExportModel, type ExportContainer } from '../../lib/bpmn/model';
 import type { Engine4Contracts } from '../../lib/abap/engine4-process';
 import { readStatements, type AbapStatement } from '../../lib/abap/statement-reader';
 import { readObjects, type ObjectReading } from '../../lib/engine4/objects';
@@ -225,7 +228,7 @@ export function productSide(sources: Array<{ name: string; code: string }>, cont
   return { files, edges };
 }
 
-const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false };
+const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false, readable: false };
 
 /** The contract sets of the go-live table: the adapter alone, each contract alone, and all of them. */
 export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> = [
@@ -236,8 +239,10 @@ export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> 
   { name: '+ B2 (technical fold)', contracts: { ...NONE, technicalFold: true } },
   { name: '+ B3 + B4', contracts: { ...NONE, catchOnStep: true, checkFlow: true } },
   { name: '+ B3 + B4 + B6', contracts: { ...NONE, catchOnStep: true, checkFlow: true, lanes: true } },
-  { name: '+ B1/B5 + B3 + B4 + B6 (no fold)', contracts: { entries: true, technicalFold: false, catchOnStep: true, checkFlow: true, lanes: true } },
-  { name: 'full set B1-B6', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true } },
+  { name: '+ B1/B5 + B3 + B4 + B6 (no fold)', contracts: { entries: true, technicalFold: false, catchOnStep: true, checkFlow: true, lanes: true, readable: false } },
+  { name: 'full set B1-B6', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: false } },
+  { name: "+ B7 (today's shape)", contracts: { ...NONE, readable: true } },
+  { name: 'full set B1-B7', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true } },
 ];
 
 /** Steps found, arrows found and whole maps that agree, per side, as the go-live table counts them. */
@@ -270,7 +275,132 @@ function productTable(cases: BenchCase[]): void {
   });
 }
 
-if (require.main === module && process.argv.includes('--product')) {
+/* ------------------------------------------------------------------ *
+ *  Readability (owner 26.11.2026: "Lesbarkeit ist ein wichtiger Usability-Faktor")
+ * ------------------------------------------------------------------ */
+
+/**
+ * What a business reader meets on the map, beside the case-book score. Gateways and technical gateways are counted
+ * on the skeleton, as the contract "27 of 68 → 7 of 48" of `tests/abap-process-skeleton.spec.ts` counts them;
+ * everything else on the Business view's BPMN model (`buildExportModel` with the plain names of `businessLevelOf`),
+ * which is what the Business view draws. Lower is better for every count but `activities` and `levels` (context).
+ */
+export interface Readability {
+  /** Gateways of the skeleton. */
+  gateways: number;
+  /** Of those, purely technical: every worded arm tests `sy-subrc`, `sy-tabix`, `IS ASSIGNED`/`BOUND` or `lines( )`. */
+  technical: number;
+  /** Decisions with two arms that read the same (both unlabelled, or the same words). */
+  sameArms: number;
+  /** Steps named by a message code (`E001`), an object name (`M_BANF_EKG`), a literal, or a bare keyword (`Write`). */
+  codeSteps: number;
+  /** Levels (sub-processes) with nothing between their start and their end. */
+  emptyLevels: number;
+  /** The deepest nesting of levels; the top level is 1. */
+  depth: number;
+  /** Two-way decisions not asked as a question with Yes/No: "… or else?", an "Else" arm. */
+  elseNames: number;
+  /** A run switch drawn as an extra arm past its step (`guard-skip`). */
+  switchArms: number;
+  /** Arrows from a step back onto itself (a loop drawn as "Next row" over its own shape). */
+  selfLoops: number;
+  activities: number;
+  levels: number;
+}
+
+const TECHNICAL = /\bSY-SUBRC\b|\bSY-TABIX\b|\bIS\s+(?:NOT\s+)?ASSIGNED\b|\bIS\s+(?:NOT\s+)?BOUND\b|\bLINES\s*\(/i;
+const ACTIVITY_TAG = /^(task|serviceTask|userTask|sendTask|receiveTask|scriptTask|manualTask|businessRuleTask|subProcess|callActivity)$/;
+const CODE_NAME = [
+  /^[A-Z]{1,2}\d{3}$/i, // a message code
+  /^[A-Z][A-Z0-9]*(?:[_/][A-Z0-9]+)+$/, // an object name: M_BANF_EKG, V_VBAK_VKO
+  /^'.*'$/, // a literal
+  /^(?:write|format|uline|skip|message|new-line|new-page)$/i, // a bare keyword
+];
+
+export function readabilityOf(skeleton: ProcessSkeleton, source: string, engineVersion: string): Readability {
+  const r: Readability = { gateways: 0, technical: 0, sameArms: 0, codeSteps: 0, emptyLevels: 0, depth: 0, elseNames: 0, switchArms: 0, selfLoops: 0, activities: 0, levels: 0 };
+  for (const n of skeleton.nodes) {
+    if (n.kind !== 'gateway') continue;
+    r.gateways += 1;
+    const conditions = skeleton.edges.filter((e) => e.from === n.id).map((e) => e.condition).filter((c) => c.trim());
+    if (conditions.length && conditions.every((c) => TECHNICAL.test(c))) r.technical += 1;
+  }
+  r.switchArms = skeleton.edges.filter((e) => (e.reason as string | undefined) === 'guard-skip').length;
+  const model = buildExportModel(skeleton, businessLevelOf(skeleton, source, engineVersion));
+  r.levels = model.containers.length;
+  const depthOf = (c: ExportContainer): number => 1 + Math.max(0, ...c.nodes.filter((n) => n.inner).map((n) => depthOf(n.inner!)));
+  r.depth = model.containers.length ? depthOf(model.root) : 0;
+  for (const c of model.containers) {
+    r.selfLoops += c.flows.filter((f) => f.sourceId === f.targetId).length;
+    if (c !== model.root && !c.nodes.some((n) => n.tag !== 'startEvent' && n.tag !== 'endEvent')) r.emptyLevels += 1;
+    for (const n of c.nodes) {
+      if (ACTIVITY_TAG.test(n.tag)) {
+        r.activities += 1;
+        if (CODE_NAME.some((re) => re.test(n.name.trim()))) r.codeSteps += 1;
+      }
+      if (n.tag !== 'exclusiveGateway') continue;
+      const arms = c.flows.filter((f) => f.sourceId === n.id).map((f) => (f.label ?? f.condition ?? '').trim());
+      if (arms.length >= 2 && new Set(arms).size < arms.length) r.sameArms += 1;
+      if (arms.length === 2 && (/\bor else\?$/i.test(n.name.trim()) || arms.some((a) => /^else$/i.test(a)))) r.elseNames += 1;
+    }
+  }
+  return r;
+}
+
+const READ_SIDES: Array<{ name: string; engine: string; contracts?: Partial<Engine4Contracts> }> = [
+  { name: 'today (3.5.1)', engine: '3.5.1' },
+  { name: 'engine 4, B1-B6', engine: '3.6.0', contracts: { readable: false } },
+  { name: 'engine 4, B1-B7', engine: '3.6.0' },
+];
+const READ_KEYS: Array<keyof Readability> = ['gateways', 'technical', 'sameArms', 'codeSteps', 'emptyLevels', 'depth', 'elseNames', 'switchArms', 'selfLoops', 'activities', 'levels'];
+/** The measures where more is harder to read. */
+const WORSE_KEYS = ['technical', 'sameArms', 'codeSteps', 'emptyLevels', 'depth', 'elseNames', 'switchArms', 'selfLoops'] as const;
+const addUp = (a: Readability, b: Readability): Readability => Object.fromEntries(READ_KEYS.map((k) => [k, k === 'depth' ? Math.max(a[k], b[k]) : a[k] + b[k]])) as unknown as Readability;
+const zero = (): Readability => Object.fromEntries(READ_KEYS.map((k) => [k, 0])) as unknown as Readability;
+
+function readabilityTable(rows: Array<{ name: string; sides: Readability[] }>): void {
+  console.log(`| Map | Side | ${READ_KEYS.join(' | ')} |\n|---|---|${READ_KEYS.map(() => '---').join('|')}|`);
+  for (const row of rows) row.sides.forEach((r, i) => console.log(`| ${i ? '' : row.name} | ${READ_SIDES[i].name} | ${READ_KEYS.map((k) => r[k]).join(' | ')} |`));
+}
+
+if (require.main === module && process.argv.includes('--readability')) {
+  const t0 = Date.now();
+  const build = (code: string, side: typeof READ_SIDES[number]) => readabilityOf(
+    buildProcessSkeleton(code, { engineVersion: side.engine, ...(side.contracts ? { engine4Contracts: side.contracts } : {}) }), code, side.engine);
+  if (process.argv.includes('--examples')) {
+    const dir = join(__dirname, '..', '..', 'public', 'starter-examples');
+    const rows = readdirSync(dir).filter((f) => /\.(abap|txt)$/.test(f)).sort().map((f) => {
+      const code = readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n');
+      return { name: f.replace(/\.(abap|txt)$/, ''), sides: READ_SIDES.map((side) => build(code, side)) };
+    });
+    readabilityTable(rows);
+  }
+  const cases = learnCases();
+  const sums = READ_SIDES.map(() => zero());
+  const worse = READ_SIDES.map(() => 0);
+  const worseBy: Record<string, number>[] = READ_SIDES.map(() => ({}));
+  const more = READ_SIDES.map(() => ({ steps: 0, levels: 0 }));
+  for (const c of cases) {
+    for (const s of c.sources) {
+      const per = READ_SIDES.map((side) => build(s.code, side));
+      per.forEach((r, i) => { sums[i] = addUp(sums[i], r); });
+      per.forEach((r, i) => {
+        const by = WORSE_KEYS.filter((k) => r[k] > per[0][k]);
+        if (i && by.length) worse[i] += 1;
+        for (const k of by) worseBy[i][k] = (worseBy[i][k] ?? 0) + 1;
+        if (i && r.activities > per[0].activities) more[i].steps += 1;
+        if (i && r.levels > per[0].levels) more[i].levels += 1;
+      });
+    }
+  }
+  console.log(`\nLearn halves, waves 1-3 (${cases.length} cases, ${cases.reduce((n, c) => n + c.sources.length, 0)} sources), summed (depth: the deepest):`);
+  readabilityTable([{ name: 'learn halves', sides: sums }]);
+  console.log(`\nSources reading worse than today on any of ${WORSE_KEYS.join('/')}:`);
+  READ_SIDES.forEach((s, i) => { if (i) console.log(`  ${s.name}: ${worse[i]} (${Object.entries(worseBy[i]).map(([k, v]) => `${k} ${v}`).join(', ')})`); });
+  console.log('Sources with more steps / more levels than today (context: a step engine 4 finds may be a real one):');
+  READ_SIDES.forEach((s, i) => { if (i) console.log(`  ${s.name}: ${more[i].steps} / ${more[i].levels}`); });
+  console.log(`\n${((Date.now() - t0) / 1000).toFixed(1)} s`);
+} else if (require.main === module && process.argv.includes('--product')) {
   const t0 = Date.now();
   const cases = learnCases();
   productTable(cases);

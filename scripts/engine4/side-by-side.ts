@@ -24,7 +24,7 @@ import { buildExportModel } from '../../lib/bpmn/model';
 
 const ROOT = join(__dirname, '..', '..');
 const STARTERS = join(ROOT, 'public', 'starter-examples');
-const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false };
+const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false, readable: false };
 
 const VARIANTS: Array<{ name: string; engine: string; contracts?: Partial<Engine4Contracts> }> = [
   { name: 'today', engine: '3.5.1' },
