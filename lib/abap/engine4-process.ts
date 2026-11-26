@@ -113,8 +113,12 @@ function catchOnStep(sk: ProcessSkeleton, list: readonly Statement[], tree: Bloc
       const handler = new Set(sk.nodes.filter((n) => n.kind !== 'error-boundary' && at(n, br.first + 1, br.last)).map((n) => n.id));
       if (!handler.size) continue;
       const entering = sk.edges.filter((e) => handler.has(e.to) && !handler.has(e.from));
-      if (!entering.length) continue;
-      const targets = [...new Set(entering.map((e) => e.to))];
+      // Nothing flows in (a step-free TRY in a plane whose start was folded away): the handler still is a path, its
+      // boundary still drawn — on the handler's first steps, hung on what the plane has (today's CR-07 rule).
+      const targets = entering.length
+        ? [...new Set(entering.map((e) => e.to))]
+        : [...handler].filter((id) => !sk.edges.some((e) => e.to === id && handler.has(e.from)));
+      if (!targets.length) continue;
       const region = byId.get(targets[0])!.region;
       const sources = entering.map((e) => byId.get(e.from)).filter((n): n is SkeletonNode => !!n);
       // The steps it guards: the calls engine 4 hung a boundary on, in source order.
@@ -135,7 +139,7 @@ function catchOnStep(sk: ProcessSkeleton, list: readonly Statement[], tree: Bloc
         entered = first
           ? sk.edges.filter((e) => e.to === first.id && !at(byId.get(e.from) ?? first, bodyFrom, bodyTo)).map((e) => e.from)
           : sources.filter((n) => n.kind !== 'error-boundary' && n.kind !== 'end-error').map((n) => n.id);
-        if (!entered.length) continue;
+        if (!entered.length && entering.length) continue;
       }
       // Engine 4's ways in are replaced by today's one.
       const gone = new Set(entering);
