@@ -210,12 +210,21 @@ function checkFlow(sk: ProcessSkeleton, list: readonly Statement[]): ProcessSkel
 function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Contracts): ProcessSkeleton {
   const norm = (k: string) => k.toUpperCase();
   const todayRegion = new Map(today.regions.map((g) => [norm(g.key), g]));
+  // An entry both read, keyed apart: today names a dialog module with its direction (`entry:status_9000 OUTPUT@685`),
+  // engine 4 by its name (`entry:STATUS_9000@685`). Same row, same entry.
+  const rowOf = (k: string) => /^entry:.*@(\d+)$/.exec(k)?.[1];
+  const todayEntryAt = new Map(today.regions.filter((g) => g.kind === 'entry' && rowOf(g.key)).map((g) => [rowOf(g.key)!, g]));
+  for (const g of sk.regions) {
+    const row = g.kind === 'entry' && !todayRegion.has(norm(g.key)) ? rowOf(g.key) : undefined;
+    const t = row ? todayEntryAt.get(row) : undefined;
+    if (t && !sk.regions.some((x) => norm(x.key) === norm(t.key))) todayRegion.set(norm(g.key), t);
+  }
   const todayEntries = new Set(today.entries.map(norm));
   // B1: entries per today's contract.
   const drop = new Set<string>();
   for (const g of sk.regions) {
     if (g.kind !== 'entry' || !c.entries) continue;
-    if (!todayEntries.has(norm(g.key))) drop.add(g.key);
+    if (!todayEntries.has(norm(todayRegion.get(norm(g.key))?.key ?? g.key))) drop.add(g.key);
   }
   // A region only a dropped entry reaches goes with it.
   for (let moved = true; moved;) {
