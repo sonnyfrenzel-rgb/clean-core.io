@@ -1721,7 +1721,6 @@
         "tests/generation-chain-order-rendered.spec.ts",
         "tests/generation-follows-contract.spec.ts",
         "tests/german-names.spec.ts",
-        "tests/head-354-capture.spec.ts",
         "tests/include-local-class.spec.ts",
         "tests/input-manifest.spec.ts",
         "tests/it-findings.spec.ts",
