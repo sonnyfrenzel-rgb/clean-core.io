@@ -11,7 +11,7 @@ import { MODEL_PROVIDERS_SENTENCE } from '@/lib/model-provider-sentence';
 import { supportMatrixRows, LEVEL_LABEL } from '@/lib/abap/support-matrix';
 import SupportLevelMark from '@/components/analyze/SupportLevelMark';
 import CcTable from '@/components/cc/Table';
-import { BTP, BTP_FIRST } from '@/lib/sap-naming';
+import { BTP, BTP_FIRST, SAP_BTP_ABAP_ENVIRONMENT } from '@/lib/sap-naming';
 import { DECISION_OPTIONS, DECISION_OPTION_LABELS, DECISION_OPTION_MEANINGS } from '@/lib/decision-options';
 import { PROVENANCE, PROVENANCE_VALUES } from '@/lib/provenance';
 import CcProvenanceChip from '@/components/cc/ProvenanceChip';
@@ -49,7 +49,7 @@ const faqs = [
   },
   {
     question: 'Can I verify the generated code yourself?',
-    answer: `Yes. A transformation on the ABAP Cloud (RAP) route produces a package laid out for abapGit — a src/ directory and a .abapgit.xml written from the project itself — together with generated ABAP-Unit test classes, so you can read every line and run the tests in your own system. The CAP route on ${BTP} produces Node.js code with a generated test suite in TypeScript instead, not ABAP-Unit. We have not imported one into a real SAP system, so we do not claim the package activates without adjustment: the object metadata is generated, not produced by abapGit’s own serializer. Treat it as a starting point for an import rather than an import that is known to succeed.`
+    answer: `Yes. A transformation on the ABAP Cloud (RAP) route produces a package laid out for abapGit — a src/ directory and a .abapgit.xml written from the project itself — together with generated ABAP-Unit test classes, so you can read every line and run the tests in your own system. The CAP route on ${BTP} produces Node.js code with a generated test suite in TypeScript instead, not ABAP-Unit. The packages the engine generated for our acceptance cases were tried on SAP: on 18 October 2026 (release 3.0.17) three RAP packages were pulled with abapGit into an ${SAP_BTP_ABAP_ENVIRONMENT} trial and activated with 0 errors, and their ABAP Unit tests ran 61 green and 0 red (the others skipped, each with its reason); two CAP packages, the freight-rate and the order-audit starter examples, built and started with cf push on an ${BTP} trial. No package was edited by hand, and the 3.0.18 packages activated with 0 errors again on 19 October; every figure is in the changelog. That proves those packages, not one generated from your code: yours has not been imported anywhere, so treat it as a starting point for an import into your own system and run its tests there.`
   },
   {
     question: 'What does a signed run prove?',
