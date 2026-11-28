@@ -116,6 +116,12 @@ Details and limits: ${baseUrl}/how-it-works.
   published data holds no answer), and the Clean Core
   Score (5–100, higher is better) in four bands.
 - Business, IT and Management views of the same facts.
+- Usage data: an SCMON, UPL or ST03N export (CSV or XLSX) can be added in Analyze and
+  weights the risk by how often each object is used. User-identifiable fields are
+  stripped on import; only object-level frequency is stored.
+- A portfolio: a batch run over many programs, open only to an account whose own model
+  key is stored and tested. The batch calls no model; every program stays its own
+  project and signed run, and the aggregated view is not signed.
 - Seven tools: Analyze, Economics, Design, Transformation, Documentation, Testing,
   Delivery. Their layout is oriented on SAP Fiori patterns; it is not an SAP Fiori app
   and not endorsed by SAP.

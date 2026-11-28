@@ -126,10 +126,13 @@ export const FEATURES: FeatureContent[] = [
       'Complexity and business-criticality scores (heuristic, ten-point scale)',
       'Full code inventory + standard-table risk & data-coupling map',
       'Clean Core readiness score, computed before transformation',
+      'Usage data: an SCMON, UPL or ST03N export (CSV or XLSX) weights the risk by how often each object is used; only object-level frequency is stored',
+      'Portfolio: a batch run over many programs, each its own project and signed run — open to an account whose own model key is stored and tested',
     ],
     limitations: [
       'Static analysis has limits — dynamic calls and screen logic are flagged, not fully resolved.',
       'Scores are indicative decision support, not a certified rating.',
+      'The portfolio view aggregates the programs’ runs and is not signed itself; the batch calls no model.',
     ],
     related: [
       { href: '/clean-core-score', label: 'Clean Core Score' },

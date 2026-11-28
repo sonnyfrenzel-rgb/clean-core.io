@@ -46,7 +46,7 @@ export const CAPABILITIES: Capability[] = [
     output:
       'The business process the program runs, drawn as BPMN with a line anchor on every element or the reason it has none; the business rules hard-coded in it, each with its line; the Level A–D of each SAP object the code uses, or Unknown where SAP’s published data holds no answer; the findings at their lines and the Clean Core Score — sealed as a signed, immutable run.',
     benefit:
-      'Replaces "we think this program is risky" with statements somebody can check against the lines they came from. A deterministic engine reads the source before any language model does, so the evidence does not depend on a model.',
+      'Replaces "we think this program is risky" with statements somebody can check against the lines they came from. A deterministic engine reads the source before any language model does, so the evidence does not depend on a model. A usage export from SCMON, UPL or ST03N can be added to weight the risk by how often each object is used; only object-level frequency is stored.',
     effort:
       `One of the five analysis runs of an account — except the starter examples, which are free the first time each one runs; starting the same example again is an ordinary analysis, and a run is only counted once it completes. After the five, you continue with your own model key. ${OWN_MODEL_KEY_SENTENCE}`,
     limit:
