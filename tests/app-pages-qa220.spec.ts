@@ -27,7 +27,9 @@ test.describe('public copy claims no more than the product does', () => {
     const s = read('app/(app)/abap-custom-code-analysis/page.tsx');
     expect(s).not.toContain('successor for each');
     expect(s).not.toContain('and function modules, checked against');
-    expect(s).toContain('is not assessed yet');
+    // Since 3.0.6 the catalog answers a local call of a module SAP's files list; the page says so (3.5.5).
+    expect(s).not.toContain('is not assessed yet');
+    expect(s).toContain('answered with SAP&apos;s state for it; any other local call is listed as not assessed');
   });
 
   test('About: hosting and the draft are not overstated', () => {

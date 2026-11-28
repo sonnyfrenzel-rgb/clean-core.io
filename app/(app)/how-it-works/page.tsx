@@ -36,7 +36,7 @@ const faqs = [
   },
   {
     question: 'Which ABAP constructs are automatically transformed?',
-    answer: 'Direct database reads (SELECT on standard SAP tables like VBAK, BSEG, LIKP), simple wrapper classes, and remote function calls (CALL FUNCTION … DESTINATION) are fully supported. A local function-module call with a static name is not assessed yet; the analysis lists it as not assessed rather than passing it. Complex SQL joins, BAdI implementations, and enhancement spots are partially supported with manual review flags. The coverage matrix on this page is the list the engine flags against.'
+    answer: 'Direct database reads (SELECT on standard SAP tables like VBAK, BSEG, LIKP), simple wrapper classes, and remote function calls (CALL FUNCTION … DESTINATION) are fully supported. A local function-module call with a static name is answered with SAP\'s state for it when SAP\'s published files list the module; any other local call is listed as not assessed rather than passed. Complex SQL joins, BAdI implementations, and enhancement spots are partially supported with manual review flags. The coverage matrix on this page is the list the engine flags against.'
   },
   {
     question: 'What role does the language model play?',
