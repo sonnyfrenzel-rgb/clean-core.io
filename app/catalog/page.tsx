@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { withTwitterCard } from '@/lib/page-metadata';
 import { getCatalogStats, getMergedCatalogVersion } from '@/lib/abap/catalog-service';
 import { catalogFreshness } from '@/lib/catalog-check';
-import { getCatalogSearchIndex, CATALOG_LETTERS, getModuleAreas } from '@/lib/abap/catalog-index';
+import { getCatalogSearchIndex, getMappedCatalogObjectNames, CATALOG_LETTERS, getModuleAreas } from '@/lib/abap/catalog-index';
 import CatalogSearch from '@/components/catalog/CatalogSearch';
 import CatalogAttribution from '@/components/catalog/CatalogAttribution';
 import { publicButton } from '@/components/landing/public-button';
@@ -35,6 +35,9 @@ export default function CatalogIndexPage() {
   const stats = getCatalogStats();
   const names = getCatalogSearchIndex();
   const areas = getModuleAreas();
+  // Roadmap 3.5.5 item (4): pages exist for the objects with a released successor (indexed) and for those SAP
+  // lists with no released path (noindex) — not for every classified object. Every count below names its base.
+  const withSuccessor = getMappedCatalogObjectNames().length;
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-16">
@@ -68,7 +71,9 @@ export default function CatalogIndexPage() {
         >
           Cloudification Repository viewer
         </a>
-        . This catalog adds the clean core level A–D, a page for each object, and curated mappings, marked as such.
+        . This catalog adds the clean core level A–D, curated mappings, marked as such, and a page for each object
+        with a released successor or a known lack of one — {names.length.toLocaleString('en-US')} pages, of which
+        the {withSuccessor.toLocaleString('en-US')} with a successor are open to search engines.
       </p>
 
       <div className="mb-12">
@@ -93,7 +98,7 @@ export default function CatalogIndexPage() {
                   {a.name}
                 </span>
                 <span className="block text-xs text-cc-ink-muted">
-                  {a.objectCount} object{a.objectCount === 1 ? '' : 's'} in the catalog
+                  {a.objectCount} of the {withSuccessor.toLocaleString('en-US')} objects with a successor
                 </span>
               </span>
             </Link>

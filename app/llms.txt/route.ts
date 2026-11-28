@@ -146,7 +146,7 @@ Apache-2.0. Normalized and enriched by Clean-Core.io.
 ## Primary entry points
 
 - [Facts](${baseUrl}/facts): the source for every public number on this site — object count, successor count, the Level A–D distribution, both synced catalog files with their hash and sync date, engine and rule version, reference-run figures. Also at ${baseUrl}/facts.json.
-- [SAP Cloudification Repository Viewer / Object Catalog](${baseUrl}/catalog): look up any SAP standard object and its released successor. Individual object pages live at ${baseUrl}/catalog/<object>, e.g. ${baseUrl}/catalog/vbak.
+- [SAP Cloudification Repository Viewer / Object Catalog](${baseUrl}/catalog): look up an SAP standard object's clean core level and, where one is known, its released successor. Object pages exist for the ${mappedWithSuccessor.toLocaleString('en-US')} objects with a released successor (indexed) and for those SAP lists with no released path; they live at ${baseUrl}/catalog/<object>, e.g. ${baseUrl}/catalog/vbak.
 - [Clean Core object classification A–D](${baseUrl}/sap-clean-core-object-classification): SAP's four clean core extensibility levels and how Clean-Core.io derives a readiness grade.
 - [Clean Core Score](${baseUrl}/clean-core-score): how the deterministic score is calculated, and how it differs from SAP's own figures (see "Naming" below).
 - [How Level A–D is derived](${baseUrl}/method/levels): the precedence rule that merges SAP's two Cloudification Repository files into one level, with the rule version that produced it.

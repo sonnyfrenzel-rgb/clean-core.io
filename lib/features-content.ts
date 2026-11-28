@@ -72,7 +72,7 @@ export const FEATURES: FeatureContent[] = [
       'The catalog is weekly auto-synced, versioned and audit-traceable, and is browsable as a public reference at /catalog.',
     ],
     capabilities: [
-      'Look up any SAP standard object’s Clean Core readiness and released successor',
+      'Look up an SAP standard object’s Clean Core readiness and, where one is known, its released successor',
       'Direct table reads (e.g. VBAK, BSEG) mapped to released CDS views / OData APIs',
       'Versioned & audit-traceable — every mapping is attributable to a catalog version',
     ],

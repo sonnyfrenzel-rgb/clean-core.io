@@ -217,7 +217,7 @@ export default function SapCloudificationPage() {
                 Cloudification Repository viewer
               </a>
               ; the <Link href="/catalog" className={LINK}>catalog here</Link> reads the same data and adds the clean
-              core level A–D and a page for each object.
+              core level A–D and a page for each object with a released successor or a known lack of one.
             </p>
           </div>
 
