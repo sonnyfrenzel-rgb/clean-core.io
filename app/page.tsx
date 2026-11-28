@@ -372,7 +372,7 @@ export default function Home() {
           'Clean Core Score, 5–100, higher is better, in four bands — published by Clean-Core.io, not an SAP metric',
           'Business, IT and Management views of the same project; an indication for the decision, never the decision',
           'Target design, transformed RAP or CAP code draft and test scenarios — for CAP run against mocks in an isolated runner, for RAP an ABAP Unit class that runs only in your own system',
-          'Re-design walks a program from the evidence of its signed run to a handover. It prices it on your own figures and records the decision; a model then drafts the target design, RAP or CAP code, documentation and test scenarios.',
+          'Re-design walks a program from the evidence of its signed run to a handover. It prices it on your own figures and records the decision; for a rebuild, a model then drafts the target design, RAP or CAP code, documentation and test scenarios.',
           'Every completed analysis sealed as a signed run (HMAC); audit pack for handover signed over the run with HMAC and Ed25519',
           'Read access by invitation, bound to one confirmed e-mail address, until it is withdrawn; an invitation link nobody accepts expires',
           'Own model key: Google Gemini; Claude by Anthropic from 23 December 2026',

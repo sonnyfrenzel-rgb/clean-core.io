@@ -38,8 +38,8 @@ could not determine.
 In detail: a deterministic ABAP static code analysis reads the program, reconstructs its
 business process as BPMN with a line anchor on every element, or the reason it has none, lists the business rules
 hard-coded in the program, grades each SAP object it uses Level A–D under a versioned rule
-from the states SAP publishes in its Cloudification Repository, and names what it could not determine. From that evidence it
-drafts the target design, the transformed code, documentation and test scenarios for a
+from the states SAP publishes in its Cloudification Repository, and names what it could not determine. For a program the user decides to rebuild, it
+drafts from that evidence the target design, the transformed code, documentation and test scenarios for a
 person to review; on the CAP track the test scenarios run against the generated code in
 an isolated runner, against mocks — they do not show that the code runs in a real SAP
 S/4HANA system; on the RAP track they are an ABAP Unit class that runs only in the
