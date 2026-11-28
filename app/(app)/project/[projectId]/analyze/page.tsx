@@ -14,7 +14,7 @@ import { runProjectCommand } from '@/lib/project-command-client';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { doc, getDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { getDb, handleFirestoreError, OperationType, getAuth } from '@/lib/firebase';
-import { UploadCloud, CheckCircle2, ArrowRight, ArrowLeft, RefreshCw, Info, Shield, Cloud, BookOpenText, FilePlus2, Activity, ListChecks } from 'lucide-react';
+import { UploadCloud, CheckCircle2, ArrowRight, ArrowLeft, RefreshCw, Info, Shield, Cloud, BookOpenText, FilePlus2, Activity, ListChecks, FileText } from 'lucide-react';
 import clsx from 'clsx';
 import CcButton from '@/components/cc/Button';
 import CcMessageStrip from '@/components/cc/MessageStrip';
@@ -149,6 +149,7 @@ import { countSourceLines } from '@/lib/source-lines';
 import AnalyzeBusiness from '@/components/analyze/AnalyzeBusiness';
 import AnalyzeManagement from '@/components/analyze/AnalyzeManagement';
 import { redesignHref } from '@/lib/redesign';
+import { analysisHandoverHref } from '@/lib/analysis-handover-href';
 import { createDraftHolder } from '@/lib/process-map-draft';
 import { stageViewOf, useLocationSearch } from '@/lib/location-search';
 
@@ -1374,21 +1375,40 @@ function AnalyzeScorePage() {
       onExport={(kind) => setImportDialog(kind)}
     />
   ) : null;
-  /** The one way out, in the Export menu of ADR-078/082 — in the answer card and at the bar's end (ADR-140 A11). */
-  const exportMenu = project?.analysis ? (
-    <ExportMenu<'html'>
+  /**
+   * The ways out, in the Export menu of ADR-078/082 — in the answer card and at the bar's end (ADR-140 A11): the
+   * Confluence page where the run stored a narrative, and beside it the analysis handover (release 3.5.5), its own
+   * sub-page of Analyze, for every signed run — so IT reaches it without scrolling.
+   */
+  const exportMenu = project?.analysis || project?.activeRunId ? (
+    <ExportMenu<'html' | 'handover'>
       align="end"
       triggerAttrs={{ 'data-analyze-export-menu': '' }}
       items={[
-        {
-          kind: 'html',
-          label: 'Confluence',
-          hint: 'a page to paste or upload',
-          icon: <BookOpenText size={16} aria-hidden={true} />,
-          attrs: { 'data-analyze-export-confluence': '', 'aria-label': 'Export Confluence' },
-        },
+        ...(project?.analysis
+          ? [
+              {
+                kind: 'html' as const,
+                label: 'Confluence',
+                hint: 'a page to paste or upload',
+                icon: <BookOpenText size={16} aria-hidden={true} />,
+                attrs: { 'data-analyze-export-confluence': '', 'aria-label': 'Export Confluence' },
+              },
+            ]
+          : []),
+        ...(project?.activeRunId
+          ? [
+              {
+                kind: 'handover' as const,
+                label: 'Analysis handover…',
+                hint: 'the whole analysis for your own tools — Word, PDF, BPMN, tables',
+                icon: <FileText size={16} aria-hidden={true} />,
+                attrs: { 'data-analyze-export-handover': '', 'aria-label': 'Analysis handover' },
+              },
+            ]
+          : []),
       ]}
-      onExport={() => void exportToConfluence()}
+      onExport={(kind) => (kind === 'handover' ? router.push(analysisHandoverHref(projectId as string)) : void exportToConfluence())}
     />
   ) : null;
 

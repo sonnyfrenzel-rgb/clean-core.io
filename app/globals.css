@@ -708,6 +708,13 @@ html:has([data-page-anchors]) {
   margin: 1.27cm;
 }
 
+/* The analysis handover (release 3.5.5): Print / PDF prints the document alone — the page's header and steps go. */
+@media print {
+  body:has([data-handover-print]) [data-family-header] {
+    display: none !important;
+  }
+}
+
 @media print {
   [data-doc-figure-print='landscape'] {
     page: cc-figure-landscape;
