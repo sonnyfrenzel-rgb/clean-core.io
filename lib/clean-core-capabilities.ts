@@ -8,6 +8,7 @@
 
 import { BTP_FIRST } from './sap-naming';
 import { TRUST_CLAIMS } from './trust-claims';
+import { MODEL_PROVIDERS_SENTENCE, OWN_MODEL_KEY_SENTENCE } from './model-provider-sentence';
 
 /**
  * The trust card's training sentence, word for word: Google's training terms
@@ -47,7 +48,7 @@ export const CAPABILITIES: Capability[] = [
     benefit:
       'Replaces "we think this program is risky" with statements somebody can check against the lines they came from. A deterministic engine reads the source before any language model does, so the evidence does not depend on a model.',
     effort:
-      'One of the five analysis runs of an account — except the starter examples, which are free the first time each one runs; starting the same example again is an ordinary analysis, and a run is only counted once it completes. After the five, you continue with your own Gemini API key.',
+      `One of the five analysis runs of an account — except the starter examples, which are free the first time each one runs; starting the same example again is an ordinary analysis, and a run is only counted once it completes. After the five, you continue with your own model key. ${OWN_MODEL_KEY_SENTENCE}`,
     limit:
       'Level A–D is Clean-Core.io’s reading of SAP’s published data — an orientation, not an ATC result, and not part of the signed audit pack. What the engine could not determine is listed as not determined. Confirm with SAP ADT and ATC for your target release.',
   },
@@ -149,11 +150,11 @@ export const HONEST_SCOPE: { claim: string; reality: string }[] = [
   {
     claim: 'What happens to my source code?',
     reality:
-      `It is read by the deterministic engine first; the Google Gemini API processes it for the steps a language model writes. ${TRAINING_CLAIM} Your profile and your projects are stored in the EU (Firestore, europe-west1, Belgium); sign-in runs on Firebase Authentication, which is not tied to a region. Bring your own Gemini key and it is used exclusively through a server-side proxy, encrypted at rest with AES-256-GCM, never exposed to the browser.`,
+      `It is read by the deterministic engine first; a language model processes it for the steps a model writes. ${MODEL_PROVIDERS_SENTENCE} ${TRAINING_CLAIM} Your profile and your projects are stored in the EU (Firestore, europe-west1, Belgium); sign-in runs on Firebase Authentication, which is not tied to a region. Bring your own model key and it is used exclusively through a server-side proxy, encrypted at rest with AES-256-GCM, never exposed to the browser.`,
   },
   {
     claim: 'What does it cost?',
     reality:
-      'Nothing. Clean-Core.io is a free community project with no paid tier, and it accepts no payment. An account has five analysis runs, and each starter example is free the first time it runs; after that you continue with your own Gemini API key, which Google bills under your own agreement with Google.',
+      `Nothing. Clean-Core.io is a free community project with no paid tier, and it accepts no payment. An account has five analysis runs, and each starter example is free the first time it runs; after that you continue with your own model key, which its provider bills under your own agreement with it. ${OWN_MODEL_KEY_SENTENCE}`,
   },
 ];

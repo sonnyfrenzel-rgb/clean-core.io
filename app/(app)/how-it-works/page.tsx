@@ -7,6 +7,7 @@ import Link from 'next/link';
 import BackLink from '@/components/BackLink';
 import QuickAnswer from '@/components/QuickAnswer';
 import { APP_VERSION, APP_RELEASE_DATE } from '@/lib/version';
+import { MODEL_PROVIDERS_SENTENCE } from '@/lib/model-provider-sentence';
 import { supportMatrixRows, LEVEL_LABEL } from '@/lib/abap/support-matrix';
 import SupportLevelMark from '@/components/analyze/SupportLevelMark';
 import CcTable from '@/components/cc/Table';
@@ -40,7 +41,7 @@ const faqs = [
   },
   {
     question: 'What role does the language model play?',
-    answer: 'The language model (Google Gemini) writes after the engine and on its evidence: plain business names for process steps, the narrative of the analysis, the target design, the transformed code draft and the test scenarios. Everything it writes is marked as AI-generated until a person confirms it. The process, the business rules, Level A–D, the findings, the Clean Core Score and the table-to-successor lookups come from the engine and SAP’s published Cloudification Repository, never from the model.'
+    answer: `${MODEL_PROVIDERS_SENTENCE} The language model writes after the engine and on its evidence: plain business names for process steps, the narrative of the analysis, the target design, the transformed code draft and the test scenarios. Everything it writes is marked as AI-generated until a person confirms it. The process, the business rules, Level A–D, the findings, the Clean Core Score and the table-to-successor lookups come from the engine and SAP’s published Cloudification Repository, never from the model.`
   },
   {
     question: 'Who makes the decision — keep, rebuild, move to SAP standard or retire?',
@@ -308,8 +309,9 @@ export default function HowItWorksPage() {
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cc-line bg-cc-surface text-cc-ink-muted">
                 <PenLine size={20} aria-hidden="true" />
               </div>
-              <h3 className={H3}>Language model (Google Gemini)</h3>
+              <h3 className={H3}>Language model</h3>
             </div>
+            <p className="text-sm text-cc-ink-muted">{MODEL_PROVIDERS_SENTENCE}</p>
             <ul className="space-y-3 text-sm font-semibold text-cc-ink">
               {llmItems.map((item, idx) => (
                 <li key={idx} className="flex items-center gap-2">

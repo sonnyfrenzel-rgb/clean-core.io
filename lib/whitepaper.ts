@@ -1,4 +1,5 @@
 import type { ProvenanceValue } from './provenance';
+import { OWN_MODEL_KEY_SENTENCE } from './model-provider-sentence';
 
 /**
  * The words of the whitepaper (`/whitepaper`, its paper edition
@@ -189,7 +190,7 @@ export const WHITEPAPER_30 = {
   ],
   /** `{examples}` is the number of starter examples, read from `lib/starter-examples.ts`. */
   startLead:
-    'Nothing — Clean-Core.io is free. Each of the {examples} examples runs once at no cost, your own code uses one of five free analysis runs, and after that you continue with your own Gemini API key.',
+    `Nothing — Clean-Core.io is free. Each of the {examples} examples runs once at no cost, your own code uses one of five free analysis runs, and after that you continue with your own model key. ${OWN_MODEL_KEY_SENTENCE}`,
   closing: 'Read the code before you decide.',
 } as const;
 
