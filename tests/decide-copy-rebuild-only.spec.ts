@@ -38,3 +38,17 @@ test('no public page says a model drafts design and code after every decision', 
   expect(read('app/(app)/clean-core-explained/page.tsx')).toContain('retire builds nothing');
   expect(read('lib/landing-faq.ts')).toContain('retire builds nothing');
 });
+
+test('QA 1a7d3bf25cfe: the knowledge FAQ, the dated summary and the Analyze ending say the same, once', () => {
+  // 8c268538a79f, 996b24d624be: both FAQ copies and the release summary read the shared phrases (lib/decide-copy.ts).
+  for (const file of ['app/(app)/knowledge/page.tsx', 'components/KnowledgeClient.tsx', 'lib/release-summary.ts']) {
+    const src = read(file);
+    expect(src, file).not.toMatch(/with the options priced as a simulation/);
+    expect(src, file).toContain('${DECIDE_COST_BASIS}');
+    expect(src, file).toContain('${DECIDE_BUILDS_NOTHING}');
+    expect(src, file).toMatch(/For a rebuild, Design, Transformation and Testing carry/);
+  }
+  // 04a7e509d249: a Rebuild recorded with "Record only", or with the design step off, drafts nothing.
+  expect(MESSAGES['abiz.redesignHappens']).not.toContain('and Design then drafts');
+  expect(MESSAGES['abiz.redesignHappens']).toContain('when you choose to write the design, Design drafts');
+});

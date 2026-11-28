@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { DECIDE_BUILDS_NOTHING, DECIDE_COST_BASIS } from '@/lib/decide-copy';
 import {
   HelpCircle, ChevronRight, Database, Shield, FileCode2, RefreshCw, Layers, Server
 } from 'lucide-react';
@@ -34,7 +35,7 @@ const faqs = [
   },
   {
     question: "How does Clean-Core.io help modernize legacy ABAP?",
-    answer: "A deterministic engine reads the custom ABAP before any language model does. It reconstructs the business process as BPMN, with a line anchor on every element or the reason it has none, lists the business rules hard-coded in the program, and grades each SAP object the code uses Level A–D from SAP's published Cloudification Repository, or marks it Unknown where the repository holds no answer for it. The Decide page then asks for one decision, in one go, with the options priced as a simulation: keep, rebuild, move to SAP standard or retire. Design, Transformation and Testing carry the same evidence to a target design, a code draft in ABAP Cloud (RAP) or CAP, and test scenarios, each marked as AI-generated for an architect to review, and every completed analysis is stored as a signed run. It complements SAP's own tooling and does not replace human judgment.",
+    answer: `A deterministic engine reads the custom ABAP before any language model does. It reconstructs the business process as BPMN, with a line anchor on every element or the reason it has none, lists the business rules hard-coded in the program, and grades each SAP object the code uses Level A–D from SAP's published Cloudification Repository, or marks it Unknown where the repository holds no answer for it. The Decide page then asks for one decision, in one go: keep, rebuild, move to SAP standard or retire, with the options priced ${DECIDE_COST_BASIS}. For a rebuild, Design, Transformation and Testing carry the same evidence to a target design, a code draft in ABAP Cloud (RAP) or CAP, and test scenarios, each marked as AI-generated for an architect to review; ${DECIDE_BUILDS_NOTHING}. Every completed analysis is stored as a signed run. It complements SAP's own tooling and does not replace human judgment.`,
     icon: FileCode2,
     tag: "Automation Engine"
   }
