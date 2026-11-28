@@ -203,6 +203,8 @@ export const DEFAULT_HANDOVER_OPTIONS: HandoverOptions = Object.freeze({
 /* ------------------------------------------------------------------ words */
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** A label inside a sentence: its first letter small, the rest (SAP, ABAP, API) as written. */
+const inSentence = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 /** Masked: a literal that looks like personal data or a secret never leaves in a file. */
 const mask = (text: string) => screenProgramText(String(text ?? ''));
 
@@ -244,7 +246,7 @@ export function handoverObjects(input: Pick<HandoverInput, 'findings' | 'levels'
     if (!f.objectName) continue;
     const name = f.objectName.trim().toUpperCase();
     const access = accessUseOfKind(f.kind);
-    const use = access === 'read' ? 'reads' : access === 'write' ? 'writes' : kindLabel(f.kind, 1).toLowerCase();
+    const use = access === 'read' ? 'reads' : access === 'write' ? 'writes' : inSentence(kindLabel(f.kind, 1));
     const key = `${name}|${use}`;
     const row = by.get(key) ?? {
       name,
@@ -413,7 +415,7 @@ export function handoverDocument(input: HandoverInput, options: HandoverOptions 
       ],
     });
     if (input.breakdown && input.breakdown.lines.length) {
-      const top = input.breakdown.lines.slice(0, 2).map((l) => `${l.label.toLowerCase()} (${l.count}, −${l.points} points)`);
+      const top = input.breakdown.lines.slice(0, 2).map((l) => `${inSentence(l.label)} (${l.count}, −${l.points} points)`);
       b.push({ k: 'h', level: 3, text: 'What carries the distance' });
       b.push({ k: 'p', text: `The largest deductions: ${top.join('; ')}.${input.breakdown.unassessedPoints ? ` What the engine could not assess takes ${input.breakdown.unassessedPoints} points more.` : ''}` });
     }

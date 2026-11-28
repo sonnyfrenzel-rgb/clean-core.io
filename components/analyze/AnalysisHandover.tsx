@@ -141,7 +141,12 @@ export default function AnalysisHandover({
   const [excerpts, setExcerpts] = useState(false);
   const [ai, setAi] = useState(false);
   const [formats, setFormats] = useState<Set<HandoverFormat>>(() => new Set(DEFAULT_HANDOVER_FORMATS));
-  const [step, setStep] = useState<Step>('choose');
+  const [step, setStepState] = useState<Step>('choose');
+  /** A new step opens at its top, as a new page would. */
+  const setStep = (next: Step) => {
+    setStepState(next);
+    window.scrollTo({ top: 0 });
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ files: Array<{ name: string; size: number; format: HandoverFormat }>; zip: { name: string; size: number } | null; printed: boolean } | null>(null);
@@ -234,7 +239,7 @@ export default function AnalysisHandover({
           <>
             {pending.length ? (
               <p data-handover-pending="" role="status" className="m-0 text-[13px] font-medium text-cc-ink-muted">
-                Still reading {pending.join(', ')} — the document shows what is in; the download waits for nothing.
+                Still reading {pending.join(', ')} — the document shows what is in so far.
               </p>
             ) : null}
             <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">

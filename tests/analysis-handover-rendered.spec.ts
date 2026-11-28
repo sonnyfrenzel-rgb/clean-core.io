@@ -31,7 +31,7 @@ function watchRequests(page: Page): string[] {
   const seen: string[] = [];
   page.on('request', (req) => {
     const url = req.url();
-    if (/\/api\/gemini|\/api\/model|Write\/channel|:commit\b|\/api\/projects\/[^/]+\/commands/.test(url)) seen.push(`${req.method()} ${url}`);
+    if (/\/api\/gemini|\/api\/projects\/[^/]+\/(?:process-naming|statement-proposal)$|Write\/channel|:commit\b|\/api\/projects\/[^/]+\/commands/.test(url)) seen.push(`${req.method()} ${url}`);
   });
   return seen;
 }
@@ -39,6 +39,17 @@ function watchRequests(page: Page): string[] {
 async function openHandover(page: Page, projectId: string) {
   await page.goto(`/project/${projectId}/analyze/handover`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-handover-chapters]')).toBeVisible({ timeout: 120_000 });
+  // The process, the rules and the levels arrive after the first paint; the page says so while they are read.
+  await expect(page.locator('[data-handover-pending]')).toHaveCount(0, { timeout: 120_000 });
+}
+
+/** The preview's sheets one by one — the cover, the contents and the chapters — for the mockup comparison. */
+async function sheetShots(page: Page, width: number) {
+  if (!SHOTS) return;
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+    const sheet = page.locator(`[data-handover-viewer] [data-handover-page-sheet="${n}"]`).first();
+    if (await sheet.count()) await sheet.screenshot({ path: path.join(SHOTS, `screen3-sheet${n}-${width}.png`) });
+  }
 }
 
 test.describe('rendered: the analysis handover (needs the emulators and a server)', () => {
@@ -105,6 +116,7 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
       const previewSideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(previewSideways, `no sideways scroll in the preview at ${width}px`).toBeLessThanOrEqual(0);
       await shot(page, `screen3-preview-${width}`);
+      await sheetShots(page, width);
     }
     expect(requests, 'opening the handover calls no model and writes nothing').toEqual([]);
   });
@@ -121,8 +133,6 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
     });
     await signInThroughForm(page, seeded);
     await openHandover(page, seeded.po);
-    // The BPMN file is drawn in the reading worker: the download waits until the process is read.
-    await expect(page.locator('[data-handover-pending]')).toHaveCount(0, { timeout: 120_000 });
     const requests = watchRequests(page);
 
     const [zipDownload] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-handover-download]').click()]);
