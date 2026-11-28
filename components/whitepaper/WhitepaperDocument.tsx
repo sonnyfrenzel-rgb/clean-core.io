@@ -779,7 +779,7 @@ export default function WhitepaperDocument({ edition }: { edition: WhitepaperEdi
               ))}
               <p className="honest">
                 Clean-Core.io is independent and not affiliated with or endorsed by SAP SE. Generated output is a draft that you
-                review before any productive use. The code of this product is public:{' '}
+                review before any productive use. The code of this product is public under the Apache License 2.0 (Apache-2.0):{' '}
                 <a href="https://github.com/sonnyfrenzel-rgb/clean-core.io" rel="noopener noreferrer" target="_blank" className="textlink">
                   github.com/sonnyfrenzel-rgb/clean-core.io
                 </a>
