@@ -58,7 +58,7 @@ export default function TenantSecurityPage() {
 
         <div className="bg-cc-surface border border-cc-line rounded-3xl p-6 sm:p-8 space-y-5">
           <p className="text-cc-ink leading-relaxed font-medium">
-            Every tenant connection is strictly limited to a <strong>connection check and read-only OData metadata requests</strong>, each one started by you: only structural information is read — a service&apos;s $metadata — never a record, a field value or a count. Running generated tests against the tenant is locked until the isolated live runner has passed its review. Clean-Core.io never writes, modifies, or deletes any data on your S/4HANA system.
+            Every tenant connection is strictly limited to a <strong>connection check and read-only OData metadata requests</strong>, each one started by you: only structural information is read — a service&apos;s $metadata — never a record, a field value or a count. Generated code is never run against your system: running generated tests against a tenant is a locked path, and they run only against mocks in the isolated test runner. Clean-Core.io never writes, modifies, or deletes any data on your S/4HANA system.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -98,7 +98,7 @@ export default function TenantSecurityPage() {
           </div>
           <div>
             <h2 className="text-3xl font-extrabold tracking-tight text-cc-ink">Secure Storage &amp; Stateless Transit</h2>
-            <p className="text-sm text-cc-ink-muted font-medium mt-1">Encrypted credentials and transient business data.</p>
+            <p className="text-sm text-cc-ink-muted font-medium mt-1">Encrypted credentials; no business data.</p>
           </div>
         </div>
 
@@ -117,9 +117,9 @@ export default function TenantSecurityPage() {
             </div>
             <div className="bg-cc-surface-muted p-5 rounded-xl border border-cc-line text-center">
               <Server className="w-8 h-8 text-cc-brand-strong mx-auto mb-3" aria-hidden="true" />
-              <h3 className="text-xs font-extrabold text-cc-ink uppercase tracking-wider mb-2">Stateless Business Transit</h3>
+              <h3 className="text-xs font-extrabold text-cc-ink uppercase tracking-wider mb-2">Metadata Only, Never Stored</h3>
               <p className="text-xs text-cc-ink-muted font-medium leading-relaxed">
-                The backend OData transit layer is fully stateless. No business records or transaction responses are stored after execution.
+                Only a service&apos;s $metadata is read from your tenant — the schema, never a record. It is processed in memory and never stored, cached or logged.
               </p>
             </div>
             <div className="bg-cc-surface-muted p-5 rounded-xl border border-cc-line text-center">

@@ -40,7 +40,7 @@ const faqs = [
   },
   {
     question: "What is the BYOT (Bring Your Own Tenant) connectivity model?",
-    answer: "BYOT lets a developer connect their own non-production S/4HANA sandbox to check the connection and read the OData metadata of one service ($metadata, schema only). Running the generated tests against the tenant is locked until the isolated live runner has passed its review; tests run against mocks in the isolated test runner. It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io does not host or persist your ERP data — SAP transaction data is processed statelessly in memory. The feature is free; access is granted by an administrator, not by paying for a tier."
+    answer: "BYOT lets a developer connect their own non-production S/4HANA sandbox to check the connection and read the OData metadata of one service ($metadata, schema only). Running the generated tests against the tenant is locked until the isolated live runner has passed its review; tests run against mocks in the isolated test runner. It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io reads no business data from your system — only a service's $metadata, processed in memory and never stored. The feature is free; access is granted by an administrator, not by paying for a tier."
   },
   {
     question: "How does Clean-Core.io help modernize legacy ABAP?",

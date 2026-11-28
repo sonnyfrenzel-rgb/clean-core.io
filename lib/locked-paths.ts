@@ -57,5 +57,5 @@ export const LIVE_TEST_EXECUTION: LockedPath = {
     'Sonny decides to reopen, and this entry, SECURITY.md §7.1 and the guard spec change in the same release.',
   ],
   userNotice:
-    'Running generated tests against a connected tenant is locked until the isolated live runner has passed its review. The tenant connection check, the metadata read and the read-only OData call still work; tests run against mocks in the isolated test runner.',
+    'Running generated tests against a connected tenant is locked until the isolated live runner has passed its review. The tenant connection check and the metadata read still work; tests run against mocks in the isolated test runner.',
 };
