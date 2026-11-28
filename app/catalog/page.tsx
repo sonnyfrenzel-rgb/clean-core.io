@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { withTwitterCard } from '@/lib/page-metadata';
 import { getCatalogStats, getMergedCatalogVersion } from '@/lib/abap/catalog-service';
+import { catalogFreshness } from '@/lib/catalog-check';
 import { getCatalogSearchIndex, CATALOG_LETTERS, getModuleAreas } from '@/lib/abap/catalog-index';
 import CatalogSearch from '@/components/catalog/CatalogSearch';
 import CatalogAttribution from '@/components/catalog/CatalogAttribution';
@@ -53,8 +54,8 @@ export default function CatalogIndexPage() {
       {stats.classifiedObjects > 0 && (
         <p className="text-sm text-cc-ink-muted mb-2">
           {stats.classifiedObjects.toLocaleString('en-US')} classified SAP objects ·{' '}
-          {stats.mappedWithSuccessor.toLocaleString('en-US')} with a released successor · reflects the SAP
-          Cloudification Repository as of {stats.syncDate || 'the latest sync'}.
+          {stats.mappedWithSuccessor.toLocaleString('en-US')} with a released successor · from the SAP
+          Cloudification Repository. {catalogFreshness(stats.syncDate)}
         </p>
       )}
       <p className="text-sm text-cc-ink-muted mb-8">

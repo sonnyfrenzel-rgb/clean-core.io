@@ -135,7 +135,7 @@ All figures are derived from the generated catalog artifact, not asserted by han
 full set, with the hash and sync date of both source files, is at ${baseUrl}/facts and
 ${baseUrl}/facts.json.
 
-- ${classifiedObjects.toLocaleString('en-US')} SAP objects classified from the SAP Cloudification Repository (synced ${syncDate}).
+- ${classifiedObjects.toLocaleString('en-US')} SAP objects classified from the SAP Cloudification Repository (checked every week; last SAP change taken in ${syncDate}).
 - ${mappedWithSuccessor.toLocaleString('en-US')} legacy objects carry a mapped released successor (official repository data plus curated field-level mappings). The remainder are either already-released APIs that need no successor, or objects the repository lists with no released path at all — that distinction matters and is shown per object.
 - Catalog provenance string: ${facts.catalogVersion}
 - Level A–D rule version: ${facts.ruleVersion}
