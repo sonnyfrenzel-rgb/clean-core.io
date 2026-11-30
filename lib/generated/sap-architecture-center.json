@@ -1,8 +1,8 @@
 {
   "source": "https://github.com/SAP/architecture-center",
   "branch": "dev",
-  "commit": "2582312997c699ace710cc51f41a63e0bcb3ad35",
-  "syncedAt": "2026-11-23",
+  "commit": "14fe26ef08bdea6903537f706ef48fdcc264a010",
+  "syncedAt": "2026-11-30",
   "architectures": [
     {
       "id": "RA0001",
@@ -239,7 +239,7 @@
       "id": "RA0039",
       "slug": "5hj89h",
       "title": "SAP Business AI Platform",
-      "lastUpdate": "2026-11-16",
+      "lastUpdate": "2026-11-24",
       "archived": false
     },
     {
