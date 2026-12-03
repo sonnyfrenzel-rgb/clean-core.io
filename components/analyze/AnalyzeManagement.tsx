@@ -263,7 +263,14 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
           ) : null
         }
         action={
-          <CcLinkButton href={continueHref} variant="primary" data-analyze-management-redesign="" data-analyze-management-next={wayOn?.kind ?? 'decide'}>
+          // Nothing waiting for this reader (a decision that builds nothing, a hand-over done, a reader waiting for the
+          // owner): the way to read it is secondary, not the page's primary action (owner decision 03.12.2026).
+          <CcLinkButton
+            href={continueHref}
+            variant={wayOn?.quiet ? 'secondary' : 'primary'}
+            data-analyze-management-redesign=""
+            data-analyze-management-next={wayOn?.kind ?? 'decide'}
+          >
             {continueLabel}
             <ArrowRight size={16} aria-hidden={true} />
           </CcLinkButton>

@@ -206,7 +206,9 @@ test.describe('the way on leads through Re-design (ADR-143)', () => {
     expect(economics).not.toContain('?view=management#decision-card');
     expect(code('components/tco/EconomicsObjectPage.tsx')).not.toContain('that is taken in Management');
     const mgmt = code('components/analyze/AnalyzeManagement.tsx');
-    expect(mgmt.match(/variant="primary"/g) ?? []).toHaveLength(1);
+    // One primary action at most: the way on, secondary when nothing waits (owner decision 03.12.2026).
+    expect(mgmt.match(/variant="primary"/g) ?? []).toHaveLength(0);
+    expect(mgmt.match(/variant=\{wayOn\?\.quiet \? 'secondary' : 'primary'\}/g) ?? []).toHaveLength(1);
     expect(mgmt).toContain('An indication, not a decision.');
     // Mock-up screen 1 (ADR-145): the one action goes straight to the decision.
     expect(mgmt).toContain("'Decide what happens to it'");
