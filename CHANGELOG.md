@@ -7,10 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — Take the analysis to your own tools (owner-approved mockup of 28.11.2026)
+
+- A third ending in Analyze (Business view) and an "Analysis handover…" entry in the Export menu open a sub-page of
+  Analyze. There you choose chapters (all on by default; code excerpts and a stored AI narrative off) and formats:
+  Word, PDF (print), Markdown, Confluence HTML, BPMN 2.0, a three-sheet workbook (SAP objects, business rules,
+  findings), CSV × 3, and optionally the signed audit pack; three or more formats save as one ZIP. Everything is made
+  in the browser from the signed run: no model call, nothing sent, nothing stored, the project unchanged. The cover
+  says the document restates the signed run and is not signed itself; Level A–D is marked as orientation.
+- The Export menu of Analyze IT now shows for every signed run; Confluence still needs a stored narrative.
+
+### Changed — trust and facts (external analysis of 28.11.2026, each claim checked)
+
+- `/tenant-security` says what is read: only a service's `$metadata`, processed in memory and never stored, no
+  business data; like `/trust`, it says generated code is never run against the system. The knowledge FAQ, the
+  assistant and the locked-path notice lost the sentence on business data processed in transit.
+- A local `CALL FUNCTION` is described as the engine reads it; the gap sentence follows from engine 3.5.5, earlier
+  runs rebuild unchanged.
+- The weekly catalog sync now takes in SAP's classification file behind Level A–D; `/catalog`, `/facts`,
+  `/facts.json`, `/method/levels` and `llms.txt` say "checked every week; last SAP change taken in <date>".
+- `/catalog` names which objects have a page (the ones with a successor are indexed) and the base of its area counts.
+- One sentence on the model providers, derived from the Claude switch, on `/clean-core-explained`, `/whitepaper`, the
+  guide FAQ and `/how-it-works`.
+- `/licenses` and the whitepaper name the product's own licence, Apache-2.0.
+- The portfolio batch (with a stored and tested own model key) and the usage-data import (SCMON, UPL, ST03N) are
+  named on `/features` and in `llms.txt`.
+- `/how-it-works` publishes the SAP BTP trial proof of 3.0.17/3.0.18 for the shipped acceptance packages.
+- Only a rebuild asks the business questions and leads to a design, code and tests; keep, move to SAP standard or
+  retire builds nothing; the options are priced on your own Economics figures where they price all four, otherwise
+  as a simulation — the same wording everywhere (`lib/decide-copy.ts`). An outdated Rebuild on Decide shows the
+  route its record binds and says its cost line shows today's figure.
+
 ### Fixed
+
 
 - Account erasure: S/4 connection details saved while an erasure runs go with the profile; before, a save that
   committed after the early step could leave the encrypted vault behind (QA full review of v3.5.4).
+- The acceptance scanner does not follow a `package.json` that is a symbolic link; a guard keeps every value in
+  `.env.example` empty or a placeholder (security audit of v3.5.4, IDs in `docs/ROADMAP.md` §12).
+- Decide's model buttons are tested past a granted lease; the client boundary of `lib/decide.ts` is checked by a spec.
 
 ## [v3.5.4] — 2026-11-28
 
