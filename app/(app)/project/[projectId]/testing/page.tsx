@@ -35,6 +35,8 @@ const ReactMarkdown = nextDynamic(() => import('react-markdown'), { ssr: false }
 
 import { saveAs } from '@/lib/fileSaver';
 import StageHeader from '@/components/StageHeader';
+import { useJourneyNext } from '@/hooks/useJourneyNext';
+import { shownStep } from '@/lib/journey-next';
 import StageFrame from '@/components/StageFrame';
 import NotGenerated from '@/components/NotGenerated';
 import { useModelAvailability } from '@/hooks/useModelAvailability';
@@ -612,6 +614,18 @@ export default function TestingSandboxPage() {
 
   // The recorded key-user checks count for the step list as it is built now.
   const phases = workflowSteps(project, { keyUserList: keyUserSteps.state === 'ready' ? keyUserSteps.list : null });
+  // The way on after a passed or closed run is the one next step of every tool (release 3.5.6): the documentation when
+  // it is missing, else the hand-over — not "Delivery" whatever is still open.
+  const journey = useJourneyNext({
+    steps: phases,
+    here: 'testing',
+    projectId: String(projectId ?? ''),
+    demo: false,
+    loaded: Boolean(project),
+    hasSource: typeof project?.legacyCode === 'string' && project.legacyCode.trim().length > 0,
+    exportedAt: typeof project?.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null,
+  });
+  const wayOn = shownStep(journey);
   /** The last run, from the receipt on the project or this session — never assumed. */
   const run = lastRun(project, testResults);
   /** ADR-094 — testing closed by the owner without a passing run. */
@@ -912,14 +926,29 @@ export default function TestingSandboxPage() {
       case 'passed':
       case 'closed':
         return {
-          action: (
-            <CcLinkButton href={`${base}/delivery`} variant="primary" icon={<ArrowRight size={16} aria-hidden="true" />}>
-              Go to Delivery
-            </CcLinkButton>
-          ),
-          note: isAbapCloud
-            ? 'Delivery says the result came from your SAP system, not from a run here.'
-            : `Delivery says "${RUNNER_PASS}": not proof in your system.`,
+          action:
+            wayOn && wayOn.path ? (
+              <CcLinkButton
+                href={`${base}/${wayOn.path}`}
+                variant={wayOn.quiet ? 'ghost' : 'primary'}
+                icon={wayOn.quiet ? undefined : <ArrowRight size={16} aria-hidden="true" />}
+                data-testing-next={wayOn.kind}
+              >
+                {wayOn.label}
+              </CcLinkButton>
+            ) : wayOn?.line ? (
+              <span data-testing-next={wayOn.kind} className="cc-text-cell font-semibold text-cc-ink">
+                {wayOn.line}
+              </span>
+            ) : null,
+          note:
+            wayOn && wayOn.key !== 'delivery'
+              ? wayOn.quiet
+                ? wayOn.line
+                : wayOn.note
+              : isAbapCloud
+                ? 'Delivery says the result came from your SAP system, not from a run here.'
+                : `Delivery says "${RUNNER_PASS}": not proof in your system.`,
           more: (
             <CcLinkButton href="#testing-open" variant="ghost" density="compact">
               See what is not proven

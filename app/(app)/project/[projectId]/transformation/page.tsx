@@ -64,6 +64,8 @@ import { duplicatePaths } from './duplicate-paths';
 import { matchCdsView } from '@/lib/abap/cds-catalog';
 import { extractSelects, parseSelect } from '@/lib/abap/select-parser';
 import StageHeader from '@/components/StageHeader';
+import { useJourneyNext } from '@/hooks/useJourneyNext';
+import { shownStep } from '@/lib/journey-next';
 import StageFrame from '@/components/StageFrame';
 import CcLinkButton from '@/components/cc/LinkButton';
 import TransformationObjectPage from '@/components/transformation/TransformationObjectPage';
@@ -74,7 +76,7 @@ import { isKeyUserDecision, keyUserEvidenceBlock, keyUserModeOf, keyUserPlanRang
 // snapshot the signed run reads; neither the engine nor a catalog is
 // downloaded by this page (owner decision 30.09.2026).
 import { EVIDENCE_UNREAD, useProjectEvidence } from '@/hooks/useProjectEvidence';
-import { PHASES, workflowSteps, generationBlockers, generationPrerequisites, previousBasis, codeStaleWords } from '@/lib/workflow-steps';
+import { workflowSteps, generationBlockers, generationPrerequisites, previousBasis, codeStaleWords } from '@/lib/workflow-steps';
 import { checksTable, readinessFailures } from '@/lib/transformation/checks-table';
 import { familyTitleOf } from '@/lib/family-title';
 import { isAbapCloudTrack, trackCopy } from '@/lib/transformation-track';
@@ -1744,6 +1746,17 @@ ${CODE_DRAFT_BUSINESS_RULES}${originalFacts}
   }, [generating]);
 
   const phases = workflowSteps(project);
+  // The way on after the code is the one next step of every tool (release 3.5.6), not the next tool in a fixed order.
+  const journey = useJourneyNext({
+    steps: phases,
+    here: 'transformation',
+    projectId: String(projectId ?? ''),
+    demo: false,
+    loaded: Boolean(project),
+    hasSource: typeof project?.legacyCode === 'string' && project.legacyCode.trim().length > 0,
+    exportedAt: typeof project?.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null,
+  });
+  const wayOn = shownStep(journey);
   const blockers = generationBlockers(project, 'transformation');
   /** Why the engine cannot be run by hand now, or null when it can (6f3dc15e6f7b). */
   const modelOff = modelAvailability.enabled('transformation')
@@ -2239,8 +2252,6 @@ ${CODE_DRAFT_BUSINESS_RULES}${originalFacts}
   });
   const { hard: hardFailures } = readinessFailures(checks);
   const codeNotReady = hasPackage && !generating && (hardFailures.length > 0 || transformationPhase?.state === 'partial');
-  /** The next tool in the tool order (owner, 23.11.2026): Transformation, then Documentation. */
-  const nextTool = PHASES[PHASES.findIndex((p) => p.key === 'transformation') + 1] ?? null;
   const generatePrimary = !hasPackage || codeNotReady;
   const generateButton = (
     <CcButton
@@ -2447,9 +2458,14 @@ ${CODE_DRAFT_BUSINESS_RULES}${originalFacts}
           }
           generation={generating ? { written: board?.written ?? null, total: board?.total ?? null, remaining: fillsRemaining } : null}
           action={
-            generating ? null : hasPackage && !codeNotReady && nextTool ? (
-              <CcLinkButton variant="primary" href={`/project/${encodeURIComponent(String(projectId))}/${nextTool.key}`} icon={<ArrowRight size={16} aria-hidden="true" />}>
-                Continue in {nextTool.label}
+            generating ? null : hasPackage && !codeNotReady && wayOn && !wayOn.quiet && wayOn.path ? (
+              <CcLinkButton
+                variant="primary"
+                href={`/project/${encodeURIComponent(String(projectId))}/${wayOn.path}`}
+                icon={<ArrowRight size={16} aria-hidden="true" />}
+                data-transformation-next={wayOn.kind}
+              >
+                {wayOn.label}
               </CcLinkButton>
             ) : (
               generateButton
@@ -2458,13 +2474,13 @@ ${CODE_DRAFT_BUSINESS_RULES}${originalFacts}
           actionNote={
             generating
               ? 'Cancel the run below while it runs. Nothing is stored until the last check ran; cancelling stores nothing.'
-              : hasPackage && !codeNotReady
-                ? 'The next tool in the order. Generate again here whenever the design or the rules change.'
+              : hasPackage && !codeNotReady && wayOn && !wayOn.quiet && wayOn.path
+                ? 'The next step of this program. Generate again here whenever the design or the rules change.'
                 : codeNotReady
                   ? 'The stored package is replaced only when the new one is stored.'
                   : null
           }
-          moreActions={!generating && hasPackage && !codeNotReady ? generateButton : null}
+          moreActions={!generating && hasPackage && !codeNotReady && wayOn && !wayOn.quiet && wayOn.path ? generateButton : null}
           running={
             generating ? (
               // The generation runs inside the page (ADR-129 (5)): the answer says how far it is, and the generation's

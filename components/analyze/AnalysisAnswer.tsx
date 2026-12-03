@@ -215,9 +215,9 @@ export default function AnalysisAnswer({
             ) : null}
             {decideHref ? (
               <span>
-                · decided in{' '}
+                · the decision is taken in{' '}
                 <a href={decideHref} className="font-semibold text-cc-ink underline underline-offset-2">
-                  Re-design
+                  Decide
                 </a>
               </span>
             ) : null}

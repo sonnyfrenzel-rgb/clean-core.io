@@ -1,5 +1,6 @@
 'use client';
 
+import { economicsWhereNext } from '@/lib/next-step-rule';
 import React, { useMemo } from 'react';
 import EconomicsObjectPage from '@/components/tco/EconomicsObjectPage';
 import { initialCostAssumptions, type OptionProposals } from '@/components/tco/OptionComparison';
@@ -58,6 +59,7 @@ export default function DemoEconomics({
         onPatch={patch}
         onPatchOption={patchOption}
         managementHref={null}
+        whereNext={economicsWhereNext(null)}
         decisionWords="Decision: not taken in the demo. A project of your own takes it in Decide."
         saved={
           <p className="m-0 cc-text-cell text-cc-ink-muted" data-demo-economics-saved="">

@@ -90,6 +90,8 @@ export interface EconomicsObjectPageProps {
   designHref?: string | null;
   /** "Decision: not taken yet", or the option on record. */
   decisionWords: string;
+  /** What follows the figures, by the decision (`economicsWhereNext`, release 3.5.6): never "Design, for every option". */
+  whereNext: string;
   /** The side column's "Saved" line. */
   saved: React.ReactNode;
   /** Whether the shared figures are saved — beside them, in the editor. */
@@ -738,9 +740,8 @@ export default function EconomicsObjectPage(props: EconomicsObjectPageProps) {
                 <b className="font-semibold">The decision in Decide</b>: Keep, Rebuild, Move to SAP standard or Retire. It shows these
                 amounts as a simulation and records the revision of the figures it was priced on, typical ones marked as such.
               </li>
-              <li>
-                <b className="font-semibold">Next tool: Design</b>, for every option. Design checks its plan against the range priced here
-                and says &ldquo;outside the priced range&rdquo; when it leaves it; your figures do not change by themselves.
+              <li data-economics-where-next-after="">
+                <b className="font-semibold">After the decision</b>: {props.whereNext}
               </li>
             </ol>
             <p className="m-0 mt-2 cc-text-meta text-cc-ink-muted" data-economics-decision="">

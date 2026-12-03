@@ -56,7 +56,7 @@ import {
   rebuildRoutes,
   standardNote,
 } from '@/lib/decide';
-import { redesignModel } from '@/lib/redesign';
+import { oneNextStep } from '@/lib/next-step-rule';
 import { modelAbsenceReason } from '@/lib/model-stages';
 import type { Project } from '@/lib/types';
 
@@ -261,11 +261,16 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
     const on = formatTextDate(confirmedRecord.confirmation?.at) ?? 'an unreadable date';
     const rebuild = option === 'rebuild';
     const design = steps.find((s) => s.key === 'design');
-    const transformation = steps.find((s) => s.key === 'transformation');
     const designWritten = design?.state === 'done' || design?.state === 'partial';
-    const codeBuilt = transformation?.state === 'done' || transformation?.state === 'partial';
     const transformationOn = availability.enabled('transformation');
-    const walk = redesignModel(steps, program.state);
+    // The way on is the one rule table's (release 3.5.6), the same as every tool's bar, Analyze and My workspace.
+    const way = oneNextStep({
+      steps,
+      decision: program.state,
+      hasSource: typeof project?.legacyCode === 'string' && project.legacyCode.trim().length > 0,
+      exportedAt: typeof project?.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null,
+      canDecide,
+    });
     const answer = rebuild
       ? `Decided: Rebuild${routeWords ? `, ${routeWords}` : ''}${edition ? `, for ${edition}` : ''}.`
       : `Decided: ${DECISION_OPTION_LABELS[option]}. Nothing is built.`;
@@ -276,22 +281,14 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
     let action: React.ReactNode = null;
     let actionNote: React.ReactNode = null;
     if (outdated && canDecide) {
+      // "Decide again": the record is withdrawn first, then the four options are open again on this page.
       action = (
-        <CcButton variant="primary" onClick={() => setAsking('withdraw')} disabled={busy} data-decide-withdraw-again="">
+        <CcButton variant="primary" onClick={() => setAsking('withdraw')} disabled={busy} data-decide-withdraw-again="" data-decide-next="decide-again">
           Withdraw and decide again…
         </CcButton>
       );
-      actionNote = 'The evidence or the costs moved since it was confirmed.';
-    } else if (rebuild && !designWritten) {
-      // The design is written in Design, whose button names the model call before anything is sent.
-      action = (
-        <CcLinkButton href={`${base}/design?view=business#design-questions`} variant="primary" data-decide-next="design">
-          Open Design to write the design
-          <ArrowRight size={16} aria-hidden={true} />
-        </CcLinkButton>
-      );
-      actionNote = designOff ?? 'Design writes it from your answers. Then Transformation builds the code.';
-    } else if (rebuild && !codeBuilt && canDecide && transformationOn) {
+      actionNote = way?.kind === 'decide-again' ? way.note : 'The evidence or the costs moved since it was confirmed.';
+    } else if (way?.kind === 'generate' && canDecide && transformationOn) {
       // Lawyer's statement 24c: the approved label, and its click starts the generation. Transformation runs it in the
       // browser with its own progress, checks and store; the click hands it the start in memory only
       // (`lib/start-request.ts`), never through the address or storage, so opening Transformation calls no model.
@@ -308,32 +305,47 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
         </CcButton>
       );
       actionNote = 'Starts the generation; Transformation shows its progress.';
-    } else if (rebuild && !codeBuilt) {
-      // The model for Transformation is off, or a reader: the tool opens, nothing is sent.
+    } else if (way && way.kind === 'done-nothing') {
+      // Nothing is waiting: the quiet line of the table, and Design to read what the decision means, optional.
       action = (
-        <CcLinkButton href={`${base}/transformation`} variant="primary" data-decide-next="transformation">
-          Open Transformation to generate the code
-          <ArrowRight size={16} aria-hidden={true} />
-        </CcLinkButton>
-      );
-      actionNote = transformationOn
-        ? `There, “${generateDraftLabel(company)}” starts it.`
-        : 'The model for Transformation is switched off for this account; Settings switches it on.';
-    } else if (rebuild && walk.next && walk.next.key !== 'decide' && walk.next.key !== 'analyze') {
-      action = (
-        <CcLinkButton href={`${base}/${walk.next.path}`} variant="primary" data-decide-next={walk.next.key}>
-          {walk.next.label}
-          <ArrowRight size={16} aria-hidden={true} />
-        </CcLinkButton>
-      );
-      actionNote = walk.next.note;
-    } else if (!rebuild) {
-      action = (
-        <CcLinkButton href={`${base}/design?view=business`} variant="secondary" data-decide-next="design-optional">
-          {option === 'retire' ? 'Read the switch-off list in Design' : 'Read what it means in Design'}
-        </CcLinkButton>
+        <span className="flex flex-col items-start gap-2">
+          <span data-decide-done-line="" className="cc-text-cell font-semibold text-cc-ink">
+            {way.line}
+          </span>
+          <CcLinkButton href={`${base}/design?view=business`} variant="secondary" data-decide-next="design-optional">
+            {option === 'retire' ? 'Read the switch-off list in Design' : 'Read what it means in Design'}
+          </CcLinkButton>
+        </span>
       );
       actionNote = 'Optional. Nothing is waiting.';
+    } else if (way && way.quiet) {
+      action = (
+        <span className="flex flex-col items-start gap-2">
+          <span data-decide-done-line="" className="cc-text-cell font-semibold text-cc-ink">
+            {way.line}
+          </span>
+          {way.path && way.key !== 'decide' ? (
+            <CcLinkButton href={`${base}/${way.path}`} variant="ghost" data-decide-next={way.kind}>
+              {way.label}
+            </CcLinkButton>
+          ) : null}
+        </span>
+      );
+    } else if (way && way.path && way.key !== 'decide') {
+      action = (
+        <CcLinkButton href={`${base}/${way.path}`} variant="primary" data-decide-next={way.key === 'design' ? 'design' : way.kind}>
+          {way.label}
+          <ArrowRight size={16} aria-hidden={true} />
+        </CcLinkButton>
+      );
+      actionNote =
+        way.kind === 'write-design'
+          ? designOff ?? 'Design writes it from your answers. Then Transformation builds the code.'
+          : way.kind === 'generate' && !transformationOn
+            ? 'The model for Transformation is switched off for this account; Settings switches it on.'
+            : way.kind === 'generate' && !way.reader
+              ? `There, “${generateDraftLabel(company)}” starts it.`
+              : way.note;
     }
 
     const facets: FacetProps[] = [
@@ -350,8 +362,9 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
       {
         id: 'next',
         label: 'Next',
-        value: rebuild ? (codeBuilt ? 'On record' : 'Code') : 'Done',
-        note: rebuild ? 'Transformation, then Documentation' : 'nothing open in the decision',
+        // The table's step in short: its action, or Done when nothing is waiting.
+        value: !way || way.kind === 'done-nothing' ? 'Done' : way.quiet ? (way.kind === 'handed-over' ? 'Handed over' : 'Waiting') : way.label,
+        note: !way || way.kind === 'done-nothing' ? 'nothing open in the decision' : way.quiet ? way.line ?? '' : way.key === 'decide' ? 'on this page' : `in ${way.key === 'delivery' ? 'Delivery' : way.key[0].toUpperCase() + way.key.slice(1)}`,
       },
     ];
     const view = decisionCardView(confirmedRecord);
