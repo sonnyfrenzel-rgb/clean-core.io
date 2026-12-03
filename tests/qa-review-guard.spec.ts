@@ -1377,6 +1377,19 @@ test.describe('weekly pipeline health', () => {
     expect(wf).toMatch(/push --force "https:\/\/x-access-token:\$\{GH_TOKEN\}@github\.com\/\$\{GITHUB_REPOSITORY\}\.git" HEAD:chore\/sync-cloudification-repo/);
   });
 
+  test('the weekly catalog sync covers every catalog file the app ships, the classifications behind Level A–D among them (3.5.5)', () => {
+    const wf = read('.github/workflows/sync-catalog.yml');
+    const loop = /for release in ([^;]+); do/.exec(wf);
+    expect(loop, 'the sync loop').not.toBeNull();
+    const synced = loop![1].trim().split(/\s+/);
+    const shipped = fs
+      .readdirSync(path.join(ROOT, 'lib/abap/generated'))
+      .map((name) => /^cloudification-repo\.(.+)\.json$/.exec(name)?.[1])
+      .filter((key): key is string => Boolean(key));
+    expect(shipped).toContain('classifications-sap');
+    expect([...synced].sort()).toEqual([...shipped].sort());
+  });
+
   test('the catalog sync keeps its write token away from npm install scripts (SEC-2026-684)', () => {
     const wf = read('.github/workflows/sync-catalog.yml');
     const checkout = wf.slice(wf.indexOf('actions/checkout@'), wf.indexOf('- name: Setup Node.js'));

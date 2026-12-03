@@ -511,8 +511,9 @@ function calledFunctionModules(code: string): string[] {
  *
  * **`BAPI_` is deliberately not repaired into a match.** A local BAPI call is
  * not remote communication, and this engine says so where it says anything:
- * `coverage.ts` records "Only CALL FUNCTION with DESTINATION is assessed, as an
- * RFC. A local call — a BAPI among them — is not looked at." Making every
+ * `coverage.ts` assesses CALL FUNCTION with DESTINATION as an RFC, answers a
+ * local call of a module SAP's files list with SAP's state, and records any
+ * other local call as not assessed. Making every
  * program that calls a BAPI locally route to Integration Suite would be a new
  * claim about those programs, decided in a regex. It belongs on the roadmap with
  * an argument, not here.

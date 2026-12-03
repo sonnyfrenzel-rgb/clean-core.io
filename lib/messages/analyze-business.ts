@@ -33,14 +33,22 @@ export const ANALYZE_BUSINESS_MESSAGES = {
   'abiz.endTitle': 'That was the process.',
   'abiz.endLead': 'You can stop here. It stays in your workspace.',
   'abiz.redesignTitle': 'Re-design this program',
-  'abiz.redesignHappens': 'The Decide page prices the options and takes your decision. For a rebuild it asks the program’s business questions, for each rule whether to keep, change or drop it, and Design then drafts a new clean-core version from your answers; keep, move to standard or retire builds nothing.',
-  'abiz.redesignShort': 'Decide in one go: the options priced, each business rule kept, changed or dropped.',
+  'abiz.redesignHappens': 'The Decide page prices the options and takes your decision. For a rebuild it asks the program’s business questions, for each rule whether to keep, change or drop it, and when you choose to write the design, Design drafts a new clean-core version from your answers; keep, move to standard or retire builds nothing.',
+  'abiz.redesignShort': 'Decide in one go, with the options priced. For a rebuild, each business rule is kept, changed or dropped.',
   'abiz.redesignNothingInSap': 'Nothing changes in SAP. The draft stays in your workspace.',
   'abiz.redesignNothingInSapShort': 'Nothing changes in SAP.',
   'abiz.redesignOpen': 'Open Decide',
   'abiz.redesignReader': 'The owner can re-design it.',
   'abiz.whatHappens': 'What happens:',
   'abiz.whatYouDo': 'What you do:',
+  // The third ending (release 3.5.5, mockup docs/roadmap/analysis-handover-mockup.html, screen 1).
+  'abiz.handoverTitle': 'Take the analysis to your own tools',
+  'abiz.handoverGetLabel': 'What you get:',
+  'abiz.handoverFormatsLabel': 'Formats:',
+  'abiz.handoverFormats': 'Word, PDF, Markdown, Confluence · BPMN 2.0 · XLSX/CSV.',
+  'abiz.handoverNothingSent': 'No AI, nothing sent: the files are made in your browser.',
+  'abiz.handoverShort': 'One document plus BPMN and the tables, made in your browser. No AI, nothing sent.',
+  'abiz.handoverOpen': 'Choose what goes in',
   'abiz.anotherTitle': 'Analyze another Z program',
   'abiz.anotherLead': 'Upload another program, or start from one of the examples.',
   'abiz.anotherShort': 'Upload one, or start from an example.',
@@ -84,6 +92,12 @@ export function redesignYouDo(rules: number | null): string {
   if (rules === null) return 'decide on each business rule.';
   if (rules === 0) return 'decide what the new version should do; the code hard-codes no business rule.';
   return `one decision per business rule, ${rules} ${rules === 1 ? 'rule' : 'rules'}.`;
+}
+
+/** "What you get: the whole analysis as one document — the process, 12 business rules, …" (P6: a figure only where it is counted). */
+export function handoverYouGet(rules: number | null): string {
+  const ruleWords = rules === null || rules === 0 ? 'the business rules' : `${rules} business ${rules === 1 ? 'rule' : 'rules'}`;
+  return `the whole analysis as one document — the process, ${ruleWords}, every SAP object with its level, the findings, the open questions, the route as a proposal — plus BPMN for SAP Signavio and the tables.`;
 }
 
 /** "You walked through all 9 steps" — right after the walk-through (mockup state 9). */

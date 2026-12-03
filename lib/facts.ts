@@ -33,6 +33,7 @@ import {
 } from './abap/catalog-service';
 import type { CloudReadinessGrade } from './abap/abcd-classification';
 import { APP_VERSION, APP_RELEASE_DATE_ISO } from './version';
+import { CATALOG_CHECK_SENTENCE } from './catalog-check';
 import { getReferenceAnalysis, REFERENCE_FILE } from './reference-analysis';
 
 /** One synced SAP repository file, with the hash and date a reader can check it against. */
@@ -58,8 +59,10 @@ export interface Facts {
   successorCount: number;
   /** A–D census across everything SAP has published (not any customer's code). */
   levelDistribution: Record<CloudReadinessGrade, number>;
-  /** Newer of the two artifacts' sync dates, YYYY-MM-DD — see getCatalogStats(). */
+  /** Newer of the two artifacts' sync dates, YYYY-MM-DD — see getCatalogStats(). A file is rewritten only when SAP changed it, so this is the last change taken in. */
   catalogSyncDate: string;
+  /** How the catalog is kept current (`lib/catalog-check.ts`): checked every week, a change taken in after review. */
+  catalogCheck: string;
   /** Both synced repository files, each with its own hash and sync date. */
   catalogArtifacts: FactsArtifact[];
   /** Traceability string for the merged catalog (curated layer + repository release). */
@@ -97,6 +100,7 @@ export function getFacts(): Facts {
     successorCount: stats.mappedWithSuccessor,
     levelDistribution: grades.distribution,
     catalogSyncDate: stats.syncDate,
+    catalogCheck: CATALOG_CHECK_SENTENCE,
     catalogArtifacts: ruleVersion.artifacts,
     catalogVersion: getMergedCatalogVersion(),
     engineVersion: APP_VERSION,

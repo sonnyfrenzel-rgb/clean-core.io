@@ -14,6 +14,7 @@
  */
 
 import { BTP, BTP_FIRST, BUSINESS_AI_PLATFORM } from './sap-naming';
+import { OWN_MODEL_KEY_SENTENCE } from './model-provider-sentence';
 
 export type NoteKind = 'remember' | 'tip' | 'warning' | 'advanced' | 'jargon';
 
@@ -431,6 +432,6 @@ export const GUIDE_FAQ: { question: string; answer: string }[] = [
   {
     question: 'Is Clean-Core.io free?',
     answer:
-      'Yes. Clean-Core.io is a free community project with no paid tier, and it accepts no payment. An account has five analysis runs, and each starter example is free the first time it runs; after that you continue with your own Gemini API key, which Google bills under your own agreement with Google.',
+      `Yes. Clean-Core.io is a free community project with no paid tier, and it accepts no payment. An account has five analysis runs, and each starter example is free the first time it runs; after that you continue with your own model key, which its provider bills under your own agreement with it. ${OWN_MODEL_KEY_SENTENCE}`,
   },
 ];

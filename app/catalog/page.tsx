@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { withTwitterCard } from '@/lib/page-metadata';
 import { getCatalogStats, getMergedCatalogVersion } from '@/lib/abap/catalog-service';
-import { getCatalogSearchIndex, CATALOG_LETTERS, getModuleAreas } from '@/lib/abap/catalog-index';
+import { catalogFreshness } from '@/lib/catalog-check';
+import { getCatalogSearchIndex, getMappedCatalogObjectNames, CATALOG_LETTERS, getModuleAreas } from '@/lib/abap/catalog-index';
 import CatalogSearch from '@/components/catalog/CatalogSearch';
 import CatalogAttribution from '@/components/catalog/CatalogAttribution';
 import { publicButton } from '@/components/landing/public-button';
@@ -34,6 +35,9 @@ export default function CatalogIndexPage() {
   const stats = getCatalogStats();
   const names = getCatalogSearchIndex();
   const areas = getModuleAreas();
+  // Roadmap 3.5.5 item (4): pages exist for the objects with a released successor (indexed) and for those SAP
+  // lists with no released path (noindex) — not for every classified object. Every count below names its base.
+  const withSuccessor = getMappedCatalogObjectNames().length;
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-16">
@@ -53,8 +57,8 @@ export default function CatalogIndexPage() {
       {stats.classifiedObjects > 0 && (
         <p className="text-sm text-cc-ink-muted mb-2">
           {stats.classifiedObjects.toLocaleString('en-US')} classified SAP objects ·{' '}
-          {stats.mappedWithSuccessor.toLocaleString('en-US')} with a released successor · reflects the SAP
-          Cloudification Repository as of {stats.syncDate || 'the latest sync'}.
+          {stats.mappedWithSuccessor.toLocaleString('en-US')} with a released successor · from the SAP
+          Cloudification Repository. {catalogFreshness(stats.syncDate)}
         </p>
       )}
       <p className="text-sm text-cc-ink-muted mb-8">
@@ -67,7 +71,9 @@ export default function CatalogIndexPage() {
         >
           Cloudification Repository viewer
         </a>
-        . This catalog adds the clean core level A–D, a page for each object, and curated mappings, marked as such.
+        . This catalog adds the clean core level A–D, curated mappings, marked as such, and a page for each object
+        with a released successor or a known lack of one — {names.length.toLocaleString('en-US')} pages, of which
+        the {withSuccessor.toLocaleString('en-US')} with a successor are open to search engines.
       </p>
 
       <div className="mb-12">
@@ -92,7 +98,7 @@ export default function CatalogIndexPage() {
                   {a.name}
                 </span>
                 <span className="block text-xs text-cc-ink-muted">
-                  {a.objectCount} object{a.objectCount === 1 ? '' : 's'} in the catalog
+                  {a.objectCount} of the {withSuccessor.toLocaleString('en-US')} objects with a successor
                 </span>
               </span>
             </Link>

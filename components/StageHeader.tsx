@@ -119,6 +119,7 @@ export default function StageHeader({
   backToMyWorkspace = false,
   view,
   place,
+  backTo,
   children,
 }: {
   /** The tool this header belongs to; its name comes from `PHASES`. */
@@ -164,6 +165,11 @@ export default function StageHeader({
    * says "Re-design", the tool row marks the group's label as current, and the way back is Analyze.
    */
   place?: 'redesign';
+  /**
+   * A page under a tool whose way back is the tool itself, not My workspace: the analysis handover under Analyze
+   * (release 3.5.5). The same link as Re-design's, to the place it names.
+   */
+  backTo?: { href: string; place: string };
   /** The lead sentence. */
   children?: React.ReactNode;
 }) {
@@ -184,7 +190,9 @@ export default function StageHeader({
   const onRedesign = place === 'redesign';
   // The Re-design page leads back to Analyze, where every way into it starts (mock-up of 23.11.2026, screen 2).
   const way: typeof familyWay =
-    onRedesign && (projectId || demo) && familyWay.kind === 'link'
+    backTo && familyWay.kind === 'link'
+      ? { kind: 'link', href: backTo.href, place: backTo.place, to: 'analyze' }
+      : onRedesign && (projectId || demo) && familyWay.kind === 'link'
       ? { kind: 'link', href: demo ? `${DEMO_ROUTE}/analyze` : `/project/${encodeURIComponent(projectId)}/analyze`, place: 'Analyze', to: 'analyze' }
       : familyWay;
   // The program: the page's project, or the name the loader announced to the shell bar, or the demo's name.

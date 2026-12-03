@@ -88,3 +88,14 @@ test('an unread include is not answered with an upload this project does not off
   const route = routeExtensibility(buildAbapEvidence(code, 'zcc_inc.abap'), 'private', APP_VERSION);
   expect(route.rationale).not.toMatch(/Upload the include/);
 });
+
+test('from engine 3.5.5 the local call\'s gap names what is assessed; an earlier run keeps its sentence', () => {
+  const whyOf = (engine: string) =>
+    buildAbapEvidence(program('Z_LOCAL_FM'), 'zcc_cat.abap', undefined, undefined, engine).coverage.unassessed.find((u) => u.gap === 'local-function-call')?.why;
+  const before = whyOf('v3.5.4');
+  expect(before, 'a run signed by 3.5.4 keeps the sentence it signed').toMatch(/^Only CALL FUNCTION with DESTINATION is assessed/);
+  const after = whyOf('v3.5.5');
+  expect(after).not.toContain('is not looked at');
+  expect(after).toContain('answered with SAP\'s state for it');
+  expect(after).toContain('This call is in neither group');
+});

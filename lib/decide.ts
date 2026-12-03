@@ -14,7 +14,9 @@
  *     concrete signals for this program (owner decision 25.11.2026: box B only, no box without signals).
  *   - **the dialog** — every line the one confirmation shows; nothing is recorded that it does not show.
  *
- * Pure: no React, no Firestore, no model. Client-safe: `sha256Hex` is the isomorphic digest.
+ * Pure: no React, no Firestore, no model. Client components import it: every module it imports, transitively, is
+ * free of Node built-ins, Firebase and server-only packages (`sha256Hex` is the isomorphic digest) —
+ * `tests/decide-client-boundary.spec.ts` walks the import graph and fails on the first that is not.
  */
 import { sha256Hex } from './artefact-digest';
 import { optionCost, type CostAssumptions, type CostOption } from './cost-assumptions';

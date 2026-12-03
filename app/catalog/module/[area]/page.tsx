@@ -7,6 +7,7 @@ import {
   getModuleAreas,
   getObjectsByModule,
   getObjectAppComponent,
+  getMappedCatalogObjectNames,
   objectToSlug,
 } from '@/lib/abap/catalog-index';
 import { primarySuccessor, hasNoReleasedApiPath, gradeSapObject, gradeSapObjectUses } from '@/lib/abap/catalog-service';
@@ -145,8 +146,8 @@ export default async function CatalogModulePage({
       </h1>
       <p className="text-lg text-cc-ink-muted mb-2">{meta.blurb}</p>
       <p className="text-sm text-cc-ink-muted mb-10">
-        {rows.length} object{rows.length === 1 ? '' : 's'} in this area, {rows.filter((r) => r.successor).length} of
-        them with a released S/4HANA successor; one marked (curated) comes from Clean-Core.io&apos;s own
+        {rows.length} object{rows.length === 1 ? '' : 's'} in this area — {rows.filter((r) => r.successor).length} of
+        the {getMappedCatalogObjectNames().length} catalog objects with a released S/4HANA successor; one marked (curated) comes from Clean-Core.io&apos;s own
         mapping, not from SAP. Each row shows the clean core level derived from
         SAP&apos;s own published state for that object; an SAP object neither of SAP&apos;s files
         lists is level C, which is how SAP&apos;s level concept defines an internal object.

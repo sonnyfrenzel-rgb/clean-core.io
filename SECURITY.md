@@ -306,7 +306,7 @@ tenant and does not send the request; the chatbot, the landing page, the knowled
 the whitepaper, the capability guide and the tenant-approval mail describe the connection check and name the
 lock. User notice, verbatim:
 
-> Running generated tests against a connected tenant is locked until the isolated live runner has passed its review. The tenant connection check, the metadata read and the read-only OData call still work; tests run against mocks in the isolated test runner.
+> Running generated tests against a connected tenant is locked until the isolated live runner has passed its review. The tenant connection check and the metadata read still work; tests run against mocks in the isolated test runner.
 
 **Tracked.** Roadmap 8.9 (`docs/ROADMAP.md`, CR-09, decision §9 no. 16) built the isolated runner; the
 proof on the deployed profile, the documented review and the decision to reopen are what is left. The

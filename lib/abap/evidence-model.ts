@@ -16,6 +16,7 @@ import { engineReadsApply } from './engine-reads-gate';
 import { engineReads3019Apply } from './engine-reads-3019-gate';
 import { engineReads3020Apply } from './engine-reads-3020-gate';
 import { engineReads3021Apply } from './engine-reads-3021-gate';
+import { engineReads355Apply } from './engine-reads-355-gate';
 import { engineReads320Apply } from './engine-reads-320-gate';
 import { engineReads330Apply } from './engine-reads-330-gate';
 import { resolveDynamicCalls } from './dynamic-call-resolution';
@@ -2318,6 +2319,8 @@ function buildAbapEvidenceRead(
     datasetAssessed: reads,
     // From 3.0.21 a macro is named where it is used (`ENGINE_READS_3021_FROM`).
     macroUsesNamed: engineReads3021Apply(engine),
+    // From 3.5.5 (`ENGINE_READS_355_FROM`): the local call's gap names what is assessed.
+    localCallSentence355: engineReads355Apply(engine),
     // From 3.3.0 (`ENGINE_READS_330_FROM`): the statements cut as above, and the dynamic calls the source closes.
     multiLineTemplates: reads330,
     // From 3.4.0: the dynamic targets read as the table dependencies above read them.

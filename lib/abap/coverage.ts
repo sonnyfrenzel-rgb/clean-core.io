@@ -119,6 +119,12 @@ export interface CoverageOptions {
    */
   scopedConstants?: boolean;
   /**
+   * From engine 3.5.5 (`ENGINE_READS_355_FROM`): the `local-function-call` gap names what is assessed — the RFC form
+   * and a local call of a module SAP's files list (`answerCall`) — and says this call is in neither group. The engine
+   * passes true from that version; every other caller, and a run of an earlier engine, keeps the earlier sentence.
+   */
+  localCallSentence355?: boolean;
+  /**
    * From engine 3.3.0 (ER-02): the dynamic `CALL FUNCTION name` statements whose
    * name the source closes, by statement index, with the module they call
    * (`resolveDynamicCalls`). Such a call is no `dynamic-invocation` gap: it is
@@ -152,6 +158,8 @@ interface Context {
   macroUse: { name: string; definedAt: number } | null;
   /** Whether the 3.0.21 macro sentences apply (`CoverageOptions.macroUsesNamed`). */
   macroUsesNamed: boolean;
+  /** Whether the 3.5.5 sentence of the local call applies (`CoverageOptions.localCallSentence355`). */
+  localCallSentence355: boolean;
 }
 
 const RULES: Rule[] = [
@@ -185,6 +193,12 @@ const RULES: Rule[] = [
     gap: 'local-function-call',
     label: 'Local function-module call',
     why: 'Only CALL FUNCTION with DESTINATION is assessed, as an RFC. A local call — a BAPI among them — is not looked at, so whether a released API replaces it is unknown.',
+    // From 3.5.5 (`ENGINE_READS_355_FROM`): the sentence above stopped being true in 3.0.6, when the catalog began
+    // answering a local call of a module SAP's files list; an earlier run keeps the sentence it signed.
+    whyAt: (_s, at) =>
+      at.localCallSentence355
+        ? 'A call with DESTINATION is assessed as an RFC, and a local call of a function module SAP\'s published files list is answered with SAP\'s state for it. This call is in neither group, so whether a released API replaces it is unknown.'
+        : 'Only CALL FUNCTION with DESTINATION is assessed, as an RFC. A local call — a BAPI among them — is not looked at, so whether a released API replaces it is unknown.',
     // A quoted name and no DESTINATION anywhere in the statement.
     test: (s) => /^CALL\s+FUNCTION\s+'/.test(s) && !/\bDESTINATION\b/.test(s),
   },
@@ -336,6 +350,7 @@ export function assessCoverage(code: string, options: CoverageOptions = {}): Cov
       includesNotRead: programIncludesOf(upper).filter((name) => !carried.has(name)),
       macroUse: definedAt !== undefined ? { name: head, definedAt } : null,
       macroUsesNamed: options.macroUsesNamed === true,
+      localCallSentence355: options.localCallSentence355 === true,
     };
     for (const rule of RULES) {
       if (rule.gap === 'file-io' && options.datasetAssessed) continue;

@@ -108,6 +108,24 @@ export default function LicensesPage() {
         </p>
 
         <div className="space-y-10 text-cc-ink leading-relaxed">
+          {/* Roadmap 3.5.5 item (6): the product's own licence, before the notices for what it builds on. */}
+          <section id="own-licence">
+            <h2 className={H2}>
+              This product — Clean-Core.io&rsquo;s own code
+            </h2>
+            <div className="space-y-3 text-sm">
+              <p>
+                The source code of Clean-Core.io is public at{' '}
+                <a href="https://github.com/sonnyfrenzel-rgb/clean-core.io" className={LINK} target="_blank" rel="noopener noreferrer">github.com/sonnyfrenzel-rgb/clean-core.io</a>{' '}
+                and licensed under the <strong>Apache License, Version 2.0</strong> (SPDX <code className={CODE}>Apache-2.0</code>), as its{' '}
+                <code className={CODE}>LICENSE</code> and <code className={CODE}>NOTICE</code> files state. The notices below are for the
+                third-party software and data it builds on, each under its own licence.
+              </p>
+            </div>
+          </section>
+
+          <hr className="border-cc-line" />
+
           {/* SAP Cloudification Repository */}
           <section>
             <h2 className={H2}>

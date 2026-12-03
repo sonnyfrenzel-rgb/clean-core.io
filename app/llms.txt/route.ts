@@ -38,8 +38,8 @@ could not determine.
 In detail: a deterministic ABAP static code analysis reads the program, reconstructs its
 business process as BPMN with a line anchor on every element, or the reason it has none, lists the business rules
 hard-coded in the program, grades each SAP object it uses Level A–D under a versioned rule
-from the states SAP publishes in its Cloudification Repository, and names what it could not determine. From that evidence it
-drafts the target design, the transformed code, documentation and test scenarios for a
+from the states SAP publishes in its Cloudification Repository, and names what it could not determine. For a program the user decides to rebuild, it
+drafts from that evidence the target design, the transformed code, documentation and test scenarios for a
 person to review; on the CAP track the test scenarios run against the generated code in
 an isolated runner, against mocks — they do not show that the code runs in a real SAP
 S/4HANA system; on the RAP track they are an ABAP Unit class that runs only in the
@@ -116,6 +116,12 @@ Details and limits: ${baseUrl}/how-it-works.
   published data holds no answer), and the Clean Core
   Score (5–100, higher is better) in four bands.
 - Business, IT and Management views of the same facts.
+- Usage data: an SCMON, UPL or ST03N export (CSV or XLSX) can be added in Analyze and
+  weights the risk by how often each object is used. User-identifiable fields are
+  stripped on import; only object-level frequency is stored.
+- A portfolio: a batch run over many programs, open only to an account whose own model
+  key is stored and tested. The batch calls no model; every program stays its own
+  project and signed run, and the aggregated view is not signed.
 - Seven tools: Analyze, Economics, Design, Transformation, Documentation, Testing,
   Delivery. Their layout is oriented on SAP Fiori patterns; it is not an SAP Fiori app
   and not endorsed by SAP.
@@ -135,7 +141,7 @@ All figures are derived from the generated catalog artifact, not asserted by han
 full set, with the hash and sync date of both source files, is at ${baseUrl}/facts and
 ${baseUrl}/facts.json.
 
-- ${classifiedObjects.toLocaleString('en-US')} SAP objects classified from the SAP Cloudification Repository (synced ${syncDate}).
+- ${classifiedObjects.toLocaleString('en-US')} SAP objects classified from the SAP Cloudification Repository (checked every week; last SAP change taken in ${syncDate}).
 - ${mappedWithSuccessor.toLocaleString('en-US')} legacy objects carry a mapped released successor (official repository data plus curated field-level mappings). The remainder are either already-released APIs that need no successor, or objects the repository lists with no released path at all — that distinction matters and is shown per object.
 - Catalog provenance string: ${facts.catalogVersion}
 - Level A–D rule version: ${facts.ruleVersion}
@@ -146,7 +152,7 @@ Apache-2.0. Normalized and enriched by Clean-Core.io.
 ## Primary entry points
 
 - [Facts](${baseUrl}/facts): the source for every public number on this site — object count, successor count, the Level A–D distribution, both synced catalog files with their hash and sync date, engine and rule version, reference-run figures. Also at ${baseUrl}/facts.json.
-- [SAP Cloudification Repository Viewer / Object Catalog](${baseUrl}/catalog): look up any SAP standard object and its released successor. Individual object pages live at ${baseUrl}/catalog/<object>, e.g. ${baseUrl}/catalog/vbak.
+- [SAP Cloudification Repository Viewer / Object Catalog](${baseUrl}/catalog): look up an SAP standard object's clean core level and, where one is known, its released successor. Object pages exist for the ${mappedWithSuccessor.toLocaleString('en-US')} objects with a released successor (indexed) and for those SAP lists with no released path; they live at ${baseUrl}/catalog/<object>, e.g. ${baseUrl}/catalog/vbak.
 - [Clean Core object classification A–D](${baseUrl}/sap-clean-core-object-classification): SAP's four clean core extensibility levels and how Clean-Core.io derives a readiness grade.
 - [Clean Core Score](${baseUrl}/clean-core-score): how the deterministic score is calculated, and how it differs from SAP's own figures (see "Naming" below).
 - [How Level A–D is derived](${baseUrl}/method/levels): the precedence rule that merges SAP's two Cloudification Repository files into one level, with the rule version that produced it.

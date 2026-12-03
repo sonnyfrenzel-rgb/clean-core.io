@@ -42,6 +42,7 @@ import { RULE_QUESTIONS_ID } from '@/lib/rule-questions';
 import { analyzeLinesFromHash } from '@/lib/analyze-entry';
 import { takeRedesignAfterAnalysis } from '@/lib/home-start-handoff';
 import { redesignHref as redesignPageHref } from '@/lib/redesign';
+import { analysisHandoverHref } from '@/lib/analysis-handover-href';
 import { gateBody, gateContinue, gateLabel, WALKED_BEFORE, walkedAll, wt } from '@/lib/workspace-messages';
 import type { Project } from '@/lib/types';
 
@@ -323,11 +324,11 @@ export default function AnalyzeBusiness({
     if (gate) gateRef.current?.focus();
   }, [gate]);
 
-  /** The two endings: Re-design for the owner (ADR-143; P8: a sentence for a reader), and the reader's own list. */
+  /** The endings: Re-design for the owner (ADR-143; P8: a sentence for a reader), the handover (3.5.5), and the reader's own list. */
   const ruleCount = around.reading ? around.reading.ruleSet.rules.length : null;
   const redesignHref = redesignPageHref(projectId);
   const endings = (variant: 'compact' | 'full', children?: React.ReactNode) => (
-    <AnalyzeEndings variant={variant} owner={!!owner} rules={ruleCount} designHref={redesignHref} anotherHref={myWorkspaceHref()}>
+    <AnalyzeEndings variant={variant} owner={!!owner} rules={ruleCount} designHref={redesignHref} handoverHref={analysisHandoverHref(projectId)} anotherHref={myWorkspaceHref()}>
       {children}
     </AnalyzeEndings>
   );

@@ -1,4 +1,5 @@
 import { jsonLdHtml } from '@/lib/json-ld';
+import { DECIDE_BUILDS_NOTHING, DECIDE_COST_BASIS } from '@/lib/decide-copy';
 import type { Metadata } from 'next';
 import { withTwitterCard } from '@/lib/page-metadata';
 import { BookOpen, Layers, ArrowRight } from 'lucide-react';
@@ -40,11 +41,11 @@ const faqs = [
   },
   {
     question: "What is the BYOT (Bring Your Own Tenant) connectivity model?",
-    answer: "BYOT lets a developer connect their own non-production S/4HANA sandbox to check the connection and read the OData metadata of one service ($metadata, schema only). Running the generated tests against the tenant is locked until the isolated live runner has passed its review; tests run against mocks in the isolated test runner. It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io does not host or persist your ERP data — SAP transaction data is processed statelessly in memory. The feature is free; access is granted by an administrator, not by paying for a tier."
+    answer: "BYOT lets a developer connect their own non-production S/4HANA sandbox to check the connection and read the OData metadata of one service ($metadata, schema only). Running the generated tests against the tenant is locked until the isolated live runner has passed its review; tests run against mocks in the isolated test runner. It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io reads no business data from your system — only a service's $metadata, processed in memory and never stored. The feature is free; access is granted by an administrator, not by paying for a tier."
   },
   {
     question: "How does Clean-Core.io help modernize legacy ABAP?",
-    answer: "A deterministic engine reads the custom ABAP before any language model does. It reconstructs the business process as BPMN, with a line anchor on every element or the reason it has none, lists the business rules hard-coded in the program, and grades each SAP object the code uses Level A–D from SAP's published Cloudification Repository, or marks it Unknown where the repository holds no answer for it. The Decide page then asks for one decision, in one go, with the options priced as a simulation: keep, rebuild, move to SAP standard or retire. Design, Transformation and Testing carry the same evidence to a target design, a code draft in ABAP Cloud (RAP) or CAP, and test scenarios, each marked as AI-generated for an architect to review, and every completed analysis is stored as a signed run. It complements SAP's own tooling and does not replace human judgment."
+    answer: `A deterministic engine reads the custom ABAP before any language model does. It reconstructs the business process as BPMN, with a line anchor on every element or the reason it has none, lists the business rules hard-coded in the program, and grades each SAP object the code uses Level A–D from SAP's published Cloudification Repository, or marks it Unknown where the repository holds no answer for it. The Decide page then asks for one decision, in one go: keep, rebuild, move to SAP standard or retire, with the options priced ${DECIDE_COST_BASIS}. For a rebuild, Design, Transformation and Testing carry the same evidence to a target design, a code draft in ABAP Cloud (RAP) or CAP, and test scenarios, each marked as AI-generated for an architect to review; ${DECIDE_BUILDS_NOTHING}. Every completed analysis is stored as a signed run. It complements SAP's own tooling and does not replace human judgment.`
   },
   {
     question: "What are the five dimensions of SAP Clean Core?",

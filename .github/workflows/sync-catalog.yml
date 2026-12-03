@@ -63,12 +63,16 @@ jobs:
 
       # Roadmap 7.10: the Private Edition lists ship too - the moving one and
       # every release-pinned file SAP publishes (lib/abap/catalog-snapshots.ts).
+      # Roadmap 3.5.5 item (3): and the classification file behind Level A-D
+      # (objectClassifications_SAP.json), which SAP changes on its own dates -
+      # every file shipped in lib/abap/generated/ is synced here
+      # (tests/qa-review-guard.spec.ts). btp-latest is in the registry and not shipped.
       # Same exit-code contract per file: 20 = written, 0 = unchanged.
-      - name: Sync catalog (latest and Private Edition)
+      - name: Sync catalog (latest, Private Edition and classifications)
         id: sync
         run: |
           changed=false
-          for release in latest pce-latest pce-2025-1 pce-2025-0 pce-2023-3; do
+          for release in latest pce-latest pce-2025-1 pce-2025-0 pce-2023-3 classifications-sap; do
             set +e
             npx tsx scripts/sync-cloudification-repo.ts "$release"
             code=$?

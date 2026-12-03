@@ -3,6 +3,7 @@ import { withTwitterCard } from '@/lib/page-metadata';
 import Link from 'next/link';
 import { ArrowLeft, FileJson } from 'lucide-react';
 import { getFacts } from '@/lib/facts';
+import { CATALOG_CHANGE_LABEL } from '@/lib/catalog-check';
 import { CcCleanCoreLevel } from '@/components/cc/Identifier';
 import { jsonLdHtml } from '@/lib/json-ld';
 import { bandRange, scoreBand } from '@/lib/clean-core-score';
@@ -113,7 +114,7 @@ export default function FactsPage() {
         {[
           { k: 'SAP objects classified', v: facts.objectCount.toLocaleString('en-US') },
           { k: 'With a released successor', v: facts.successorCount.toLocaleString('en-US') },
-          { k: 'Catalog synced', v: facts.catalogSyncDate || 'unknown' },
+          { k: CATALOG_CHANGE_LABEL, v: facts.catalogSyncDate || 'unknown' },
           { k: 'Engine version', v: facts.engineVersion },
         ].map((x) => (
           <div key={x.k} className="rounded-2xl border border-cc-line bg-cc-surface p-5">
@@ -154,8 +155,8 @@ export default function FactsPage() {
         <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-cc-ink">The two synced SAP files</h2>
         <p className="text-sm text-cc-ink-muted leading-relaxed">
           Both the object count and the A–D rule are derived from these two files SAP publishes.
-          Each carries the hash of the raw file as fetched and the date it was synced, so a reader can
-          check that a figure has not drifted from what SAP actually served.
+          Each carries the hash of the raw file as fetched and the date its last change was taken in, so a reader can
+          check that a figure has not drifted from what SAP actually served. {facts.catalogCheck}
         </p>
         <div className="space-y-3">
           {facts.catalogArtifacts.map((a) => (
@@ -163,7 +164,7 @@ export default function FactsPage() {
               <div className="font-extrabold text-cc-ink">{a.file}</div>
               <div className="text-sm text-cc-ink-muted">{a.question}</div>
               <div className="text-xs font-semibold text-cc-ink-muted font-cc-mono break-all">
-                sha256 {a.sha256} · synced {a.fetchedAt} · {a.entries.toLocaleString('en-US')} entries · release {a.release}
+                sha256 {a.sha256} · last change taken in {a.fetchedAt} · {a.entries.toLocaleString('en-US')} entries · release {a.release}
               </div>
             </div>
           ))}

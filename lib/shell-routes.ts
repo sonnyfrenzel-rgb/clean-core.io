@@ -69,6 +69,7 @@ export const SIGNED_IN_SHELL_ROUTES: readonly string[] = [
   '/portfolio/shared/[selectionId]',
   '/project/[projectId]',
   '/project/[projectId]/analyze',
+  '/project/[projectId]/analyze/handover',
   '/project/[projectId]/delivery',
   '/project/[projectId]/design',
   '/project/[projectId]/design/requirements',

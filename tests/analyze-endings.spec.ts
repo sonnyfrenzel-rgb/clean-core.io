@@ -194,6 +194,25 @@ test.describe('the two endings (server-free render)', () => {
     }
   });
 
+  test('3.5.5: a third equal ending, "Take the analysis to your own tools" — secondary, for the owner and the invited reader', async () => {
+    const Endings = await load('components/analyze/AnalyzeEndings.tsx');
+    for (const owner of [true, false]) {
+      for (const variant of ['compact', 'full'] as const) {
+        const html = renderToStaticMarkup(React.createElement(Endings, { ...props, owner, variant, handoverHref: '/project/p1/analyze/handover' }));
+        const opens = [...html.matchAll(/<a [^>]*data-analyze-ending-open="(redesign|handover|another)"[^>]*>/g)];
+        expect(opens.map((m) => m[1]).sort(), `${variant} ${owner}`).toEqual(owner ? ['another', 'handover', 'redesign'] : ['another', 'handover']);
+        for (const [tag] of opens) expect(tag).toContain('data-cc-button="secondary"');
+        expect(html).not.toContain('data-cc-button="primary"');
+        expect(html).toMatch(/href="\/project\/p1\/analyze\/handover"/);
+        expect(textOf(html)).toContain('Take the analysis to your own tools');
+      }
+    }
+    const full = textOf(renderToStaticMarkup(React.createElement(Endings, { ...props, variant: 'full', handoverHref: '/project/p1/analyze/handover' })));
+    expect(full).toContain('What you get: the whole analysis as one document — the process, 7 business rules,');
+    expect(full).toContain('No AI, nothing sent: the files are made in your browser.');
+    expect(full).not.toMatch(/JSON/);
+  });
+
   test('P6: what the reader does is counted from the rules, never a duration', async () => {
     const Endings = await load('components/analyze/AnalyzeEndings.tsx');
     const full = textOf(renderToStaticMarkup(React.createElement(Endings, { ...props, variant: 'full' })));

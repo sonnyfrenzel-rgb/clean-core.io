@@ -36,6 +36,7 @@ import { proposeEffort, proposeMaintenanceBaseline } from '@/lib/cost-assumption
 import { countSourceLines } from '@/lib/source-lines';
 import { formatTextDate } from '@/lib/format';
 import { DECISION_OPTION_LABELS, optionOfArchitecture, type DecisionOption } from '@/lib/decision-options';
+import { optionCodeOf } from '@/lib/decision-manager';
 import { isTargetArchitecture, type TargetArchitectureCode } from '@/lib/project-commands';
 import { standardTouch } from '@/lib/standard-touch';
 import { decisionCardView } from '@/lib/decision-card';
@@ -247,7 +248,11 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
 
   /* ---------------------------------------------------------- the result */
   if (confirmedRecord) {
-    const target: unknown = project?.targetArchitecture;
+    // QA 2df446911113 (1c5318e1519a): the option and the route are the ones the record binds (`rap · In-App …`), not
+    // the project's current target — after a route change in Design the decision is outdated, and its answer still
+    // says what was decided. Only a record without an option binding falls back to the project.
+    const recordedCode = optionCodeOf(confirmedRecord.bindings.find((b) => b.key === 'option')?.revision ?? null);
+    const target: unknown = recordedCode ?? project?.targetArchitecture;
     const option = optionOfArchitecture(typeof target === 'string' ? target : null) ?? program.state.option ?? 'keep';
     const routeCode = option === 'rebuild' && isTargetArchitecture(target) ? target : null;
     const routeWords = routeCode ? ROUTE_WORDS[routeCode] ?? routeCode : null;
@@ -338,7 +343,8 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
         label: 'Cost',
         chip: <FamilyChip kind="simulation" />,
         value: cost.cost[option] ?? 'Not priced',
-        note: cost.basis === 'stored' && !cost.typical ? `your figures${cost.period ? `, ${cost.period}` : ''}` : `typical assumptions${cost.period ? `, ${cost.period}` : ''}`,
+        // The record binds the cost revision, not its figure: an outdated decision's cost line is today's, said so.
+        note: `${outdated ? 'today’s figure, not the one confirmed; ' : ''}${cost.basis === 'stored' && !cost.typical ? `your figures${cost.period ? `, ${cost.period}` : ''}` : `typical assumptions${cost.period ? `, ${cost.period}` : ''}`}`,
       },
       { id: 'design', label: 'Design', value: rebuild ? (designWritten ? 'Written' : 'Not written yet') : 'Not needed', note: rebuild ? 'from your answers, AI-generated' : 'Design shows what stops' },
       {

@@ -13,6 +13,7 @@ import {
 } from '@/lib/abap/catalog-service';
 import type { CloudReadinessGrade } from '@/lib/abap/abcd-classification';
 import CcTable from '@/components/cc/Table';
+import { catalogFreshness } from '@/lib/catalog-check';
 import { CcCleanCoreLevel } from '@/components/cc/Identifier';
 import { CATALOG_CARD, CATALOG_EYEBROW, CATALOG_H2, CATALOG_TITLE } from '@/components/catalog/catalog-style';
 
@@ -205,7 +206,7 @@ export default function LevelDerivationPage() {
           </div>
         </div>
         <p className="text-xs text-cc-ink-muted">
-          Synced from the repository; catalog as of {stats.syncDate || 'the last sync'}. Those two
+          Synced from the repository. {catalogFreshness(stats.syncDate)} Those two
           checksums are the ones shortened into the rule version at the top of this page, so a level
           quoted with its version can be traced back to the exact bytes it was derived from.
         </p>
@@ -452,7 +453,7 @@ function Provenance({ artifact }: { artifact: LevelRuleArtifact }) {
       {artifact.file}
       <br />
       {artifact.release}@{artifact.sha256} · {artifact.entries.toLocaleString('en-US')} entries ·
-      synced {artifact.fetchedAt}
+      last change taken in {artifact.fetchedAt}
     </p>
   );
 }
