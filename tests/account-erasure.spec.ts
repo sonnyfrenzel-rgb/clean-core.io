@@ -401,3 +401,58 @@ test('the register route sends the operator notification with the account uid', 
   const call = src.slice(src.indexOf('label: ADMIN_SIGNUP_MAIL_KIND'));
   expect(call.slice(0, call.indexOf('});')), 'the operator notification is recorded without the uid').toMatch(/\n\s*uid,/);
 });
+
+/** A Firestore whose first delete of `s4_credentials/{uid}` is followed by a save of the vault — a concurrent
+ * `saveS4Credentials` that commits after the erasure's early step deleted it. */
+function withVaultSavedAfterDelete(db: Firestore, uid: string): Firestore {
+  let saved = false;
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop === 'collection') {
+        return (name: string) => {
+          const col = target.collection(name);
+          if (name !== 's4_credentials') return col;
+          return new Proxy(col, {
+            get(c, p) {
+              if (p !== 'doc') { const v = Reflect.get(c, p, c); return typeof v === 'function' ? v.bind(c) : v; }
+              return (id: string) => {
+                const ref = c.doc(id);
+                if (id !== uid) return ref;
+                return new Proxy(ref, {
+                  get(r, q) {
+                    if (q === 'delete') {
+                      return async () => {
+                        const out = await r.delete();
+                        if (!saved) { saved = true; await r.set({ url: 'https://s4.example.com', secretEnc: 'saved-during-erasure' }); }
+                        return out;
+                      };
+                    }
+                    const v = Reflect.get(r, q, r);
+                    return typeof v === 'function' ? v.bind(r) : v;
+                  },
+                });
+              };
+            },
+          });
+        };
+      }
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as Firestore;
+}
+
+test('S/4 credentials saved while the erasure runs go with the profile ', async () => {
+  const db = adminDb();
+  const uid = `erasure-vault-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const email = `${uid}@cleancore-test.io`;
+  try {
+    await seedOwnedData(uid, email);
+    await deleteUserDataAndAccount(uid, { db: withVaultSavedAfterDelete(db, uid), auth: recordingAuth().client });
+    expect((await db.collection('s4_credentials').doc(uid).get()).exists, 'a vault saved during the erasure outlived it').toBe(false);
+    expect((await db.collection('users').doc(uid).get()).exists).toBe(false);
+  } finally {
+    await db.collection('erased_accounts').doc(uid).delete().catch(() => {});
+    await cleanUp(uid, email);
+  }
+});

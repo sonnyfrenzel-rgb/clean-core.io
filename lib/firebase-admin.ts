@@ -1330,6 +1330,9 @@ export async function deleteUserDataAndAccount(
     batch.set(db.collection('erased_accounts').doc(uid), { erasureStartedAt: new Date() });
     batch.delete(db.collection('registration_requests').doc(uid));
     for (const provider of MODEL_KEY_PROVIDERS) batch.delete(db.collection('user_secrets').doc(uid).collection('providers').doc(provider));
+    // The S/4 vault goes again here: `saveS4Credentials` writes it in a batch that updates this profile, so a save
+    // that committed after step 2 deleted it is removed with the profile, and one after this batch cannot commit.
+    batch.delete(db.collection('s4_credentials').doc(uid));
     batch.delete(db.collection('users').doc(uid));
     return batch.commit();
   });

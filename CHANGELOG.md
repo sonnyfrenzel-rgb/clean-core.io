@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Account erasure: S/4 connection details saved while an erasure runs go with the profile; before, a save that
+  committed after the early step could leave the encrypted vault behind (QA full review of v3.5.4).
+
 ## [v3.5.4] — 2026-11-28
 
 The decision in one go, a rebuilt "Ask this case", a quieter head on every tool and one view in My workspace. The
