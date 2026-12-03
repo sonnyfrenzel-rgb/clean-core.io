@@ -94,6 +94,9 @@ test.describe('Decide rendered: one choice, one dialog, and a Retire that ends t
     await expect(page.locator('[data-decide-state="decided"][data-decide-result-option="retire"]')).toBeVisible({ timeout: 90000 });
     await expect(page.locator('#decide-answer')).toContainText('Decided: Retire. Nothing is built.');
     await expect(page.locator('#decide-answer')).toContainText('Nothing is waiting.');
+    // The one rule table's quiet line (release 3.5.6): the same words every tool's bar shows, and no primary.
+    await expect(page.locator('[data-decide-done-line]')).toHaveText('Done: Retire builds nothing');
+    await expect(page.locator('#decide-answer [data-cc-button="primary"]')).toHaveCount(0);
     const next = page.locator('[data-decide-next="design-optional"]');
     await expect(next).toHaveText('Read the switch-off list in Design');
     await expect(page.locator('#decide-answer').getByRole('link', { name: 'Open Design' })).toHaveCount(0);

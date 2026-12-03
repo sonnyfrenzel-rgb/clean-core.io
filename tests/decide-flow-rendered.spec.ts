@@ -339,3 +339,67 @@ test('Generate draft on the result starts the generation once, on the click, and
   await expect(result).toContainText(`Decided: Rebuild, ${recordedCode === 'rap' ? 'On-stack, RAP' : 'Side-by-side, CAP'}`, { timeout: 120_000 });
   await expect(result).not.toContainText(`Decided: Rebuild, ${other === 'rap' ? 'On-stack, RAP' : 'Side-by-side, CAP'}`);
 });
+
+/**
+ * A Rebuild for which neither the signed run nor the analysis names a route: the Decide page never records one by
+ * default. The project and its run carry no route (`originalRecommendation`, `extensibilityRoute`); the server still
+ * derives the architecture contract's route from the source whenever it can, so the answer of the decision route is
+ * read without its two route fields — the state of a project whose contract cannot be derived. Rendered: select
+ * Rebuild, the route choice stands open and recording is unavailable; choose a route, record, and the recorded route
+ * is the one chosen.
+ */
+test('a Rebuild whose run and analysis name no route: the choice is shown, recording waits for it, and the chosen route is recorded', async ({ page, request }) => {
+  test.setTimeout(420_000);
+  const { seeded } = await analysed(request, 'decide-no-route');
+  const run = await adminGetDoc('projects', seeded.projectId);
+  const runId = String(run?.activeRunId ?? '');
+  await adminMergeDoc(`projects/${seeded.projectId}/runs`, runId, { originalRecommendation: null, extensibilityRoute: null });
+  await adminMergeDoc('projects', seeded.projectId, { originalRecommendation: null, extensibilityRoute: null, targetArchitecture: null });
+  await page.route('**/api/projects/*/decision', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const answer = await route.fetch();
+    const json = await answer.json();
+    await route.fulfill({ response: answer, json: { ...json, engineRoute: null, contractRoute: null } });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signInThroughForm(page, seeded);
+  await page.goto(`/project/${seeded.projectId}/redesign`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-decide-state="choosing"]')).toBeVisible({ timeout: 120_000 });
+  await page.locator('[data-decide-option="rebuild"]').click();
+
+  // No route: none shown as chosen, the choice open, and the one button records nothing.
+  const routeLine = page.locator('[data-decide-needs="rebuild"] [data-decide-route]');
+  await expect(routeLine).toHaveAttribute('data-decide-route', '', { timeout: 120_000 });
+  await expect(routeLine).toContainText('Not determined');
+  const picks = page.locator('[data-decide-route-pick]');
+  await expect(picks.first()).toBeVisible({ timeout: 60_000 });
+  expect(await picks.count()).toBeGreaterThan(1);
+  await expect(page.locator('[data-decide-route-pick][aria-checked="true"]')).toHaveCount(0);
+  const record = page.locator('[data-decide-record]');
+  await expect(record).toBeDisabled();
+  await expect(page.locator('[data-decide-bar]')).toContainText('Choose the route for the Rebuild: the analysis names none.', { timeout: 60_000 });
+
+  // A route chosen: recordable once the business questions are read.
+  await page.locator('[data-decide-route-pick="rap"]').click();
+  // The choice closes on the chosen route, marked as the reader's own.
+  await expect(routeLine).toHaveAttribute('data-decide-route', 'rap');
+  await expect(routeLine).toContainText('On-stack, RAP');
+  await expect(record).toBeEnabled({ timeout: 120_000 });
+  await record.click();
+  await page.getByRole('dialog').getByRole('button', { name: /^(Record only|Record the decision)$/ }).first().click();
+
+  // The result answers with the chosen route, and the record binds it.
+  await expect(page.locator('[data-decide-state="decided"][data-decide-result-option="rebuild"]')).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('[data-decide-result]')).toContainText('Decided: Rebuild, On-stack, RAP');
+  const stored = await adminGetDoc('projects', seeded.projectId);
+  expect(stored?.targetArchitecture).toBe('rap');
+  const record_ = (stored?.decision ?? {}) as { status?: string; bindings?: Array<{ key: string; revision: string | null }> };
+  expect(record_.status).toBe('confirmed');
+  expect((record_.bindings ?? []).find((b) => b.key === 'option')?.revision ?? '').toMatch(/^rap( · |$)/);
+  // The way on is the one rule table's: the design is written next.
+  await expect(page.locator('[data-decide-next="design"]')).toHaveText(/Write the design/);
+});
+

@@ -404,9 +404,9 @@ function ToolsNav({
     </div>
   ));
 
+  // The group's tag under the same rule as a tool's: an analysis-only reader sees none until a later tool was opened.
+  const tagged = group ? { ...group, next: Boolean(group.next) && !group.current && nextTagShown(tools, 'decide', progress.laterToolOpened) } : null;
   if (surface === 'stage') {
-    // The group's tag under the same rule as a tool's: an analysis-only reader sees none until a later tool was opened.
-    const tagged = group ? { ...group, next: Boolean(group.next) && !group.current && nextTagShown(tools, 'decide', progress.laterToolOpened) } : null;
     return <FamilyToolStrip tools={tools} current={current} items={tagged ? groupedItems(tools, barItems, tagged) : barItems} />;
   }
 
