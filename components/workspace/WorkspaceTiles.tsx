@@ -14,6 +14,7 @@ import {
   COUNTS_FROM,
   nextStepOf,
   programNextLabel,
+  programNextHref,
   programNextStep,
   REDESIGN_KEYS,
   redesignPress,
@@ -87,7 +88,6 @@ import { REDESIGN_DECIDE_ID, REDESIGN_SEGMENT } from '@/lib/redesign';
 
 const TOOL_LABEL = Object.fromEntries(PHASES.map((p) => [p.key, p.label])) as Record<PhaseKey, string>;
 
-const toolHref = (tile: ProgramTile, key: PhaseKey) => `${tile.href}/${key}`;
 /**
  * Every "go on" of a tile leads to Re-design, which leads into the tools (owner request 23.11.2026, ADR-143): start,
  * continue and the decision. `tile.href` is `/project/{id}`; the decision is Re-design's step 2 (`#decide`).
@@ -188,11 +188,18 @@ function RedesignLine({ tile }: { tile: ProgramTile }) {
   let status: React.ReactNode;
   let left: React.ReactNode;
   let action: React.ReactNode = null;
+  // The one next step (release 3.5.6): action and target from the rule table every tool's bar reads.
+  const step = programNextStep(tile);
+  const go = (
+    <ActionLink href={programNextHref(tile.href, step)} data-tile-action={step.kind}>
+      {programNextLabel(step)}
+    </ActionLink>
+  );
   switch (r.kind) {
     case 'not-needed':
       status = <Status tone="waiting">{wsNotNeeded(DECISION_OPTION_LABELS[r.option], r.confirmed)}</Status>;
       left = meta(wt('ws.rd.nothingBuilt'));
-      action = <ActionLink href={redesignHref(tile, true)} data-tile-action="open-decision">{programNextLabel({ kind: 'open-decision', key: 'design', run: false })}</ActionLink>;
+      action = go;
       break;
     case 'waits':
       status = <Status tone="waiting">{wt('ws.rd.waits')}</Status>;
@@ -202,17 +209,17 @@ function RedesignLine({ tile }: { tile: ProgramTile }) {
     case 'not-started':
       status = <Status tone="waiting">{wt('ws.rd.notStarted')}</Status>;
       left = meta(wt('ws.rd.startsInDesign'));
-      action = <ActionLink href={redesignHref(tile)} data-tile-action="start-redesign">{programNextLabel({ kind: 'start-redesign', key: 'design', run: false })}</ActionLink>;
+      action = go;
       break;
     case 'step':
       status = <Status tone="moving">{wsRedesignStep(TOOL_LABEL[r.key], r.index + 1)}</Status>;
       left = <Track marks={tile.track} />;
-      action = <ActionLink href={redesignHref(tile)} data-tile-action="continue">{programNextLabel({ kind: 'continue', key: r.key, run: false })}</ActionLink>;
+      action = go;
       break;
     case 'delivered':
       status = <Status tone="signed">{wsDeliveredOn(r.on)}</Status>;
       left = <Track marks={tile.track} />;
-      action = <ActionLink href={toolHref(tile, 'delivery')} data-tile-action="open-delivery">{programNextLabel({ kind: 'open-delivery', key: 'delivery', run: false })}</ActionLink>;
+      action = go;
       break;
   }
   return (
@@ -487,8 +494,7 @@ function ContinueCard({
 }) {
   const tile = next.tile;
   const changed = formatTextDate(tile.lastChange);
-  const goHref =
-    next.kind === 'continue' || next.kind === 'start-redesign' ? redesignHref(tile) : analysisHref(tile);
+  const goHref = programNextHref(tile.href, programNextStep(next.tile));
   // The map is Analyze: a second way there only when the next step goes somewhere else.
   const mapLink = tile.analyse.kind === 'signed' && goHref !== analysisHref(tile);
   return (

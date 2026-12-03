@@ -1,9 +1,10 @@
 import type { Project } from '@/lib/types';
-import { PHASE_KEYS, PHASES, staleness, workflowSteps, nextPhaseKey, toolOnRecord, type PhaseKey, type RailStep } from '@/lib/workflow-steps';
+import { PHASE_KEYS, PHASES, staleness, workflowSteps, toolOnRecord, type PhaseKey, type RailStep } from '@/lib/workflow-steps';
+import { oneNextStep, type NextStep as RuleStep } from '@/lib/next-step-rule';
 import { DECISION_OPTION_LABELS, optionOfArchitecture, type DecisionOption } from '@/lib/decision-options';
 import { wsContinue, wsDeliveredOn, wsNotNeeded, wt } from '@/lib/workspace-messages';
 import { ATTENTION_LABEL } from '@/lib/home-status';
-import { REDESIGN_DECIDE_ID, REDESIGN_LABEL, REDESIGN_SEGMENT } from '@/lib/redesign';
+import { REDESIGN_DECIDE_ID, REDESIGN_LABEL, REDESIGN_SEGMENT, type RedesignDecision } from '@/lib/redesign';
 import { countSourceLines } from '@/lib/source-lines';
 import { summaryOf } from '@/lib/project-summary';
 import { isoDate } from '@/lib/workspace-rows';
@@ -68,6 +69,11 @@ export interface ProgramTile {
   decision: { option: DecisionOption; confirmed: boolean } | null;
   analyse: AnalyseState;
   redesign: RedesignState;
+  /**
+   * The program's one next step by the rule table every tool's bar reads (`lib/next-step-rule.ts`, release 3.5.6):
+   * its action and target. `null` only where the decision cannot be read from the project.
+   */
+  next: RuleStep | null;
   track: TrackMark[];
   /** ISO date of the last change, for "changed in the last 7 days" and the list's order. */
   lastChange: string | null;
@@ -93,6 +99,23 @@ export function decisionOf(project: Project, recommendation: string | null): Pro
   return proposed ? { option: proposed, confirmed: false } : null;
 }
 
+/**
+ * The program decision as the list can read it from the project document — the same reading as the decision route's
+ * (`decisionOfRead`): a confirmed record is the decision; otherwise an option on the project (`targetArchitecture`) is
+ * chosen and not recorded, a route signed in Design before 3.5.4 included; otherwise none. Whether a confirmed record
+ * is out of date needs the server's derivation and is said on the program's own pages.
+ */
+export function tileDecision(project: Project): RedesignDecision {
+  const record = (project as { decision?: { status?: unknown; bindings?: Array<{ key?: unknown; revision?: unknown }> } | null }).decision ?? null;
+  if (record && record.status === 'confirmed') {
+    const rev = record.bindings?.find((b) => b.key === 'option')?.revision;
+    const option = optionOfArchitecture(typeof rev === 'string' ? rev.split(' · ')[0] : null) ?? optionOfArchitecture(project.targetArchitecture);
+    if (option) return { stage: 'confirmed', option, indicated: null };
+  }
+  const chosen = optionOfArchitecture(project.targetArchitecture);
+  return chosen ? { stage: 'chosen', option: chosen, indicated: null } : { stage: 'not-decided', option: null, indicated: null };
+}
+
 export function toProgramTile(project: ListedProject, access: 'own' | 'shared' = 'own'): ProgramTile {
   const rail = workflowSteps(project);
   const byKey = new Map(rail.map((s) => [s.key, s] as const));
@@ -115,19 +138,31 @@ export function toProgramTile(project: ListedProject, access: 'own' | 'shared' =
         : { kind: 'signed', on: dayLabel(project.auditMetadata?.modelCard?.analysisTimestamp ?? fingerprint?.uploadedAt) };
 
   const decision = hasRun ? decisionOf(project, summary?.recommendation ?? null) : null;
-  const steps6 = REDESIGN_KEYS.map((k) => byKey.get(k)).filter((x): x is RailStep => !!x);
   const delivery = byKey.get('delivery');
-  const delivered = delivery?.state === 'done' && !!project.auditMetadata?.auditPackExportedAt;
+  const exportedAt = typeof project.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null;
+  const delivered = delivery?.state === 'done' && !!exportedAt;
+  const steps6 = REDESIGN_KEYS.map((k) => byKey.get(k)).filter((x): x is RailStep => !!x);
   const started = steps6.some((st) => toolOnRecord(st));
-  const nextKey = nextPhaseKey(rail);
+  const decided = hasRun ? tileDecision(project) : null;
+  // The one next step (release 3.5.6): the same table as every tool's bar. A shared program is read, never worked on.
+  const next = oneNextStep({
+    steps: rail,
+    decision: decided ?? { stage: 'not-decided', option: null, indicated: null },
+    hasSource,
+    exportedAt,
+    canDecide: access === 'own',
+  });
 
   let redesign: RedesignState;
-  if (decision && decision.option !== 'rebuild') redesign = { kind: 'not-needed', option: decision.option, confirmed: decision.confirmed };
+  if (decided && decided.option && decided.option !== 'rebuild') redesign = { kind: 'not-needed', option: decided.option, confirmed: decided.stage === 'confirmed' };
   else if (analyse.kind !== 'signed') redesign = { kind: 'waits' };
-  else if (delivered) redesign = { kind: 'delivered', on: dayLabel(project.auditMetadata?.auditPackExportedAt) };
-  else if (!started) redesign = { kind: 'not-started' };
+  else if (delivered) redesign = { kind: 'delivered', on: dayLabel(exportedAt) };
+  else if (!started && (!next || next.key === 'decide')) redesign = { kind: 'not-started' };
   else {
-    const key = nextKey && nextKey !== 'analyze' ? nextKey : 'delivery';
+    // Where the re-design stands: the tool the table names, or — while the decision is next with work built ahead of
+    // it — the first tool after the decision not done yet. Never Economics.
+    const named = next && next.key !== 'decide' && next.key !== 'analyze' && next.key !== 'tco' ? next.key : null;
+    const key = named ?? REDESIGN_KEYS.find((k) => k !== 'tco' && byKey.get(k)?.state !== 'done') ?? 'delivery';
     redesign = { kind: 'step', index: Math.max(0, REDESIGN_KEYS.indexOf(key)), key };
   }
 
@@ -157,6 +192,7 @@ export function toProgramTile(project: ListedProject, access: 'own' | 'shared' =
     decision,
     analyse,
     redesign,
+    next,
     track,
     lastChange,
     sortKey: lastChange ?? '',
@@ -188,40 +224,76 @@ export const ATTENTION_REASON_LABEL: Readonly<Record<ProgramAttention, string>> 
   'not-analysed': wt('ws.an.notAnalysed'),
 });
 
-export type ProgramNextKind = 'add-code' | 'analyse' | 'rerun' | 'start-redesign' | 'continue' | 'open-decision' | 'open-delivery';
+export type ProgramNextKind =
+  | 'add-code'
+  | 'analyse'
+  | 'rerun'
+  | 'start-redesign'
+  | 'record'
+  | 'decide-again'
+  | 'continue'
+  | 'hand-over'
+  | 'open-decision'
+  | 'open-delivery';
 
-/** A program's own next step: what it does and the tool it opens. */
+/** A program's own next step: what it does and where it leads. */
 export interface ProgramNext {
   kind: ProgramNextKind;
   key: PhaseKey;
   /** The step is an analysis run: a caller starts it through the confirmation dialog, never directly. */
   run: boolean;
+  /** The rule table's action words, where the tile says them (`continue`, `record`, `decide-again`, `hand-over`). */
+  label?: string;
+  /** The route segment under the project the step opens (`design?view=business#design-questions`, `redesign#decide`). */
+  path?: string;
 }
 
 /**
  * The one next step of one program — the same on its tile, in the list mode's Next step column and on the page's
- * Next step card (owner decision 22.11.2026). The analysis comes first while it is missing or out of date; on a
- * signed one, the Re-design product's action: start it, continue at its tool, open the decision that builds nothing
- * (W5), or open the signed delivery.
+ * Next step card (owner decision 22.11.2026), and since 3.5.6 the same as every tool's bar: action and target come from
+ * the one rule table (`lib/next-step-rule.ts`). The tiles keep their product words (owner decision 03.12.2026): the
+ * decision still waiting reads "Re-design this program".
  */
-export function programNextStep(tile: Pick<ProgramTile, 'analyse' | 'redesign'>): ProgramNext {
+export function programNextStep(tile: Pick<ProgramTile, 'analyse' | 'redesign'> & { next?: RuleStep | null }): ProgramNext {
   const a = tile.analyse;
-  if (a.kind === 'no-code') return { kind: 'add-code', key: 'analyze', run: false };
-  if (a.kind === 'not-analysed') return { kind: 'analyse', key: 'analyze', run: true };
-  if (a.kind === 'stale') return { kind: 'rerun', key: 'analyze', run: true };
+  if (a.kind === 'no-code') return { kind: 'add-code', key: 'analyze', run: false, path: 'analyze' };
+  if (a.kind === 'not-analysed') return { kind: 'analyse', key: 'analyze', run: true, path: 'analyze' };
+  if (a.kind === 'stale') return { kind: 'rerun', key: 'analyze', run: true, path: 'analyze' };
+  const n = tile.next ?? null;
+  if (n) {
+    switch (n.kind) {
+      case 'decide':
+        return { kind: 'start-redesign', key: 'design', run: false, path: n.path ?? DECIDE_SEGMENT };
+      case 'record':
+        return { kind: 'record', key: 'design', run: false, label: n.label, path: n.path ?? DECIDE_SEGMENT };
+      case 'decide-again':
+        return { kind: 'decide-again', key: 'design', run: false, label: n.label, path: n.path ?? DECIDE_SEGMENT };
+      case 'done-nothing':
+        return { kind: 'open-decision', key: 'design', run: false, path: n.path ?? DECIDE_SEGMENT };
+      case 'handed-over':
+        return { kind: 'open-delivery', key: 'delivery', run: false, path: 'delivery' };
+      case 'hand-over':
+        return { kind: 'hand-over', key: 'delivery', run: false, label: n.label, path: 'delivery' };
+      default:
+        if (n.key !== 'decide' && n.key !== 'analyze') return { kind: 'continue', key: n.key, run: false, label: n.label, path: n.path ?? n.key };
+    }
+  }
   const r = tile.redesign;
   switch (r.kind) {
     case 'not-needed':
-      return { kind: 'open-decision', key: 'design', run: false };
+      return { kind: 'open-decision', key: 'design', run: false, path: DECIDE_SEGMENT };
     case 'delivered':
-      return { kind: 'open-delivery', key: 'delivery', run: false };
+      return { kind: 'open-delivery', key: 'delivery', run: false, path: 'delivery' };
     case 'step':
-      return { kind: 'continue', key: r.key, run: false };
+      return { kind: 'continue', key: r.key, run: false, path: r.key };
     default:
       // 'not-started' — and 'waits', which a signed analysis never has.
-      return { kind: 'start-redesign', key: 'design', run: false };
+      return { kind: 'start-redesign', key: 'design', run: false, path: DECIDE_SEGMENT };
   }
 }
+
+/** The decision on the Decide page, under the project. */
+const DECIDE_SEGMENT = `${REDESIGN_SEGMENT}#${REDESIGN_DECIDE_ID}`;
 
 const TOOL_LABEL = Object.fromEntries(PHASES.map((p) => [p.key, p.label])) as Record<PhaseKey, string>;
 
@@ -229,20 +301,28 @@ const TOOL_LABEL = Object.fromEntries(PHASES.map((p) => [p.key, p.label])) as Re
 export function programNextLabel(next: ProgramNext): string {
   switch (next.kind) {
     case 'add-code':
-      return wt('ws.an.addCode');
+      return 'Upload the code';
     case 'analyse':
       return wt('ws.an.run');
     case 'rerun':
       return wt('ws.an.rerun');
     case 'start-redesign':
       return wt('ws.rd.start');
+    case 'record':
+    case 'decide-again':
+    case 'hand-over':
     case 'continue':
-      return wsContinue(TOOL_LABEL[next.key]);
+      return next.label ?? wsContinue(TOOL_LABEL[next.key]);
     case 'open-decision':
       return wt('ws.rd.openDecision');
     case 'open-delivery':
       return wt('ws.rd.openDelivery');
   }
+}
+
+/** The route a next step opens, under the project: the table's target. */
+export function programNextHref(projectHref: string, next: ProgramNext): string {
+  return `${projectHref}/${next.path ?? next.key}`;
 }
 
 /** The list mode's Next step cell for a program: the link, the route under the project, and the line under it. */
@@ -255,7 +335,7 @@ export interface ProgramNextLink {
   note: string | null;
 }
 
-export function programNextLink(tile: Pick<ProgramTile, 'analyse' | 'redesign'>): ProgramNextLink {
+export function programNextLink(tile: Pick<ProgramTile, 'analyse' | 'redesign'> & { next?: RuleStep | null }): ProgramNextLink {
   const next = programNextStep(tile);
   const r = tile.redesign;
   const note =
@@ -264,14 +344,10 @@ export function programNextLink(tile: Pick<ProgramTile, 'analyse' | 'redesign'>)
       : next.kind === 'open-delivery' && r.kind === 'delivered'
         ? wsDeliveredOn(r.on)
         : null;
-  // Owner decision 23.11.2026: the way on after Analyze leads through Re-design, as the tiles' does — never straight
-  // into a tool. Analyze's own steps and the signed delivery keep their tool.
-  const viaRedesign = next.kind === 'start-redesign' || next.kind === 'continue' || next.kind === 'open-decision';
-  if (viaRedesign) {
-    const path = next.kind === 'open-decision' ? `${REDESIGN_SEGMENT}#${REDESIGN_DECIDE_ID}` : REDESIGN_SEGMENT;
-    return { label: programNextLabel(next), tool: REDESIGN_LABEL, path, run: false, note };
-  }
-  return { label: programNextLabel(next), tool: TOOL_LABEL[next.key], path: next.key, run: next.run, note };
+  // The target is the table's (release 3.5.6): the decision on the Decide page, or the tool the step is taken in.
+  const path = next.path ?? next.key;
+  const onDecide = path.startsWith(REDESIGN_SEGMENT);
+  return { label: programNextLabel(next), tool: onDecide ? REDESIGN_LABEL : TOOL_LABEL[next.key], path, run: next.run, note };
 }
 
 /* ------------------------------------------------------------------ counts and filter */
@@ -374,11 +450,17 @@ export function nextStepOf(tiles: readonly ProgramTile[]): { next: NextStep | nu
   const steps = own.map((tile) => ({ tile, step: programNextStep(tile) }));
   const first = (kind: ProgramNextKind) => steps.find((s) => s.step.kind === kind) ?? null;
   let next: NextStep | null = null;
-  const inStep = first('continue');
+  // Under way: a tool to continue in, or a package to hand over. A decision to take, record or take again comes next,
+  // as the start of a re-design; the card's button says which (`programNextLabel`).
+  const inStep = steps.find((s) => s.step.kind === 'continue' || s.step.kind === 'hand-over') ?? null;
   if (inStep) next = { kind: 'continue', tile: inStep.tile, key: inStep.step.key };
   else {
-    const pick = first('start-redesign') ?? first('rerun') ?? first('analyse');
-    if (pick) next = { kind: pick.step.kind as 'start-redesign' | 'rerun' | 'analyse', tile: pick.tile };
+    const decision = steps.find((s) => s.step.kind === 'start-redesign' || s.step.kind === 'record' || s.step.kind === 'decide-again') ?? null;
+    if (decision) next = { kind: 'start-redesign', tile: decision.tile };
+    else {
+      const pick = first('rerun') ?? first('analyse');
+      if (pick) next = { kind: pick.step.kind as 'rerun' | 'analyse', tile: pick.tile };
+    }
   }
   const alsoWaiting = own.find((t) => needsAttention(t) && t.id !== next?.tile.id) ?? null;
   return { next, alsoWaiting };
