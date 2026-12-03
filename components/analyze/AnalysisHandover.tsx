@@ -357,7 +357,7 @@ export default function AnalysisHandover({
                 {handoverZipped(formats) ? ' as one ZIP' : ''}
                 {formats.has('pdf') ? ', the PDF through its print dialog' : ''}.{' '}
                 {formats.has('auditpack')
-                  ? 'The signed audit pack is made by our server from the stored run, as in Delivery — the request names the project, nothing else is sent. Nothing is stored, the project does not change.'
+                  ? 'The signed audit pack is made by our server from the stored run, as in Delivery — the request carries the project and your sign-in, no source code. Nothing is stored, the project does not change.'
                   : 'Nothing is sent, nothing is stored, the project does not change.'}
               </p>
               <CcButton variant="ghost" onClick={() => setStep('preview')} data-handover-preview="">

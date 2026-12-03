@@ -717,7 +717,7 @@ export function handoverTables(input: HandoverInput, options: Pick<HandoverOptio
       rows: cells(findings.map((f) => [f.severity, f.finding, f.kind, f.object, f.lines.join(', '), String(f.lines.length), f.recommendation, ...(options.excerpts ? [f.excerpts[0] ?? ''] : [])])),
     },
   ];
-  // Every row says where it comes from (QA review of 2dc879a2c170, 319da6cdcccb): a CSV travels without the page and
+  // Every row says where it comes from: a CSV travels without the page and
   // without the workbook's properties, so the run, the source digest and that the file is not signed stand in it.
   const provenance = [input.run.id, input.source.sha256 ?? 'not recorded', HANDOVER_FILE_STATUS];
   return tables.map((t) => ({ ...t, head: [...t.head, ...HANDOVER_PROVENANCE_COLUMNS], rows: t.rows.map((r) => [...r, ...provenance]) }));

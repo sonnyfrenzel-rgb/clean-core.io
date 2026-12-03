@@ -166,6 +166,8 @@ const NONCE_ROUTES: readonly RegExp[] = [
   /^\/project\/[^/]+(?:\/(?:analyze|delivery|design|documentation|redesign|tco|testing|transformation))?\/?$/,
   // The requirements workspace under Design (ADR-078, 04.10.2026).
   /^\/project\/[^/]+\/design\/requirements\/?$/,
+  // The analysis handover under Analyze (3.5.5).
+  /^\/project\/[^/]+\/analyze\/handover\/?$/,
   /^\/invitation\/[^/]+\/[^/]+\/?$/,
   // Portfolio sharing (3.0.21): the invitation and the shared overview are rendered per request.
   /^\/portfolio\/invitation\/[^/]+\/[^/]+\/?$/,

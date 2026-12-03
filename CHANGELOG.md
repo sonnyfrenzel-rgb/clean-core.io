@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.5.5] — 2026-12-03
+
+Take the analysis to your own tools, and what the site says made true. Everyone who moves on after Analyze gets
+the whole analysis as Word, PDF, Markdown, Confluence, BPMN and tables, made in the browser from the signed run
+without a model. An external analysis of 28.11.2026 was checked claim by claim; what held is fixed here — what
+the tenant connection reads, the local CALL FUNCTION, the catalog's weekly check, the licence, the BTP trial
+proof. SAP's classifications of 12.11. and 18.11.2026 are taken in: 8,977 entries (from 8,600), 34,228
+classified objects (from 33,877), every new object at Level B.
+
 ### Added — Take the analysis to your own tools (owner-approved mockup of 28.11.2026)
 
 - A third ending in Analyze (Business view) and an "Analysis handover…" entry in the Export menu open a sub-page of

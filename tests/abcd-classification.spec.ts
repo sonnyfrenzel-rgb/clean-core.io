@@ -208,11 +208,11 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
     const { distribution, totalObjects } = getPublishedGradeDistribution();
     // Every key in either artifact carries a state, so none may fall through.
     expect(distribution.Unknown).toBe(0);
-    // Pinned to the synced artifacts (both checked against SAP on 2026-10-01; release file content unchanged since
-    // 2026-09-15, classifications 8,587 -> 8,600 with 11 classicAPI and 2 noAPI added): a sync that moves
-    // these numbers has to be looked at, not absorbed.
+    // Pinned to the synced artifacts (both checked against SAP on 2026-12-03; release file content unchanged since
+    // 2026-09-15, classifications 8,600 -> 8,977 with SAP's updates of 12.11. and 18.11.2026, every new object
+    // grading B): a sync that moves these numbers has to be looked at, not absorbed.
     expect(distribution.A).toBe(24893);
-    expect(distribution.B).toBe(7937);
+    expect(distribution.B).toBe(8288);
     expect(distribution.C).toBe(76);
     expect(distribution.D).toBe(971);
     expect(totalObjects).toBe(

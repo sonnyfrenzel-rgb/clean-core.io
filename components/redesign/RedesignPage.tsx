@@ -248,7 +248,7 @@ export default function RedesignPage({ projectId }: { projectId: string }) {
 
   /* ---------------------------------------------------------- the result */
   if (confirmedRecord) {
-    // QA 2df446911113 (1c5318e1519a): the option and the route are the ones the record binds (`rap · In-App …`), not
+    // The option and the route are the ones the record binds (`rap · In-App …`), not
     // the project's current target — after a route change in Design the decision is outdated, and its answer still
     // says what was decided. Only a record without an option binding falls back to the project.
     const recordedCode = optionCodeOf(confirmedRecord.bindings.find((b) => b.key === 'option')?.revision ?? null);

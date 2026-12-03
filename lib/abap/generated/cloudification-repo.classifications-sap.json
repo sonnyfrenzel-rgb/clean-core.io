@@ -3,9 +3,9 @@
   "source": "https://raw.githubusercontent.com/SAP/abap-atc-cr-cv-s4hc/main/src/objectClassifications_SAP.json",
   "release": "classifications-sap",
   "formatVersion": "2",
-  "fetchedAt": "2026-10-01T17:59:00.777Z",
-  "sourceSha256": "70a9e6f427bdb8dd92e9fa19b7dda273b4f59d46eb6c8763bc865e24edb69ae7",
-  "entryCount": 8600
+  "fetchedAt": "2026-12-03T07:24:22.940Z",
+  "sourceSha256": "70ea2beee43d694df890b865d9d179f704927077c1eb7927c82ef3b523910a89",
+  "entryCount": 8977
  },
  "entries": {
   "/ACCGO/CAS_APPL_APPLY_API": {
@@ -186,6 +186,11 @@
    "appComponent": "BC-SRV-AIF"
   },
   "/AIF/CX_ENABLER_BASE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-AIF"
+  },
+  "/AIF/CX_ENABLER_PROXY": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-AIF"
@@ -2711,6 +2716,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-ESI-BOF"
   },
+  "/BOBF/CX_CONF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-BOF"
+  },
   "/BOBF/CX_DAC": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -2724,6 +2734,11 @@
     "transactional-consistent"
    ]
   },
+  "/BOBF/CX_FRW_CONTRCT_VIOLATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-BOF"
+  },
   "/BOBF/CX_FRW_CORE": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -2735,6 +2750,11 @@
    "appComponent": "BC-ESI-BOF"
   },
   "/BOBF/CX_LIB": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-BOF"
+  },
+  "/BOBF/CX_SP": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ESI-BOF"
@@ -3816,7 +3836,17 @@
    "tadir": "CLAS",
    "appComponent": "OPU-BSE-SDE"
   },
+  "/IWBEP/CX_MGW_BTC_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-BSE-SDE"
+  },
   "/IWBEP/CX_MGW_BUSI_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-BSE-SDE"
+  },
+  "/IWBEP/CX_MGW_EXPR_VISTR_EXCP": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "OPU-BSE-SDE"
@@ -3837,6 +3867,16 @@
    "appComponent": "OPU-BSE-SDE"
   },
   "/IWBEP/CX_SB_GEN_DPC_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-BSE-SB"
+  },
+  "/IWBEP/CX_SD_GEN_DPC_BUSINS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-BSE-SB"
+  },
+  "/IWBEP/CX_SD_GEN_DPC_TECH": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "OPU-BSE-SB"
@@ -4686,6 +4726,11 @@
    "tadir": "CLAS",
    "appComponent": "OPU-GW-COR"
   },
+  "/IWFND/CX_SM_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-FND-CS"
+  },
   "/IWFND/IF_MESSAGE_CONTAINER": {
    "state": "classicAPI",
    "tadir": "INTF",
@@ -4756,12 +4801,22 @@
    "tadir": "CLAS",
    "appComponent": "OPU-GW-NOT"
   },
+  "/IWNGW/CX_COS_NOTIF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-GW-NOT"
+  },
   "/IWNGW/CX_NOTIFICATION_API": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "OPU-GW-NOT"
   },
   "/IWNGW/CX_NOTIF_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "OPU-GW-NOT"
+  },
+  "/IWNGW/CX_RT_NOTIF_PROCESSOR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "OPU-GW-NOT"
@@ -45594,12 +45649,37 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_ABAP_INVALID_PARAM_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_INVALID_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_ABAP_MESSAGE_DIGEST": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SEC-LLF"
   },
+  "CX_ABAP_NOT_AN_INTEGER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_NOT_A_PROGRAM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_ABAP_NOT_A_TABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_NOT_IN_ALLOWLIST": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -45610,6 +45690,41 @@
    "appComponent": "BC-ABA-LA"
   },
   "CX_ABAP_NOT_IN_WHITELIST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_PRAGMA_ENQUEUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_PRAGMA_EXISTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_PRAGMA_MISSING_INFO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_PRAGMA_NOT_EXISTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_PRAGMA_NO_ENQUEUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_RANDOM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_ABAP_TIMEFM_INVALID": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -45630,6 +45745,16 @@
    "tadir": "CLAS",
    "appComponent": "BC-DWB-AIE"
   },
+  "CX_ADT_RES_BAD_REQUEST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-AIE"
+  },
+  "CX_ADT_RES_NOT_ACCEPTABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-AIE"
+  },
   "CX_AI_APPLICATION_FAULT": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -45644,6 +45769,26 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-MID-AC"
+  },
+  "CX_APB_LAUNCHPAD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MUS-LP"
+  },
+  "CX_APB_LPD_SHM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MUS-LP"
+  },
+  "CX_APC_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-AC"
+  },
+  "CX_ARS_ABAP_OBJECT_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-APS-EXT-REL"
   },
   "CX_BADI": {
    "state": "classicAPI",
@@ -45686,6 +45831,11 @@
    ],
    "appComponent": "BC-SRV-COM"
   },
+  "CX_BCOM_MIME_PERSISTENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-COM"
+  },
   "CX_BCS": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -45695,6 +45845,11 @@
      "tadir": "CLAS"
     }
    ],
+   "appComponent": "BC-SRV-COM"
+  },
+  "CX_BCS_READ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
    "appComponent": "BC-SRV-COM"
   },
   "CX_BCS_SEND": {
@@ -45708,6 +45863,56 @@
    ],
    "appComponent": "BC-SRV-COM"
   },
+  "CX_BGQC_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_DEBUG_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_ILLEGAL_PERMUTATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_INVALID_CONTEXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_INVALID_DESTINATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_INVALID_TIME_SPEC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_INVALID_UNIT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_MONITOR_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_MONITOR_API_AUTHORITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_BGRFC_SUPPORTABILITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
   "CX_BO_ACTION_CANCELLED": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -45718,7 +45923,37 @@
    "tadir": "CLAS",
    "appComponent": "BC-BMT-WFM"
   },
+  "CX_BTF_INTERNAL_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BTF"
+  },
+  "CX_BTF_PARAMETER_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BTF"
+  },
+  "CX_BTF_RUNTIME_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BTF"
+  },
+  "CX_CFD_BAPI_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-APS-EXT-FLD"
+  },
+  "CX_CFD_BAPI_MAPPING_ONPREM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-APS-EXT-FLD"
+  },
   "CX_CHIP_CATALOG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-ABA-PB"
+  },
+  "CX_CHIP_FOREIGN_LOCK": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA-PB"
@@ -45753,15 +45988,110 @@
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA-PB"
   },
+  "CX_CI_CHKV_EMPTY_VARIANT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_CHKV_INVALID_NAME": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_CHKV_LOCK_FAILURE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_CHKV_PROXY_LOCAL_SWITCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_INVALID_AUTHORITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_INVALID_VARIANT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_NO_RELEASE_INFO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_OBJECT_VERSION_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_QUICKFIX_FAILED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-CI"
+  },
+  "CX_CI_VARIANT_INVALID_ATTRS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
+  "CX_CI_VARIANT_PARSE_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
   "CX_CLASS_NOT_EXISTENT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-TOO-CLA"
   },
+  "CX_CLS_INVALID_ASSIGNMENT_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-UTL-CLS"
+  },
+  "CX_CLS_INVALID_ATTR_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-UTL-CLS"
+  },
+  "CX_CLS_INVALID_OTYGR_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-UTL-CLS"
+  },
+  "CX_CMP_DYN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO"
+  },
   "CX_CMP_FAILURE": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-TOO"
+  },
+  "CX_CMP_INVALID_PARAM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO"
+  },
+  "CX_COMPONENT_NOT_EXISTING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-CLA"
+  },
+  "CX_CREATE_MEM_DUMP_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_DEST_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC"
   },
   "CX_DOCUMENT_BCS": {
    "state": "classicAPI",
@@ -45774,12 +46104,47 @@
    ],
    "appComponent": "BC-SRV-COM"
   },
+  "CX_DV_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ARL"
+  },
   "CX_DYNAMIC_CHECK": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_ECATT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
+  "CX_ECATT_APL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
   "CX_ECATT_APL_ODATA_TST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
+  "CX_ECATT_APL_ODATA_TST_BTC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
+  "CX_ECATT_APL_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
+  "CX_ECATT_APL_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
+  "CX_ECATT_APL_XML": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-TWB-TST-ECA"
@@ -45789,10 +46154,260 @@
    "tadir": "CLAS",
    "appComponent": "BC-TWB-TST-ECA"
   },
+  "CX_ECATT_UI_ATTACHMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-TWB-TST-ECA"
+  },
+  "CX_ENH_BADI_FCODE_CONFLICT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_FCODE_MULTIPLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_FILTER_MISSING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_FLTR_VALUE_INVALID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_IMPL_IS_MIGRATED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_IMPL_NOT_VALID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_INCONSISTENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_IS_MIGRATED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_MULITPLE_IMPLS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_NOT_FILTER_LIMITED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_NO_CUA_EXTENSION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_BADI_NO_SUCH_EXTENSION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-CEX-BAD"
+  },
+  "CX_ENH_CANCELED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_CHECK_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_COMPOSITE_NOT_EMPTY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_CREATE_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_CWB_CONV_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_DEPENDENT_ENH_EXISTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_EDITOR_PROBLEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_EXIT_ENHA_METH_CONFLICT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_GENERATION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_INACTIVE_VERSION_EXISTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_INTERNAL_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_IO_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_IS_IN_UPGRADE_MODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_IS_LOCKED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_IS_NOT_ENHANCEABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_IS_NOT_MODIFIABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_METH_IMPL_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_MOD_NOT_ALLOWED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_NOT_EXISTING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_NOT_PERFORMED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_NOT_VALID_COMPONENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_NO_VALID_INPUT_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_OLD_LOCAL_CLASS_TYPES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_OPERATION_NOT_SUPPORTED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_PERMISSION_DENIED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_PRE_POST_OWR_EXIT_CONFL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_RESTORE_NOT_POSSIBLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
   "CX_ENH_ROOT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_SCAN_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_SPOT_IS_INTERNAL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ENH_SYNTAX_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ENH"
+  },
+  "CX_ESD_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
+  "CX_ESD_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
+  "CX_ESD_NOT_RELEVANT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
+  "CX_ESD_OBJECT_EXISTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
+  "CX_ESD_TOO_MANY_OBJECTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
   },
   "CX_FATAL_EXCEPTION": {
    "state": "classicAPI",
@@ -45804,7 +46419,62 @@
    "tadir": "CLAS",
    "appComponent": "BC-SRV-BR"
   },
+  "CX_FDT_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_CONVERSION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_GENERATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_GEN_NOT_SUPPORTED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
   "CX_FDT_INPUT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_INVALID_CALL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_LEAN_TRACE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_LUW_MODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_NO_CHANGES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_NO_DELETION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_PROCESSING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-BR"
+  },
+  "CX_FDT_SYSTEM": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-BR"
@@ -45814,12 +46484,52 @@
    "tadir": "CLAS",
    "appComponent": "BC-FES-BUS-RUN"
   },
+  "CX_FOR_ICF_TREE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-ICF"
+  },
+  "CX_FPM_AMC_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
+  "CX_FPM_AUDIO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
+  "CX_FPM_CONFIGURATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
+  "CX_FPM_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
   "CX_FPM_FLOORPLAN": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-WD-CMP-FPM"
   },
+  "CX_FPM_GENAI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
+  "CX_FPM_IDR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
   "CX_FPM_LIST_CALL_OUTSIDE_PE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-FPM"
+  },
+  "CX_FPM_RUNTIME": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-WD-CMP-FPM"
@@ -45854,6 +46564,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-SRV-FP"
   },
+  "CX_FP_OFFLINE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-FP"
+  },
   "CX_FP_RUNTIME": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -45879,6 +46594,26 @@
    "tadir": "CLAS",
    "appComponent": "BC-FES-BUS"
   },
+  "CX_FS_PATHS_INCOMPATIBLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_FS_PATH_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_FS_PATH_NOT_DEFINED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_FS_PATH_UNDEF_ENTITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_GBT_MIME": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -45894,6 +46629,31 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-BR"
+  },
+  "CX_GET_RTDD_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_GOS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-GOS"
+  },
+  "CX_GOS_AL_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-GOS"
+  },
+  "CX_GOS_AL_NOT_SUPPORTED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-GOS"
+  },
+  "CX_GOS_AL_NO_AUTHORITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-GOS"
   },
   "CX_GOS_API": {
    "state": "classicAPI",
@@ -45916,6 +46676,71 @@
     "transactional-consistent"
    ]
   },
+  "CX_I18N_BIDI_INTERNAL_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-I18"
+  },
+  "CX_I18N_BIDI_INVALID_TABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-I18"
+  },
+  "CX_ICF_STATIC_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-ICF"
+  },
+  "CX_ILM_BUSINESS_FUNCTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ILM-IRM"
+  },
+  "CX_ILM_DESTRUCTION_DB": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ILM-DST"
+  },
+  "CX_ILM_NOTIFICATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ILM-ACA"
+  },
+  "CX_ILM_NOTIFICATION_ABORT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ILM-ACA"
+  },
+  "CX_ITS_GENERATE_TEMPLATE2": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-FES-ITS"
+  },
+  "CX_LRM_RULE_EXEC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ILM-IRM-RT"
+  },
+  "CX_MODEL_BINREL_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-OBL"
+  },
+  "CX_MODEL_OBLOBJ_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-OBL"
+  },
+  "CX_MODEL_PROP_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-OBL"
+  },
+  "CX_MODEL_ROLE_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-GBT-OBL"
+  },
   "CX_NO_CHECK": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -45930,6 +46755,196 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-FES-BUS-RUN"
+  },
+  "CX_O2_XSLT_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO"
+  },
+  "CX_OA2C_AT_EXPIRED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_AT_NOT_AVAILABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_AT_PROFILE_NOT_COVERED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_BADI_IMPLEMENTATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_CONFIG_INCONSISTENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_CONFIG_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_CONFIG_PROFILE_ASSIGN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_CONFIG_PROFILE_MULTI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_CS_NOT_AVAILABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_ICF_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_INVALID_CLIENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_INVALID_GRANT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_INVALID_PARAMETERS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_INVALID_REQUEST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_INVALID_SCOPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_INVALID_TARGET": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_KERNEL_TOO_OLD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_MISSING_AUTHORIZATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_NOT_ALLOWED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_NOT_SUPPORTED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_PROTOCOL_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_PROT_HTTP_FAILURE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_PROT_HTTP_FORBIDDEN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_PROT_HTTP_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_PROT_OTHER_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_PROT_UNEXPECTED_CODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_RT_EXPIRED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_RT_NOT_AVAILABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_SAML20_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_SECSTORE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_SECSTORE_ADM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_SERVER_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_SUBJECT_TOKEN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_TEMPORARILY_UNAVAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_UNAUTHORIZED_CLIENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_UNSUPPORTED_GRANT_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
+  },
+  "CX_OA2C_USER_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-LGN-OA2"
   },
   "CX_OBL_INTERNAL_ERROR": {
    "state": "classicAPI",
@@ -45946,10 +46961,35 @@
    "tadir": "CLAS",
    "appComponent": "BC-SRV-GBT-OBL"
   },
+  "CX_OO_CLIF_COMPONENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-CLA"
+  },
+  "CX_OO_CLIF_SCAN_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-CLA"
+  },
   "CX_OPENXML_FORMAT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-I18"
+  },
+  "CX_OPENXML_NOT_ALLOWED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-I18"
+  },
+  "CX_OPENXML_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-I18"
+  },
+  "CX_OS_CHECK_AGENT_FAILED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-OBS"
   },
   "CX_OS_CLASS_NOT_FOUND": {
    "state": "classicAPI",
@@ -46006,6 +47046,16 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA-OBS"
   },
+  "CX_OS_OBJECT_NOT_REFRESHABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-OBS"
+  },
+  "CX_OS_OBJECT_NOT_RELEASABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-OBS"
+  },
   "CX_OS_OBJECT_REFERENCE": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -46021,7 +47071,17 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA-OBS"
   },
+  "CX_OS_QUERY_EXPR_FACT_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-OBS"
+  },
   "CX_OS_QUERY_PARAMETER_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-OBS"
+  },
+  "CX_OS_QUERY_PARSE_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA-OBS"
@@ -46030,6 +47090,51 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA-OBS"
+  },
+  "CX_OS_TRANSACTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA-OBS"
+  },
+  "CX_OUTBOUND_PROVIDER_HTTP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-UCO"
+  },
+  "CX_PAK_ACTION_CANCELLED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_PAK_GUI_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-PAK"
+  },
+  "CX_PAK_INVALID_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_PAK_INVALID_STATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_PAK_NOT_AUTHORIZED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_PAK_OBJECT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_PAK_WB_OBJECT_LOCKED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
   },
   "CX_PARAMETER_INVALID": {
    "state": "classicAPI",
@@ -46046,12 +47151,57 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_PROGRAM_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_PROXY_FAULT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-PRX"
   },
   "CX_PROXY_GEN_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_CREATION_IMPOSSIBLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_DELETION_IMPOSSIBLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_FAULT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_INVALID_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_LOCK_FAILED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_NODE_INCONSISTENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_NODE_OBSOLETE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
+  },
+  "CX_PXN_UNQUALIFIED": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-PRX"
@@ -46064,15 +47214,45 @@
     "transactional-consistent"
    ]
   },
+  "CX_QRFC_DUPLICATE_QUEUE_NAME": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
+  "CX_QRFC_INVALID_QUEUE_NAME": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC-BG"
+  },
   "CX_REST_CLIENT_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-MID-RST"
   },
+  "CX_RFC_DEST_PROVIDER_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-UCO"
+  },
+  "CX_RFC_SERIALIZATION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-MID-RFC"
+  },
   "CX_ROOT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
+  },
+  "CX_RSTX_BARCODE_RENDERER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-SCR"
+  },
+  "CX_SADL_EXIT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-RAP-RTE"
   },
   "CX_SADL_EXIT_FILTER_NOT_SUPP": {
    "state": "classicAPI",
@@ -46184,6 +47364,51 @@
    "tadir": "CLAS",
    "appComponent": "BC-WD-CMP-ALV-ABA"
   },
+  "CX_SALV_IDA_ASSOCIATE_INVALID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_CONDITION_INVALID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_CONTRACT_VIOLATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_GUI_FCODE_RESERVED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_NO_DB_TEXT_SEARCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_ROW_KEY_INVALID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_SELECTION_INVALID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_SEL_ROW_DELETED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
+  "CX_SALV_IDA_UNKNOWN_NAME": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-ALV"
+  },
   "CX_SALV_ILLEGAL_CODELIST": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -46215,6 +47440,11 @@
    "appComponent": "BC-WD-CMP-ALV-ABA"
   },
   "CX_SALV_ILLEGAL_PROPERTY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-CMP-ALV-ABA"
+  },
+  "CX_SALV_ILLEGAL_RANGE_MAP": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-WD-CMP-ALV-ABA"
@@ -46454,6 +47684,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-DWB-TOO-ATF"
   },
+  "CX_SATC_INVALID_OBJECT_KEYS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-ATF"
+  },
   "CX_SATC_NOT_FOUND": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -46464,12 +47699,37 @@
    "tadir": "CLAS",
    "appComponent": "BC-DWB-TOO-ATF"
   },
+  "CX_SCMG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-CM"
+  },
+  "CX_SCMG_ATTR_DISPLAY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-CM"
+  },
+  "CX_SCMG_ATTR_DISP_AFX": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-CM"
+  },
   "CX_SCMG_ATTR_DISP_ATTR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-CM"
   },
+  "CX_SCMG_CASE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-CM"
+  },
   "CX_SCMG_CASE_ATTRIBUTE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-CM"
+  },
+  "CX_SCMG_CASE_BADI": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-CM"
@@ -46484,6 +47744,31 @@
     }
    ],
    "appComponent": "BC-SRV-COM"
+  },
+  "CX_SFW_ACTION_CANCELLED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-SFW"
+  },
+  "CX_SFW_LOCKED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-SFW"
+  },
+  "CX_SFW_REQUEST_DETERMINATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-SFW"
+  },
+  "CX_SHDB_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DB-HDB-POR"
+  },
+  "CX_SHDB_PFW_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DB-HDB-PFW"
   },
   "CX_SHMA_INCONSISTENT": {
    "state": "classicAPI",
@@ -46515,7 +47800,17 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SHM_COMPLETION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SHM_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SHM_EVENT_EXECUTION_FAILED": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -46555,6 +47850,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SHM_SECONDARY_COMMIT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SHM_VERSION_LIMIT_EXCEEDED": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -46565,10 +47865,25 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SMART_PATH_SYNTAX": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SMTG_EMAIL_COMMON": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-COM-OM"
+  },
   "CX_SOAP_AREA_SEQ": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ESI-WS-ABA-RT"
+  },
+  "CX_SOAP_DESTINATION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-WS-ABA-CFG"
   },
   "CX_SOAP_PING": {
    "state": "classicAPI",
@@ -46585,7 +47900,87 @@
    "tadir": "CLAS",
    "appComponent": "BC-SRV-GBT-GOS"
   },
+  "CX_SOMU_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-FP-OM"
+  },
+  "CX_SP_BOR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRAL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-RAL"
+  },
   "CX_SRM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ACTIVITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ACTIVITY_DESCRIPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ATTRIBUTE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ATTRIBUTE_DESCRIPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ATTRIBUTE_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ATTR_VALUE_DESCRIPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ATTR_VALUE_IS_SET": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_CLFRM_SP_CLIENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_CONNECTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_CONNEC_STATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_CONTAINER_ELEMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_CONTEXT_AUTOMATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_DCL_BACKEND": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-RM"
@@ -46615,7 +48010,112 @@
    "tadir": "CLAS",
    "appComponent": "BC-SRV-RM"
   },
+  "CX_SRM_LOCATOR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_NO_AUTHORIZATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_ORGANIZER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
   "CX_SRM_POID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_POID_DIR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_PROP_REFERENCE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_REC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_REC_TREE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_REGISTRATION_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_REG_DATA_CLASS_ROLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SERIALIZATION_STRING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SK_REC_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SK_REC_TIMES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SK_TOOLBAR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SPCL_UNEXPECTED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SPCL_USER_CANCEL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SPCL_WRONG_STATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SP_CLIENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SP_ENQUEUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SP_MODEL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SP_MODEL_ELEMENT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-RM"
@@ -46625,7 +48125,57 @@
    "tadir": "CLAS",
    "appComponent": "BC-SRV-RM"
   },
+  "CX_SRM_SP_RECORD_ELEMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_SP_RECORD_PRINT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_TRANSPARENT_RECORD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_UPDATE_MODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_VERSION_INFO_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRM_XML": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-RM"
+  },
+  "CX_SRT_CFG_NO_AUTH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-WS-ABA-CFG"
+  },
+  "CX_SRT_CONFIG_FAULT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-WS-ABA-CFG"
+  },
   "CX_SRT_PUBLIC_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-WS-ABA-CFG"
+  },
+  "CX_SRT_REGISTRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ESI-WS-ABA-CFG"
+  },
+  "CX_SRT_WSP_CONFIG": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ESI-WS-ABA-CFG"
@@ -46634,6 +48184,76 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-SRV-SSF"
+  },
+  "CX_SSF_FB_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-SSF"
+  },
+  "CX_SSF_MIGRATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-FP"
+  },
+  "CX_SSF_XSF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-SSF"
+  },
+  "CX_SSI_BAD_PARAMETER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_BAD_WORKER_CONF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_DIFFERENT_WORKER_CONF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_INTERNAL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_NOT_SUPPORTED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_NO_AUTH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_REMOTE_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_SET_WORKER_CONF_FAILED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
+  },
+  "CX_SSI_WRONG_KERNEL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-CST"
   },
   "CX_STATIC_CHECK": {
    "state": "classicAPI",
@@ -46650,10 +48270,35 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SUBCOMPONENT_NOT_EXISTING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-CLA"
+  },
+  "CX_SUID_IDENTITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SEC-USR-ADM"
+  },
   "CX_SVAR_TVARVC_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-TO"
+  },
+  "CX_SWB_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO"
+  },
+  "CX_SWB_OBJECT_DOES_NOT_EXIST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO"
+  },
+  "CX_SWF_BND_BINDING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
   },
   "CX_SWF_CNT_CONTAINER": {
    "state": "classicAPI",
@@ -46690,6 +48335,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-BMT-WFM"
   },
+  "CX_SWF_CPWF_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFP"
+  },
   "CX_SWF_FLEX_IFS_BUSI_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -46715,17 +48365,67 @@
    "tadir": "CLAS",
    "appComponent": "BC-BMT-WFM"
   },
+  "CX_SWF_FLEX_RUN_CPWF_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
+  },
+  "CX_SWF_FLEX_RUN_DEF_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
+  },
+  "CX_SWF_FLEX_SCEN_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
+  },
   "CX_SWF_IFS_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-BMT-WFM"
+  },
+  "CX_SWF_IFS_WORKITEM_EXIT_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
+  },
+  "CX_SWO_APPLICATION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-BOB"
   },
   "CX_SWO_RUNTIME_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-TOO-BOB"
   },
+  "CX_SWV_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-UTL-BRR"
+  },
+  "CX_SXFT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-SRV-FP"
+  },
+  "CX_SXML_ILLEGAL_ARGUMENT_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-XML"
+  },
+  "CX_SXML_NAME_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-XML"
+  },
   "CX_SXML_PARSE_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-XML"
+  },
+  "CX_SXML_STATE_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-XML"
@@ -46770,7 +48470,27 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SY_BDEF_DERIVED_TYPE_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SY_BUFFER_OVERFLOW": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SY_CLIENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SY_CODEPAGE_CONVERTER_INIT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SY_COMPRESSION_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -46781,6 +48501,11 @@
    "appComponent": "BC-ABA-LA"
   },
   "CX_SY_CONVERSION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SY_CONVERSION_NO_DATE_TIME": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -46905,6 +48630,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SY_GENERIC_KEY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SY_IMPORT_MISMATCH_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -46915,12 +48645,27 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SY_INVALID_REGEX_OPERATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SY_ITAB_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
   "CX_SY_ITAB_LINE_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SY_MATCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_SY_MESSAGE_ILLEGAL_TEXT": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -46975,6 +48720,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SY_REF_CREATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SY_REF_IS_INITIAL": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -47000,6 +48750,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SY_TABLINE_TOO_SHORT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SY_TOO_MANY_FILES": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -47010,12 +48765,22 @@
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
+  "CX_SY_UNKNOWN_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
   "CX_SY_ZERODIVIDE": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
   },
   "CX_TRANSFORMATION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-ABA-LA"
+  },
+  "CX_TSTMP_INTERNAL_ERROR": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ABA-LA"
@@ -47059,6 +48824,26 @@
    "tadir": "CLAS",
    "appComponent": "BC-CST-LL"
   },
+  "CX_WAPI_DEF_PROPERTY_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
+  },
+  "CX_WAPI_PARAMETER_NOT_FOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-BMT-WFM"
+  },
+  "CX_WB_TEXT_CREATE_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-UTL"
+  },
+  "CX_WB_TEXT_NOT_EXISTING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-UTL"
+  },
   "CX_WDC_COMPILER_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -47079,6 +48864,11 @@
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA-REN"
   },
+  "CX_WDR_CONVERSION_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-ABA"
+  },
   "CX_WDR_HTML_ELEMENT_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -47089,6 +48879,46 @@
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA-RUN"
   },
+  "CX_WDY_MD_ACCESS_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_ACTIVATION_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_ALREADY_EXISTING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_CORR_CANCELLED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_CORR_FAILURE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_CREATE_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_ENQUEUE_FAILURE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
   "CX_WDY_MD_NOT_EXISTING": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -47098,6 +48928,21 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WDY_MD_SAVE_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WD-ABA"
+  },
+  "CX_WD_CLIENT_INFORMATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-ABA"
+  },
+  "CX_WD_COMPONENT_USAGE_SERVICES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-ABA"
   },
   "CX_WD_CONFIGURATION": {
    "state": "classicAPI",
@@ -47144,7 +48989,17 @@
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA"
   },
+  "CX_WD_RUNTIME_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-ABA"
+  },
   "CX_WD_RUNTIME_REPOSITORY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-WD-ABA"
+  },
+  "CX_WD_SUGGEST_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA"
@@ -47163,6 +49018,11 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-WD-ABA-RUN"
+  },
+  "CX_WRONG_COMPONENT_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-TOO-CLA"
   },
   "CX_WSM_ACCESS_AUTHORITY": {
    "state": "classicAPI",
@@ -47194,7 +49054,17 @@
    "tadir": "CLAS",
    "appComponent": "BC-DWB-WS-ABA"
   },
+  "CX_WS_MD_ILLEGAL_OBJ_NAME": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
   "CX_WS_MD_INTERNAL_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
+  "CX_WS_MD_INVALID_ARG_EXCEPTION": {
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-DWB-WS-ABA"
@@ -47214,6 +49084,16 @@
    "tadir": "CLAS",
    "appComponent": "BC-DWB-WS-ABA"
   },
+  "CX_WS_MD_NOT_ALLOWED_CHARS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
+  "CX_WS_MD_OBJ_ALREADY_EXISTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-WS-ABA"
+  },
   "CX_WS_MD_OBJ_NOT_EXISTS": {
    "state": "classicAPI",
    "tadir": "CLAS",
@@ -47228,6 +49108,11 @@
    "state": "classicAPI",
    "tadir": "CLAS",
    "appComponent": "BC-ESI-WS-ABA-RT"
+  },
+  "CX_XMS_SYSERR_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC-DWB-PRX"
   },
   "CX_XSLT_DESERIALIZATION_ERROR": {
    "state": "classicAPI",
@@ -50303,7 +52188,7 @@
   "IF_EAMS3_UI_MPLAN_MPOS_CONST": {
    "state": "classicAPI",
    "tadir": "INTF",
-   "appComponent": "PM",
+   "appComponent": "EP-PCT-MAN-MW",
    "labels": [
     "transactional-consistent"
    ]
@@ -50311,7 +52196,7 @@
   "IF_EAMS_BO_CONST": {
    "state": "classicAPI",
    "tadir": "INTF",
-   "appComponent": "PM",
+   "appComponent": "EP-PCT-MAN-MW",
    "labels": [
     "transactional-consistent"
    ]
@@ -50319,7 +52204,7 @@
   "IF_EAMS_UI_CONST": {
    "state": "classicAPI",
    "tadir": "CLAS",
-   "appComponent": "PM",
+   "appComponent": "EP-PCT-MAN-MW",
    "labels": [
     "transactional-consistent"
    ]
@@ -57958,7 +59843,7 @@
   "RS_DELETE_PROGRAM": {
    "state": "classicAPI",
    "tadir": "FUNC",
-   "appComponent": "BC-DWB-UTL-BRR"
+   "appComponent": "BC-DWB-TOO-ABA"
   },
   "RS_DISABLE_SPAGPA_ON_CURR_DYNP": {
    "state": "classicAPI",

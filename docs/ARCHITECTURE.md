@@ -102,9 +102,9 @@ SAP's [Cloudification Repository](https://github.com/SAP/abap-atc-cr-cv-s4hc) sh
 | Artifact | Source | formatVersion | Entries | States |
 |---|---|---|---|---|
 | `cloudification-repo.latest.json` | `objectReleaseInfoLatest.json` | 1 | 25,467 | `released`, `deprecated`, `notToBeReleased` |
-| `cloudification-repo.classifications-sap.json` | `objectClassifications_SAP.json` | 2 | 8,600 | `classicAPI`, `noAPI` |
+| `cloudification-repo.classifications-sap.json` | `objectClassifications_SAP.json` | 2 | 8,977 | `classicAPI`, `noAPI` |
 
-They are **near-disjoint** — 190 keys overlap — so the second file is additional coverage, not a restatement. Together they classify **33,877** objects (both files checked against SAP on 2026-10-01: the release file unchanged since its 2026-09-15 content, the classifications grown from 8,587 to 8,600; before 2026-09-15 the release file dated from 2026-07-01 and the total was 32,103).
+They are **near-disjoint** — 216 keys overlap — so the second file is additional coverage, not a restatement. Together they classify **34,228** objects (both files checked against SAP on 2026-12-03: the release file unchanged since its 2026-09-15 content, the classifications grown from 8,600 to 8,977 with SAP's updates of 12.11. and 18.11.2026 — before that 8,587 to 8,600 on 2026-10-01; before 2026-09-15 the release file dated from 2026-07-01 and the total was 32,103).
 
 Two things about the second file are easy to get wrong:
 

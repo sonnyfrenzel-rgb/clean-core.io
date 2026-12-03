@@ -212,7 +212,9 @@ test.describe('CSP report-only — source', () => {
     // 17 with the invitation unsubscribe page (C10/C12, 23.10.2026);
     // 18 with Re-design, a project page like the tools (ADR-143, 3.5.0).
     expect(isNonceRoute('/project/abc/redesign')).toBe(true);
-    expect(nonced.length).toBe(18);
+    // 19 with the analysis handover under Analyze (3.5.5).
+    expect(isNonceRoute('/project/abc/analyze/handover')).toBe(true);
+    expect(nonced.length).toBe(19);
   });
 
   test('every page gets the same enforced policy, whoever delivers it', async () => {

@@ -36,7 +36,7 @@ import { enumerateLevelRule, fingerprintLevelRule } from './level-rule-version';
 // The stub shipped with this patch keeps the build green until the first sync runs.
 import crLatest from './generated/cloudification-repo.latest.json';
 // formatVersion 2 companion file: classicAPI / noAPI. Near-disjoint from the
-// release file (190 of 8,600 keys overlap at the 2026-10-01 sync), so it is additional coverage.
+// release file (216 of 8,977 keys overlap at the 2026-12-03 sync), so it is additional coverage.
 import crClassifications from './generated/cloudification-repo.classifications-sap.json';
 
 const CR: CloudificationArtifact = crLatest as unknown as CloudificationArtifact;

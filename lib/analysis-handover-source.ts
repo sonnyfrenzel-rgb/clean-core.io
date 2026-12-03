@@ -1,8 +1,8 @@
 import { sha256Hex } from '@/lib/artefact-digest';
 
 /**
- * The source the analysis handover may restate — bound to the active signed run, and nothing else (release 3.5.5,
- * QA review of 2dc879a2c170, finding 222c0bad3935).
+ * The source the analysis handover may restate — bound to the active signed run, and nothing else (release 3.5.5):
+ * a source edited after the run is refused, never passed off as the signed one.
  *
  * Analyze binds the source to its run in `lib/signed-source.ts` (`signedSourceOf`): the project's source counts only
  * while it hashes to the digest the run signed. The handover holds to that binding and makes it stricter, because

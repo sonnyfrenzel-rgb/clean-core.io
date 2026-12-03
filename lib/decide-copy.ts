@@ -1,6 +1,6 @@
 /**
- * The two phrases every public description of the Decide page shares (QA reviews of 2df446911113 and 1a7d3bf25cfe:
- * the same overstatement in six places). Pure, no imports.
+ * The two phrases every public description of the Decide page shares, so the places that describe it say the same
+ * thing. Pure, no imports.
  *
  *   - **the cost basis** — the options are priced on the reader's own Economics figures where those price all four,
  *     otherwise as a simulation on typical assumptions (`decideCostLine`, lib/decide.ts);
