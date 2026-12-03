@@ -209,8 +209,8 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
     // Every key in either artifact carries a state, so none may fall through.
     expect(distribution.Unknown).toBe(0);
     // Pinned to the synced artifacts (both checked against SAP on 2026-12-03; release file content unchanged since
-    // 2026-09-15, classifications 8,600 -> 8,977 with SAP's updates of 12.11. and 18.11.2026, every new object
-    // grading B): a sync that moves these numbers has to be looked at, not absorbed.
+    // 2026-09-15, classifications 8,600 -> 8,977 with SAP's updates of 12.11. and 18.11.2026; the 377 new objects
+    // are pinned one by one in the next tests): a sync that moves these numbers has to be looked at, not absorbed.
     expect(distribution.A).toBe(24893);
     expect(distribution.B).toBe(8288);
     expect(distribution.C).toBe(76);
@@ -236,6 +236,33 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
     }
     expect(checked).toBeGreaterThan(8000);
     expect(wrong, wrong.slice(0, 10).join('; ')).toEqual([]);
+  });
+
+  test("each object SAP added on 12.11. and 18.11.2026 grades by itself: classicAPI, B unless the release file names it", () => {
+    // Object by object against the list of the update (derived from the committed file before and after the sync),
+    // so an offsetting change elsewhere cannot hide a new object graded otherwise. The release file wins where it
+    // names an object (`gradeSapObject`): 26 of the 377 are released there and grade A; the other 351 grade B.
+    const added = JSON.parse(readFileSync(join(__dirname, 'fixtures/sap-classifications-added-2026-11.json'), 'utf8')) as { count: number; objects: string[] };
+    const cls = JSON.parse(readFileSync(join(__dirname, '../lib/abap/generated/cloudification-repo.classifications-sap.json'), 'utf8')).entries as Record<string, { state: string }>;
+    const rel = JSON.parse(readFileSync(join(__dirname, '../lib/abap/generated/cloudification-repo.latest.json'), 'utf8')).entries as Record<string, unknown>;
+    expect(added.objects).toHaveLength(added.count);
+    expect(added.count).toBe(377);
+    const wrong: string[] = [];
+    let b = 0;
+    let named = 0;
+    for (const name of added.objects) {
+      if (cls[name]?.state !== 'classicAPI') wrong.push(`${name}: state ${cls[name]?.state ?? 'missing'} in the classification file`);
+      const grade = gradeSapObject(name);
+      if (name in rel) {
+        named++;
+        if (grade.grade !== 'A' || grade.provenance !== 'catalog') wrong.push(`${name}: named by the release file, graded ${grade.grade}`);
+      } else {
+        b++;
+        if (grade.grade !== 'B' || grade.provenance !== 'catalog') wrong.push(`${name}: graded ${grade.grade} (${grade.provenance})`);
+      }
+    }
+    expect(wrong, wrong.slice(0, 10).join('; ')).toEqual([]);
+    expect([b, named]).toEqual([351, 26]);
   });
 });
 
