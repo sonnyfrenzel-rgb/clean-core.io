@@ -55,6 +55,8 @@ classified objects (from 33,877), every new object at Level B.
 - The acceptance scanner does not follow a `package.json` that is a symbolic link; a guard keeps every value in
   `.env.example` empty or a placeholder (security audit of v3.5.4, IDs in `docs/ROADMAP.md` §12).
 - Decide's model buttons are tested past a granted lease; the client boundary of `lib/decide.ts` is checked by a spec.
+- Dependencies: `ws`, `websocket-driver`, `websocket-extensions` and `cross-spawn` updated within their ranges for
+  advisories published in December 2026; the production audit has no high or critical finding.
 
 ## [v3.5.4] — 2026-11-28
 
