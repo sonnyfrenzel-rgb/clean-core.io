@@ -219,6 +219,24 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
       distribution.A + distribution.B + distribution.C + distribution.D + distribution.Unknown,
     );
   });
+
+  test('every object only the classification file names grades by its own state: classicAPI is B, noAPI is D', () => {
+    // Object by object, not only the totals: an object the release file does not name takes its level from SAP's
+    // classification state alone, so a classicAPI object is Level B and a noAPI object Level D, whatever moved.
+    const cls = JSON.parse(readFileSync(join(__dirname, '../lib/abap/generated/cloudification-repo.classifications-sap.json'), 'utf8')).entries as Record<string, { state: string }>;
+    const rel = JSON.parse(readFileSync(join(__dirname, '../lib/abap/generated/cloudification-repo.latest.json'), 'utf8')).entries as Record<string, unknown>;
+    const expected: Record<string, string> = { classicAPI: 'B', noAPI: 'D' };
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const [name, entry] of Object.entries(cls)) {
+      if (name in rel || !(entry.state in expected)) continue;
+      checked++;
+      const grade = gradeSapObject(name).grade;
+      if (grade !== expected[entry.state]) wrong.push(`${name}: ${entry.state} graded ${grade}`);
+    }
+    expect(checked).toBeGreaterThan(8000);
+    expect(wrong, wrong.slice(0, 10).join('; ')).toEqual([]);
+  });
 });
 
 /**
