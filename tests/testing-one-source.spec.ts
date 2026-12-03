@@ -13,8 +13,8 @@ import type { Project, TestCase } from '../lib/types';
 /**
  * Owner decision 03.12.2026: the Testing page and the tool row say the same test state. The phase contract
  * (`workflowSteps()`) is the one source: the tool row reads it, the Testing page hands it to its answer
- * (`testingAnswer`), and on the ABAP Cloud route — where only the reader's own SAP system runs the class — the
- * contract no longer counts a runner receipt or hand-set verdicts as a run. Server-free.
+ * (`testingAnswer`): a run the contract counts as proven is a pass on the page whatever route the project reads, and
+ * verdicts set by hand read "Marked as passed" on both. Server-free.
  */
 const ROOT = path.resolve(__dirname, '..');
 const draft: TestCase[] = [
@@ -68,10 +68,11 @@ test.describe('the tool row and the Testing page read one testing state', () => 
     ['Node route, a recorded passing run', project({ extensibilityRoute: CAP, testCases: passedCases, receipt: true }), { state: 'done' }, 'passed'],
     ['Node route, written and never run', project({ extensibilityRoute: CAP }), { state: 'partial', badge: 'Test draft' }, 'written'],
     ['Node route, every case marked passed by hand, no run', project({ extensibilityRoute: CAP, testCases: passedCases }), { state: 'done', badge: 'Self-reported' }, 'self-reported'],
-    // The case the walk-through showed: a runner receipt on an ABAP Cloud project read done on the row and "Not tested
-    // yet" on the page. Nothing here runs ABAP Unit; both now say the class waits for the reader's own system.
-    ['ABAP Cloud route, a runner receipt', project({ extensibilityRoute: RAP, testCases: passedCases, receipt: true }), { state: 'partial', badge: 'Test draft' }, 'written'],
-    ['ABAP Cloud route, cases marked passed by hand', project({ extensibilityRoute: RAP, testCases: passedCases }), { state: 'partial', badge: 'Test draft' }, 'written'],
+    // The case the walk-through showed: a runner receipt on a project whose route reads ABAP Cloud while the package on
+    // record is a Node one read done on the row and "Not tested yet" on the page. The receipt is a run of that package;
+    // both now say so.
+    ['ABAP Cloud route read, a runner receipt for the package on record', project({ extensibilityRoute: RAP, testCases: passedCases, receipt: true }), { state: 'done' }, 'passed'],
+    ['ABAP Cloud route, cases marked passed by hand', project({ extensibilityRoute: RAP, testCases: passedCases }), { state: 'done', badge: 'Self-reported' }, 'self-reported'],
     ['ABAP Cloud route, written', project({ extensibilityRoute: RAP }), { state: 'partial', badge: 'Test draft' }, 'written'],
   ];
   for (const [name, p, phase, answer] of cases) {

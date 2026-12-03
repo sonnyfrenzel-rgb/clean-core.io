@@ -182,7 +182,12 @@ test.describe('the next-step bar, rendered, along a Rebuild', () => {
       testSuite: { code: "import { test } from 'node:test';\ntest('t1', () => {});\n" },
       testCases: [{ id: 't1', name: 'Totals', category: 'Unit', description: 'd', priority: 'High', status: 'Passed' }],
     };
-    await adminMergeDoc('projects', id, { ...executed, documentation: '# Blueprint\n', status: 'completed', testRunReceipt: receiptFor(executed as never) });
+    await adminMergeDoc('projects', id, {
+      ...executed,
+      documentation: '# Blueprint\n',
+      status: 'completed',
+      testRunReceipt: receiptFor(executed as never),
+    });
     await openBar(page, id, 'design', 'hand-over');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Hand over the package');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveAttribute('href', `/project/${id}/delivery`);
@@ -259,6 +264,9 @@ test.describe('the next-step bar, rendered: a reader waits, a Retire is done, a 
       await expect(bar(page).locator('[data-next-step-target]')).toHaveAttribute('href', `/project/${id}/redesign#decide`);
       await expect(bar(page).locator('[data-next-step-target]')).toHaveAttribute('data-cc-button', 'ghost');
       await barHolds(page, 'design');
+      // Design asks for no price either: Economics is a quiet link beside the decision, not a button.
+      await expect(page.locator('[data-economics-guard-rail-quiet]')).toHaveText('Economics');
+      await expect(page.getByRole('link', { name: 'Price it in Economics' })).toHaveCount(0);
       await shoot(page, `6-retire-done-on-design-${width}`);
     }
     for (const tool of ['tco', 'transformation', 'testing', 'delivery']) {

@@ -62,7 +62,7 @@ export interface TestingAnswerInput {
    * The testing phase as the phase contract reads it (`workflowSteps()`), the one source the tool row reads too
    * (owner decision 03.12.2026): the answer never says less or more than the row.
    */
-  phase?: { state: string; badge?: string } | null;
+  phase?: { state: string; badge?: string; proven?: boolean } | null;
 }
 
 export interface TestingFacet {
@@ -112,7 +112,7 @@ function placeLine(input: TestingAnswerInput): string | null {
     const sys = s.system ? `${s.system}, ` : '';
     return `In your SAP system, ${sys}${s.kind === 'imported' ? 'imported' : 'confirmed by you'} ${when ?? ''}`.trim();
   }
-  if (!abap && (run.kind === 'recorded' || run.kind === 'session')) {
+  if ((!abap || (input.phase?.proven === true && run.kind === 'recorded')) && (run.kind === 'recorded' || run.kind === 'session')) {
     const when = run.kind === 'recorded' ? day(run.at) : 'this session';
     return `Here, against SAP mocks, ${when}. Not in your SAP system.`;
   }
@@ -134,7 +134,9 @@ export function testingAnswer(input: TestingAnswerInput): TestingAnswer {
   let total = cases;
 
   const outsideCurrent = abap && outside.state === 'current' ? outside : null;
-  const ranHere = !abap && (run.kind === 'recorded' || run.kind === 'session') ? run : null;
+  // A recorded run the phase contract counts as proven is a run here whatever the route reads: the runner ran the
+  // package on record, and the tool row says so (owner decision 03.12.2026: one source for both).
+  const ranHere = (!abap || (input.phase?.proven === true && run.kind === 'recorded')) && (run.kind === 'recorded' || run.kind === 'session') ? run : null;
 
   if (generating) {
     state = 'generating';
@@ -203,13 +205,15 @@ export function testingAnswer(input: TestingAnswerInput): TestingAnswer {
     state = 'earlier';
     chips = [{ kind: 'not-determined' }];
     answer = `Not tested for this version: the result on record was for earlier code or scenarios. ${plural(cases, 'scenario')} wait for a new ${abap ? 'result from your SAP system' : 'run'}.`;
-  } else if (!abap && input.phase?.state === 'done' && input.phase.badge === 'Self-reported') {
+  } else if (input.phase?.state === 'done' && input.phase.badge === 'Self-reported') {
     // The tool row reads "Self-reported": every case is marked as passed and no run is on record. Said the same here,
     // never "not tested" beside a row that marks the phase as done, and never a pass.
     state = 'self-reported';
     chips = [{ kind: 'yours', note: 'marked by hand' }];
     answer = `Marked as passed: all ${plural(cases, 'scenario')} carry a pass set by hand, and no test run is on record for this code.`;
-    condition = 'Run them here, against SAP mocks, to record a run. A mark set by hand is not a test result.';
+    condition = abap
+      ? 'Run the class in your SAP system and bring the result back. A mark set by hand is not a test result.'
+      : 'Run them here, against SAP mocks, to record a run. A mark set by hand is not a test result.';
   } else {
     state = 'written';
     chips = [{ kind: 'ai', note: 'draft, not run' }];
