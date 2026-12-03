@@ -27,6 +27,8 @@ export interface ToolGroup {
   href: string;
   label: string;
   current?: boolean;
+  /** The decision is the journey's next step (release 3.5.6): the group, where it is taken, carries the "Next" tag. */
+  next?: boolean;
 }
 
 /** A plain click on a tool link; `event.preventDefault()` holds the navigation. */
@@ -403,7 +405,9 @@ function ToolsNav({
   ));
 
   if (surface === 'stage') {
-    return <FamilyToolStrip tools={tools} current={current} items={group ? groupedItems(tools, barItems, group) : barItems} />;
+    // The group's tag under the same rule as a tool's: an analysis-only reader sees none until a later tool was opened.
+    const tagged = group ? { ...group, next: Boolean(group.next) && !group.current && nextTagShown(tools, 'decide', progress.laterToolOpened) } : null;
+    return <FamilyToolStrip tools={tools} current={current} items={tagged ? groupedItems(tools, barItems, tagged) : barItems} />;
   }
 
   // Hidden by width, so the open bar and the menu are never both reachable at
@@ -496,11 +500,14 @@ function groupedItems(tools: readonly WorkspaceTool[], items: readonly React.Rea
         <Link
           href={group.href}
           data-stage-tools-group-open=""
+          data-stage-tools-group-next={group.next ? '' : undefined}
           aria-current={group.current ? 'page' : undefined}
+          aria-label={group.next ? `${group.label}, ${wt('toolGuide.next')}` : undefined}
           className="inline-flex min-h-8 items-center gap-1 rounded-cc-row px-1 cc-text-cell font-bold text-cc-ink no-underline hover:underline aria-[current=page]:px-2"
         >
           {group.label}
           <ChevronRight size={14} aria-hidden={true} />
+          {group.next ? <NextTag /> : null}
         </Link>
         {rest}
       </span>

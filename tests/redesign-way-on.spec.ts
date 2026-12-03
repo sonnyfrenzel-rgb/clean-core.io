@@ -52,7 +52,8 @@ test.describe('the Re-design model', () => {
     expect(priced.next).toMatchObject({ key: 'decide', path: `#${REDESIGN_DECIDE_ID}` });
     expect(priced.next?.note).toBe('One page: cost, the four options, your answers, one confirmation. Not counted against your runs.');
     const decided = redesignModel(rail({ analyze: 'done', tco: 'done' }), { stage: 'confirmed', option: 'rebuild', indicated: 'rebuild' });
-    expect(decided.next).toMatchObject({ key: 'design', path: 'design' });
+    // The one rule table's step (release 3.5.6): the design is written where Design asks its questions.
+    expect(decided.next).toMatchObject({ key: 'design', path: 'design?view=business#design-questions', label: 'Write the design' });
   });
 
   test('no signed run: the way on is the analysis, and nothing is offered past it', () => {
@@ -79,7 +80,8 @@ test.describe('the Re-design model', () => {
       // The action opens the decision on this page, never a tool, and never "Open Design".
       expect(m.next).toMatchObject({ key: 'decide', path: `#${REDESIGN_DECIDE_ID}`, label: 'Open the decision', done: true });
       expect(m.next?.label).not.toMatch(/Design/);
-      expect(m.next?.note).toBe(`Done. ${named} builds nothing, so no step is waiting.`);
+      // The quiet done line of the one rule table (release 3.5.6), the same words every tool's bar shows.
+      expect(m.next?.note).toBe(`Done: ${named} builds nothing`);
       expect(m.answer).toContain(`Decided: ${named}. Nothing is built, so nothing is waiting.`);
     });
   }
@@ -110,7 +112,9 @@ test.describe('the Re-design model', () => {
   test('Rebuild is unchanged: Design is the next step, nothing reads "Not needed"', () => {
     const m = redesignModel(rail({ analyze: 'done', tco: 'done' }), { stage: 'confirmed', option: 'rebuild', indicated: 'rebuild' });
     expect(m.steps.some((s) => s.state === 'not-needed')).toBe(false);
-    expect(m.next).toMatchObject({ key: 'design', path: 'design', label: 'Open Design' });
+    expect(m.next).toMatchObject({ key: 'design', path: 'design?view=business#design-questions', label: 'Write the design' });
+    // No "Step n of 7" (owner decision 03.12.2026): the tool row shows where the reader stands.
+    expect(m.next?.note ?? '').not.toMatch(/Step \d of 7/);
     expect(m.next?.done).toBeUndefined();
   });
 
@@ -127,7 +131,7 @@ test.describe('the Re-design model', () => {
     const m = redesignModel(rail({ analyze: 'done', tco: 'done' }), decided, off);
     const design = m.steps.find((s) => s.key === 'design');
     expect(design?.blocked).toBe('The model is switched off for solution design blueprint on this account.');
-    expect(m.next).toMatchObject({ key: 'design', path: 'design' });
+    expect(m.next).toMatchObject({ key: 'design', path: 'design?view=business#design-questions' });
     expect(m.next?.note).toContain('switched off');
     // Only an empty step, and never without the account's own switch.
     expect(redesignModel(rail({ analyze: 'done', tco: 'done', design: 'partial' }), decided, off).steps.find((s) => s.key === 'design')?.blocked).toBeUndefined();
@@ -219,9 +223,10 @@ test.describe('the way on leads through Re-design (ADR-143)', () => {
     expect(biz).toMatch(/router\.push\(redesignPageHref\(projectId\)\)/);
     expect(biz).toContain('/design#${RULE_QUESTIONS_ID}');
     const tiles = code('components/workspace/WorkspaceTiles.tsx');
-    for (const action of ['open-decision', 'start-redesign', 'continue']) {
-      expect(tiles, action).toMatch(new RegExp(`<ActionLink href=\\{redesignHref\\(tile(, true)?\\)\\} data-tile-action="${action}"`));
-    }
+    // Since 3.5.6 a tile's action and target are the one rule table's (`programNextStep`, `programNextHref`): the
+    // decision on the Decide page while it waits, the tool the step is taken in once it is taken.
+    expect(tiles).toContain('<ActionLink href={programNextHref(tile.href, step)} data-tile-action={step.kind}>');
+    expect(tiles).toContain('const goHref = programNextHref(tile.href, programNextStep(next.tile));');
     expect(tiles).toContain('router.push(redesignHref(redesignChoice.tile));');
     expect(code('components/analyze/RouteCard.tsx')).toMatch(/>\s*Decide\s*</);
     expect(code('components/analyze/RouteCard.tsx')).not.toContain('Re-design');

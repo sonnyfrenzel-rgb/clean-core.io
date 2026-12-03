@@ -100,6 +100,9 @@ const TOOL_ICONS: Readonly<Record<PhaseKey, LucideIcon>> = {
 export type StageHeaderProject = Parameters<typeof familyTitleOf>[0] & {
   id?: string | null;
   userId?: string | null;
+  /** The staged code and the hand-over, for the one next step (`lib/next-step-rule.ts`). */
+  legacyCode?: unknown;
+  auditMetadata?: { auditPackExportedAt?: unknown } | null;
 };
 
 export default function StageHeader({
@@ -213,11 +216,17 @@ export default function StageHeader({
     projectId,
     demo,
     loaded: demo || Boolean(project),
+    hasSource: project ? typeof project.legacyCode === 'string' && project.legacyCode.trim().length > 0 : undefined,
+    exportedAt: typeof project?.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null,
   });
   // The tag names the next step itself, never the one after it: standing on that step, the row shows no tag (Q3);
   // a stale analysis keeps Analyze as the step, not the tool past it (preservation RC-delivery-blocked-source-changed).
-  const wayKey = journey?.next?.key ?? null;
+  // A quiet step (nothing waiting, or a reader waiting for the owner) tags nothing; the decision tags the "Decide ›"
+  // group, which is where it is taken.
+  const waiting = journey?.next && !journey.next.quiet ? journey.next : null;
+  const wayKey = waiting?.key ?? null;
   const journeyNextKey: PhaseKey | null | undefined = journey === null ? undefined : wayKey && wayKey !== 'decide' ? wayKey : null;
+  const decideNext = wayKey === 'decide';
   // The slim head (M1): shown once the title has passed half under the shell bar. Read on every scroll of the document or
   // of a scrolling container, once per frame.
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -255,7 +264,7 @@ export default function StageHeader({
   const group: ToolGroup | null =
     // The same row on every tool (journey review 26.11.2026, Q7): the six tools after Analyze always stand in the group.
     (projectId || demo) && (onRedesign || Boolean(toolCurrent))
-      ? { href: demo ? demoRedesignHref() : redesignHref(projectId), label: `${REDESIGN_LABEL}`, current: onRedesign }
+      ? { href: demo ? demoRedesignHref() : redesignHref(projectId), label: `${REDESIGN_LABEL}`, current: onRedesign, next: decideNext && !onRedesign }
       : null;
 
 

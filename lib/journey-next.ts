@@ -1,8 +1,10 @@
 /**
- * The one next step of the journey (journey review 26.11.2026, M2): every tool shows the same next step, worked out
- * by the same rule as the Re-design page (`redesignModel`), decision included. Before, three sources said where to go
- * — the tool row's "Next" tag (`nextPhaseKey`, which does not know the decision), Re-design's primary action and the
- * workspace's "Next step" card — and on a page they could disagree ("Analyze · Next" beside "Start with Economics").
+ * The one next step of the journey on every tool (journey review 26.11.2026, M2; release 3.5.6). Every tool's bar and
+ * the tool row's "Next" tag read it, worked out by the one rule table (`lib/next-step-rule.ts`) that the Decide page,
+ * Analyze in the Management view and My workspace read too, so no two places can name different steps.
+ *
+ * What this module adds to the table is the page the reader stands on: the bar never points to it. Standing on the
+ * step, the bar says what comes *after this page*; when nothing does, a quiet line says so.
  *
  * Pure: no React, no Firestore. The decision comes from the decision route as `useProgramDecision` reads it.
  */
@@ -10,11 +12,11 @@
 import { optionOfArchitecture } from './decision-options';
 import { outdatedReasonsOfAnswer } from './decision-cost';
 import type { DecisionRead } from './management-overview';
-import type { ModelStageSubject } from './model-stages';
-import { redesignModel, type RedesignDecision, type RedesignNext, type RedesignStep } from './redesign';
-import { economicsPassedOver, type PhaseKey, type RailStep } from './workflow-steps';
+import type { RedesignDecision } from './redesign';
+import { nothingAfter, oneNextStep, type NextStep, type NextStepInput } from './next-step-rule';
+import type { PhaseKey } from './workflow-steps';
 
-/** The decision in Re-design's words, from the decision route's answer — the same reading `useProgramDecision` makes. */
+/** The decision in Decide's words, from the decision route's answer — the same reading `useProgramDecision` makes. */
 export function decisionOfRead(read: DecisionRead | null, loading: boolean): RedesignDecision {
   if (loading) return { stage: 'unknown', option: null, indicated: null };
   if (!read) return { stage: 'not-decided', option: null, indicated: null };
@@ -23,54 +25,40 @@ export function decisionOfRead(read: DecisionRead | null, loading: boolean): Red
   const optionRev = record?.bindings.find((b) => b.key === 'option')?.revision ?? null;
   const option = optionOfArchitecture(optionRev === null ? null : optionRev.split(' · ')[0]);
   if (!option) return { stage: 'not-decided', option: null, indicated: null };
-  if (confirmed) return { stage: outdatedReasonsOfAnswer(read).length > 0 ? 'outdated' : 'confirmed', option, indicated: null };
+  if (confirmed) {
+    const moved = outdatedReasonsOfAnswer(read);
+    return moved.length > 0 ? { stage: 'outdated', option, indicated: null, moved } : { stage: 'confirmed', option, indicated: null };
+  }
   return { stage: 'chosen', option, indicated: null };
 }
 
 export interface JourneyNext {
-  /** The next step, as Re-design names it, or `null` when nothing is open. */
-  next: RedesignNext | null;
+  /** The program's next step by the table, or `null` while the decision is not read. */
+  next: NextStep | null;
   /**
-   * The reader already stands on that step: the step after it, so the bar never sends the reader to the page they
-   * are on. `null` when there is none.
+   * The reader already stands on that step: what comes after this page (the table worked out with this step taken),
+   * or a quiet "nothing else is open" line. `null` when the reader stands elsewhere.
    */
-  after: { key: RedesignStep['key']; label: string; path: string } | null;
+  after: NextStep | null;
 }
 
-/** Where a step leads: the tool's page, or the decision on the Re-design page. */
-function pathOf(step: RedesignStep): string {
-  return step.path ?? 'redesign#decide';
+/** What the bar shows: the step after this page when the reader stands on the next one, else the next one. */
+export function shownStep(way: JourneyNext | null): NextStep | null {
+  return way ? way.after ?? way.next : null;
 }
 
 /**
- * The next step for a reader standing on `here` (a tool, or `redesign` for the Re-design page). The demo passes its
- * reading as signed, as its Re-design page does.
+ * The next step for a reader standing on `here` (a tool, `redesign` for the Decide page, or `null`). The demo passes
+ * its reading as signed, as its Decide page does.
  */
-export function journeyNext(
-  steps: readonly RailStep[],
-  decision: RedesignDecision,
-  here: PhaseKey | 'redesign' | null,
-  account?: ModelStageSubject | null,
-): JourneyNext {
-  const model = redesignModel(steps, decision, account);
-  // Economics is never the next step (ADR-145 (5)), and once the reader has gone on past it (a later tool holds a
-  // record, `economicsPassedOver`) the way on does not send them back to it. The decision is no longer skipped: since
-  // 3.5.4 it is recorded in one go on the Decide page, route included, with no sign-off in Design before it. One
-  // exception keeps the way on of projects from before 3.5.4 (preservation register): a route signed in Design whose
-  // record was never confirmed (`chosen`), with tools already built on it, goes on to the next tool, not back to a
-  // decision the work has gone past; the Decide page still lists it as open.
-  const passed = economicsPassedOver(steps);
-  const skip = (k: RedesignStep['key'] | 'analyze') => passed && (k === 'tco' || (k === 'decide' && decision.stage === 'chosen'));
-  let next: RedesignNext | null = model.next ? { ...model.next, path: model.next.path === '#decide' ? 'redesign#decide' : model.next.path } : null;
-  if (next && !next.done && skip(next.key)) {
-    const on = model.steps.find((s) => !skip(s.key) && s.state !== 'done' && s.state !== 'not-needed') ?? null;
-    next = on ? { key: on.key, label: on.key === 'design' ? 'Continue in Design' : `Continue in ${on.label}`, path: pathOf(on), note: `Step ${on.n} of 7.` } : null;
-  }
-  if (!next || next.key !== here) return { next, after: null };
-  const at = model.steps.findIndex((s) => s.key === here);
-  const following = model.steps.slice(at + 1).find((s) => !skip(s.key) && s.state !== 'done' && s.state !== 'not-needed') ?? null;
-  return {
-    next,
-    after: following ? { key: following.key, label: following.key === 'decide' ? 'Decide: keep, rebuild, move or retire' : `Then ${following.label}`, path: pathOf(following) } : null,
-  };
+export function journeyNext(input: NextStepInput, here: PhaseKey | 'redesign' | null): JourneyNext {
+  const next = oneNextStep(input);
+  // A quiet line keeps its words on its own page, but not a link to the page the reader is on.
+  if (next && next.quiet && here !== null && next.path !== null && next.path.split(/[?#]/)[0] === here) return { next: { ...next, path: null }, after: null };
+  if (!next || next.quiet || here === null || here === 'redesign' || next.key !== here) return { next, after: null };
+  // Standing on the step: the step after it, as if this one were taken. The hand-over is the last one there is.
+  if (here === 'delivery') return { next, after: nothingAfter(next.reader) };
+  const taken = input.steps.map((s) => (s.key === here ? { ...s, state: 'done' as const, done: true } : s));
+  const following = oneNextStep({ ...input, steps: taken });
+  return { next, after: following && following.key !== here ? following : nothingAfter(next.reader) };
 }
