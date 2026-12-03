@@ -84,8 +84,17 @@ export function economicsGuardRail(project: GuardRailProject | null | undefined)
   if (!decision) {
     return { ...base, state: 'no-decision', sentence: 'No program decision yet. It is taken on the Decide page.' };
   }
+  // A decision that builds nothing waits for no price (owner decision 03.12.2026): its figures are the reader's to
+  // add or not, said quietly, never as a step still open.
+  const buildsNothing = decision.option !== 'rebuild';
   if (!record) {
-    return { ...base, state: 'no-figures', sentence: `${decision.label} is not priced yet: Economics holds no figures for this program.` };
+    return {
+      ...base,
+      state: 'no-figures',
+      sentence: buildsNothing
+        ? `${decision.label} builds nothing. Its cost figures, if you want them, are kept in Economics.`
+        : `${decision.label} is not priced yet: Economics holds no figures for this program.`,
+    };
   }
   const a = restoreAssumptions(record.assumptions);
   const option = optionFor(a.options, decision.option);
@@ -100,7 +109,9 @@ export function economicsGuardRail(project: GuardRailProject | null | undefined)
       currency: a.currency,
       days,
       state: 'not-priced',
-      sentence: `${decision.label} is not priced yet: Economics still needs figures for it.`,
+      sentence: buildsNothing
+        ? `${decision.label} builds nothing. Its cost figures, if you want them, are kept in Economics.`
+        : `${decision.label} is not priced yet: Economics still needs figures for it.`,
     };
   }
   return {

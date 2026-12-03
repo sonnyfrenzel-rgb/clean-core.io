@@ -27,7 +27,14 @@ export default function EconomicsGuardRail({
   /** Design's plan leaves the priced range (`true`), stays inside (`false`), or cannot be compared (`null`). */
   outside?: boolean | null;
 }) {
-  const link =
+  // After Keep, Move to SAP standard or Retire nothing is built and nothing waits for a price (owner decision
+  // 03.12.2026): Economics is a quiet link, never a button that reads as the next step.
+  const buildsNothing = rail.decision !== null && rail.decision.option !== 'rebuild';
+  const link = buildsNothing ? (
+    <a href={economicsHref} data-economics-guard-rail-quiet="" className="cc-text-cell font-semibold text-cc-ink underline underline-offset-2">
+      Economics
+    </a>
+  ) :
     rail.state === 'no-decision' && managementHref ? (
       <CcLinkButton href={managementHref} variant="secondary">
         Open the decision

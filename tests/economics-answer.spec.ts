@@ -165,6 +165,18 @@ test.describe("Design's guard rail (ADR-128 (6), ECO-N5)", () => {
     expect(economicsGuardRail({ targetArchitecture: 'keep', _economics: record(initialCostAssumptions()) }).state).toBe('not-priced');
   });
 
+  test('after Keep, Move to SAP standard or Retire nothing waits for a price: no button, a quiet link (owner decision 03.12.2026)', () => {
+    for (const code of ['retire', 'keep', 'standard'] as const) {
+      const rail = economicsGuardRail({ targetArchitecture: code, approvedByArchitect: true });
+      expect(rail.sentence, code).toContain('builds nothing');
+      expect(rail.sentence, code).not.toContain('not priced yet');
+    }
+    expect(economicsGuardRail({ targetArchitecture: 'rap', approvedByArchitect: true }).sentence).toContain('not priced yet');
+    const src = fs.readFileSync(path.resolve(__dirname, '..', 'components/economics/EconomicsGuardRail.tsx'), 'utf8');
+    expect(src).toContain("const buildsNothing = rail.decision !== null && rail.decision.option !== 'rebuild';");
+    expect(src).toMatch(/buildsNothing \? \(\s*<a href=\{economicsHref\} data-economics-guard-rail-quiet=""/);
+  });
+
   test('read-only: the slot computes no amount and stores nothing', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '..', 'components/economics/EconomicsGuardRail.tsx'), 'utf8');
     expect(src).not.toMatch(/fetch\(|setDoc|costComparison|optionCost/);
