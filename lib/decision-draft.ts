@@ -202,7 +202,7 @@ export function deriveDecisionDraft(facts: DecisionDraftFacts): DecisionDraftAns
   const confirmed = stored.status === 'confirmed';
   const cost = confirmed && costNow ? decisionCostCheck(stored.costBasis, costNow) : null;
   const draftedAt = stored.timeline.find((e) => e.kind === 'decision-drafted')?.at ?? facts.now;
-  const same = draftAt(facts, stored.revision, draftedAt);
+  const same = sameOrTolerated(facts, stored, draftedAt);
   if (same.fingerprint === stored.fingerprint && stored.status !== 'withdrawn') {
     return { draft: same, stored, unchanged: true, costNow, cost, outdated: outdatedReasons({ confirmed, unchanged: true, cost }) };
   }
@@ -215,3 +215,39 @@ export function deriveDecisionDraft(facts: DecisionDraftFacts): DecisionDraftAns
     outdated: outdatedReasons({ confirmed, unchanged: false, cost }),
   };
 }
+
+/**
+ * The need as a record bound it when it was "not determined" (owner decision 03.12.2026): no confirmed need revision,
+ * and the count of open rules and decision points when there was one. `null` when the record bound a confirmed need
+ * revision — then any other revision is a real change.
+ */
+function undeterminedNeedOf(stored: ProjectDecision): DecisionDraftFacts['need'] | null {
+  const binding = stored.bindings.find((b) => b.key === 'need');
+  if (!binding || binding.revision !== null) return null;
+  const condition = stored.conditions.find((c) => c.id === 'need:undecided');
+  const m = condition ? /^undecided:(\d+)(?:;rules:(\d+);decisions:(\d+))?$/.exec(condition.evidence ?? '') : null;
+  if (condition && !m) return null;
+  return {
+    revision: null,
+    confirmedDrops: 0,
+    undecided: m ? Number(m[1]) : null,
+    open: m && m[2] !== undefined ? { rules: Number(m[2]), decisions: Number(m[3]) } : null,
+  };
+}
+
+/**
+ * The draft as it stands now, compared with the record. A need that was "not determined" when the record was written
+ * — the process not reconstructed yet, or no business answer confirmed — is no reason to call the record out of date
+ * once the process is reconstructed or the need first stated (owner decision 03.12.2026): the draft is compared with
+ * the need the record bound, and everything else as it stands. Only a change of a need the record did bind, or of
+ * anything else it binds, makes it different.
+ */
+function sameOrTolerated(facts: DecisionDraftFacts, stored: ProjectDecision, draftedAt: string): ProjectDecision {
+  const same = draftAt(facts, stored.revision, draftedAt);
+  if (same.fingerprint === stored.fingerprint) return same;
+  const bound = undeterminedNeedOf(stored);
+  if (!bound) return same;
+  const tolerated = draftAt({ ...facts, need: bound }, stored.revision, draftedAt);
+  return tolerated.fingerprint === stored.fingerprint ? tolerated : same;
+}
+

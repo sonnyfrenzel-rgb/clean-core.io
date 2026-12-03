@@ -85,29 +85,9 @@ async function decide(request: import('@playwright/test').APIRequestContext, pro
   expect(ok.status(), await ok.text()).toBe(200);
 }
 
-/** Withdraws the confirmed record and decides again, as "Withdraw and decide again…" on the Decide page does. */
-async function decideAgain(request: import('@playwright/test').APIRequestContext, projectId: string, token: string, option: 'rebuild' | 'retire') {
-  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  const withdrawn = await request.post(`/api/projects/${projectId}/commands`, { headers, data: { command: 'withdraw-decision' }, timeout: 120_000 });
-  expect(withdrawn.status(), await withdrawn.text()).toBe(200);
-  await decide(request, projectId, token, option);
-}
-
 /** Opens a tool and waits for the bar to stand in the state the table names. */
-async function openBar(page: Page, projectId: string, tool: string, kind: string, again?: () => Promise<void>) {
+async function openBar(page: Page, projectId: string, tool: string, kind: string) {
   await page.goto(`/project/${projectId}/${tool}`, { waitUntil: 'domcontentloaded' });
-  if (again) {
-    // Opening Design or Documentation reconstructs the process without a model, and the record binds the need
-    // revision that states: a decision recorded before it reads out of date afterwards ("Decide again"). The owner
-    // then decides again on what is on record, and the walk goes on.
-    await expect(bar(page)).toHaveAttribute('data-next-step-kind', new RegExp(`^(${kind}|decide-again)$`), { timeout: 120_000 });
-    if ((await bar(page).getAttribute('data-next-step-kind')) === 'decide-again') {
-      await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Decide again');
-      await expect(bar(page)).toContainText('changed since it was confirmed');
-      await again();
-      await page.goto(`/project/${projectId}/${tool}`, { waitUntil: 'domcontentloaded' });
-    }
-  }
   await expect(bar(page)).toHaveAttribute('data-next-step-kind', kind, { timeout: 120_000 });
 }
 
@@ -156,41 +136,29 @@ test.describe('the next-step bar, rendered, along a Rebuild', () => {
 
     // 2. Rebuild recorded, no design: Write the design, where Design asks its questions; on Design, what follows it.
     await decide(request, id, token, 'rebuild');
-    const again = () => decideAgain(request, id, token, 'rebuild');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openBar(page, id, 'tco', 'write-design', again);
+    await openBar(page, id, 'tco', 'write-design');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Write the design');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveAttribute('href', `/project/${id}/design?view=business#design-questions`);
     await expect(page.locator('a[data-workspace-tool="design"][data-workspace-tool-next]')).toHaveCount(1);
     await barHolds(page, 'tco');
-    await openBar(page, id, 'design', 'generate', again);
+    await openBar(page, id, 'design', 'generate');
     await expect(bar(page)).toContainText('After this page');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Generate the code');
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await openBar(page, id, 'tco', 'write-design', again);
+      await openBar(page, id, 'tco', 'write-design');
       await barHolds(page, 'tco');
       await shoot(page, `2-write-design-on-economics-${width}`);
     }
 
     // 3. A design on record: Generate the code, from Economics; on Transformation, what follows the code.
     await adminMergeDoc('projects', id, { solutionDesign: DESIGN_JSON, status: 'designed' });
-    // A design written after the record can move what the record was bound to (the answers and states Design reads
-    // when it opens are part of the record's basis): then the decision is out of date, and every tool says "Decide
-    // again", naming what moved, with the "Decide ›" group tagged. Taken again, the way on is the code.
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/project/${id}/documentation`, { waitUntil: 'domcontentloaded' });
-    await expect(bar(page)).toHaveAttribute('data-next-step-kind', /^(decide-again|generate)$/, { timeout: 120_000 });
-    if ((await bar(page).getAttribute('data-next-step-kind')) === 'decide-again') {
-      await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Decide again');
-      await expect(bar(page)).toContainText('changed since it was confirmed');
-      await expect(page.locator('[data-stage-tools-group-next]')).toHaveCount(1);
-      await barHolds(page, 'documentation');
-      await decideAgain(request, id, token, 'rebuild');
-    }
+    // Opening Design and Documentation reconstructs the process without a model; a decision recorded before that,
+    // with its need "not determined", stays current (owner decision 03.12.2026): no "Decide again" here.
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await openBar(page, id, 'documentation', 'generate', again);
+      await openBar(page, id, 'documentation', 'generate');
       await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Generate the code');
       await expect(bar(page).locator('[data-next-step-target]')).toHaveAttribute('href', `/project/${id}/transformation`);
       await barHolds(page, 'documentation');
@@ -201,11 +169,6 @@ test.describe('the next-step bar, rendered, along a Rebuild', () => {
     // have written its process description already (it runs without a model on open), so what follows is the
     // documentation or, with it on record, the tests.
     await page.goto(`/project/${id}/transformation`, { waitUntil: 'domcontentloaded' });
-    await expect(bar(page)).toHaveAttribute('data-next-step-kind', /^(write-docs|prepare-tests|decide-again)$/, { timeout: 120_000 });
-    if ((await bar(page).getAttribute('data-next-step-kind')) === 'decide-again') {
-      await again();
-      await page.goto(`/project/${id}/transformation`, { waitUntil: 'domcontentloaded' });
-    }
     await expect(bar(page)).toHaveAttribute('data-next-step-kind', /^(write-docs|prepare-tests)$/, { timeout: 120_000 });
     await expect(bar(page)).toContainText('After this page');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveText(/^(Write the documentation|Prepare the tests)$/);
@@ -220,21 +183,17 @@ test.describe('the next-step bar, rendered, along a Rebuild', () => {
       testCases: [{ id: 't1', name: 'Totals', category: 'Unit', description: 'd', priority: 'High', status: 'Passed' }],
     };
     await adminMergeDoc('projects', id, { ...executed, documentation: '# Blueprint\n', status: 'completed', testRunReceipt: receiptFor(executed as never) });
-    // Decided on what is on record now, where the work moved the record's basis, as the owner would.
-    await page.goto(`/project/${id}/design`, { waitUntil: 'domcontentloaded' });
-    await expect(bar(page)).toHaveAttribute('data-next-step-kind', /^(decide-again|hand-over)$/, { timeout: 120_000 });
-    if ((await bar(page).getAttribute('data-next-step-kind')) === 'decide-again') await decideAgain(request, id, token, 'rebuild');
-    await openBar(page, id, 'design', 'hand-over', again);
+    await openBar(page, id, 'design', 'hand-over');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Hand over the package');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveAttribute('href', `/project/${id}/delivery`);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await openBar(page, id, 'testing', 'hand-over', again);
+      await openBar(page, id, 'testing', 'hand-over');
       await barHolds(page, 'testing');
       await shoot(page, `4-hand-over-on-testing-${width}`);
     }
     // On Delivery itself the bar does not point to Delivery: nothing follows the hand-over.
-    await openBar(page, id, 'delivery', 'nothing-after', again);
+    await openBar(page, id, 'delivery', 'nothing-after');
     await expect(bar(page).locator('[data-next-step-line]')).toHaveText('Nothing else is open after this page.');
     await expect(bar(page).locator('[data-next-step-target]')).toHaveCount(0);
   });
