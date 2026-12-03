@@ -1816,6 +1816,13 @@ Scheduling: **critical** immediately as its own patch step before any other work
 | SEC-2026-1093 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
 | SEC-2026-1094 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
 | SEC-2026-1095 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1096 | high | — | — | accepted risk |
+| SEC-2026-1097 | medium | P3 | before the next Firestore migration run (with SEC-2026-1031) | scheduled |
+| SEC-2026-1108 | low | — | — | accepted risk |
+| SEC-2026-1114 | low | P3 | 3.5.5 · security audit 3.5.4 | scheduled |
+| SEC-2026-1115 | low | P3 | 3.5.5 · security audit 3.5.4 | scheduled |
+| SEC-2026-1122 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1123 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
 
 **External audit of v3.5.2 (`e952430`), 25.11.2026** — an outside review, not the security agent, so its
 findings carry `EXT-2511-NNN` IDs and are not in the sealed register; the mapping to the report stays
