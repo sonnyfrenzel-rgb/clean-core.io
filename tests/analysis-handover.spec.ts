@@ -36,6 +36,8 @@ import {
   type HandoverFormat,
 } from '../lib/analysis-handover-files';
 import { analysisHandoverHref } from '../lib/analysis-handover-href';
+import { handoverSourceOf } from '../lib/analysis-handover-source';
+import { sha256Hex } from '../lib/artefact-digest';
 import type { DocBlock } from '../lib/requirements-export';
 
 /**
@@ -294,7 +296,16 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
       'Z_MM_PO_APPROVAL-findings.csv',
     ]);
     const rules = handoverCsv(tables[1]);
-    expect(rules.split('\r\n')[0]).toBe('"Rule","What the code decides","Value in code","Lines"');
+    expect(rules.split('\r\n')[0]).toBe('"Rule","What the code decides","Value in code","Lines","Signed run restated","Source SHA-256","This file"');
+    // QA 2dc879a2c170 (319da6cdcccb): a CSV travels alone — every row names the run it restates, the source digest,
+    // and that the file is not signed.
+    for (const t of tables) {
+      for (const row of handoverCsv(t).trim().split('\r\n').slice(1)) {
+        expect(row).toContain('"run_spec_1"');
+        expect(row).toContain(`"${'a'.repeat(64)}"`);
+        expect(row).toContain('"Not signed — a restatement of the signed run; check it against the audit pack"');
+      }
+    }
     expect(rules).toContain(`"'@SUM(A1)"`);
     expect(rules).toContain(`"'-x"`);
     expect(handoverCsv(tables[2]).split('\r\n').length).toBe(tables[2].rows.length + 2);
@@ -318,6 +329,46 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
     expect(handoverFileCount(new Set<HandoverFormat>(['csv']))).toBe(3);
     expect(handoverFileName('Z MM/PO', 'zip')).toBe('Z_MM_PO-analysis-handover.zip');
     expect(analysisHandoverHref('p 1')).toBe('/project/p%201/analyze/handover');
+  });
+});
+
+/* ------------------------------------------------------------ the source binding (QA 2dc879a2c170, 222c0bad3935) */
+
+test.describe('the source is bound to the active signed run, or nothing is restated', () => {
+  const signedText = 'REPORT zsigned.\nWRITE 1.';
+  const signed = sha256Hex(signedText);
+  const run = { sha256: signed, fileName: 'zsigned.abap' };
+  const base = { legacyCode: signedText, activeRunId: 'r1', inputFingerprint: run, auditMetadata: { inputFingerprint: run } };
+
+  test('the signed source with the run, its mirror and the evidence agreeing is handed over', () => {
+    expect(handoverSourceOf(base, signed)).toEqual({ ok: true, source: signedText, fileName: 'zsigned.abap', sha256: signed });
+    // An invited reader cannot read the run: the server's mirror on the project binds it.
+    expect(handoverSourceOf({ ...base, inputFingerprint: null }, signed)).toMatchObject({ ok: true, sha256: signed });
+  });
+
+  test('a source edited after the run is refused — whichever fingerprint names it', () => {
+    const edited = 'REPORT zsigned.\nWRITE 2.';
+    const editedFp = { sha256: sha256Hex(edited), fileName: 'zsigned.abap' };
+    // The edited source with the old run: refused.
+    expect(handoverSourceOf({ ...base, legacyCode: edited }, signed)).toEqual({ ok: false, reason: 'source-changed' });
+    // A top-level fingerprint naming the edited source while the run's mirror names the signed one: refused, not chosen.
+    expect(handoverSourceOf({ ...base, legacyCode: edited, inputFingerprint: editedFp }, sha256Hex(edited))).toEqual({ ok: false, reason: 'fingerprints-differ' });
+    // The evidence computed from another text than the signed one: refused.
+    expect(handoverSourceOf(base, sha256Hex(edited))).toEqual({ ok: false, reason: 'evidence-differs' });
+  });
+
+  test('no run, no fingerprint, no source: refused with the reason', () => {
+    expect(handoverSourceOf({ ...base, activeRunId: '' })).toEqual({ ok: false, reason: 'no-run' });
+    expect(handoverSourceOf({ ...base, inputFingerprint: null, auditMetadata: null })).toEqual({ ok: false, reason: 'no-fingerprint' });
+    expect(handoverSourceOf({ ...base, legacyCode: '  ' })).toEqual({ ok: false, reason: 'no-source' });
+  });
+
+  test('the hook builds nothing from a refused source, and the page says why', () => {
+    const hook = read('hooks/useAnalysisHandover.ts');
+    expect(hook).toContain('handoverSourceOf(project, evidenceSha)');
+    expect(hook).toContain("const report = evidence.state === 'ready' && binding.ok ? evidence.value.evidence : null;");
+    expect(hook).not.toMatch(/inputFingerprint \?\? project\.auditMetadata/);
+    expect(read('app/(app)/project/[projectId]/analyze/handover/page.tsx')).toContain('data-handover-refused');
   });
 });
 
@@ -356,8 +407,11 @@ test.describe('no model call, nothing written (source guards)', () => {
     }
   });
 
-  test('the only server call the page may make on download is the signed audit pack, owner only, as in Delivery', () => {
+  test('the only server call the page may make on download is the signed audit pack, owner only, as in Delivery — and the page says so', () => {
     const ui = read('components/analyze/AnalysisHandover.tsx');
+    // QA 2dc879a2c170 (de9b845c0f11, ccbb9c935d55): "nothing is sent" only when the audit pack is not chosen.
+    expect(ui).toMatch(/formats\.has\('auditpack'\)\s*\?\s*'The signed audit pack is made by our server/);
+    expect(ui).toContain("formats.has('auditpack') ? 'They go to your device only. The signed audit pack was made by our server");
     expect(ui).not.toMatch(/fetch\(/);
     expect(ui).toContain("const readerPack = f.key === 'auditpack' && !owner;");
     expect(ui).toContain("import('@/lib/audit-pack')");

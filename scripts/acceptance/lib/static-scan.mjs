@@ -232,9 +232,17 @@ export function staticScan(pkgDir, bounds = {}) {
   // package.json is held to the same per-file bound before it is read and parsed.
   // A package.json that is a symbolic link is not followed (the promise at the top of this file holds for it too):
   // its target could lie outside the package, so it is named as a limit and not read.
-  const pkgJsonIsLink = fs.existsSync(pkgJson) && fs.lstatSync(pkgJson).isSymbolicLink();
+  // The entry itself is looked at (lstat), so a dangling link is named too: `existsSync` follows the link and would
+  // report a link to nothing as no file at all.
+  let pkgJsonEntry = null;
+  try {
+    pkgJsonEntry = fs.lstatSync(pkgJson);
+  } catch {
+    pkgJsonEntry = null;
+  }
+  const pkgJsonIsLink = pkgJsonEntry !== null && pkgJsonEntry.isSymbolicLink();
   if (pkgJsonIsLink) limits.push('package.json is a symbolic link and was not followed');
-  const pkgJsonSize = !pkgJsonIsLink && fs.existsSync(pkgJson) ? fs.statSync(pkgJson).size : -1;
+  const pkgJsonSize = !pkgJsonIsLink && pkgJsonEntry !== null && pkgJsonEntry.isFile() ? pkgJsonEntry.size : -1;
   if (pkgJsonSize > maxFile) {
     limits.push(`package.json is larger than ${maxFile} bytes and was not read`);
   } else if (pkgJsonSize >= 0) {

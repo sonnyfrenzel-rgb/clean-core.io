@@ -51,7 +51,7 @@ import type { Project } from '@/lib/types';
 /**
  * The analysis handover's page (release 3.5.5; mockup `docs/roadmap/analysis-handover-mockup.html`, screens 2–4):
  * choose the chapters and the formats, look at the document, save the files. One page, three steps, no overlay
- * (ADR-107 (5)). Everything is made in the browser from what `useAnalysisHandover` read; nothing is sent, nothing is
+ * (ADR-107 (5)). Every file is made in the browser from what `useAnalysisHandover` read — only the optional signed audit pack is asked of the server, as in Delivery; nothing else is sent, nothing is
  * stored, the project does not change. The one primary action is the download.
  */
 
@@ -219,7 +219,7 @@ export default function AnalysisHandover({
       setSaved({ files: files.map((f) => ({ name: f.name, size: f.blob.size, format: f.format })), zip, printed });
       setStep('files');
       setToast(
-        `Your browser was asked to save ${zip ? `one ZIP with ${plural(files.length, 'file')}` : plural(files.length, 'file')}${printed ? ' and to print the PDF' : ''}. ${files.length || printed ? 'They go to your device only; nothing was sent and nothing was stored.' : ''}`.trim(),
+        `Your browser was asked to save ${zip ? `one ZIP with ${plural(files.length, 'file')}` : plural(files.length, 'file')}${printed ? ' and to print the PDF' : ''}. ${files.length || printed ? (formats.has('auditpack') ? 'They go to your device only. The signed audit pack was made by our server from the stored run, as in Delivery; nothing else was sent and nothing was stored.' : 'They go to your device only; nothing was sent and nothing was stored.') : ''}`.trim(),
       );
       if (printed) window.setTimeout(() => window.print(), 50);
     } catch (err) {
@@ -355,7 +355,10 @@ export default function AnalysisHandover({
                 <span className="font-semibold text-cc-ink">{plural(count, 'file')}</span>
                 {count ? ` · ${formatNames.join(', ')}.` : ' — choose a format.'} Made in your browser; your browser saves them to this device
                 {handoverZipped(formats) ? ' as one ZIP' : ''}
-                {formats.has('pdf') ? ', the PDF through its print dialog' : ''}. Nothing is sent, nothing is stored, the project does not change.
+                {formats.has('pdf') ? ', the PDF through its print dialog' : ''}.{' '}
+                {formats.has('auditpack')
+                  ? 'The signed audit pack is made by our server from the stored run, as in Delivery — the request names the project, nothing else is sent. Nothing is stored, the project does not change.'
+                  : 'Nothing is sent, nothing is stored, the project does not change.'}
               </p>
               <CcButton variant="ghost" onClick={() => setStep('preview')} data-handover-preview="">
                 Preview the document
@@ -448,7 +451,7 @@ export default function AnalysisHandover({
                 </h2>
                 <ul className="m-0 mt-2 list-none p-0">
                   {[
-                    'Made in your browser from the run and the source already loaded — the same reading the page shows.',
+                    'The files were made in your browser from the run and the source already loaded — the same reading the page shows.',
                     'No language model was called. No run was spent.',
                     'The project did not change: no export is recorded, no stage moves on, Decide stays open.',
                     'Program literals that look like personal data (e-mail, phone, IBAN) are masked in every file.',

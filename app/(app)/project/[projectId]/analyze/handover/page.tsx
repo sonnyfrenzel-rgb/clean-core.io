@@ -45,7 +45,7 @@ export default function AnalysisHandoverPage() {
         actions={read.input ? <HandoverMadeFrom input={read.input} /> : null}
         eyebrow={project?.name ? <span className="font-cc-mono text-[12px] font-medium text-cc-ink-muted">{project.name}</span> : null}
       >
-        One document with everything the analysis found, plus the process and the tables in formats SAP Signavio, Word, Excel and Confluence read. Made in your browser from the signed analysis run — no AI is called and nothing is sent.
+        One document with everything the analysis found, plus the process and the tables in formats SAP Signavio, Word, Excel and Confluence read. Made in your browser from the signed analysis run — no AI is called, and nothing is sent unless you ask our server for the signed audit pack.
       </StageHeader>
 
       {read.state === 'loading' ? (
@@ -56,17 +56,17 @@ export default function AnalysisHandoverPage() {
         <CcMessageStrip state="error" headline="The analysis could not be read.">
           {read.evidenceFailed ?? 'The project could not be loaded. This is usually the connection — reload the page.'}
         </CcMessageStrip>
-      ) : read.state === 'no-run' ? (
+      ) : read.state === 'refused' ? (
         <CcMessageStrip
           state="information"
-          headline="There is no signed analysis to hand over yet."
+          headline="Nothing is handed over from this source."
           actions={
             <CcLinkButton href={analyzeHref} variant="secondary">
               Open Analyze
             </CcLinkButton>
           }
         >
-          The handover restates the signed analysis run of the source on this project. Run the analysis in Analyze first — or again, when the source changed after the run.
+          <span data-handover-refused={read.refusal?.reason ?? ''}>{read.refusal?.sentence}</span> The handover restates only the signed analysis run of the source it read.
         </CcMessageStrip>
       ) : read.input && project ? (
         <AnalysisHandover projectId={id} project={project} input={read.input} owner={read.owner} bpmnXml={read.bpmnXml} pending={read.pending} />

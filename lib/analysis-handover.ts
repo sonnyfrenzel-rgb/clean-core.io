@@ -697,7 +697,7 @@ export function handoverTables(input: HandoverInput, options: Pick<HandoverOptio
   const objects = handoverObjects(input);
   const findings = handoverFindings(input.findings);
   const cells = (rows: string[][]) => rows.map((r) => r.map(mask));
-  return [
+  const tables: HandoverTable[] = [
     {
       name: 'SAP objects',
       slug: 'sap-objects',
@@ -717,7 +717,15 @@ export function handoverTables(input: HandoverInput, options: Pick<HandoverOptio
       rows: cells(findings.map((f) => [f.severity, f.finding, f.kind, f.object, f.lines.join(', '), String(f.lines.length), f.recommendation, ...(options.excerpts ? [f.excerpts[0] ?? ''] : [])])),
     },
   ];
+  // Every row says where it comes from (QA review of 2dc879a2c170, 319da6cdcccb): a CSV travels without the page and
+  // without the workbook's properties, so the run, the source digest and that the file is not signed stand in it.
+  const provenance = [input.run.id, input.source.sha256 ?? 'not recorded', HANDOVER_FILE_STATUS];
+  return tables.map((t) => ({ ...t, head: [...t.head, ...HANDOVER_PROVENANCE_COLUMNS], rows: t.rows.map((r) => [...r, ...provenance]) }));
 }
+
+/** The columns every table row ends with: which signed run it restates, from which source, and what the file is. */
+export const HANDOVER_PROVENANCE_COLUMNS = ['Signed run restated', 'Source SHA-256', 'This file'] as const;
+export const HANDOVER_FILE_STATUS = 'Not signed — a restatement of the signed run; check it against the audit pack';
 
 /** The note every table file carries in its first line or its properties. */
 export const HANDOVER_TABLES_NOTE =

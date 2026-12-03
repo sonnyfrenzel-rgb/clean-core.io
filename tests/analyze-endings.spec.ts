@@ -209,7 +209,7 @@ test.describe('the two endings (server-free render)', () => {
     }
     const full = textOf(renderToStaticMarkup(React.createElement(Endings, { ...props, variant: 'full', handoverHref: '/project/p1/analyze/handover' })));
     expect(full).toContain('What you get: the whole analysis as one document — the process, 7 business rules,');
-    expect(full).toContain('No AI, nothing sent: the files are made in your browser.');
+    expect(full).toContain('No AI: the files are made in your browser. Only the optional signed audit pack comes from our server.');
     expect(full).not.toMatch(/JSON/);
   });
 
