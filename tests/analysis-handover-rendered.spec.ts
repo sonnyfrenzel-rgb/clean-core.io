@@ -168,6 +168,20 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
     expect(requests, 'the download calls no model and writes nothing').toEqual([]);
   });
 
+  test('a source edited after the signed run is refused, with the reason — no chapter is built from it (QA 2dc879a2c170)', async ({ page }) => {
+    test.setTimeout(300_000);
+    const seeded = await seedLayoutProject('ho-edited');
+    const { adminMergeDoc } = await import('./helpers/admin-seed');
+    const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'starter-examples', 'Z_MM_PO_APPROVAL.abap'), 'utf8').replace(/\r\n/g, '\n');
+    await adminMergeDoc('projects', seeded.po, { legacyCode: `${source}\n* edited after the run` });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInThroughForm(page, seeded);
+    await page.goto(`/project/${seeded.po}/analyze/handover`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-handover-refused]')).toHaveAttribute('data-handover-refused', 'source-changed', { timeout: 120_000 });
+    await expect(page.locator('[data-handover-chapters]')).toHaveCount(0);
+    await expect(page.locator('[data-handover-download]')).toHaveCount(0);
+  });
+
   test('an invited reader gets the handover too — without the signed audit pack (P8)', async ({ browser }) => {
     test.setTimeout(300_000);
     const seeded = await seedLayoutProject('ho-reader-owner');

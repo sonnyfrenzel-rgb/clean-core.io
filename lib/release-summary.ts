@@ -55,7 +55,7 @@ export const AS_OF_PARAGRAPH =
   `As of ${APP_VERSION} (released ${APP_RELEASE_DATE_ISO}), Clean-Core.io is a free, independent web workspace for deciding what happens to one custom ABAP program. ` +
   'A deterministic engine reads the code before any language model does and reconstructs the business process as BPMN, with a line anchor on every element or the reason it has none, including the business rules hard-coded in the program. ' +
   'Each SAP object the code uses gets a Level A–D under a versioned rule, read from SAP’s published Cloudification Repository and object classification, or Unknown where neither holds an answer. ' +
-  `On that evidence the Decide page asks for one decision — ${decisionWords} — in one go, with the options priced ${DECIDE_COST_BASIS}. For a rebuild, Design, Transformation and Testing carry the same evidence to a target design, a code draft and test scenarios, each marked as AI-generated for a person to review; ${DECIDE_BUILDS_NOTHING}. ` +
+  `On that evidence the Decide page asks for one decision — ${decisionWords} — in one go, with the options priced ${DECIDE_COST_BASIS}. For a rebuild, when you choose to write the design, Design, Transformation and Testing carry the same evidence to a target design, a code draft and test scenarios, each marked as AI-generated for a person to review; ${DECIDE_BUILDS_NOTHING}. ` +
   'Every completed analysis is stored as an immutable run signed by the server with HMAC; the audit pack exported from it is signed with HMAC and Ed25519, and its Ed25519 signature can be verified offline. ' +
   'What the engine could not determine is listed as not determined, not guessed.';
 

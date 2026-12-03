@@ -46,9 +46,25 @@ test('QA 1a7d3bf25cfe: the knowledge FAQ, the dated summary and the Analyze endi
     expect(src, file).not.toMatch(/with the options priced as a simulation/);
     expect(src, file).toContain('${DECIDE_COST_BASIS}');
     expect(src, file).toContain('${DECIDE_BUILDS_NOTHING}');
-    expect(src, file).toMatch(/For a rebuild, Design, Transformation and Testing carry/);
+    expect(src, file).toMatch(/For a rebuild, when you choose to write the design, Design, Transformation and Testing carry/);
   }
   // 04a7e509d249: a Rebuild recorded with "Record only", or with the design step off, drafts nothing.
   expect(MESSAGES['abiz.redesignHappens']).not.toContain('and Design then drafts');
   expect(MESSAGES['abiz.redesignHappens']).toContain('when you choose to write the design, Design drafts');
+});
+
+test('QA 2dc879a2c170: every description of the drafts names their condition — a rebuild, and the design written', () => {
+  // e433b8cb6051: the FAQ of How it works ties the drafts to a rebuild and says the other three build nothing.
+  const howItWorks = read('app/(app)/how-it-works/page.tsx');
+  expect(howItWorks).toContain('for a rebuild when you choose to write the design, Design, Transformation and Testing carry');
+  expect(howItWorks).toContain('retire builds nothing');
+  // 9af056402601, 100b5d9dc284: the landing FAQ, the landing section and the dated summary name the design step.
+  for (const file of ['lib/landing-faq.ts', 'app/page.tsx', 'app/(app)/clean-core-explained/page.tsx', 'lib/release-summary.ts', 'app/(app)/knowledge/page.tsx', 'components/KnowledgeClient.tsx']) {
+    const src = read(file);
+    expect(src, file).not.toMatch(/For a rebuild, a model then drafts|for a rebuild, a model then drafts|For a rebuild, Design, Transformation and Testing carry/);
+  }
+  // e4a2f1170a05: Management's cost facet says the basis the cost line was computed on.
+  const management = read('components/analyze/AnalyzeManagement.tsx');
+  expect(management).toContain("${costLine.basis === 'stored' ? 'your Economics figures' : 'typical assumptions'}");
+  expect(management).not.toMatch(/\[focus\.option\]\}, typical assumptions/);
 });

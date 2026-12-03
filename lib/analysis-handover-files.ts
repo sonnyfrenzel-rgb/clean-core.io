@@ -10,8 +10,9 @@
  *   BPMN 2.0, PDF and the audit pack are not made here: the page draws the BPMN with `readingExportsOffThread`, prints
  *   the preview for the PDF, and asks `/api/audit-pack/create` for the signed pack, as Documentation and Delivery do.
  *
- * Several files are one ZIP from three formats on (owner, 28.11.2026). Everything here runs in the browser; nothing is
- * sent and nothing is stored. Pure apart from the lazy JSZip of `handoverZip` and `blocksDocx`.
+ * Several files are one ZIP from three formats on (owner, 28.11.2026). Every file spelled here is made in the browser;
+ * the optional signed audit pack is the one thing the page asks of the server (`/api/audit-pack/create`, as Delivery
+ * does). Nothing is stored. Pure apart from the lazy JSZip of `handoverZip` and `blocksDocx`.
  */
 import { blocksDocx, blocksDocxParts, blocksHtml, blocksMarkdown, type DocBlock } from '@/lib/requirements-export';
 import { withAiMarkingHtml, withAiMarkings } from '@/lib/ai-marking';

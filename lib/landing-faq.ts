@@ -48,7 +48,7 @@ export const LANDING_FAQ: LandingFaq[] = [
   // "Is my code kept confidential?"; who can open a project moved into the storage answer below.
   {
     q: 'Does Clean-Core.io only analyze, or does it rebuild too?',
-    a: 'Both, in that order. Analyze reads the program before any model and draws its process as BPMN, with the hard-coded rules and the clean core level of each SAP object it uses. Re-design then prices it on your own figures and records your decision. For a rebuild, a model then drafts the target design, RAP or CAP code, documentation and test scenarios, ending in a signed audit pack; keep, move to SAP standard or retire builds nothing. The code is a draft for review. Clean-Core.io deploys nothing to your system.',
+    a: 'Both, in that order. Analyze reads the program before any model and draws its process as BPMN, with the hard-coded rules and the clean core level of each SAP object it uses. Re-design then prices it on your own figures and records your decision. For a rebuild, when you choose to write the design, a model then drafts the target design, RAP or CAP code, documentation and test scenarios, ending in a signed audit pack; keep, move to SAP standard or retire builds nothing. The code is a draft for review. Clean-Core.io deploys nothing to your system.',
     more: { href: '/how-it-works', label: 'How it works, and its limits' },
   },
   {

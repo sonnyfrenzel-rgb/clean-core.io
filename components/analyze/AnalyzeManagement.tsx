@@ -200,7 +200,7 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
             label: 'Cost',
             chip: <FamilyChip kind="simulation" />,
             value: costLine.cost[focus.option],
-            note: `${DECISION_OPTION_LABELS[focus.option]}, typical assumptions${costLine.period ? `, ${costLine.period}` : ''}`,
+            note: `${DECISION_OPTION_LABELS[focus.option]}, ${costLine.basis === 'stored' ? 'your Economics figures' : 'typical assumptions'}${costLine.period ? `, ${costLine.period}` : ''}`,
             href: `#${MANAGEMENT_PAGE_IDS.options}`,
           }
         : {

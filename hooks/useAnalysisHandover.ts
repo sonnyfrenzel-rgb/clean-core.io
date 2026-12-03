@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { loadProjectAndHydrate } from '@/lib/project-loader';
-import { sha256Hex } from '@/lib/artefact-digest';
+import { handoverSourceOf, HANDOVER_SOURCE_REFUSAL, type HandoverSourceRefusal } from '@/lib/analysis-handover-source';
 import { useProjectEvidence } from '@/hooks/useProjectEvidence';
 import { useAbcdCatalogLookup } from '@/hooks/useAbcdCatalogLookup';
 import { useAroundTheMap } from '@/hooks/useAroundTheMap';
@@ -46,7 +46,7 @@ import type { AnalysisData, Project } from '@/lib/types';
  * run already stored. The BPMN file is the plain reading drawn here — the file Documentation saves, without stored
  * model names.
  */
-export type HandoverReadState = 'loading' | 'ready' | 'missing' | 'failed' | 'no-run';
+export type HandoverReadState = 'loading' | 'ready' | 'missing' | 'failed' | 'refused';
 
 export interface AnalysisHandoverRead {
   state: HandoverReadState;
@@ -60,6 +60,8 @@ export interface AnalysisHandoverRead {
   bpmnXml: string | null;
   /** Why the evidence could not be read, or null. */
   evidenceFailed: string | null;
+  /** Why no handover is made from this project's source (state `refused`), or null. */
+  refusal: { reason: HandoverSourceRefusal; sentence: string } | null;
 }
 
 type ProcessRead =
@@ -100,17 +102,16 @@ export function useAnalysisHandover(projectId: string): AnalysisHandoverRead {
   const engineVersion = engineVersionOfProject(project);
   const hasRun = typeof project?.activeRunId === 'string' && project.activeRunId.length > 0;
 
-  /** The source the active run signed — and only that one: a line anchor never points into another source. */
-  const signedSource = useMemo(() => {
-    const source = typeof project?.legacyCode === 'string' ? project.legacyCode : '';
-    if (!project?.activeRunId || !source.trim()) return null;
-    const signed = (project as { inputFingerprint?: { sha256?: string; fileName?: string } }).inputFingerprint ?? project.auditMetadata?.inputFingerprint;
-    if (!signed?.sha256 || sha256Hex(source) !== signed.sha256) return null;
-    return { source, fileName: signed.fileName || 'source.abap', sha256: signed.sha256 };
-  }, [project]);
-
+  /**
+   * The source the active signed run signed — and only that one (`lib/analysis-handover-source.ts`): the run's
+   * fingerprint, its mirror on the project agreeing with it, the source hashing to it, and the server's evidence
+   * computed from the same text. Refused with its reason otherwise; no chapter is built from another source.
+   */
   const evidence = useProjectEvidence(projectId, hasRun && Boolean(project?.legacyCode), project?.activeRunId ?? '');
-  const report = evidence.state === 'ready' ? evidence.value.evidence : null;
+  const evidenceSha = evidence.state === 'ready' ? evidence.value.sourceSha256 : undefined;
+  const binding = useMemo(() => handoverSourceOf(project, evidenceSha), [project, evidenceSha]);
+  const signedSource = binding.ok ? binding : null;
+  const report = evidence.state === 'ready' && binding.ok ? evidence.value.evidence : null;
 
   const levelObjects = useMemo(
     () => (report?.findings ?? []).filter((f) => f.objectName).map((f) => ({ name: f.objectName!.trim().toUpperCase(), use: accessUseOfKind(f.kind) })),
@@ -304,7 +305,7 @@ export function useAnalysisHandover(projectId: string): AnalysisHandoverRead {
   ].filter((x): x is string => x !== null);
 
   const state: HandoverReadState =
-    loadState !== 'ready' ? loadState : !hasRun || !signedSource ? 'no-run' : evidence.state === 'failed' ? 'failed' : input ? 'ready' : 'loading';
+    loadState !== 'ready' ? loadState : !binding.ok ? 'refused' : evidence.state === 'failed' ? 'failed' : input ? 'ready' : 'loading';
 
   return {
     state,
@@ -314,6 +315,7 @@ export function useAnalysisHandover(projectId: string): AnalysisHandoverRead {
     pending,
     bpmnXml: proc.state === 'ready' ? proc.bpmnXml : null,
     evidenceFailed: evidence.state === 'failed' ? evidence.reason : null,
+    refusal: binding.ok ? null : { reason: binding.reason, sentence: HANDOVER_SOURCE_REFUSAL[binding.reason] },
   };
 }
 

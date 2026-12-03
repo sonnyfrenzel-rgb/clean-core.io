@@ -361,7 +361,7 @@ export default function CleanCoreExplainedPage() {
             Clean-Core.io works on one ABAP program at a time. Analyze reads the process from the code as BPMN and
             grades each SAP object Level A–D, or Unknown where SAP’s published data doesn’t answer. The Decide page
             then prices the options — on your own Economics figures where they price all four, otherwise as a
-            simulation — and records your decision. For a rebuild, a model then drafts the target design, RAP or CAP
+            simulation — and records your decision. For a rebuild, when you choose to write the design, a model then drafts the target design, RAP or CAP
             code, documentation and test scenarios for a person to review, ending in a signed audit pack; keep, move to
             SAP standard or retire builds nothing. The whitepaper walks through every step, with what it produces and where it stops.
           </p>

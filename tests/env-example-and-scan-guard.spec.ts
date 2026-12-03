@@ -25,13 +25,39 @@ test('every value in .env.example is empty or a placeholder of x', () => {
   expect(offenders, `a value that is no placeholder:\n${offenders.join('\n')}`).toEqual([]);
 });
 
-test('the acceptance scanner checks for a symbolic link before it reads package.json', () => {
-  const src = read('scripts/acceptance/lib/static-scan.mjs');
-  const link = src.indexOf('fs.lstatSync(pkgJson).isSymbolicLink()');
-  const size = src.indexOf('fs.statSync(pkgJson).size');
-  const parse = src.indexOf("JSON.parse(fs.readFileSync(pkgJson, 'utf8'))");
-  expect(link, 'no symbolic-link check on package.json').toBeGreaterThan(-1);
-  expect(link).toBeLessThan(size);
-  expect(link).toBeLessThan(parse);
-  expect(src).toContain('const pkgJsonSize = !pkgJsonIsLink && ');
+/**
+ * QA review of 2dc879a2c170 (bcc09f33c2ad, 8b6e0470c67b): the scanner is run on a package whose package.json is a
+ * symbolic link — to a manifest outside the package, and to nothing — and it neither reads the target nor stays
+ * silent about the link. A checkout that may not create links (Windows without the right) skips with the reason.
+ */
+test('the acceptance scanner names a symbolic package.json — live or dangling — and never reads its target', async () => {
+  const { staticScan } = await import('../scripts/acceptance/lib/static-scan.mjs');
+  const os = await import('os');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-link-'));
+  try {
+    const outside = path.join(base, 'outside.json');
+    // A manifest outside the package that, if read, would report an unused dependency.
+    fs.writeFileSync(outside, JSON.stringify({ dependencies: { 'left-pad': '1.0.0' } }));
+    const live = path.join(base, 'live');
+    const dangling = path.join(base, 'dangling');
+    for (const dir of [live, dangling]) {
+      fs.mkdirSync(dir);
+      fs.writeFileSync(path.join(dir, 'index.js'), 'module.exports = 1;\n');
+    }
+    try {
+      fs.symlinkSync(outside, path.join(live, 'package.json'), 'file');
+      fs.symlinkSync(path.join(base, 'missing.json'), path.join(dangling, 'package.json'), 'file');
+    } catch (err) {
+      test.skip(true, `symbolic links cannot be created here: ${(err as Error).message}`);
+      return;
+    }
+    for (const dir of [live, dangling]) {
+      const result = staticScan(dir) as { findings: Array<{ check: string }>; limits: string[] };
+      expect(result.limits, dir).toContain('package.json is a symbolic link and was not followed');
+      expect(result.findings.map((f) => f.check), dir).not.toContain('unused-dependency');
+      expect(result.findings.map((f) => f.check), dir).not.toContain('package-json-unreadable');
+    }
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
 });
