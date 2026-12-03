@@ -1094,6 +1094,19 @@ export function workflowSteps(project: Project | null, context: { keyUserList?: 
               : `You confirmed ${counts} in your SAP system, run on ${s.ranOn}.`) +
             ` ${outsideShortfall(s)} Record a passing run, or close testing with a reason, to hand over.`,
         });
+  } else if (isAbapUnitRoute(project) && failure.state !== 'current') {
+    // The ABAP Cloud route (ADR-075): the suite is an ABAP Unit class that only the reader's own SAP system runs, so
+    // only its result counts (the branch above). A runner receipt or verdicts on the case list are no run of it — the
+    // Testing page says "Not tested yet" for them, and the tool row says the same (owner decision 03.12.2026).
+    testing = phase('testing', {
+      state: 'partial',
+      badge: 'Test draft',
+      detail:
+        `Test draft: ${plural(tests.total, 'case')} generated, no result from your SAP system on record. The class runs only there.` +
+        (outside.state === 'earlier'
+          ? ' A result from your SAP system is on record for an earlier run, code, test class or scenario list — record it again.'
+          : ''),
+    });
   } else if (tests.passed === tests.total && tests.attestedPasses === tests.total) {
     // Proven: every case carries a verdict that is the result of an execution,
     // and an attributable run reported that execution. `testEvidence` refuses to

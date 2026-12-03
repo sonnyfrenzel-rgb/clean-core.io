@@ -798,6 +798,8 @@ export default function TestingSandboxPage() {
     closed: testsClosed,
     generating: isGenerating,
     notProven: notProven.length,
+    // The one source the tool row reads (owner decision 03.12.2026).
+    phase: phases.find((p) => p.key === 'testing') ?? null,
   });
 
   /** Results by business rule — the rows `RuleResults` draws, read from the same verdicts as everywhere else. */

@@ -26,7 +26,9 @@ export type TestingAnswerState =
   | 'failed'
   | 'no-result'
   | 'earlier'
-  | 'closed';
+  | 'closed'
+  /** Every case is marked as passed by hand and no run is on record: the phase contract's "Self-reported". */
+  | 'self-reported';
 
 /** Where a result ran — the three places, named the same everywhere (S3). */
 export type TestPlace = 'here' | 'your-system' | 'tenant';
@@ -56,6 +58,11 @@ export interface TestingAnswerInput {
   generating: boolean;
   /** The *Not proven* list's length. */
   notProven: number;
+  /**
+   * The testing phase as the phase contract reads it (`workflowSteps()`), the one source the tool row reads too
+   * (owner decision 03.12.2026): the answer never says less or more than the row.
+   */
+  phase?: { state: string; badge?: string } | null;
 }
 
 export interface TestingFacet {
@@ -196,6 +203,13 @@ export function testingAnswer(input: TestingAnswerInput): TestingAnswer {
     state = 'earlier';
     chips = [{ kind: 'not-determined' }];
     answer = `Not tested for this version: the result on record was for earlier code or scenarios. ${plural(cases, 'scenario')} wait for a new ${abap ? 'result from your SAP system' : 'run'}.`;
+  } else if (!abap && input.phase?.state === 'done' && input.phase.badge === 'Self-reported') {
+    // The tool row reads "Self-reported": every case is marked as passed and no run is on record. Said the same here,
+    // never "not tested" beside a row that marks the phase as done, and never a pass.
+    state = 'self-reported';
+    chips = [{ kind: 'yours', note: 'marked by hand' }];
+    answer = `Marked as passed: all ${plural(cases, 'scenario')} carry a pass set by hand, and no test run is on record for this code.`;
+    condition = 'Run them here, against SAP mocks, to record a run. A mark set by hand is not a test result.';
   } else {
     state = 'written';
     chips = [{ kind: 'ai', note: 'draft, not run' }];
