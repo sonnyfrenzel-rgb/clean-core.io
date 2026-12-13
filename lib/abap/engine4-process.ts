@@ -194,7 +194,7 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
       if (twin.kind !== n.kind) n.detail = { ...structuredClone(twin.detail ?? {}), ...(n.detail ?? {}) };
       n.kind = twin.kind;
       // A level today draws collapsed (a one-step routine: the call is the step, the level opens on demand) is collapsed.
-      if (twin.collapsed && n.collapsed === undefined) n.collapsed = true;
+      if (twin.collapsed !== undefined) n.collapsed = twin.collapsed;
       continue;
     }
     if (twin) {
@@ -800,7 +800,7 @@ function relabel(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readon
     const t = twinOf(n);
     if (!t) continue;
     if (t.detail) n.detail = { ...t.detail, ...(n.detail ?? {}) };
-    if (t.collapsed && n.collapsed === undefined) n.collapsed = true;
+    if (t.collapsed !== undefined) n.collapsed = t.collapsed;
     if (t.anchor && n.anchor) {
       n.anchor.tokenOffset = t.anchor.tokenOffset;
       // The range of a step today draws over several statements (a list run, a file step with its `CLOSE DATASET`,

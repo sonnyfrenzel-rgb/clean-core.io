@@ -669,6 +669,10 @@ class ProcessBuilder {
         // spool, a `ULINE` that opens a list block).
         if (s.chain && s.chain.index > 0) return incoming;
         return this.seq(this.emit(ctx, incoming, 'output', s, unitsOf(s.tokens)[0] ?? s.kind));
+      case 'Write':
+        // A later part of a `WRITE:` chain: one list line with the first in L6's reading; today sometimes draws a part
+        // as a list step of its own (a run it cut off). Only the later parts; the first is L6's.
+        return s.chain && s.chain.index > 0 ? this.seq(this.emit(ctx, incoming, 'output', s, 'WRITE')) : null;
       case 'Append':
       case 'Collect':
         // A row added to an internal table (roadmap 3.0.7): a plain task where today draws one.
