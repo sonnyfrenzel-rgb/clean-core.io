@@ -83,7 +83,7 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
   if (!objects.length) return emptySkeleton();
   // B7 and B8 ask L6 to draw also what only today's map shows (a change to an internal table; a decision whose arms only
   // set fields); `todaysShape` keeps each where today draws it and takes the rest out (`L6Options`).
-  const asToday = { todaysSteps: c.readable, flagDecisions: c.readable && c.flagDecisions };
+  const asToday = { todaysSteps: c.readable, flagDecisions: c.readable && c.flagDecisions, todaysEntries: c.entries };
   const drawn = objects.length === 1
     ? [{ o: objects[0], sk: processSkeleton(objects[0].statements, objects[0].tree, asToday) }]
     : processUpload(objects, asToday).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
@@ -211,6 +211,17 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
     for (let moved = true; moved;) {
       moved = false;
       const opened = new Set(sk.nodes.filter((n) => n.expandsTo).map((n) => n.expandsTo!));
+      // A routine today draws as an entry of its own (a function module the source also calls, D1) is not dropped with
+      // its call's level: it becomes the entry it is today.
+      for (const g of sk.regions) {
+        if (g.kind === 'entry' || opened.has(g.key) || g.multiInstance || !g.anchor) continue;
+        const t = today.regions.find((r) => r.kind === 'entry' && r.anchor?.lineStart === g.anchor!.lineStart);
+        if (!t || sk.regions.some((r) => r.key === t.key)) continue;
+        g.kind = 'entry';
+        if (t.runtimeRank !== undefined) g.runtimeRank = t.runtimeRank;
+        renameRegions(sk, new Map([[g.key, t.key]]));
+        if (!sk.entries.includes(t.key)) sk.entries.push(t.key);
+      }
       const gone = new Set(sk.regions.filter((g) => g.kind !== 'entry' && !opened.has(g.key)).map((g) => g.key));
       if (!gone.size) break;
       const ids = new Set(sk.nodes.filter((n) => gone.has(n.region)).map((n) => n.id));

@@ -204,6 +204,7 @@ class ProcessBuilder {
   /** `L6Options.todaysSteps` / `flagDecisions`: also draw what only today's map shows, for the product to keep where today does. */
   private readonly todaysSteps: boolean;
   private readonly flagDecisions: boolean;
+  private readonly todaysEntries: boolean;
 
   constructor(
     private readonly list: readonly Statement[],
@@ -213,6 +214,7 @@ class ProcessBuilder {
     this.prefix = options.prefix ?? '';
     this.todaysSteps = options.todaysSteps ?? false;
     this.flagDecisions = options.flagDecisions ?? false;
+    this.todaysEntries = options.todaysEntries ?? false;
     this.graph = options.graph ?? callGraph(list, tree);
     this.elsewhere = options.elsewhere ?? new Set<string>();
     const table = references(list, tree);
@@ -383,8 +385,11 @@ class ProcessBuilder {
       this.routineByKey.set(key, { key, kind: 'function', name: unitsOf(this.list[b.opener].tokens).slice(0, 3).join(' '), block: b.id, row: b.start.row });
       enhancements.push(key);
     }
+    // For today's entries (`todaysEntries`, the product's B1): a function module is an entry even where the source calls
+    // it too — a function module is called from outside by its nature (today's D1); B1 keeps it where today lists it.
+    const functions = this.todaysEntries ? g.routines.filter((r) => r.kind === 'function' && r.key.startsWith('FUNCTION ')).map((r) => r.key) : [];
     // The methods of a RAP handler or saver class are called by the RAP runtime, private or not.
-    return [...new Set([...enhancements, ...this.effects.entries, ...userExits.filter((k) => this.routineByKey.has(k)), ...this.flow.rapMethods.filter((k) => this.routineByKey.has(k)), ...uncalled])];
+    return [...new Set([...functions, ...enhancements, ...this.effects.entries, ...userExits.filter((k) => this.routineByKey.has(k)), ...this.flow.rapMethods.filter((k) => this.routineByKey.has(k)), ...uncalled])];
   }
 
   private targetOf(e: CallEdge): string | null {
@@ -1315,10 +1320,10 @@ class ProcessBuilder {
  * itself leaves out but today's map shows, so that B7 (`todaysShape`) can keep each one exactly where today's map draws
  * it and take the rest out: `todaysSteps` (B7) a change to an internal table (roadmap 3.0.7), a `RAISE EVENT` no
  * handler of the source takes (an opaque call, §5.8), the read of a `WITH` (a CTE) and an ADBC call in an assignment
- * (CR-07), `flagDecisions` (B8) a
+ * (CR-07), `todaysEntries` (B1) a function module the source also calls as an entry of its own, `flagDecisions` (B8) a
  * decision whose arms only set fields (owner 25.11.2026: not drawn in L6's reading).
  */
-export interface L6Options { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string>; todaysSteps?: boolean; flagDecisions?: boolean }
+export interface L6Options { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string>; todaysSteps?: boolean; flagDecisions?: boolean; todaysEntries?: boolean }
 
 /** The process skeleton of a read source or object. */
 export function processSkeleton(
@@ -1335,13 +1340,13 @@ export function processSkeleton(
  * report calling a function module of an uploaded group) linked as a flat reading does inside one object: the call
  * flows into the callee's start, and every end the callee returns from flows on where the call does.
  */
-export function processUpload(objects: ReadonlyArray<{ object: string; statements: Statement[]; tree: BlockTree }>, options: Pick<L6Options, 'todaysSteps' | 'flagDecisions'> = {}): { skeletons: Array<{ object: string; skeleton: L6Skeleton }>; edges: L6Edge[] } {
+export function processUpload(objects: ReadonlyArray<{ object: string; statements: Statement[]; tree: BlockTree }>, options: Pick<L6Options, 'todaysSteps' | 'flagDecisions' | 'todaysEntries'> = {}): { skeletons: Array<{ object: string; skeleton: L6Skeleton }>; edges: L6Edge[] } {
   const graphs = objects.map((o) => callGraph(o.statements, o.tree));
   const owner = new Map<string, number>();
   graphs.forEach((g, i) => { for (const r of g.routines) if (r.kind !== 'program' && r.kind !== 'event' && !owner.has(r.key)) owner.set(r.key, i); });
   const skeletons = objects.map((o, i) => {
     const elsewhere = new Set([...owner].filter(([, j]) => j !== i).map(([k]) => k));
-    return { object: o.object, skeleton: processSkeleton(o.statements, o.tree, { prefix: `${o.object}:`, graph: graphs[i], elsewhere, todaysSteps: options.todaysSteps, flagDecisions: options.flagDecisions }) };
+    return { object: o.object, skeleton: processSkeleton(o.statements, o.tree, { prefix: `${o.object}:`, graph: graphs[i], elsewhere, todaysSteps: options.todaysSteps, flagDecisions: options.flagDecisions, todaysEntries: options.todaysEntries }) };
   });
   const regionOf = new Map<string, L6Region>();
   for (const { skeleton } of skeletons) for (const r of skeleton.regions) if (!regionOf.has(r.routine)) regionOf.set(r.routine, r);
