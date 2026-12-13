@@ -54,7 +54,7 @@ const TREE_SUMMARY: { license: string; count: number }[] = [
   { license: 'Other / dual-licensed / undeclared (MIT-0, 0BSD, CC0-1.0, Unlicense, …)', count: 14 },
 ];
 
-/** The four SAP reference sources synced weekly (roadmap 3.0.12, owner decision 13.10.2026); commits from lib/sap-reference-citations.ts. */
+/** The five SAP reference sources synced weekly (roadmap 3.0.12, owner decisions 13.10.2026 and 13.12.2026); commits from lib/sap-reference-citations.ts. */
 const SAP_REFERENCES: { key: SapReferenceKey; title: string; owner: string; licence: string; used: string; changes: string }[] = [
   {
     key: 'abap-cheat-sheets',
@@ -87,6 +87,14 @@ const SAP_REFERENCES: { key: SapReferenceKey; title: string; owner: string; lice
     licence: 'MIT License',
     used: 'JSON schemas of the ABAP object types our scaffolds produce, to validate generated object files.',
     changes: 'Schemas copied unchanged, with the upstream licence notice; metadata and hashes synced weekly.',
+  },
+  {
+    key: 'clean-core-skills',
+    title: 'SAP clean core skills',
+    owner: 'SAP SE or an SAP affiliate company and ai-skills-library contributors',
+    licence: 'Apache License, Version 2.0',
+    used: 'SAP’s renditions of SAP notes on the clean core level concept and its ATC dashboard: how ATC priorities map to levels, the message codes of the clean core checks, and the levels of frameworks.',
+    changes: 'Levels, codes and priorities cited and paraphrased, each as SAP’s rendition of the note; no text or code copied; the bundled Cloudification Repository copies are not used; section hashes synced weekly.',
   },
 ];
 
@@ -251,7 +259,7 @@ export default function LicensesPage() {
             </h2>
             <div className="space-y-3 text-sm">
               <p>
-                Clean-Core.io uses four SAP repositories on GitHub as references for its ABAP analysis and generated code.
+                Clean-Core.io uses five SAP repositories on GitHub as references for its ABAP analysis and generated code.
                 Each is synced weekly; what is taken from each is listed per item, with the file or section it rests on.
               </p>
               <ul className="space-y-4">

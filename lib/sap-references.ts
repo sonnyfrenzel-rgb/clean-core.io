@@ -1,11 +1,13 @@
 /**
- * lib/sap-references.ts — lookup into the synced structure of four SAP
- * repositories on GitHub (roadmap 3.0.12, owner decision 13.10.2026):
+ * lib/sap-references.ts — lookup into the synced structure of five SAP
+ * repositories on GitHub (roadmap 3.0.12, owner decision 13.10.2026; the fifth
+ * by owner decision 13.12.2026):
  *
  *   abap-cheat-sheets             SAP-samples/abap-cheat-sheets — Apache-2.0
  *   abap-platform-refscen-flight  SAP-samples/abap-platform-refscen-flight (ABAP-platform-cloud) — Apache-2.0
  *   styleguides                   SAP/styleguides (Clean ABAP) — CC BY 3.0
  *   abap-file-formats             SAP/abap-file-formats — MIT
+ *   clean-core-skills             SAP/ai-skills-library, plugins/clean-core-skills — Apache-2.0
  *
  * © SAP SE or an SAP affiliate company and contributors. The data files in
  * `lib/generated/sap-references/` are written weekly by
@@ -23,8 +25,9 @@ import cheatSheets from './generated/sap-references/abap-cheat-sheets.json';
 import flight from './generated/sap-references/abap-platform-refscen-flight.json';
 import styleguides from './generated/sap-references/styleguides.json';
 import fileFormats from './generated/sap-references/abap-file-formats.json';
+import cleanCoreSkills from './generated/sap-references/clean-core-skills.json';
 
-export type SapReferenceKey = 'abap-cheat-sheets' | 'abap-platform-refscen-flight' | 'styleguides' | 'abap-file-formats';
+export type SapReferenceKey = 'abap-cheat-sheets' | 'abap-platform-refscen-flight' | 'styleguides' | 'abap-file-formats' | 'clean-core-skills';
 
 export interface SapReferenceData {
   key: SapReferenceKey;
@@ -43,6 +46,7 @@ const DATA: Record<SapReferenceKey, SapReferenceData> = {
   'abap-platform-refscen-flight': flight as SapReferenceData,
   styleguides: styleguides as SapReferenceData,
   'abap-file-formats': fileFormats as SapReferenceData,
+  'clean-core-skills': cleanCoreSkills as SapReferenceData,
 };
 
 export const SAP_REFERENCE_KEYS = Object.keys(DATA) as SapReferenceKey[];

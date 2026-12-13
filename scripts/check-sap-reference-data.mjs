@@ -12,7 +12,7 @@
  *
  * `<dir>` holds lib/generated/sap-references/ and lib/generated/aff-schemas/. Each
  * sap-references/<key>.json must be the metadata the sync writes (`SapReferenceData` in
- * scripts/sync-sap-references.ts) for one of the four sources, field by field, with nothing else;
+ * scripts/sync-sap-references.ts) for one of the five sources, field by field, with nothing else;
  * every copied AFF schema must be a JSON schema whose bytes hash to what that metadata records for
  * its upstream path; LICENSE must be the MIT text. Exit 0 when everything holds, 1 with the reasons.
  */
@@ -27,6 +27,7 @@ export const SOURCES = {
   'abap-platform-refscen-flight': { repo: 'SAP-samples/abap-platform-refscen-flight', branch: 'ABAP-platform-cloud', licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0' },
   styleguides: { repo: 'SAP/styleguides', branch: 'main', licenceUrl: 'https://creativecommons.org/licenses/by/3.0/' },
   'abap-file-formats': { repo: 'SAP/abap-file-formats', branch: 'main', licenceUrl: 'https://opensource.org/licenses/MIT' },
+  'clean-core-skills': { repo: 'SAP/ai-skills-library', branch: 'main', licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0' },
 };
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -43,7 +44,11 @@ function sameKeys(o, required, optional = []) {
   return required.every((k) => keys.includes(k)) && keys.every((k) => required.includes(k) || optional.includes(k));
 }
 
-/** The reasons one sap-references file is not what the sync writes; empty when it is. */
+/**
+ * The reasons one sap-references file is not what the sync writes; empty when it is. An anchor holds what
+ * `githubHeadingSlug` keeps — letters, marks, digits, `_` and `-` — so the variation selector of a heading such as
+ * "⚠️ Publishing Checklist" (SAP's clean core skills) is a mark it keeps, not a character to refuse.
+ */
 export function referenceProblems(key, raw) {
   const out = [];
   const src = SOURCES[key];
@@ -84,7 +89,7 @@ export function referenceProblems(key, raw) {
   if (!sections || sections.length > 50000) out.push(`${key}.json: sections is no list`);
   else if (
     !sections.every(
-      (s) => isObject(s) && sameKeys(s, ['file', 'heading', 'level', 'anchor', 'hash']) && repoPath(s.file) && text(s.heading) && Number.isInteger(s.level) && s.level >= 1 && s.level <= 6 && typeof s.anchor === 'string' && s.anchor.length <= 500 && /^[\p{L}\p{N}_-]*$/u.test(s.anchor) && HEX64.test(String(s.hash)),
+      (s) => isObject(s) && sameKeys(s, ['file', 'heading', 'level', 'anchor', 'hash']) && repoPath(s.file) && text(s.heading) && Number.isInteger(s.level) && s.level >= 1 && s.level <= 6 && typeof s.anchor === 'string' && s.anchor.length <= 500 && /^[\p{L}\p{M}\p{N}_-]*$/u.test(s.anchor) && HEX64.test(String(s.hash)),
     )
   ) {
     out.push(`${key}.json: a section entry is not file, heading, level, anchor and hash`);

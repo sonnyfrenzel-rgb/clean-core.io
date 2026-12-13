@@ -1,12 +1,14 @@
 /**
- * lib/sap-reference-citations.ts — what Clean-Core.io takes from four SAP
- * repositories on GitHub (roadmap 3.0.12, owner decision 13.10.2026), one row
- * per reviewed reference:
+ * lib/sap-reference-citations.ts — what Clean-Core.io takes from five SAP
+ * repositories on GitHub (roadmap 3.0.12, owner decision 13.10.2026; the fifth
+ * by owner decision 13.12.2026), one row per reviewed reference:
  *
  *   SAP-samples/abap-cheat-sheets            Apache-2.0  ABAP Cloud usage (RAP, application jobs, CL_BALI_*, mail, XCO, released APIs)
  *   SAP-samples/abap-platform-refscen-flight Apache-2.0  reference RAP app (CDS, BDEF, DCL, authorization, draft) — template for our RAP scaffold
  *   SAP/styleguides (Clean ABAP)             CC BY 3.0   rules for generated ABAP
  *   SAP/abap-file-formats                    MIT         JSON schemas of ABAP object files, to validate generated object files
+ *   SAP/ai-skills-library (clean-core-skills) Apache-2.0 SAP's renditions of the clean core notes and its ATC dashboard — the
+ *                                                         level ↔ ATC priority mapping, message codes, framework levels
  *
  * Same statuses as the DSAG registry (lib/dsag-citations.ts):
  *   - `adopted` — followed as the cited files or sections show;
@@ -26,9 +28,14 @@
  * hand, then record the new hash (and, once all rows of a source are reviewed,
  * the new commit). Watched and not-adopted refs only produce an annotation.
  *
- * Code that follows a row cites it with one of two comments, checked by the spec:
+ * Code that follows a row cites it with one of three comments, checked by the spec:
  *   `// SAP sample: <repo>@<sha8> <path>`   e.g. `// SAP sample: SAP-samples/abap-platform-refscen-flight@93f76917 src/colldraft/#dmo#r_traveltp_cd.bdef.asbdef`
  *   `// Clean ABAP: <section>`              e.g. `// Clean ABAP: Prefer RETURNING to EXPORTING`
+ *   `// SAP clean core skills@<sha8> <path> — <what>`  e.g. `// SAP clean core skills@e2f5d450 plugins/…/10-sap-note-3761018-object-types.md — SAP's rendition of Note 3761018 v3`
+ * The clean core skills are renditions — SAP's own summaries of SAP notes that sit
+ * behind a login, some rows marked as inference or with unresolved links. A row cites
+ * them as "SAP's rendition of Note X vN @<sha8>", never as the note; a row the file
+ * marks as inference, or that rests on a `LINK_NOT_FOUND`, is not adopted.
  * `<sha8>` is the first eight characters of the reviewed commit, `<path>` a file a
  * row adopts (or the Markdown file of an adopted section), `<section>` a heading a
  * `styleguides` row adopts. Rows `clean-abap-<section>` are added by the change
@@ -95,6 +102,13 @@ export const SAP_REFERENCE_REVIEWED: Record<SapReferenceKey, { repo: string; bra
     licence: 'MIT',
     licenceUrl: 'https://opensource.org/licenses/MIT',
   },
+  'clean-core-skills': {
+    repo: 'SAP/ai-skills-library',
+    branch: 'main',
+    commit: 'e2f5d450d52a7fc791ac98ee5821f7e56a095f92',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+  },
 };
 
 export const SAP_SAMPLE_COMMENT_PREFIX = '// SAP sample: ';
@@ -102,6 +116,10 @@ export const CLEAN_ABAP_COMMENT_PREFIX = '// Clean ABAP: ';
 export const sapSampleComment = (source: SapReferenceKey, path: string) =>
   `${SAP_SAMPLE_COMMENT_PREFIX}${SAP_REFERENCE_REVIEWED[source].repo}@${SAP_REFERENCE_REVIEWED[source].commit.slice(0, 8)} ${path}`;
 export const cleanAbapComment = (section: string) => `${CLEAN_ABAP_COMMENT_PREFIX}${section}`;
+export const CLEAN_CORE_SKILLS_COMMENT_PREFIX = '// SAP clean core skills@';
+/** `// SAP clean core skills@<sha8> <path> — <what>`: `<path>` a file a `ccs-*` row adopts (or the Markdown file of an adopted section). */
+export const cleanCoreSkillsComment = (path: string, what: string) =>
+  `${CLEAN_CORE_SKILLS_COMMENT_PREFIX}${SAP_REFERENCE_REVIEWED['clean-core-skills'].commit.slice(0, 8)} ${path} — ${what}`;
 
 export const SAP_REFERENCE_CITATIONS: SapReferenceCitation[] = [
   /* ---------------------------------------------- SAP-samples/abap-platform-refscen-flight */
@@ -273,5 +291,94 @@ export const SAP_REFERENCE_CITATIONS: SapReferenceCitation[] = [
       { path: 'file-formats/tabl/tabl-v1.json', hashAtAdoption: '2fa7e5d5ffd111972bd92f5aa48e7a11a666689b787883fe981a38a6b38f71e4' },
       { path: 'file-formats/tabl/tabt-v1.json', hashAtAdoption: '8b93d82547f4a7c2588c237e7634c481e6049a6261496e484cea422897b9d7d0' },
     ],
+  },
+  /* ---------------------------------------------- SAP/ai-skills-library, plugins/clean-core-skills (owner decision 13.12.2026) */
+  {
+    id: 'ccs-atc-priority-levels',
+    source: 'clean-core-skills',
+    status: 'adopted',
+    adopted:
+      'The level of a Classic ABAP customer object is its worst finding of the three clean core ATC checks (Allowed SAP Enhancement Technologies, Usage of APIs, Critical Statements): information (priority 3) level B, warning (priority 2) level C, error (priority 1) level D; level A is decided by the ABAP language version (ABAP for Cloud Development, ABAP for Key Users), not by the absence of findings. SAP\'s rendition of Note 3761018 v3 @e2f5d450 — the source behind `atcReading` in lib/abap/abcd-classification.ts and docs/design/abcd-vs-atc.md §2.',
+    refs: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/10-sap-note-3761018-object-types.md', section: 'Level B, C, and D Objects', hashAtAdoption: 'edf7ee5547581acfc2f1162416e5ab7f22fbad26b7e190029020cd850a60548c' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/10-sap-note-3761018-object-types.md', section: 'Level A Objects', hashAtAdoption: '8c5cfbee76def14abc202cc4fa0217de2bc56417eb4a72629f1a1974180bf65a' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md', section: 'QC3: Is an ABAP classic object that only references released APIs considered Level A?', hashAtAdoption: '9c58ead1c0beea261eda54cfd9f1703ee39fb56b393639e8239b2724f88d464a' },
+    ],
+  },
+  {
+    id: 'ccs-atc-message-codes',
+    source: 'clean-core-skills',
+    status: 'adopted-with-correction',
+    adopted:
+      'The message codes of the clean core ATC checks a reader finds in the result list — CLSSIC (classic API), INTRNL (internal object), SELECT (database read of an SAP table), UPDATE (database write) — and the priorities SAP\'s ATC dashboard gives table accesses: a read is a warning (priority 2), a write an error (priority 1). Shown in `expectedAtcMessage()` beside the grade, never derived into it.',
+    correction:
+      'Only for SAP objects that are neither released nor classified (internal): the dashboard does not say what the check reports for a released or classic table, or for a type reference, and those stay "not determined". The grade cannot tell a table from a view, so a read names SELECT and INTRNL (same priority). The debt weights 10/5/1 and the dashboard\'s KPI logic are not adopted — the engine has its own score, and no number of the dashboard enters it.',
+    refs: [{ path: 'plugins/clean-core-skills/skills/clean-core-extensibility-atc-assessment/scripts/generate_dashboard.py', hashAtAdoption: 'd8586d9873eb2ce3c40ddd0ece4f0688a39d4a658da30f126ec99911c00df4af' }],
+  },
+  {
+    id: 'ccs-deprecated-priority',
+    source: 'clean-core-skills',
+    status: 'adopted-with-correction',
+    adopted:
+      'A deprecated SAP object without a classification is expected to draw an information message (priority 3) in "Usage of APIs": SAP\'s rendition of Note 3758771 v8 @e2f5d450 lists Note 3638292 "Set Finding Priority of Deprecated APIs to Information" among its prerequisites. Shown in `expectedAtcMessage()`.',
+    correction:
+      'The evidence is a note title in a prerequisite list, not the note: the line says "expected", like every other. The grade of a deprecated object (C with a successor, D without) is not moved — that is decision 3 of docs/design/abcd-vs-atc.md §6, now with SAP\'s FAQ (deprecated objects keep their classification) against it, and the owner\'s to take.',
+    refs: [{ path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md', section: 'Prerequisite SAP Notes (SAP_BASIS 758 and 816)', hashAtAdoption: 'c618bbe4db339e38c48500b79b2b67e6370dc785cc379fd8c9eb887b51c57f1c' }],
+    watched: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md', section: 'QG3: How does the level concept relate to object deprecation?', hashAtAdoption: '68bb232aabd11ab27d45c8059abd79df1f91109fbcbd6cc2de8bfadbc0ca1d3a', why: 'A deprecated released object keeps its classification — it contradicts our grade C/D for deprecated objects; a grade change is engine-version gated and waits for the owner (abcd-vs-atc.md §6, decision 3).' },
+    ],
+  },
+  {
+    id: 'ccs-changelog-level-c',
+    source: 'clean-core-skills',
+    status: 'adopted-with-correction',
+    adopted:
+      'Level C (internal SAP objects) is conditionally clean through the changelog for SAP objects: the "Usage of APIs" check reports deleted SAP objects and sub-artifacts (S/4HANA 2023 to 2025) as warnings, which is level C, not D. Confirms the level C description of `ABCD_META` as it stands.',
+    correction:
+      'The paragraph the rendition marks as its own inference (a level B object moving to C once the changelog content is active) is not adopted. The engine has no changelog content (it comes from SAP\'s simplification database behind a login) and reports no deletion.',
+    refs: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md', section: 'What the Changelog Reports', hashAtAdoption: '1ec3fd4ae250857363d476774103b701930f97bd4faf2203d8aa15cb593d938b' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md', section: 'Relation to Clean Core Level C', hashAtAdoption: 'bd49eb474f5c60c0c9cd71d47ab51fffb4d9e4853a228bf2d250b65412f132aa' },
+    ],
+  },
+  {
+    id: 'ccs-framework-levels',
+    source: 'clean-core-skills',
+    status: 'adopted-with-correction',
+    adopted:
+      'The levels SAP\'s rendition of Note 3578329 v21 @e2f5d450 gives the technologies the engine already words: classic BAdI and customer exits B, explicit enhancement points and sections D, implicit enhancements D, ALE/IDoc B, OData via SEGW B, BOPF B, ALV display, standard dialogs and SAP GUI B, logical databases C, SAPscript and Smart Forms B, Adobe Forms A/B. Each confirms a finding sentence as it stands (docs/design/abcd-vs-atc.md §8).',
+    correction:
+      'Three rows disagree with or extend signed finding prose and are not built: the kernel-based BAdI is level A (the BAdI finding says "do not reach level A"), batch input is B through the BDC function modules and C as a session on an SAP transaction (the BDC finding names no level), and SD/LE user exits and VOFM routines are B or D (the hook finding names none). Changing finding prose moves signed evidence, so it waits for an engine-version gate the owner sets.',
+    refs: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Enhancement-Related', hashAtAdoption: '8ca584ed61fa8a054a968f30cd61ac4b3751e86b2a1711ac5b6fd6a42af7ed44' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Integration-Related', hashAtAdoption: '51b202b7181031af4b8f69b7c59c91c889fb87516adc102c2fa53db2731adb45' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Other Frameworks', hashAtAdoption: 'c79af57c660349977977716a6e70e7f5f687cda7d18d1f1f4aa4fac9e4987742' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'UI-Related', hashAtAdoption: '2ad2ac90f078160152c31b2f7b8da53baf6ce01ed5f7fce4cb5e317c8f0ae679' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Output Management', hashAtAdoption: '70fc6bbbc5271e69509ac4eb7e88d2fabeeaf70cac6d7d3e5475850c550c8c49' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Automation-Related', hashAtAdoption: '108af03099abee3b331238b8abbbf37d6fbee03e24f50f0299a7bb8ba11a667e' },
+    ],
+  },
+  {
+    id: 'ccs-integration-levels',
+    source: 'clean-core-skills',
+    status: 'not-adopted',
+    adopted:
+      'SAP\'s rendition of Note 3690029 v8 grades integration technologies A–D (OData A, IDoc via RFC C, AIF events C, flat file D, ODP-RFC forbidden by the API policy).',
+    correction:
+      'The engine\'s level is the extensibility level of custom ABAP (the level concept applies to extensibility only; the note itself rates integration use cases apart from Note 3578329), and several rows of the rendition rest on unresolved links (LINK_NOT_FOUND). Not adopted into any grade; watched for a later integration view.',
+    refs: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-integration/knowledge/03-sap-note-3690029-integration-technologies.md', section: 'Classification Table', hashAtAdoption: '18d3556569cc314ec203a9166e43ec711f6fcfbac4e49ccc5121a99422de4282' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-integration/knowledge/03-sap-note-3690029-integration-technologies.md', section: 'Differentiation from SAP Note 3578329 (Extensibility)', hashAtAdoption: '4e5e6fa396ac6547f539fa270f8e16e18e0f766a53a112caee24eb8af0f45b1a' },
+    ],
+  },
+  {
+    id: 'ccs-kpi-object-types',
+    source: 'clean-core-skills',
+    status: 'not-adopted',
+    adopted:
+      'SAP\'s rendition of Note 3761018 v3: the ten object types the clean core KPIs count (BDEF, CLAS, DDLS, FUNC, FUGR, FUGX, INTF, PROG, ENHO, SXCI), function modules counted one by one.',
+    correction:
+      'The engine analyses one program or class at a time and counts no KPI over object types; the read-only batch view aggregates projects, not object types. Nothing models the list, so nothing is built on it.',
+    refs: [{ path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/10-sap-note-3761018-object-types.md', section: 'Focus Object Types (Clean Core Relevant)', hashAtAdoption: '9fc0fd4c811f67d9b6ce6090fa7032295a0468b59f886c57a63e8ef5cc609c40' }],
   },
 ];
