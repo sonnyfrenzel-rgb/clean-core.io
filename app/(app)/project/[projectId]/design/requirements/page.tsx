@@ -27,6 +27,7 @@ import NonFunctionalRequirements from '@/components/design/NonFunctionalRequirem
 import RequirementsWorkspace from '@/components/requirements/RequirementsWorkspace';
 import { engineVersionOfProject } from '@/lib/run-engine-version';
 import type { Project } from '@/lib/types';
+import { buildRouteString } from '@/lib/build-route';
 import type { NFRData } from '@/lib/non-functional-requirements';
 import type { RuleStateInput } from '@/lib/requirements-spec';
 
@@ -101,8 +102,10 @@ export default function RequirementsPage() {
       .map((e) => ({ subject: e.subject, state: e.state, note: e.note, by: e.account.name, at: e.confirmedAt, label: labels.get(e.subject) ?? null }));
   }, [outcome]);
 
-  const route = project?.extensibilityRoute
-    ? isSideBySideRoute(project.extensibilityRoute)
+  // The route the project builds on: the decided target when one is on record (owner decision 13.12.2026).
+  const builtOn = buildRouteString(project);
+  const route = builtOn
+    ? isSideBySideRoute(builtOn)
       ? `a side-by-side extension on ${BTP} (CAP)`
       : 'an on-stack extension in SAP S/4HANA with ABAP Cloud (RAP)'
     : null;

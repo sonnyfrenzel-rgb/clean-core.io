@@ -18,6 +18,7 @@ import { OPTION_COMPARISON_RULE, SAP_REFERENCE_PROMPT_RULES } from '@/lib/sap-re
 import { OPTION_COMPARISON_PROMPT_RULE, OPTION_COMPARISON_SCHEMA } from '@/lib/design-option-comparison';
 import { CUSTOM_ENTITY_AUTH_NOTE, DESIGN_CONSISTENCY_PROMPT_RULE, RAP_TEMPLATE_PROMPT_RULE, prePostingPromptRule, programOfSource, rapDeliveredFromSource, rapObjectNamesPromptRule } from '@/lib/design-post-checks';
 import type { Project, DesignData } from '@/lib/types';
+import { buildRouteString } from '@/lib/build-route';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { useModelAvailability } from '@/hooks/useModelAvailability';
 import NotGenerated from '@/components/NotGenerated';
@@ -412,7 +413,8 @@ export default function DesignPage() {
         setNfrData((projData as { nonFunctionalRequirements?: NFRData | null }).nonFunctionalRequirements ?? null);
         return;
       }
-      const route = projData?.extensibilityRoute || SIDE_BY_SIDE_ROUTE;
+      // The route the project builds on: the decided target when one is on record, else the engine's (owner decision 13.12.2026).
+      const route = buildRouteString(projData) || SIDE_BY_SIDE_ROUTE;
       const designContext = await designContextFor(
         analysis,
         engineEvidenceRef.current,
