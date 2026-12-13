@@ -2316,6 +2316,15 @@ test.describe('a batch judges only what it can see (13.12.2026)', () => {
     // A test that does not fit beside its module keeps its own turn; nothing is dropped.
     const tight = packBatches([e('lib/abap/a.ts', 185_000, ['engine']), e('tests/guard.spec.ts', 30_000, ['tests'])], 10_000, { budget, companions: new Map([['lib/abap/a.ts', ['tests/guard.spec.ts']]]) });
     expect(tight.batches.map((b: { files: { path: string }[] }) => b.files.map((f) => f.path))).toEqual([['lib/abap/a.ts'], ['tests/guard.spec.ts']]);
+    // A test never takes the room a riskier entry later in the order needs: with one call left, the UI file is read and
+    // the test, which no longer fits beside its module, is named as not read.
+    const crowded = packBatches(
+      [e('lib/abap/a.ts', 100_000, ['engine']), e('tests/guard.spec.ts', 60_000, ['tests']), e('components/x.tsx', 60_000, ['ui'])],
+      10_000,
+      { budget: { maxBatchChars: 200_000, maxBatches: 1, maxOutputTokens: 1000 }, companions: new Map([['lib/abap/a.ts', ['tests/guard.spec.ts']]]) },
+    );
+    expect(crowded.batches.map((b: { files: { path: string }[] }) => b.files.map((f) => f.path))).toEqual([['lib/abap/a.ts', 'components/x.tsx']]);
+    expect(crowded.notReviewed.map((n: { path: string }) => n.path)).toEqual(['tests/guard.spec.ts']);
     expect(read('scripts/qa/review.mjs')).toContain('packBatches(entries, baseChars, { companions })');
   });
 });

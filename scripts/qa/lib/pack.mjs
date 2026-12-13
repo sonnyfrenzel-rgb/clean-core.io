@@ -171,8 +171,28 @@ export function packBatches(files, baseChars, { budget = BUDGET, price = PRICE_P
   const batches = [];
   const notReviewed = [];
   const placed = new Set();
+  // Companion tests wait beside the batch of their module until the loop reaches an entry that does not outrank them,
+  // so a test never takes room a riskier entry later in the order needed.
+  let pending = [];
+  const flush = (upTo) => {
+    const keep = [];
+    for (const p of pending) {
+      if (placed.has(p.test)) continue;
+      if (rank(p.test) > upTo) {
+        keep.push(p);
+        continue;
+      }
+      const tSize = fileChars(p.test);
+      if (p.target.chars + tSize > budget.maxBatchChars) continue;
+      p.target.files.push(p.test);
+      p.target.chars += tSize;
+      placed.add(p.test);
+    }
+    pending = keep;
+  };
 
   for (const f of sorted) {
+    flush(rank(f));
     if (placed.has(f)) continue;
     const size = fileChars(f);
     const miss = (reason) => notReviewed.push({ path: f.path, ...(f.part ? { part: partLabel(f) } : {}), reason });
@@ -198,17 +218,13 @@ export function packBatches(files, baseChars, { budget = BUDGET, price = PRICE_P
     placed.add(f);
     // The tests that import this file travel with it where they fit (13.12.2026): a batch that sees a changed module
     // without the spec that changed with it judges "no test" and "behaviour unverified" for what another batch holds.
-    // Only into the same batch and only when they fit; otherwise they keep their own turn, so nothing riskier loses room.
+    // Only into the same batch, only when they fit, and only once every entry that outranks them has had its turn;
+    // otherwise they keep their own turn.
     for (const testPath of companions?.get(f.path) || []) {
-      for (const t of sorted.filter((e) => e.path === testPath && !placed.has(e))) {
-        const tSize = fileChars(t);
-        if (target.chars + tSize > budget.maxBatchChars) break;
-        target.files.push(t);
-        target.chars += tSize;
-        placed.add(t);
-      }
+      for (const t of sorted.filter((e) => e.path === testPath && !placed.has(e))) pending.push({ target, test: t });
     }
   }
+  flush(Infinity);
 
   // Worst case for the dry run. The cap itself is enforced call by call against
   // actual spend (review.mjs), because the full output allowance is rarely used.
