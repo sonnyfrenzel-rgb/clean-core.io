@@ -2,14 +2,14 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 /**
- * A deploy from `main` waits for the owner's approval (owner decision 13.12.2026). The approval itself is a setting of
- * the GitHub environment `production` (required reviewer: the owner; branch policy: main only); what the repository
- * holds is the routing, and that is pinned here: both jobs that deploy to Google Cloud run in `production` for main and
- * in `dev` for every other branch, so no path to the production service skips the environment.
+ * A deploy from `main` waits for the owner's one approval (owner decision 13.12.2026). The approval itself is a setting
+ * of the GitHub environment `production` (required reviewer: the owner; branch policy: main only), held by the job
+ * `approve-production` alone; both jobs that deploy to Google Cloud wait for it and run in `production-deploy` (main
+ * only, no reviewer) for main and in `dev` otherwise, so no path to the production service skips the approval.
  */
 
 const SOURCE = readFileSync('.github/workflows/deploy.yml', 'utf8');
-const ROUTING = "${{ github.ref_name == 'main' && 'production' || 'dev' }}";
+const ROUTING = "${{ github.ref_name == 'main' && 'production-deploy' || 'dev' }}";
 
 /** The job's own `environment:` key (four spaces in, a line of its own, never a comment), or null. */
 function environmentOf(block: string): string | null {
@@ -38,4 +38,19 @@ test('every job that can mint a Google Cloud token runs in an environment', () =
   const minting = [...jobs()].filter(([, block]) => /^\s+id-token:\s*write\s*$/m.test(block));
   expect(minting.length).toBeGreaterThan(0);
   for (const [name, block] of minting) expect(environmentOf(block), `${name} mints a token outside the environments`).toBe(ROUTING);
+});
+
+test('one approval releases both deploys, and nothing deploys from main without it', () => {
+  const all = jobs();
+  const approve = all.get('approve-production');
+  expect(approve, 'approve-production exists').toBeTruthy();
+  expect(environmentOf(approve!)).toBe('production');
+  expect(approve!).toContain("if: github.ref_name == 'main' && needs.deploy-gate.outputs.current == 'true'");
+  expect(approve!).not.toMatch(/id-token|checkout/);
+  for (const name of ['deploy', 'deploy-runner']) {
+    const block = all.get(name)!;
+    expect(block, `${name} waits for the approval`).toMatch(/needs: \[[^\]]*approve-production/);
+    // On main a skipped approval never deploys; only another branch may go on without it.
+    expect(block).toContain("(needs.approve-production.result == 'success' || (github.ref_name != 'main' && needs.approve-production.result == 'skipped'))");
+  }
 });

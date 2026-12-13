@@ -43,6 +43,12 @@ native SQL call in an assignment). Runs of older engines keep the map they signe
 - `scripts/engine4/l6-bench.ts --product` prints the product map per wave and the full contract set without each
   contract; `docs/design/engine4-go-live.md` records the numbers.
 
+### Changed — one approval per release
+
+- A main deploy waits for one approval: the job `approve-production` alone stands in the `production` environment
+  (the owner as reviewer); the runner and the app deploy wait for it and run in `production-deploy`, which admits
+  `main` only. v3.5.8 had asked twice, once per deploy job.
+
 ## [v3.5.9] — 2026-12-14
 
 False certainty out of the chain. An external review of 13.12.2026 was checked claim by claim against the code; what

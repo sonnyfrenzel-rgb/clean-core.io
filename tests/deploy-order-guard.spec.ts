@@ -122,9 +122,10 @@ test('all three jobs run the same check; the test jobs cancel, the deploy jobs o
   expect(gate).toMatch(/\n {4}outputs:\n {6}current: \$\{\{ steps\.fresh\.outputs\.current \}\}\n/);
   expect(gate).not.toMatch(/secrets\.|id-token|google-github-actions\/|npm (?:ci|install)/);
   expect(gate).toContain('persist-credentials: false');
-  expect(job(src, 'deploy-runner')).toMatch(/\n {4}needs: \[validate, security, deploy-gate\]\n/);
-  expect(job(src, 'deploy-runner')).toContain("if: vars.RUNNER_DEPLOY_ENABLED == 'true' && needs.deploy-gate.outputs.current == 'true'\n");
-  expect(job(src, 'deploy')).toMatch(/\n {4}needs: \[validate, security, deploy-gate, deploy-runner\]\n/);
+  expect(job(src, 'deploy-runner')).toMatch(/\n {4}needs: \[validate, security, deploy-gate, approve-production\]\n/);
+  // The runner waits for the gate, the checks and the owner's one approval of a main deploy (approve-production).
+  expect(job(src, 'deploy-runner')).toContain("vars.RUNNER_DEPLOY_ENABLED == 'true' && needs.validate.result == 'success' && needs.security.result == 'success' && needs.deploy-gate.outputs.current == 'true'");
+  expect(job(src, 'deploy')).toMatch(/\n {4}needs: \[validate, security, deploy-gate, approve-production, deploy-runner\]\n/);
   expect(job(src, 'deploy')).toContain("&& needs.deploy-gate.outputs.current == 'true' &&");
   // Per branch; per shard as well for the matrix, or the shards of one run would cancel each other.
   expect(job(src, 'build')).toMatch(/\n {4}concurrency:\n {6}group: build-\$\{\{ github\.ref \}\}\n {6}cancel-in-progress: true\n/);
