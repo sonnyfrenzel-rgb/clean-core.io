@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { test, expect, devices, type Browser } from './helpers/test';
+import { test, expect, devices, type Browser, type BrowserContext } from './helpers/test';
 import { PUBLIC_SHELL_ROUTES } from '../lib/shell-routes';
 import { PHASES } from '../lib/workflow-steps';
 import { SIGNED_IN_HINT_KEY } from '../lib/auth-hint';
@@ -19,8 +19,9 @@ import { SIGNED_IN_HINT_KEY } from '../lib/auth-hint';
  * request to the Auth emulator on 127.0.0.1:9099, which is another origin too.
  *
  * Each visit runs in a fresh context — no cookies, no storage, so no signed-in
- * hint (lib/auth-hint.ts) — and waits past the point where the landing used to
- * mount its dialogs on idle (2 s), so a deferred load is caught as well.
+ * hint (lib/auth-hint.ts) — and is watched for at least `MIN_WATCH_MS` after
+ * its load event and until the network has been quiet for `QUIET_MS`, so a
+ * deferred load is caught as well (see `watchUntilQuiet`).
  *
  * Covered: the landing (also with a legal dialog open, which shares the
  * component with sign-in), the public pages outside the signed-in shell, and
@@ -95,6 +96,55 @@ const PROFILES = {
   iphone: contextOptions('iPhone 13'),
 };
 
+/**
+ * How long a visit is watched at least, from its load event. The latest a
+ * deferred load can start on these pages is an idle callback with a 2000 ms
+ * timeout (the landing mounted its dialogs that way until 3.0; the product's
+ * one idle callback today, on Transformation, has 2000 ms too), and Auth's
+ * proactive start on a phone runs synchronously when Auth is first asked for.
+ * 2500 ms covers the idle timeout with room for the hydration that registers
+ * it. Until 13.12.2026 a visit waited for `networkidle` and then a fixed
+ * 3000 ms on top, and 500 ms after the scroll: about 4 s of every one of the
+ * ~75 visits, 7.4 minutes for the file on run 47145090449.
+ */
+const MIN_WATCH_MS = 2500;
+/** No request open and none started for this long: what `networkidle` means, here as a condition we can repeat. */
+const QUIET_MS = 500;
+/** A page that never goes quiet is watched this long and then judged on what it asked (as `networkidle` did with its catch). */
+const QUIET_CAP_MS = 15_000;
+
+/**
+ * Counts the context's open requests and waits until none is open and none has
+ * started for `QUIET_MS` — and at least until `notBefore`. A request that starts
+ * during the wait restarts the quiet period, so a load chained to a deferred one
+ * (an idle callback that imports a chunk that starts Auth) is still inside the
+ * window when it asks a foreign origin.
+ */
+function quietWatcher(context: BrowserContext) {
+  let open = 0;
+  let last = Date.now();
+  const started = () => {
+    open += 1;
+    last = Date.now();
+  };
+  const ended = () => {
+    open = Math.max(0, open - 1);
+    last = Date.now();
+  };
+  context.on('request', started);
+  context.on('requestfinished', ended);
+  context.on('requestfailed', ended);
+  return async (notBefore: number) => {
+    const giveUp = Date.now() + QUIET_CAP_MS;
+    for (;;) {
+      const now = Date.now();
+      if (now >= notBefore && open === 0 && now - last >= QUIET_MS) return;
+      if (now >= giveUp && now >= notBefore) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+}
+
 async function foreignRequests(browser: Browser, profile: keyof typeof PROFILES, url: string, baseURL: string) {
   const options = PROFILES[profile];
   const context = await browser.newContext({ ...options, baseURL });
@@ -105,14 +155,14 @@ async function foreignRequests(browser: Browser, profile: keyof typeof PROFILES,
     if (/^(data|blob|about):/.test(target)) return;
     if (new URL(target).origin !== own) foreign.push(`${request.resourceType()} ${target.split('?')[0]}`);
   });
+  const quiet = quietWatcher(context);
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'load' });
-    await page.waitForLoadState('networkidle').catch(() => undefined);
-    // Past the old idle mount of the landing's dialogs (requestIdleCallback, timeout 2000 ms).
-    await page.waitForTimeout(3000);
+    await quiet(Date.now() + MIN_WATCH_MS);
+    // A scroll can start what waits for the reader (a lazy image, an observer): watched until quiet again.
     await page.mouse.wheel(0, 2000);
-    await page.waitForTimeout(500);
+    await quiet(Date.now() + QUIET_MS);
   } finally {
     await context.close();
   }
@@ -217,6 +267,7 @@ test.describe('a signed-out visit contacts only its own origin', () => {
     // (lib/firebase-app.ts) — the next visit asks nobody again.
     const base = baseURL ?? 'http://localhost:3000';
     const context = await browser.newContext({ ...PROFILES.iphone, baseURL: base });
+    const quiet = quietWatcher(context);
     const own = new URL(base).origin;
     let counting = false;
     const foreign: string[] = [];
@@ -237,8 +288,7 @@ test.describe('a signed-out visit contacts only its own origin', () => {
       await expect(page.locator('[data-shell-sign-in]')).toBeVisible();
       counting = true;
       await page.reload({ waitUntil: 'load' });
-      await page.waitForLoadState('networkidle').catch(() => undefined);
-      await page.waitForTimeout(3000);
+      await quiet(Date.now() + MIN_WATCH_MS);
       await expect(page.locator('[data-shell-sign-in]')).toBeVisible();
     } finally {
       await context.close();
