@@ -4,13 +4,16 @@ import {
   assertSnapshot,
   CatalogSnapshotNotShipped,
   getCatalogSnapshotRef,
+  getPartnerClassificationsRef,
   functionModuleCatalogAnswer,
+  type CatalogGradedObject,
   getLevelRuleVersion,
   gradeSapObjectUse,
   type FunctionModuleCatalogAnswer,
+  type PartnerFunctionModuleAnswer,
   hasNoReleasedApiPath,
 } from '@/lib/abap/catalog-service';
-import { gradeKey, objectUseFromAccess, type GradedObject, type ObjectUse } from '@/lib/abap/abcd-classification';
+import { gradeKey, objectUseFromAccess, type ObjectUse } from '@/lib/abap/abcd-classification';
 import { profileCoverage, PROFILE_VERSION, type AssessmentProfile } from '@/lib/assessment-profile';
 import { catalogSnapshotKeyFor } from '@/lib/abap/catalog-snapshots';
 import { readBoundedRequestJson } from '@/lib/url-validation';
@@ -70,6 +73,13 @@ import { readBoundedRequestJson } from '@/lib/url-validation';
  * runtime. The workspace's open questions use it so a local call the catalog
  * already answers is not asked again — without the catalog in the browser.
  * Read from the same snapshot as the grades; bounded like `objects`.
+ *
+ * **Partner classifications (owner decision 13.12.2026).** Grades and function
+ * module answers also read the partner classic-API files SAP merges into its
+ * repository (`src/partner/`), where SAP's own files are silent. A grade read
+ * from one carries `partnerClassification` (namespace, file, commit) and the
+ * response names the partner artifact (`partnerClassifications`: directory
+ * digest and commit) — the partner's statement, never presented as SAP's.
  */
 export const runtime = 'nodejs';
 
@@ -179,7 +189,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const grades: Record<string, GradedObject> = {};
+  const grades: Record<string, CatalogGradedObject> = {};
   const noPath: Record<string, boolean> = {};
   for (const raw of entries) {
     let name: string;
@@ -197,25 +207,27 @@ export async function POST(req: Request) {
     if (!name || name.length > MAX_NAME_LENGTH) continue;
     name = name.toUpperCase();
     const key = gradeKey(name, use);
-    if (!grades[key]) grades[key] = gradeSapObjectUse(name, use, readKey);
+    if (!grades[key]) grades[key] = gradeSapObjectUse(name, use, readKey, { partner: true });
     // Keyed by name alone — hasNoReleasedApiPath does not depend on `use`, so
     // one entry serves every use of the same object. Read from the snapshot
     // the grade is read from, so one answer speaks for one catalog.
     if (!(name in noPath)) noPath[name] = hasNoReleasedApiPath(name, readKey);
   }
 
-  const functionModules: Record<string, FunctionModuleCatalogAnswer | null> = {};
+  const functionModules: Record<string, FunctionModuleCatalogAnswer | PartnerFunctionModuleAnswer | null> = {};
   for (const raw of modules) {
     if (typeof raw !== 'string') continue;
     const name = raw.trim().toUpperCase().slice(0, 120);
     if (!name || name in functionModules) continue;
-    functionModules[name] = functionModuleCatalogAnswer(name, readKey);
+    functionModules[name] = functionModuleCatalogAnswer(name, readKey, { partner: true });
   }
 
+  const partnerRef = getPartnerClassificationsRef();
   return NextResponse.json({
     grades,
     noPath,
     snapshot,
+    ...(partnerRef ? { partnerClassifications: { sourceSha256: partnerRef.sourceSha256, commit: partnerRef.commit } } : {}),
     ...(Array.isArray(rawModules) ? { functionModules } : {}),
     ...(coverage ? { coverage } : {}),
   });

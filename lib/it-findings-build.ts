@@ -3,7 +3,11 @@ import { buildAbapEvidence, type EvidenceFinding } from '@/lib/abap/evidence-mod
 import { buildProcessFacts } from '@/lib/abap/process-facts';
 import { containerAt } from '@/lib/abap/block-structure';
 import { deriveBusinessRules } from '@/lib/abap/business-rule-set';
-import { getCatalogSnapshotRef, gradeSapObjectUse } from '@/lib/abap/catalog-service';
+import { getCatalogSnapshotRef, gradeSapObjectUse, type CatalogGradedObject } from '@/lib/abap/catalog-service';
+// Registers the Private Edition snapshots and the partner classifications this
+// module's lookups read (`{ partner: true }`, owner decision 13.12.2026). Server-only, like this module.
+import '@/lib/abap/catalog-snapshots';
+import { partnerClassificationViewLabel } from '@/lib/abap/partner-classification';
 import { getObjectAppComponent } from '@/lib/abap/catalog-index';
 import { rfcCallTarget, routeKindLabel } from '@/lib/abap/extensibility-router';
 import {
@@ -41,6 +45,16 @@ import { countSourceLines } from '@/lib/source-lines';
  * derivation over the product's own examples without importing a route handler,
  * the Admin SDK and `next/server` with it.
  */
+
+/**
+ * The classification half in words — marked as the partner's where a partner
+ * file decided it ("Classic API (partner classification)"), never as SAP's.
+ */
+function classificationViewLabel(graded: CatalogGradedObject): string | null {
+  if (!graded.classicView) return null;
+  const label = CLASSIC_VIEW_META[graded.classicView].label;
+  return graded.partnerClassification ? partnerClassificationViewLabel(label) : label;
+}
 
 /**
  * The use behind a finding's kind, where the kind names one.
@@ -81,7 +95,7 @@ function rowOf(
   const objectName = finding.objectName ? finding.objectName.trim().toUpperCase() : null;
   // No object, no question for the catalog — and therefore no level, rather
   // than an Unknown that would read as "the catalog was asked and shrugged".
-  const graded = objectName ? gradeSapObjectUse(objectName, accessUseOfKind(finding.kind), catalogSnapshot) : null;
+  const graded = objectName ? gradeSapObjectUse(objectName, accessUseOfKind(finding.kind), catalogSnapshot, { partner: true }) : null;
 
   return {
     id: finding.id,
@@ -97,7 +111,7 @@ function rowOf(
     level: graded ? graded.grade : null,
     objectLevel: graded?.objectGrade ?? null,
     releaseView: graded?.cloudView ? CLOUD_VIEW_META[graded.cloudView].label : null,
-    classificationView: graded?.classicView ? CLASSIC_VIEW_META[graded.classicView].label : null,
+    classificationView: graded ? classificationViewLabel(graded) : null,
     successor: finding.sapReplacement?.objectName ?? null,
     successorType: finding.sapReplacement?.objectType ?? null,
     successorConfidence: finding.sapReplacement?.confidence ?? null,
@@ -290,6 +304,7 @@ function usesOf(
       d.object,
       d.use === 'read' ? 'read' : d.use === 'write' ? 'write' : null,
       catalogSnapshot,
+      { partner: true },
     );
     const worstRow = fromFindings ? onIt.find((r) => r.level === fromFindings) : undefined;
     return {
@@ -303,11 +318,7 @@ function usesOf(
       // The finding's own answer where one stands here — said as such.
       levelBasis: fromFindings ? 'finding' : graded.provenance,
       releaseView: worstRow ? worstRow.releaseView : graded.cloudView ? CLOUD_VIEW_META[graded.cloudView].label : null,
-      classificationView: worstRow
-        ? worstRow.classificationView
-        : graded.classicView
-          ? CLASSIC_VIEW_META[graded.classicView].label
-          : null,
+      classificationView: worstRow ? worstRow.classificationView : classificationViewLabel(graded),
       findingIds: onIt.map((r) => r.id),
       // SAP's application component from the Cloudification Repository
       // (Apache-2.0), for the stage-1 card "Where this program touches SAP

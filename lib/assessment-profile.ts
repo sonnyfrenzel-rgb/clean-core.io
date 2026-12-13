@@ -126,9 +126,15 @@ export const SHIPPED_CATALOG_SNAPSHOTS: ReadonlySet<string> = new Set([
   // Private Edition, shipped 30.09.2026 (Sonny's decision on 7.10): the moving
   // list and every release-pinned file SAP publishes.
   'pce-latest',
+  'pce-2025-2', // 2025 FPS02, owner decision 13.12.2026
   'pce-2025-1',
   'pce-2025-0',
   'pce-2023-3',
+  // The partner classic-API files SAP merges into its repository (src/partner/),
+  // owner decision 13.12.2026: a partner's statement about its own namespace,
+  // never SAP's. Release-agnostic like `classifications-sap`, and read only by
+  // the lookups that opt in (`catalog-service.ts`, `partner: true`).
+  'classifications-partner',
 ]);
 
 /** The registry key each edition's verdicts would have to come from. */
@@ -145,7 +151,7 @@ export const EDITION_CATALOG_KEY: Readonly<Record<Edition, string | null>> = {
  * is a substitute for one rather than the only thing there is.
  *
  * `RELEASE_FILES` (`lib/abap/cloudification-repo.ts:83`) lists
- * `pce-2025-1`, `pce-2025-0` and `pce-2023-3` beside `pce-latest`, and nothing
+ * `pce-2025-2`, `pce-2025-1`, `pce-2025-0` and `pce-2023-3` beside `pce-latest`, and nothing
  * of the kind beside `latest` or `btp-latest`. So for the Private Edition a
  * named release has a snapshot of its own and `pce-latest` does not stand in
  * for it; for the Public Edition and BTP the moving list is the list, and

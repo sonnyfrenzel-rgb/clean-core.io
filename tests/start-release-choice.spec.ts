@@ -52,7 +52,9 @@ test.describe('the releases a start screen offers', () => {
     expect(options.map((o) => o.value)).toContain('2023 FPS03');
     // Newest first.
     const order = options.map((o) => o.snapshot);
-    expect(order[0]).toBe('pce-2025-1');
+    // 2025 FPS02 is the newest pinned list since 13.12.2026 (owner decision).
+    expect(order[0]).toBe('pce-2025-2');
+    expect(options[0].value).toBe('2025 FPS02');
     expect(order[order.length - 1]).toBe('pce-2023-3');
   });
 

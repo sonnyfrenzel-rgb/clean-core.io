@@ -113,6 +113,17 @@ Two things about the second file are easy to get wrong:
 
 `scripts/sync-cloudification-repo.ts` dispatches on the registry entry (`CLASSIFICATION_RELEASES`) rather than sniffing the payload, and throws on a shape mismatch — a half-parsed catalog would produce confidently wrong grades.
 
+Since 13.12.2026 (owner decision) every file of one sync is fetched at **one upstream commit** (`CR_COMMIT`, resolved once per workflow run with `--resolve-commit`) and the commit is written into each artifact's `meta.commit` with the content. A file the registry names that SAP no longer serves stops the run with the file and the commit in the message (`UpstreamFileMissing`) — nothing is written, nothing is silently dropped. SAP's rename of "BTP ABAP Environment" to "BAIP ABAP Environment" (commit `b59b7b98`, 23.11.2026) touched only the viewer; no synced file moved. `sync:catalog:all` syncs what the build ships (`SHIPPED_CATALOG_SNAPSHOTS`), not `btp-latest`.
+
+Two more parts of the repository are synced since then:
+
+| Artifact | Source | Entries | Read by |
+|---|---|---|---|
+| `cloudification-repo.pce-2025-2.json` | `objectReleaseInfo_PCE2025_2.json` (2025 FPS02, pinned) | 15,580 | a Private Edition target naming 2025 FPS02, like `pce-2025-1`/`-0`/`pce-2023-3` (`catalog-snapshots.ts`) |
+| `cloudification-repo.classifications-partner.json` | `src/partner/objectClassifications_<NS>.json`, 30 files | 1,409 (1,227 `classicAPI`, 183 `noAPI`, at `b59b7b98`) | only lookups that pass `{ partner: true }`: `/api/abcd-classify`, the IT findings, the MCP tools |
+
+**Partner classifications are the partner's statement, never SAP's.** A partner generates its file for its own namespace (SAP Note 3630552, report `SYCM_API_CLASSIFICATION_MANAGR`) and SAP merges it. The normalizer keeps only entries inside the file's own namespace (`/EBY/` for `objectClassifications_EBY.json`; dropped names go to `meta.files[].rejected` — one at `b59b7b98`, `//IXBX/CL_SWAG`). The layer answers only where both SAP files are silent (the sets are disjoint, namespaces included), grades by the same rule (`classicAPI` → B, `noAPI` → D, provenance `catalog`), keeps `isSapObject` false, and attaches `partnerClassification` (namespace, file, commit) to the grade, which every surface prints as "partner classification" (`lib/abap/partner-classification.ts`). The evidence engine does not read it, so engine output, signed evidence and the frozen digests are unchanged; the census and `/method/levels` count SAP's two files only.
+
 ### 4.2 Clean core Level A–D, and their provenance
 
 `abcd-classification.ts` is deliberately **dependency-free**: the panel that renders grades is a client component, and importing the catalog there would ship ~4 MB of JSON to the browser. The lookup therefore lives in `catalog-service.ts` (server-only) and the pure grading functions live in `abcd-classification.ts`.
