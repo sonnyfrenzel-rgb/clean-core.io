@@ -2,10 +2,12 @@
 
 Roadmap 3.0.13, row "Level C/D against what ATC reports" (owner decision 14.10.2026).
 Status: research done 14.10.2026 from public sources only; **not yet verified in an SAP
-system**. Section 7 is the recipe for that. Nothing here changes a grade except the
-customer's own enhancement point (section 4), which is engine-version gated. Section 8
-(13.12.2026) adds SAP's clean core skills — SAP's own renditions of the notes behind the
-login — row by row; rows marked *(8)* below changed with it.
+system**. Section 7 is the recipe for that. Section 8 (13.12.2026) adds SAP's clean core
+skills — SAP's own renditions of the notes behind the login — row by row; rows marked *(8)*
+below changed with it. Grades changed twice, each behind an engine-version gate: the
+customer's own enhancement point (section 4, engine 3.0.13) and the four (c) rows of
+section 8, adopted on the owner's decisions of 13.12.2026 ("follow SAP") from engine 3.5.8
+(`lib/abap/engine-reads-358-gate.ts`, section 8 "Built in 3.5.8").
 
 ## 1. The question
 
@@ -43,22 +45,25 @@ an inference.
 
 ## 3. Our grade next to the expected ATC message, state by state
 
-| State (release file / classification file) | Our level today | ATC expected | Agree? |
+The column "Our level" is the rule before engine 3.5.8; where engine 3.5.8 changed it, the
+new level follows the arrow (section 8, "Built in 3.5.8").
+
+| State (release file / classification file) | Our level | ATC expected | Agree? |
 |---|---|---|---|
 | released / — | A | no finding | yes |
 | released / classicAPI (158 objects) | A | no finding (released is asked first) | yes |
 | — / classicAPI | B | classic API (`CLSSIC`) · priority 3 | yes |
 | — / noAPI | D | noAPI · priority 1 | yes |
 | SAP object in neither file (incl. `REUSE_ALV_GRID_DISPLAY`) | C (residual) | internal API (`INTRNL`) · priority 2 | yes |
-| **notToBeReleased / classicAPI** (31 in `latest`, 21 in `pce-latest`; e.g. `CL_HTTP_UTILITY`, `CL_BCS`) | **D** | classic API · priority 3 → **B** | **no** |
-| **notToBeReleased / —**, called or named (not a table use) | **D** | internal API · priority 2 → **C** | **no** |
+| **notToBeReleased / classicAPI** (31 in `latest`, 21 in `pce-latest`; e.g. `CL_HTTP_UTILITY`, `CL_BCS`) | **D** → **B** from 3.5.8 | classic API · priority 3 → **B** | from 3.5.8 yes |
+| **notToBeReleased / —**, called or named (not a table use) | **D** → **C** from 3.5.8 | internal API · priority 2 → **C** | from 3.5.8 yes |
 | notToBeReleased / —, table read | C (since 2.11) | *(8)* `SELECT` (or `INTRNL` for a view) · priority 2 | **yes** |
 | notToBeReleased / —, type use | C (since 2.11) | not determined | open |
 | SAP object written directly (internal: notToBeReleased or in neither file) | D | *(8)* `UPDATE` · priority 1 | **yes** |
 | released or classic SAP table written directly | D | not determined | open |
-| deprecated with successor / — | C | *(8)* deprecated (`DPRCTD_SUC`) · priority 3 → B | **no** — decision 3 |
-| deprecated without successor / — | D | *(8)* deprecated · priority 3 → B | **no** — decision 3 |
-| deprecated / classicAPI (1: `IF_AUNIT_CONSTANTS`) | C | classic API · priority 3 → B (classification first) | probably no |
+| deprecated with successor / — | C → A from 3.5.8 (keeps its classification, FAQ QG3) | *(8)* deprecated (`DPRCTD_SUC`) · priority 3 | from 3.5.8 the object's grade follows QG3; code using it is at most B as classic ABAP |
+| deprecated without successor / — | D → A from 3.5.8 | *(8)* deprecated · priority 3 | as above |
+| deprecated / classicAPI (1: `IF_AUNIT_CONSTANTS`) | C → A from 3.5.8 | classic API · priority 3 → B (classification first) | as above |
 | `notToBeReleasedStable` (262 in the PCE files) | **not determined** (state not mapped) | not determined | open — see decision 5 |
 | SAP program in `SUBMIT` (no file lists programs) | C (residual) | *(8)* `SBMT_PROG` exists; priority not determined | open |
 
@@ -109,6 +114,9 @@ not transported; the retire question).
 ## 6. Decisions for the owner (§9 No. 18, put again)
 
 Each is a grade change, engine-version gated if taken; signed runs keep their grade.
+**Decisions 1–4 were taken on 13.12.2026 ("follow SAP") and are built from engine 3.5.8**
+(section 8, "Built in 3.5.8"); for decision 3 SAP's FAQ QG3 settled the alternative: a
+deprecated object keeps its classification (A), not B. 5–7 stay open.
 
 | # | Case | Today | Proposal | Why |
 |---|---|---|---|---|
@@ -199,7 +207,7 @@ inference or unresolved link, skipped; (–) the engine has no counterpart, noth
 | Source row | Engine / this note today | Class | What changed |
 |---|---|---|---|
 | 3761018: priority 3/2/1 = level B/C/D | `atcReading` "our reading, no SAP source" | (b) | `atcReading` cited; §2 row certainty high |
-| 3761018 + FAQ QC1/QC3: level A only by language version; a Classic ABAP object without findings is B | §2 said "no finding = A"; the Level A–D overlay letter grades the SAP objects a step uses and says A for released ones | (c) | §2 corrected; overlay wording → owner (below) |
+| 3761018 + FAQ QC1/QC3: level A only by language version; a Classic ABAP object without findings is B | §2 said "no finding = A"; the Level A–D overlay letter grades the SAP objects a step uses and says A for released ones | (c) **adopted 3.5.8** | §2 corrected; from engine 3.5.8 a step of classic ABAP reads at most B (`codeLevel`), the overlay note says why |
 | 3761018: the third check "Critical Statements" | §2 named two checks | (b) | §2 row |
 | 3761018: ten focus object types, FUNC counted alone | no counterpart | (–) | not adopted (`ccs-kpi-object-types`) |
 | Dashboard: codes `CLSSIC`, `INTRNL` | ATC line without codes | (b) | codes in `expectedAtcMessage()` |
@@ -210,15 +218,15 @@ inference or unresolved link, skipped; (–) the engine has no counterpart, noth
 | 3758771: deletions 2023→2025 reported as warnings = level C | `ABCD_META.C` "conditionally clean via the changelog" | (a) | — |
 | 3758771: B objects may move to C after activation | — | (d) | marked inference by the rendition; skipped |
 | 3758771 prerequisite: Note 3638292 "Set Finding Priority of Deprecated APIs to Information" | ATC line "not determined" for deprecated | (b) | ATC line priority 3 for a deprecated object |
-| FAQ QG3: a deprecated released object keeps its classification | grade C (successor) / D (none) | (c) | **owner decision 3** (below) |
+| FAQ QG3: a deprecated released object keeps its classification | grade C (successor) / D (none) | (c) **adopted 3.5.8** | from engine 3.5.8 grade A, plus a `deprecated-api` information finding naming the successor |
 | FAQ QB2: a deleted object is not noAPI (changelog instead) | — | (a) | — |
-| 3578329 summary: internal SAP objects not classified as classic API = C; D = not-recommended technologies | notToBeReleased called or named = D; + classicAPI = D | (c) | **owner decisions 1, 2** (below) |
+| 3578329 summary: internal SAP objects not classified as classic API = C; D = not-recommended technologies | notToBeReleased called or named = D; + classicAPI = D | (c) **adopted 3.5.8** | from engine 3.5.8 notToBeReleased + classicAPI = B, alone = C; a class in the first group is a `classic-api` finding |
 | 3578329: classic BAdI B; customer exits B | hook finding "a BAdI is level B" | (a) | — |
-| 3578329: kernel-based BAdI A | BAdI finding "level B … do not reach level A" | (c) | **gated prose change → owner** |
+| 3578329: kernel-based BAdI A | BAdI finding "level B … do not reach level A" | (c) **adopted 3.5.8** | from engine 3.5.8 the `GET BADI` / `CALL BADI` finding says kernel-based BAdI = level A, cited |
 | 3578329: explicit enhancement points/sections D; implicit enhancements D | enhancement findings D | (a) | — |
 | 3578329: explicit enhancement options D — does it cover an option declared in the customer's own program? | `own-enhancement-point`, no level (3.0.13) | (b) not settled | the rendition speaks of SAP's options; no change |
-| 3578329: batch input B via BDC FMs, C as a session on an SAP transaction | BDC finding names no level | (b) | **gated prose change → owner** |
-| 3578329: SD/LE user exits & VOFM B/D (Note 3589866) | hook finding names no level | (b) | **gated prose change → owner**; CC-053's open question stays open (B or D depends on the exit) |
+| 3578329: batch input B via BDC FMs, C as a session on an SAP transaction | BDC finding names no level | (b) **built 3.5.8** | from engine 3.5.8 the `bdc` and `batch-input` findings name both rows, cited |
+| 3578329: SD/LE user exits & VOFM B/D (Note 3589866) | hook finding names no level | (b) **built 3.5.8** | from engine 3.5.8 the hook finding names B or D with Note 3589866; CC-053's open question stays open (B or D depends on the exit) |
 | 3578329: ALE & IDoc B; OData via SEGW B; BOPF B; BAPI framework B | same levels in findings | (a) | — |
 | 3578329: ALV display B, standard dialogs B, Dynpro/SAP GUI B | same (3.0.12) | (a) | — |
 | 3578329: ALV edit functionality C | not detected | (–) | — |
@@ -236,14 +244,31 @@ engine counterpart).
 beside a grade and derives none; it is not signed, and the level rule's fingerprint does
 not move. Tests: `tests/clean-core-skills.spec.ts` (fixture ABAP → grade → ATC line).
 
-**Not built — owner decisions.** Each moves signed evidence or the level rule, so it needs
-an engine-version gate the owner sets (`lib/abap/engine-reads-*-gate.ts`, frozen digests
-of earlier releases unchanged):
-1. Decision 3 (deprecated): B for both, by FAQ QG3 and Note 3638292's title — the level
-   rule moves (fingerprint, `/method/levels`, `unreleased-class` findings).
-2. Decisions 1 and 2 (notToBeReleased + classicAPI → B; alone → C), now with 3578329's
-   rendition behind them.
-3. Finding prose by 3578329: kernel-based BAdI A where the BAdI is released; batch input
-   B/C; SD/LE user exits and VOFM B or D.
-4. The Level A–D overlay note: say that the letter grades the SAP objects a step uses, and
-   that SAP counts Classic ABAP code at most level B (3761018, FAQ QC3).
+**Built in 3.5.8 — the owner's decisions of 13.12.2026 ("follow SAP").** One engine-version
+gate for all of them, `ENGINE_READS_358_FROM = '3.5.8'` (`lib/abap/engine-reads-358-gate.ts`);
+runs of an earlier engine reproduce byte for byte (`tests/engine-frozen-digests.spec.ts`),
+and the level rule a display shows follows the run's engine, or the release's own where
+there is no run (`levelRuleFor`). Repro spec: `tests/engine-358-sap-levels.spec.ts`.
+1. Level A only by language version: the level of a step or program in classic ABAP is at
+   most B (`codeLevel`); the overlay mark adds "· classic ABAP, at most B" and its note says
+   that the letter grades the SAP objects a step uses and that SAP counts classic ABAP at
+   most B (3761018, FAQ QC1/QC3). The per-object grade stays (released = A).
+2. Deprecated (decision 3): grade A, the classification it keeps (FAQ QG3) — not B, the
+   alternative put in section 6; the engine adds a `deprecated-api` finding per object
+   (Info, no points, "deprecated, successor X"), and a read of a deprecated released view is
+   no table-read finding any more.
+3. Internal objects (decisions 1, 2, 4): notToBeReleased + classicAPI → B, alone → C, D
+   for noAPI. A class of the first group is a `classic-api` finding (it was `unreleased-class`,
+   High); an internal function module's `unreleased-api` finding is Medium.
+4. Finding prose by 3578329: kernel-based BAdI A (the statement names the BAdI reference and
+   the release file lists no BAdI definitions, so no claim about the particular BAdI is made);
+   batch input B through the BDC framework, C as a session on an individual transaction;
+   SD/LE user exits and VOFM B or D by Note 3589866.
+5. Partner classifications in the engine (`docs/ARCHITECTURE.md` §4.1): a partner's
+   `noAPI` object is an `unreleased-api` / `unreleased-class` finding, a `classicAPI` function
+   module a `classic-api` finding, always worded as the partner's statement with file and
+   commit; SAP's files win any overlap; the census and `/method/levels` count SAP's files only.
+
+The level rule's fingerprint moves with the edition (`getLevelRuleVersion(engineVersion)`);
+Level A–D stays out of every signed field — findings carry SAP's or the partner's state and
+the note's technology level in prose, never the grade the rule derives.

@@ -122,21 +122,27 @@ Two more parts of the repository are synced since then:
 | `cloudification-repo.pce-2025-2.json` | `objectReleaseInfo_PCE2025_2.json` (2025 FPS02, pinned) | 15,580 | a Private Edition target naming 2025 FPS02, like `pce-2025-1`/`-0`/`pce-2023-3` (`catalog-snapshots.ts`) |
 | `cloudification-repo.classifications-partner.json` | `src/partner/objectClassifications_<NS>.json`, 30 files | 1,409 (1,227 `classicAPI`, 183 `noAPI`, at `b59b7b98`) | only lookups that pass `{ partner: true }`: `/api/abcd-classify`, the IT findings, the MCP tools |
 
-**Partner classifications are the partner's statement, never SAP's.** A partner generates its file for its own namespace (SAP Note 3630552, report `SYCM_API_CLASSIFICATION_MANAGR`) and SAP merges it. The normalizer keeps only entries inside the file's own namespace (`/EBY/` for `objectClassifications_EBY.json`; dropped names go to `meta.files[].rejected` — one at `b59b7b98`, `//IXBX/CL_SWAG`). The layer answers only where both SAP files are silent (the sets are disjoint, namespaces included), grades by the same rule (`classicAPI` → B, `noAPI` → D, provenance `catalog`), keeps `isSapObject` false, and attaches `partnerClassification` (namespace, file, commit) to the grade, which every surface prints as "partner classification" (`lib/abap/partner-classification.ts`). The evidence engine does not read it, so engine output, signed evidence and the frozen digests are unchanged; the census and `/method/levels` count SAP's two files only.
+**Partner classifications are the partner's statement, never SAP's.** A partner generates its file for its own namespace (SAP Note 3630552, report `SYCM_API_CLASSIFICATION_MANAGR`) and SAP merges it. The normalizer keeps only entries inside the file's own namespace (`/EBY/` for `objectClassifications_EBY.json`; dropped names go to `meta.files[].rejected` — one at `b59b7b98`, `//IXBX/CL_SWAG`). The layer answers only where both SAP files are silent (the sets are disjoint, namespaces included), grades by the same rule (`classicAPI` → B, `noAPI` → D, provenance `catalog`), keeps `isSapObject` false, and attaches `partnerClassification` (namespace, file, commit) to the grade, which every surface prints as "partner classification" (`lib/abap/partner-classification.ts`). The census and `/method/levels` count SAP's two files only. Before engine 3.5.8 the evidence engine does not read it; from 3.5.8 (`ENGINE_READS_358_FROM`, owner decision 13.12.2026) it does: a local `CALL FUNCTION` of, or a class reference to, an object a partner's file lists becomes an `unreleased-api` / `unreleased-class` finding (`noAPI`) or a `classic-api` finding (`classicAPI`), and the coverage answers the call with `file: 'partner'` — every sentence names the partner that owns the namespace, the file and its commit, never SAP. A namespaced table a partner's file lists is named as the partner's in the table finding's detail. The file is registered in one place, `lib/abap/partner-registration.ts`, which the engine imports itself, so the evidence does not depend on which module loaded it first. Runs of an earlier engine and their frozen digests are unchanged.
 
 ### 4.2 Clean core Level A–D, and their provenance
 
 `abcd-classification.ts` is deliberately **dependency-free**: the panel that renders grades is a client component, and importing the catalog there would ship ~4 MB of JSON to the browser. The lookup therefore lives in `catalog-service.ts` (server-only) and the pure grading functions live in `abcd-classification.ts`.
 
-| SAP state | Level | `provenance` |
-|---|---|---|
-| `released` | A | `catalog` |
-| `classicAPI` | B | `catalog` |
-| `deprecated` + successor | C | `catalog` |
-| `deprecated` without successor | D | `catalog` |
-| `noAPI`, `notToBeReleased` | D | `catalog` |
-| SAP object in neither file | C | `catalog-residual` |
-| customer Z/Y object | — falls back to `gradeFromCoupling` / `gradeFromInventory` | `heuristic` |
+The rule is versioned with the engine (`LevelRuleOptions`, `levelRuleFor` in `catalog-service.ts`): a run's engine version reads the rule of that engine, a surface with no run (catalog pages, `/method/levels`, the census) the release's own (`APP_VERSION`). The engine passes its rule to every lookup it makes, so a signed run keeps its levels and findings.
+
+| SAP state | Level before engine 3.5.8 | Level from engine 3.5.8 | `provenance` |
+|---|---|---|---|
+| `released` | A | A | `catalog` |
+| `classicAPI` | B | B | `catalog` |
+| `deprecated` + successor | C | A (keeps its classification, FAQ QG3) | `catalog` |
+| `deprecated` without successor | D | A | `catalog` |
+| `notToBeReleased` + `classicAPI` | D | B (the classification decides, as SAP's check asks it first) | `catalog` |
+| `notToBeReleased` alone | D | C (internal object not classified as classic API, Note 3578329) | `catalog` |
+| `noAPI` (also beside `notToBeReleased`) | D | D | `catalog` |
+| SAP object in neither file | C | C | `catalog-residual` |
+| customer Z/Y object | — falls back to `gradeFromCoupling` / `gradeFromInventory` | same | `heuristic` |
+
+From engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026, the (c) rows of `docs/design/abcd-vs-atc.md` §8): the level of a **step or program** written in classic ABAP is at most B (`codeLevel`; SAP's rendition of Note 3761018 and the level concept FAQ QC1/QC3 — level A is decided by the ABAP language version), while each object keeps its own grade; the Level A–D overlay of the map says so in its mark ("· classic ABAP, at most B") and its note. The engine reports a deprecated object it reads as one `deprecated-api` finding (Info, no score points, "deprecated, successor X"); a class listed `notToBeReleased` + `classicAPI` is a `classic-api` finding instead of `unreleased-class`; an internal function module's `unreleased-api` finding is Medium; and the BAdI, batch input and exit findings word the technology's level by Note 3578329 (kernel-based BAdI A, batch input B through the BDC framework / C as a session, SD/LE user exits and VOFM B or D by Note 3589866).
 
 The `catalog-residual` case is not a guess: "SAP internal objects, not classified or intended for customer use" is what the clean core level concept defines level C to be.
 
@@ -144,7 +150,7 @@ The `catalog-residual` case is not a guess: "SAP internal objects, not classifie
 
 | Object and use | Level |
 |---|---|
-| `notToBeReleased` (classic file silent), read or referenced as a type | C |
+| `notToBeReleased` (classic file silent), read or referenced as a type | C (before engine 3.5.8; from 3.5.8 the object is C by its name and the row moves nothing) |
 | SAP object, written directly (INSERT / UPDATE / MODIFY / DELETE, `FROM TABLE`, a resolved dynamic name, ADBC) | D, whatever the object's own level (ADR-062, codex code-engine-05) |
 | customer Z/Y table, read or written | B (`own-object`) |
 
