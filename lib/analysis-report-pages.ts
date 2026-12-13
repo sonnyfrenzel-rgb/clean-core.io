@@ -21,6 +21,22 @@ export const PAGE_CONTENT_HEIGHT = A4.height - A4.padTop - A4.padBottom - A4.hea
 export const PAGE_CONTENT_WIDTH = A4.width - 2 * A4.padX;
 /** The gap the page puts between two blocks. */
 export const BLOCK_GAP = 10;
+/** The gap between the two columns of a pair (see {@link pairAt}). */
+export const PAIR_GAP = 24;
+/** The width of one column of a pair — the galley measures a paired block at this width. */
+export const PAIR_COLUMN_WIDTH = (PAGE_CONTENT_WIDTH - PAIR_GAP) / 2;
+
+/**
+ * Two short sections that stand side by side, as in the mockup's executive summary: "Where the SAP objects stand"
+ * (a sub-heading and the levels) beside "The route the rules propose" (a sub-heading and the route). True when the
+ * four blocks from `i` are that pair; the page draws them in two columns and the paginator keeps them together.
+ */
+export function pairAt(blocks: readonly ReportBlock[], i: number): boolean {
+  return blocks[i]?.k === 'sub' && blocks[i + 1]?.k === 'levels' && blocks[i + 2]?.k === 'sub' && blocks[i + 3]?.k === 'route';
+}
+
+/** True when block `i` is drawn in a column of a pair, so it is measured at the column's width. */
+export const inPair = (blocks: readonly ReportBlock[], i: number): boolean => [0, 1, 2, 3].some((d) => i - d >= 0 && pairAt(blocks, i - d));
 
 /** A block's height: one number, or for a block split between rows its head and each row. */
 export type BlockHeight = number | { head: number; rows: number[] };
@@ -88,14 +104,14 @@ function rowEstimate(cells: readonly string[], cols: number): number {
 export function estimateHeight(b: ReportBlock): BlockHeight {
   switch (b.k) {
     case 'h':
-      return b.level <= 2 ? 74 : 34;
+      return b.level <= 2 ? 66 : 34;
     case 'sub':
       return 38;
     case 'mark':
     case 'pagebreak':
       return 0;
     case 'lead':
-      return textLines(b.text, 62) * 27 + 8;
+      return textLines(b.text, 70) * 23 + 8;
     case 'p':
       return b.strong ? textLines(b.text, 70) * 23 + 6 : textLines(b.text) * LINE + 6;
     case 'note':
@@ -122,7 +138,7 @@ export function estimateHeight(b: ReportBlock): BlockHeight {
     case 'figures':
       return 128;
     case 'waterfall':
-      return 30 + (b.rows.length + 2) * 46 + textLines(b.note) * 17 + 8;
+      return 30 + (b.rows.length + 2) * 34 + textLines(b.note) * 17 + 8;
     case 'levels':
       return 96 + textLines(b.sentence, 80) * 18;
     case 'route':
@@ -167,17 +183,29 @@ export function paginateReport(doc: HandoverDocument, opts: PaginateOptions = {}
   const height = (b: ReportBlock): BlockHeight => opts.heightOf?.(b) ?? estimateHeight(b);
   const pages: ReportPage[] = [{ chapter: 'cover', first: true, title: 'Cover', blocks: [] }];
   for (const c of doc.chapters) {
-    const title = /^\d$/.test(c.number) ? `${c.number} ${c.title}` : c.title;
+    // The page number stands beside the title in the thumbnails; a sheet the chapter runs over to says so.
+    const title = c.title;
     const blocks = reportBlocks(c);
     let page: ReportPage = { chapter: c.key, first: true, title, blocks: [] };
     let used = 0;
     const newPage = () => {
       pages.push(page);
-      page = { chapter: c.key, first: false, title, blocks: [] };
+      page = { chapter: c.key, first: false, title: `${title} (cont.)`, blocks: [] };
       used = 0;
     };
     for (let i = 0; i < blocks.length; i += 1) {
       const b = blocks[i];
+      if (pairAt(blocks, i)) {
+        // The pair is one unit: the taller of its two columns, never split.
+        const column = (a: ReportBlock, z: ReportBlock) => sum(height(a)) + BLOCK_GAP + sum(height(z));
+        const ph = Math.max(column(blocks[i], blocks[i + 1]), column(blocks[i + 2], blocks[i + 3]));
+        const gap = page.blocks.length ? BLOCK_GAP : 0;
+        if (used + gap + ph > budget && page.blocks.length) newPage();
+        used += (page.blocks.length ? BLOCK_GAP : 0) + ph;
+        page.blocks.push(blocks[i], blocks[i + 1], blocks[i + 2], blocks[i + 3]);
+        i += 3;
+        continue;
+      }
       const h = height(b);
       const total = sum(h) + (page.blocks.length ? BLOCK_GAP : 0);
       // A heading keeps with the first part of what follows it.

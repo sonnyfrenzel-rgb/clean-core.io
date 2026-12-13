@@ -3,7 +3,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { reportBlocks, screenedCover, handoverDocument, type HandoverDocument, type HandoverInput, type HandoverOptions, type HandoverProvenance, type ReportBlock } from '@/lib/analysis-handover';
-import { A4, PAGE_CONTENT_WIDTH, pageNumbers, paginateReport, samePageNumbers, type BlockHeight, type ReportPage } from '@/lib/analysis-report-pages';
+import { A4, BLOCK_GAP, inPair, PAGE_CONTENT_WIDTH, PAIR_COLUMN_WIDTH, PAIR_GAP, pageNumbers, pairAt, paginateReport, samePageNumbers, type BlockHeight, type ReportPage } from '@/lib/analysis-report-pages';
 import { ChapterHeading, CoverVerdict, ReportBlockView } from './ReportBlocks';
 
 /**
@@ -79,11 +79,12 @@ export function useReportLayout(input: HandoverInput, options: HandoverOptions):
       ref={galleyRef}
       aria-hidden="true"
       data-handover-galley=""
-      className="pointer-events-none invisible fixed top-0 left-[-20000px] text-cc-ink print:hidden"
+      className="report-sheet pointer-events-none invisible fixed top-0 left-[-20000px] text-cc-ink print:hidden"
       style={{ width: PAGE_CONTENT_WIDTH }}
     >
       {blocks.map((b, i) => (
-        <div key={i} data-measure={i}>
+        // A block drawn in a column of a pair is measured at the column's width.
+        <div key={i} data-measure={i} style={inPair(blocks, i) ? { width: PAIR_COLUMN_WIDTH } : undefined}>
           <ReportBlockView b={b} />
         </div>
       ))}
@@ -101,7 +102,7 @@ export function ReportSheet({ doc, page, n, total, pageOf, print = false }: { do
       aria-label={`Page ${n} of ${total}, ${page.title}`}
       data-handover-page-sheet={n}
       data-handover-sheet-chapter={page.chapter}
-      className={`relative flex shrink-0 flex-col bg-cc-surface text-cc-ink ${print ? 'break-after-page' : 'shadow-cc'} ${cover ? 'border-t-[8px] border-cc-brand-strong' : ''}`}
+      className={`report-sheet relative flex shrink-0 flex-col bg-cc-surface text-cc-ink ${print ? 'break-after-page' : 'shadow-cc'} ${cover ? 'border-t-[8px] border-cc-brand-strong' : ''}`}
       style={{ width: A4.width, minHeight: A4.height, padding: `${A4.padTop}px ${A4.padX}px ${A4.padBottom}px` }}
     >
       {cover ? <CoverSheet doc={doc} pageOf={pageOf} /> : <ChapterSheet doc={doc} page={page} />}
@@ -127,10 +128,24 @@ function ChapterSheet({ doc, page }: { doc: HandoverDocument; page: ReportPage }
         </span>
         <span className="shrink-0 font-cc-mono">{doc.runId}</span>
       </p>
-      <div className="flex min-h-0 flex-col" style={{ gap: 10 }}>
-        {page.blocks.map((b, i) =>
-          b.k === 'h' && b.level <= 2 ? <ChapterHeading key={i} text={b.text} mark={mark} /> : <ReportBlockView key={i} b={b} />,
-        )}
+      <div className="flex min-h-0 flex-col" style={{ gap: BLOCK_GAP }}>
+        {page.blocks.map((b, i) => {
+          // The second to fourth blocks of a pair are drawn with its first.
+          if (i > 0 && inPair(page.blocks, i) && !pairAt(page.blocks, i)) return null;
+          if (pairAt(page.blocks, i)) {
+            return (
+              <div key={i} className="grid grid-cols-2 items-start" style={{ columnGap: PAIR_GAP }} data-report-pair="">
+                {[0, 2].map((d) => (
+                  <div key={d} className="flex min-w-0 flex-col" style={{ gap: BLOCK_GAP }}>
+                    <ReportBlockView b={page.blocks[i + d]} />
+                    <ReportBlockView b={page.blocks[i + d + 1]} />
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          return b.k === 'h' && b.level <= 2 ? <ChapterHeading key={i} text={b.text} mark={mark} /> : <ReportBlockView key={i} b={b} />;
+        })}
       </div>
     </>
   );
@@ -141,16 +156,16 @@ function CoverSheet({ doc, pageOf }: { doc: HandoverDocument; pageOf: Readonly<R
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-handover-cover="">
       <p className="m-0 flex items-center justify-between gap-3 text-[11px] text-cc-ink-muted">
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-cc-ink">
+        <span className="inline-flex items-center gap-2 text-[13px] font-extrabold text-cc-ink">
           <ShieldCheck size={16} aria-hidden={true} className="text-cc-brand-strong" />
-          Clean-Core<span className="-ml-1.5 text-cc-brand-strong">.io</span>
+          Clean-Core<span className="-ml-2 text-cc-brand-strong">.io</span>
         </span>
         <span>
           Restates signed run <b className="font-cc-mono text-cc-ink">{doc.runId}</b>
         </span>
       </p>
       <p className="m-0 mt-16 text-[11px] font-bold tracking-[0.16em] text-cc-brand-strong uppercase">{c.kicker}</p>
-      <h1 className="m-0 mt-2 text-[34px] leading-tight font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere]">{c.title}</h1>
+      <h1 className="m-0 mt-2 rs-cover-title leading-tight font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere]">{c.title}</h1>
       <p className="m-0 mt-2 font-cc-mono text-[11px] text-cc-ink-muted">{c.identity}</p>
       <p className="m-0 mt-4 max-w-[34rem] text-[13px] leading-relaxed">{c.lead}</p>
       <div className="mt-6">
@@ -159,8 +174,8 @@ function CoverSheet({ doc, pageOf }: { doc: HandoverDocument; pageOf: Readonly<R
       {c.facts.length ? (
         <div className="mt-5 grid grid-cols-3 gap-4">
           {c.facts.map((f) => (
-            <div key={f.value} className="border-t-2 border-cc-ink pt-1.5">
-              <p className="m-0 text-[17px] font-extrabold">{f.value}</p>
+            <div key={f.value} className="border-t-2 border-cc-ink pt-2">
+              <p className="m-0 rs-stat font-extrabold">{f.value}</p>
               <p className="m-0 text-[11px] leading-snug text-cc-ink-muted">{f.label}</p>
             </div>
           ))}
@@ -168,10 +183,10 @@ function CoverSheet({ doc, pageOf }: { doc: HandoverDocument; pageOf: Readonly<R
       ) : null}
       <div className="mt-auto grid grid-cols-2 gap-6 pt-6 pb-4">
         <div>
-          <p className="m-0 text-[10.5px] font-bold tracking-[0.1em] text-cc-ink-muted uppercase">In this report</p>
+          <p className="m-0 rs-fine font-bold tracking-[0.1em] text-cc-ink-muted uppercase">In this report</p>
           <ol className="m-0 mt-2 list-none p-0" data-handover-contents="">
             {doc.toc.map((t) => (
-              <li key={t.key} className="grid grid-cols-[1.4rem_minmax(0,1fr)_1.6rem] gap-1 border-b border-cc-line py-1 text-[11.5px]">
+              <li key={t.key} className="grid grid-cols-[1.4rem_minmax(0,1fr)_1.6rem] gap-1 border-b border-cc-line py-1 rs-note">
                 <span className="text-cc-ink-muted">{t.number}</span>
                 <span className="min-w-0">{t.title}</span>
                 <span className="text-right text-cc-ink-muted">{pageOf[t.key] ?? ''}</span>
@@ -180,7 +195,7 @@ function CoverSheet({ doc, pageOf }: { doc: HandoverDocument; pageOf: Readonly<R
           </ol>
         </div>
         <div className="flex flex-col gap-3">
-          <dl className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-[10.5px]">
+          <dl className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 rs-fine">
             {c.rows.map(([k, v]) => (
               <React.Fragment key={k}>
                 <dt className="text-cc-ink-muted">{k}</dt>
@@ -188,7 +203,7 @@ function CoverSheet({ doc, pageOf }: { doc: HandoverDocument; pageOf: Readonly<R
               </React.Fragment>
             ))}
           </dl>
-          <p className="m-0 text-[10.5px] leading-snug" data-handover-cover-statement="">
+          <p className="m-0 rs-fine leading-snug" data-handover-cover-statement="">
             {c.line}
           </p>
         </div>

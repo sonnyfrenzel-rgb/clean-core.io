@@ -1425,6 +1425,113 @@ html:has([data-page-anchors]) {
   .doc-table td:first-child::before {
     content: none;
   }
+
+  /* The analysis report's A4 sheet is paper, not a page: it keeps its table
+     whatever the viewport, because the preview scales the whole 794 px sheet
+     down instead of reflowing it (see the report-sheet block below). */
+  .report-sheet .doc-table {
+    display: table;
+  }
+  .report-sheet .doc-table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    display: table-header-group;
+  }
+  .report-sheet .doc-table tbody {
+    display: table-row-group;
+  }
+  .report-sheet .doc-table tr {
+    display: table-row;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .report-sheet .doc-table td,
+  .report-sheet .doc-table th[scope='row'] {
+    display: table-cell;
+    width: auto;
+  }
+  /* The stacked table's first cell is set larger; on the sheet a cell keeps
+     whatever size its own utility gives it. */
+  .report-sheet .doc-table td:first-child {
+    font-size: revert-layer;
+  }
+}
+
+/* -------------------------------------------------------------
+ * The analysis report's A4 sheet (report v2, 13.12.2026;
+ * components/analyze/handover/ReportPages.tsx + ReportBlocks.tsx;
+ * mockup docs/roadmap/analysis-handover-v2-mockup.html)
+ *
+ * A printed document, not application chrome: the sheet is drawn at
+ * 794 px — 210 mm at 96 dpi — and the preview scales the whole sheet
+ * down, the print prints it at 100 % on `@page analysis-report`. Its
+ * typography is therefore the document's, set here once like the
+ * `.doc-*` layer, and not the app's type scale: sizes below 11 px and
+ * between the steps are deliberate in print (10.5 px mono notes, a
+ * 25 px chapter title) and are read on paper, not on a screen at
+ * that size. The galley that measures the blocks carries the same
+ * class, so the measured heights are the printed ones. Only font size
+ * and the table's box live here; colour comes from the tokens.
+ * ------------------------------------------------------------- */
+.report-sheet .rs-cover-title {
+  font-size: 34px;
+}
+.report-sheet .rs-chapter-number {
+  font-size: 28px;
+}
+.report-sheet .rs-figure {
+  font-size: 24px;
+}
+.report-sheet .rs-chapter {
+  font-size: 21px;
+}
+.report-sheet .rs-lead {
+  font-size: 16px;
+}
+.report-sheet .rs-stat {
+  font-size: 17px;
+}
+.report-sheet .rs-status {
+  font-size: 14.5px;
+}
+.report-sheet .rs-emphasis {
+  font-size: 13.5px;
+}
+.report-sheet .rs-text {
+  font-size: 12.5px;
+}
+.report-sheet .rs-note {
+  font-size: 11.5px;
+}
+.report-sheet .rs-fine {
+  font-size: 10.5px;
+}
+.report-sheet .rs-micro {
+  font-size: 10px;
+}
+
+/* The report's tables: fixed columns (the colgroup's widths), collapsed
+   borders, 12 px cells with a 6 × 8 px pad — 6 × 6 px in the steps table,
+   whose first column holds only the step's number. */
+.report-sheet .rs-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.375;
+}
+.report-sheet .rs-table th,
+.report-sheet .rs-table td {
+  padding: 6px 8px;
+}
+.report-sheet .rs-table-steps th,
+.report-sheet .rs-table-steps td {
+  padding: 6px;
 }
 
 /* -------------------------------------------------------------

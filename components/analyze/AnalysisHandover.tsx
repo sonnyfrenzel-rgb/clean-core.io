@@ -242,7 +242,7 @@ export default function AnalysisHandover({
             {/* 1 · who will read it */}
             <section aria-labelledby="ho-readers" data-handover-chapters="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
               <fieldset className="m-0 border-0 p-0">
-                <legend className="m-0 flex items-center gap-2 p-0 text-[16px] font-bold text-cc-ink" id="ho-readers">
+                <legend className="m-0 flex items-center gap-2 p-0 text-[15px] font-bold text-cc-ink" id="ho-readers">
                   <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-full bg-cc-ink text-[12px] text-cc-on-dark">1</span>
                   Who will read it?
                 </legend>
@@ -253,7 +253,7 @@ export default function AnalysisHandover({
                       <label
                         key={p}
                         data-handover-preset-option={p}
-                        className={`flex cursor-pointer gap-2.5 rounded-cc-row border px-3 py-2.5 ${on ? 'border-cc-brand-strong bg-cc-brand-surface outline-1 outline-cc-brand-strong outline-solid' : 'border-cc-line bg-cc-surface hover:border-cc-field-border'}`}
+                        className={`flex cursor-pointer gap-2 rounded-cc-row border px-3 py-2 ${on ? 'border-cc-brand-strong bg-cc-brand-surface outline-1 outline-cc-brand-strong outline-solid' : 'border-cc-line bg-cc-surface hover:border-cc-field-border'}`}
                       >
                         <input
                           type="radio"
@@ -266,8 +266,8 @@ export default function AnalysisHandover({
                         />
                         <span className="min-w-0">
                           <span className="block text-[14px] font-bold text-cc-ink">{PRESET_NAME[p]}</span>
-                          <span className="block text-[12.5px] leading-snug text-cc-ink-muted">{presetDescription(p, input)}</span>
-                          <span className="mt-1 block font-cc-mono text-[11.5px] font-semibold text-cc-brand-strong" data-handover-preset-pages="">
+                          <span className="block text-[13px] leading-snug text-cc-ink-muted">{presetDescription(p, input)}</span>
+                          <span className="mt-1 block font-cc-mono text-[12px] font-semibold text-cc-brand-strong" data-handover-preset-pages="">
                             {plural(presetPages[p], 'page')}
                           </span>
                         </span>
@@ -276,7 +276,7 @@ export default function AnalysisHandover({
                   })}
                 </div>
               </fieldset>
-              <p className="m-0 mt-3 flex gap-1.5 text-[12px] leading-snug text-cc-ink-muted" data-handover-view-note="">
+              <p className="m-0 mt-3 flex gap-2 text-[12px] leading-snug text-cc-ink-muted" data-handover-view-note="">
                 <Info size={14} aria-hidden={true} className="mt-0.5 shrink-0" />
                 <span>
                   {view && VIEW_NAME[view.toLowerCase()] ? `Preselected from your view (${VIEW_NAME[view.toLowerCase()]}).` : `Preselected: ${PRESET_NAME[initial]}.`} Held on this page only — not stored, and never written into the file.
@@ -286,7 +286,7 @@ export default function AnalysisHandover({
                 <CcDisclosure title="Adjust chapters" summary={`${chosenCount} of ${adjustable.length}${preset === 'custom' ? ' · your selection' : ''}`}>
                   <ol className="m-0 list-none p-0" data-handover-chapter-list="">
                     {adjustable.map((c) => (
-                      <li key={c.key} data-handover-chapter={c.key} className="border-t border-cc-line py-1.5 first:border-t-0">
+                      <li key={c.key} data-handover-chapter={c.key} className="border-t border-cc-line py-2 first:border-t-0">
                         {c.fixed ? (
                           <p className="m-0 flex items-start gap-2 text-[13px]">
                             <Check size={16} aria-hidden={true} className="mt-0.5 shrink-0 text-cc-ink-muted" />
@@ -307,7 +307,7 @@ export default function AnalysisHandover({
                         )}
                       </li>
                     ))}
-                    <li data-handover-option="excerpts" className="border-t border-cc-line py-1.5">
+                    <li data-handover-option="excerpts" className="border-t border-cc-line py-2">
                       <CcCheckbox
                         label={<span className="text-[13px] font-semibold">Code excerpts in the evidence appendix</span>}
                         help="Literals masked (e-mail, phone, IBAN). Off: line numbers only — safer when the file travels."
@@ -318,7 +318,7 @@ export default function AnalysisHandover({
                       />
                     </li>
                     {input.narrative ? (
-                      <li data-handover-option="ai" className="border-t border-cc-line py-1.5">
+                      <li data-handover-option="ai" className="border-t border-cc-line py-2">
                         <CcCheckbox
                           label={<span className="text-[13px] font-semibold">8 · AI-written parts</span>}
                           help={`The narrative stored with this run, marked with provider and model: ${input.narrative.statement}. Nothing is generated for the report.`}
@@ -335,7 +335,7 @@ export default function AnalysisHandover({
 
             {/* 2 · formats */}
             <section aria-labelledby="ho-formats" data-handover-formats="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
-              <h2 id="ho-formats" className="m-0 flex items-center gap-2 text-[16px] font-bold text-cc-ink">
+              <h2 id="ho-formats" className="m-0 flex items-center gap-2 text-[15px] font-bold text-cc-ink">
                 <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-full bg-cc-ink text-[12px] text-cc-on-dark">2</span>
                 Formats
               </h2>
@@ -349,7 +349,7 @@ export default function AnalysisHandover({
                   <label
                     key={f.key}
                     data-handover-format={f.key}
-                    className={`flex cursor-pointer items-start gap-2 rounded-cc-row border px-3 py-2.5 ${formats.has(f.key) ? 'border-cc-brand-strong bg-cc-brand-surface' : 'border-cc-line'}`}
+                    className={`flex cursor-pointer items-start gap-2 rounded-cc-row border px-3 py-2 ${formats.has(f.key) ? 'border-cc-brand-strong bg-cc-brand-surface' : 'border-cc-line'}`}
                   >
                     <input
                       type="checkbox"
@@ -360,7 +360,7 @@ export default function AnalysisHandover({
                     />
                     <span className="min-w-0">
                       <span className="block text-[14px] font-bold">
-                        {f.label} <span className="font-cc-mono text-[11.5px] font-medium text-cc-ink-muted">{f.hint}</span>
+                        {f.label} <span className="font-cc-mono text-[12px] font-medium text-cc-ink-muted">{f.hint}</span>
                       </span>
                       <span className="block text-[12px] leading-snug text-cc-ink-muted">{f.help}</span>
                     </span>
@@ -376,7 +376,7 @@ export default function AnalysisHandover({
                     <li key={f.key} data-handover-format={f.key}>
                       <label
                         title={readerPack ? 'Only the owner can have the server sign the audit pack; it is offered to them here and in Delivery.' : f.title}
-                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold ${readerPack ? 'cursor-not-allowed border-cc-line text-cc-ink-muted' : on ? 'cursor-pointer border-cc-brand-strong bg-cc-brand-surface text-cc-ink' : 'cursor-pointer border-cc-line text-cc-ink hover:border-cc-field-border'}`}
+                        className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-semibold ${readerPack ? 'cursor-not-allowed border-cc-line text-cc-ink-muted' : on ? 'cursor-pointer border-cc-brand-strong bg-cc-brand-surface text-cc-ink' : 'cursor-pointer border-cc-line text-cc-ink hover:border-cc-field-border'}`}
                       >
                         <input
                           type="checkbox"
@@ -395,7 +395,7 @@ export default function AnalysisHandover({
                   );
                 })}
               </ul>
-              <p data-handover-summary="" className="m-0 mt-4 flex gap-1.5 border-t border-cc-line pt-3 text-[12px] leading-snug text-cc-ink-muted">
+              <p data-handover-summary="" className="m-0 mt-4 flex gap-2 border-t border-cc-line pt-3 text-[12px] leading-snug text-cc-ink-muted">
                 <Check size={14} aria-hidden={true} className="mt-0.5 shrink-0 text-cc-success" />
                 <span>
                   {formats.has('auditpack')
@@ -414,7 +414,7 @@ export default function AnalysisHandover({
                 {PRESET_NAME[preset]} · {plural(total, 'page')} · A4
               </p>
               <span className="flex-1" />
-              <span className="hidden rounded-full border border-cc-success px-2 font-cc-mono text-[11.5px] font-semibold text-cc-success sm:inline-flex">Restates {input.run.id}</span>
+              <span className="hidden rounded-full border border-cc-success px-2 font-cc-mono text-[12px] font-semibold text-cc-success sm:inline-flex">Restates {input.run.id}</span>
               <CcButton
                 variant="ghost"
                 icon={fullSize ? <Minimize2 size={16} aria-hidden={true} /> : <Maximize2 size={16} aria-hidden={true} />}
@@ -424,8 +424,8 @@ export default function AnalysisHandover({
               >
                 {fullSize ? 'Fit' : 'Full size'}
               </CcButton>
-              <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:flex max-md:items-center max-md:gap-3 max-md:border-t max-md:border-cc-line max-md:bg-cc-surface max-md:px-4 max-md:py-3" data-handover-download-bar="">
-                <span className="hidden min-w-0 flex-1 text-[12px] text-cc-ink-muted max-md:block">{formats.has('auditpack') ? 'Audit pack signed by our server · rest in your browser' : 'Made in your browser · nothing sent · nothing stored'}</span>
+              <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:flex max-md:items-center max-md:gap-3 max-md:border-t max-md:border-cc-line max-md:bg-cc-surface max-md:py-3 max-md:pr-20 max-md:pl-4 sm:max-md:pr-24" data-handover-download-bar="">
+                <span className="hidden min-w-0 flex-1 text-[12px] text-cc-ink-muted min-[480px]:max-md:block">{formats.has('auditpack') ? 'Audit pack signed by our server · rest in your browser' : 'Made in your browser · nothing sent · nothing stored'}</span>
                 <CcButton variant="primary" density="cozy" icon={<Download size={16} aria-hidden={true} />} busy={busy} disabled={nothingChosen} onClick={() => void download()} data-handover-download="">
                   {label}
                 </CcButton>
@@ -455,7 +455,7 @@ export default function AnalysisHandover({
                     </span>
                   </span>
                   <span className="truncate text-[11px] text-cc-ink-muted">
-                    <b className="text-cc-ink">{i + 1}</b> {p.title}
+                    <b className="text-cc-ink">{i + 1}</b> · {p.title}
                   </span>
                 </button>
               ))}
