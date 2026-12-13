@@ -283,9 +283,13 @@ function para(content: string, style?: string): string {
   return `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${content}</w:p>`;
 }
 
-function docxTable(head: string[], rows: string[][], muted: readonly number[] = [], cellAi: ReadonlyArray<DocCellAi | null> = [], ai?: DocBlockAi | null): string {
+/**
+ * `styled` (a framed document, `DocxFrame`): the header row's look comes from the table style's first-row formatting
+ * (`tblLook`), not from direct formatting, so a company template that restyles "Table Grid" restyles it too.
+ */
+function docxTable(head: string[], rows: string[][], muted: readonly number[] = [], cellAi: ReadonlyArray<DocCellAi | null> = [], ai?: DocBlockAi | null, styled = false): string {
   const text = (t: string, header: boolean, grey: boolean) => {
-    const runs = grey && !header ? mutedRun(t) : run(t, { bold: header });
+    const runs = grey && !header ? mutedRun(t) : run(t, { bold: header && !styled });
     // An identifier keeps its plain hyphen in Word: a non-breaking one would make "TBD-01" unfindable by the reader's
     // own search (and by every copy of the text); HTML keeps it on one line with `white-space: nowrap` instead.
     return runs;
@@ -297,13 +301,17 @@ function docxTable(head: string[], rows: string[][], muted: readonly number[] = 
       runs = before ? text(before, header, grey) + runSdt(model.ai, text(written, header, grey)) : runSdt(model.ai, runs);
     }
     // A header cell's paragraph keeps with the next row: a table never starts with its header alone at a page's foot.
-    return `<w:tc><w:tcPr>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>' : ''}</w:tcPr>${header ? `<w:p><w:pPr><w:keepNext/></w:pPr>${runs}</w:p>` : para(runs)}</w:tc>`;
+    return `<w:tc><w:tcPr>${header && !styled ? '<w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>' : ''}</w:tcPr>${header ? `<w:p><w:pPr><w:keepNext/></w:pPr>${runs}</w:p>` : para(runs)}</w:tc>`;
   };
   // A header row of empty cells (a key–value table) is left out.
-  const headRow = head.some((h) => h.trim())
+  const hasHead = head.some((h) => h.trim());
+  const headRow = hasHead
     ? [`<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${head.map((h, i) => cell(h, true, muted.includes(i))).join('')}</w:tr>`]
     : [];
-  const table = `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/><w:tblW w:w="5000" w:type="pct"/></w:tblPr>${[
+  const columns = Math.max(head.length, ...rows.map((r) => r.length), 1);
+  const look = styled ? tblLook({ firstRow: hasHead }) : '';
+  const grid = styled ? tblGrid(columns) : '';
+  const table = `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/><w:tblW w:w="5000" w:type="pct"/>${look}</w:tblPr>${grid}${[
     ...headRow,
     ...rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(c, false, muted.includes(i), cellAi[ri]?.col === i ? cellAi[ri] : null)).join('')}</w:tr>`),
   ].join('')}</w:tbl>`;
@@ -323,6 +331,63 @@ function docxKeyTable(rows: Array<[string, string]>): string {
 /** Small grey text — the source column of names and lines. */
 function mutedRun(text: string): string {
   return `<w:r><w:rPr><w:color w:val="4B5563"/><w:sz w:val="17"/></w:rPr><w:t xml:space="preserve">${x(text)}</w:t></w:r>`;
+}
+
+/** A run in a character style of `word/styles.xml`; line breaks kept. */
+function styledRun(text: string, style: string): string {
+  return text
+    .split('\n')
+    .map((l, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr><w:rStyle w:val="${style}"/></w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r>`)
+    .join('');
+}
+
+/** Plain runs with the text's line breaks kept. */
+const linesRuns = (text: string): string => text.split('\n').map((l, i) => (i ? '<w:r><w:br/></w:r>' : '') + run(l)).join('');
+
+/**
+ * Which conditional formats of the table style apply — the ISO attributes and Word 2007's hex `w:val` both, so every
+ * reader that knows one of them reads the same.
+ */
+function tblLook(o: { firstRow?: boolean; firstColumn?: boolean }): string {
+  const val = (o.firstRow ? 0x20 : 0) | (o.firstColumn ? 0x80 : 0) | 0x400 | 0x200;
+  return `<w:tblLook w:val="${val.toString(16).toUpperCase().padStart(4, '0')}" w:firstRow="${o.firstRow ? 1 : 0}" w:lastRow="0" w:firstColumn="${o.firstColumn ? 1 : 0}" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/>`;
+}
+
+/** The portrait text width in twips (170 mm). */
+const TEXT_WIDTH_TWIPS = 9638;
+
+/** The table grid the schema asks for: equal columns across the text width (Word refits them to the content). */
+function tblGrid(columns: number, shares?: readonly number[]): string {
+  const widths = shares ?? Array.from({ length: columns }, () => 1 / columns);
+  return `<w:tblGrid>${widths.map((s) => `<w:gridCol w:w="${Math.round(TEXT_WIDTH_TWIPS * s)}"/>`).join('')}</w:tblGrid>`;
+}
+
+/** A key–value box: a two-column table in the style `Facts Table`, the keys in the paragraph style `Facts Key`. */
+function docxFacts(items: ReadonlyArray<readonly [string, string]>, title?: string): string {
+  const cell = (t: string, key: boolean) =>
+    `<w:tc><w:tcPr><w:tcW w:w="${key ? 1500 : 3500}" w:type="pct"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="${key ? 'FactsKey' : 'FactsValue'}"/></w:pPr>${linesRuns(t)}</w:p></w:tc>`;
+  const head = title ? `<w:p><w:pPr><w:pStyle w:val="FactsTitle"/><w:keepNext/></w:pPr>${run(title)}</w:p>` : '';
+  if (!items.length) return head;
+  return `${head}<w:tbl><w:tblPr><w:tblStyle w:val="FactsTable"/><w:tblW w:w="5000" w:type="pct"/>${tblLook({ firstColumn: true })}</w:tblPr>${tblGrid(2, [0.3, 0.7])}${items
+    .map(([k, v]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(k, true)}${cell(v, false)}</w:tr>`)
+    .join('')}</w:tbl>${para('')}`;
+}
+
+/** A row of key figures: one table row in the style `Stats Table`, each cell a value and its label. */
+function docxStats(items: ReadonlyArray<{ value: string; label: string }>): string {
+  if (!items.length) return '';
+  const share = 1 / items.length;
+  return `<w:tbl><w:tblPr><w:tblStyle w:val="StatsTable"/><w:tblW w:w="5000" w:type="pct"/>${tblLook({})}</w:tblPr>${tblGrid(items.length)}<w:tr><w:trPr><w:cantSplit/></w:trPr>${items
+    .map((s) => `<w:tc><w:tcPr><w:tcW w:w="${Math.round(5000 * share)}" w:type="pct"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="StatValue"/></w:pPr>${run(s.value)}</w:p><w:p><w:pPr><w:pStyle w:val="StatLabel"/></w:pPr>${run(s.label)}</w:p></w:tc>`)
+    .join('')}</w:tr></w:tbl>${para('')}`;
+}
+
+const CALLOUT_STYLE: Readonly<Record<DocCalloutTone, string>> = { neutral: 'Callout', good: 'CalloutGood', warn: 'CalloutWarn', bad: 'CalloutBad' };
+
+/** A callout: one paragraph in a `Callout…` style, its label in the character style `Callout Label` on a line of its own. */
+function docxCallout(b: Extract<DocBlock, { k: 'callout' }>): string {
+  const label = b.label ? `${styledRun(b.label, 'CalloutLabel')}<w:r><w:br/></w:r>` : '';
+  return blockSdt(b.ai, `<w:p><w:pPr><w:pStyle w:val="${CALLOUT_STYLE[b.tone ?? 'neutral']}"/></w:pPr>${label}${linesRuns(b.text)}</w:p>`);
 }
 
 function documentXml(set: RequirementSet, meta: RequirementsExportMeta): string {
@@ -434,6 +499,12 @@ function splitSpan(text: string, span: DocSpanAi): [string, string] {
   return [text.slice(0, from), text.slice(from)];
 }
 
+/** The edge of a callout: neutral (grey), good (green), warn (amber), bad (red). */
+export type DocCalloutTone = 'neutral' | 'good' | 'warn' | 'bad';
+
+/** The edge colour of each callout tone, as hex — HTML's left border and Word's `Callout…` styles. */
+const CALLOUT_EDGE: Readonly<Record<DocCalloutTone, string>> = { neutral: '94A3B8', good: '15803D', warn: 'B45309', bad: 'B91C1C' };
+
 export type DocBlock =
   /**
    * `id`: an anchor a link in the same document points at (`#pd-rules`); in Word a bookmark (`pd_rules`).
@@ -457,8 +528,24 @@ export type DocBlock =
   | { k: 'code'; items: Array<{ label: string; quote: string }> }
   /** Text in the restricted format of `lib/rich-text.ts` — parsed, never passed through. */
   | { k: 'rich'; text: string }
-  /** The title page of a specification: title, one line under it, a table of facts. */
-  | { k: 'titlepage'; title: string; subtitle: string; rows: Array<[string, string]>; note: string }
+  /**
+   * The title page of a specification: title, one line under it, a table of facts. `eyebrow`: a short line above the
+   * title ("Analysis report"), printed in every spelling where given.
+   */
+  | { k: 'titlepage'; title: string; subtitle: string; rows: Array<[string, string]>; note: string; eyebrow?: string }
+  /**
+   * A boxed text that stands apart from the running text — the engine's recommendation under a finding, a caveat.
+   * `label` is the box's small heading ("Engine recommends"); `tone` colours its edge. Word: paragraph styles
+   * `Callout`, `CalloutGood`, `CalloutWarn`, `CalloutBad` (a company template restyles them by name).
+   */
+  | { k: 'callout'; text: string; label?: string; tone?: DocCalloutTone; ai?: DocBlockAi }
+  /**
+   * A key–value box — the facts of one finding (step, level, successor), of a source. `title` stands above it.
+   * Word: a two-column table in the table style `Facts Table`, no header row.
+   */
+  | { k: 'facts'; items: Array<[string, string]>; title?: string }
+  /** A row of key figures — "11 steps · 12 rules · 2 blockers". Word: a one-row table in the table style `Stats Table`. */
+  | { k: 'stats'; items: Array<{ value: string; label: string }> }
   /** A table of contents, written out (no field to update in Word). */
   | { k: 'toc'; items: Array<{ level: 1 | 2; text: string }> }
   /** `ai`: per item, who wrote it when a model did — aligned with `items`, null for the engine's. */
@@ -519,7 +606,17 @@ export function blocksMarkdown(blocks: DocBlock[]): string {
     } else if (b.k === 'rich') {
       const md = richMarkdown(b.text);
       if (md) out.push(md, '');
+    } else if (b.k === 'callout') {
+      const body = `> ${b.label ? `**${b.label}** — ` : ''}${b.text.replace(/\n/g, ' ')}`;
+      out.push(...(b.ai ? [aiOriginMarkdownOpen(b.ai), body, '', AI_ORIGIN_MARKDOWN_CLOSE] : [body]), '');
+    } else if (b.k === 'facts') {
+      if (b.title) out.push(`**${b.title}**`, '');
+      for (const [k, v] of b.items) out.push(`- ${k}: ${v}`);
+      out.push('');
+    } else if (b.k === 'stats') {
+      out.push(b.items.map((s) => `**${s.value}** ${s.label}`).join(' · '), '');
     } else if (b.k === 'titlepage') {
+      if (b.eyebrow) out.push(b.eyebrow.toUpperCase(), '');
       out.push(`# ${b.title}`, '', `*${b.subtitle}*`, '', '| | |', '|---|---|');
       for (const [k, v] of b.rows) out.push(`| ${mdCell(k)} | ${mdCell(v)} |`);
       out.push('', `> ${b.note}`, '');
@@ -559,8 +656,17 @@ export function blocksHtml(blocks: DocBlock[]): string {
     else if (b.k === 'code' && b.items.length) {
       parts.push(`<pre style="font-family:Consolas,monospace;font-size:12px;background:#f8fafc;padding:6px">${b.items.map((a) => `${esc(a.label)}  ${esc(a.quote)}`).join('\n')}</pre>`);
     } else if (b.k === 'rich') parts.push(richHtml(b.text));
-    else if (b.k === 'titlepage') {
-      parts.push(`<section class="title-page"><h1>${esc(b.title)}</h1><p><em>${esc(b.subtitle)}</em></p><table style="border-collapse:collapse"><tbody>${b.rows
+    else if (b.k === 'callout') {
+      const edge = CALLOUT_EDGE[b.tone ?? 'neutral'];
+      parts.push(`<aside${aiOriginHtmlAttributes(b.ai ?? null)} class="callout" style="border-left:3px solid #${edge};background:#f8fafc;padding:6px 10px;margin:8px 0">${b.label ? `<p style="margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600">${esc(b.label)}</p>` : ''}<p style="margin:0">${esc(b.text)}</p></aside>`);
+    } else if (b.k === 'facts') {
+      parts.push(`${b.title ? `<p><strong>${esc(b.title)}</strong></p>` : ''}<table class="facts" style="border-collapse:collapse"><tbody>${b.items
+        .map(([k, v]) => `<tr><th ${th}>${esc(k)}</th><td ${td}>${esc(v)}</td></tr>`)
+        .join('')}</tbody></table>`);
+    } else if (b.k === 'stats') {
+      parts.push(`<ul class="stats" style="list-style:none;padding:0;display:flex;gap:24px">${b.items.map((s) => `<li><strong style="font-size:1.4em">${esc(s.value)}</strong><br>${esc(s.label)}</li>`).join('')}</ul>`);
+    } else if (b.k === 'titlepage') {
+      parts.push(`<section class="title-page">${b.eyebrow ? `<p class="eyebrow" style="letter-spacing:.12em;text-transform:uppercase;font-weight:600">${esc(b.eyebrow)}</p>` : ''}<h1>${esc(b.title)}</h1><p><em>${esc(b.subtitle)}</em></p><table style="border-collapse:collapse"><tbody>${b.rows
         .map(([k, v]) => `<tr><th ${th}>${esc(k)}</th><td ${td}>${esc(v)}</td></tr>`)
         .join('')}</tbody></table><p><em>${esc(b.note)}</em></p></section>`);
     } else if (b.k === 'toc') {
@@ -655,8 +761,21 @@ function docxPicture(id: number, media: { name: string; caption: string; width: 
   return `<w:p><w:pPr><w:keepNext/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="${xAttr(media.name)}" descr="${xAttr(media.caption)}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${xAttr(media.name)}" descr="${xAttr(media.caption)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${main}"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="${svgRel}"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 }
 
-function blocksDocument(blocks: DocBlock[], rasters: ReadonlySet<string> = new Set()): string {
+function blocksDocument(blocks: DocBlock[], rasters: ReadonlySet<string> = new Set(), frame: DocxFrame | null = null): string {
   const b: string[] = [];
+  const framed = frame !== null;
+  let sections = 0;
+  // In a framed document the first section carries the cover's own head and foot (`titlePg`); every section names
+  // the running head and foot, so a landscape figure section has them too.
+  const section = (orient: 'portrait' | 'landscape') => {
+    const plain = orient === 'portrait' ? SECTION_PORTRAIT : SECTION_LANDSCAPE;
+    const first = sections++ === 0;
+    if (!framed) return plain;
+    const refs = `<w:headerReference w:type="default" r:id="${FRAME_REL.header}"/><w:footerReference w:type="default" r:id="${FRAME_REL.footer}"/>${
+      first ? `<w:headerReference w:type="first" r:id="${FRAME_REL.headerFirst}"/><w:footerReference w:type="first" r:id="${FRAME_REL.footerFirst}"/>` : ''
+    }`;
+    return plain.replace('<w:sectPr>', `<w:sectPr>${refs}`).replace('</w:sectPr>', `${first ? '<w:titlePg/>' : ''}</w:sectPr>`);
+  };
   const media = docxFigureMedia(blocks);
   let mediaAt = 0;
   // The headings that carry an anchor become bookmarks; a link is written only to one of them.
@@ -684,7 +803,10 @@ function blocksDocument(blocks: DocBlock[], rasters: ReadonlySet<string> = new S
       b.push(blockSdt(block.ai, blocks[at + 1]?.k === 'table' ? `<w:p><w:pPr><w:keepNext/></w:pPr>${runs}</w:p>` : para(runs)));
     }
     else if (block.k === 'note') b.push(para(run(block.text, { italic: true })));
-    else if (block.k === 'table') b.push(docxTable(block.head, block.rows, block.muted, block.cellAi ?? [], block.ai));
+    else if (block.k === 'table') b.push(docxTable(block.head, block.rows, block.muted, block.cellAi ?? [], block.ai, framed));
+    else if (block.k === 'callout') b.push(docxCallout(block));
+    else if (block.k === 'facts') b.push(docxFacts(block.items, block.title));
+    else if (block.k === 'stats') b.push(docxStats(block.items));
     else if (block.k === 'kv') for (const [k, v] of block.items) b.push(para(run(`${k}: `, { bold: true }) + run(v, { mono: k === 'Lines' })));
     else if (block.k === 'ol') block.items.forEach((t, i) => b.push(para(run(`${i + 1}. ${t}`))));
     // The bullet is the document's; the item's text is the model's when it wrote it.
@@ -706,14 +828,14 @@ function blocksDocument(blocks: DocBlock[], rasters: ReadonlySet<string> = new S
       // before it closes the upright section, the one after it closes the landscape one.
       const own = media.slice(mediaAt, mediaAt + block.parts.length);
       const landscape = own.some((m) => m.width > DOCX_TEXT_WIDTH_PX.portrait + 0.5);
-      if (landscape) b.push(`<w:p><w:pPr>${SECTION_PORTRAIT}</w:pPr></w:p>`);
+      if (landscape) b.push(`<w:p><w:pPr>${section('portrait')}</w:pPr></w:p>`);
       for (const part of block.parts) {
         const m = media[mediaAt];
         mediaAt += 1;
         b.push(docxPicture(mediaAt, m, rasters.has(m.name), landscape ? DOCX_TEXT_WIDTH_PX.landscape : DOCX_TEXT_WIDTH_PX.portrait));
         b.push(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run(part.caption, { italic: true })}</w:p>`);
       }
-      if (landscape) b.push(`<w:p><w:pPr>${SECTION_LANDSCAPE}</w:pPr></w:p>`);
+      if (landscape) b.push(`<w:p><w:pPr>${section('landscape')}</w:pPr></w:p>`);
     }
     else if (block.k === 'code') {
       for (const a of block.items) {
@@ -721,22 +843,162 @@ function blocksDocument(blocks: DocBlock[], rasters: ReadonlySet<string> = new S
       }
     } else if (block.k === 'rich') b.push(richDocx(block.text));
     else if (block.k === 'titlepage') {
-      b.push(para(run(block.title), 'Title'));
-      b.push(para(run(block.subtitle, { italic: true })));
-      b.push(docxKeyTable(block.rows));
-      b.push(para(run(block.note, { italic: true })));
+      if (framed) {
+        // Named styles only, so a company template restyles the cover; the mark stands in the cover's own head.
+        if (block.eyebrow) b.push(para(run(block.eyebrow), 'CoverEyebrow'));
+        b.push(para(run(block.title), 'Title'));
+        b.push(para(run(block.subtitle), 'Subtitle'));
+        b.push(docxFacts(block.rows));
+        b.push(para(run(block.note), 'CoverNote'));
+      } else {
+        if (block.eyebrow) b.push(para(run(block.eyebrow, { bold: true })));
+        b.push(para(run(block.title), 'Title'));
+        b.push(para(run(block.subtitle, { italic: true })));
+        b.push(docxKeyTable(block.rows));
+        b.push(para(run(block.note, { italic: true })));
+      }
     } else if (block.k === 'toc') {
-      b.push(para(run('Contents'), 'Heading1'));
-      for (const item of block.items) b.push(`<w:p><w:pPr><w:ind w:left="${item.level === 2 ? 440 : 0}"/></w:pPr>${run(item.text)}</w:p>`);
+      if (framed) b.push(docxTocField(block.items));
+      else {
+        b.push(para(run('Contents'), 'Heading1'));
+        for (const item of block.items) b.push(`<w:p><w:pPr><w:ind w:left="${item.level === 2 ? 440 : 0}"/></w:pPr>${run(item.text)}</w:p>`);
+      }
     }
   }
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${b.join('')}${SECTION_PORTRAIT}</w:body></w:document>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${b.join('')}${section('portrait')}</w:body></w:document>`;
+}
+
+/* ------------------------------------------------ the frame of a report */
+
+/**
+ * The frame of a Word report (the analysis report, owner 13.12.2026): a running head on every page after the cover,
+ * a foot with the page as "Page n of m" (PAGE and NUMPAGES fields), the cover's own head with the mark, and the
+ * contents as a TOC field. Every word of it is handed in — this module reads no clock and knows no run.
+ */
+export interface DocxFrame {
+  /** The running head's left half: its parts joined by " · ", the first in bold — program name, program id, "Analysis report". */
+  head: readonly string[];
+  /** The running head's right half — the run id. */
+  headRight: string;
+  /** The foot's left half — "Restates signed run … · not signed · created …"; "Page n of m" stands right. */
+  foot: string;
+  /** The mark on the cover's head, left (paragraph style `Cover Mark`) — "Clean-Core.io". */
+  mark: string;
+  /** The cover's head, right — "Restates signed run …". */
+  coverRight: string;
+}
+
+const FRAME_REL = { header: 'rIdHdrDefault', footer: 'rIdFtrDefault', headerFirst: 'rIdHdrFirst', footerFirst: 'rIdFtrFirst', settings: 'rIdSettings' } as const;
+
+/** A tab to the right margin, wherever that is on the page (upright or on its side). */
+const RIGHT_TAB = '<w:r><w:ptab w:relativeTo="margin" w:alignment="right" w:leader="none"/></w:r>';
+
+/** A field (PAGE, NUMPAGES): begin, instruction, separate, a cached result Word replaces, end. */
+function docxField(instruction: string, cached: string): string {
+  return `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${instruction} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>${x(cached)}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+}
+
+/**
+ * The contents as a TOC field over the heading styles (`\o`), its entries hyperlinks (`\h`), inside the content control
+ * Word gives its own tables of contents. The entries the model listed stand in it as the field's result until Word
+ * updates it (`updateFields` in the settings) — so a reader that never updates fields still shows the contents.
+ */
+function docxTocField(items: ReadonlyArray<{ level: 1 | 2; text: string }>): string {
+  const depth = items.some((i) => i.level === 2) ? 2 : 1;
+  const begin = `<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-${depth}" \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`;
+  const entries = items.length
+    ? items.map((item, i) => `<w:p><w:pPr><w:pStyle w:val="TOC${item.level}"/></w:pPr>${i === 0 ? begin : ''}${run(item.text)}</w:p>`)
+    : [`<w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>${begin}</w:p>`];
+  const end = '<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>';
+  return `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr>${run('Contents')}</w:p>${entries.join('')}${end}</w:sdtContent></w:sdt>`;
+}
+
+const PART_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const xmlPart = (tag: 'hdr' | 'ftr' | 'settings', body: string) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${tag} ${PART_NS}>${body}</w:${tag}>`;
+
+/** The mark as runs: the part after its last dot ("io") in the brand green, the rest as the style says. */
+function markRuns(mark: string): string {
+  const dot = mark.lastIndexOf('.');
+  if (dot <= 0) return run(mark);
+  return `${run(mark.slice(0, dot))}<w:r><w:rPr><w:color w:val="15803D"/></w:rPr><w:t xml:space="preserve">${x(mark.slice(dot))}</w:t></w:r>`;
+}
+
+/** The header, footer and settings parts of a framed document, by package path. */
+function framePartsOf(frame: DocxFrame): Record<string, string> {
+  const head = frame.head.filter((h) => h.trim() !== '').map((h, i) => (i ? run(` · ${h}`) : run(h, { bold: true }))).join('');
+  const small = (t: string) => `<w:r><w:rPr><w:b w:val="0"/><w:color w:val="4B5563"/><w:sz w:val="17"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  return {
+    'word/header1.xml': xmlPart('hdr', `<w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr>${head}${RIGHT_TAB}${run(frame.headRight, { mono: true })}</w:p>`),
+    'word/footer1.xml': xmlPart('ftr', `<w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>${run(frame.foot)}${RIGHT_TAB}${run('Page ')}${docxField('PAGE', '1')}${run(' of ')}${docxField('NUMPAGES', '1')}</w:p>`),
+    'word/header2.xml': xmlPart('hdr', `<w:p><w:pPr><w:pStyle w:val="CoverMark"/></w:pPr>${markRuns(frame.mark)}${RIGHT_TAB}${small(frame.coverRight)}</w:p>`),
+    'word/footer2.xml': xmlPart('ftr', '<w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr></w:p>'),
+    // Fields (contents, NUMPAGES) are brought up to date when the file is opened.
+    'word/settings.xml': xmlPart('settings', '<w:updateFields w:val="true"/>'),
+  };
+}
+
+/** The frame's parts added to a package: the parts themselves, their content types and their relationships. */
+function withFrame(parts: Record<string, string>, frame: DocxFrame): Record<string, string> {
+  const ct = (name: string, type: string) => `<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/>`;
+  const rel = (id: string, type: string, target: string) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
+  return {
+    ...parts,
+    ...framePartsOf(frame),
+    '[Content_Types].xml': parts['[Content_Types].xml'].replace(
+      '</Types>',
+      `${ct('header1.xml', 'header')}${ct('header2.xml', 'header')}${ct('footer1.xml', 'footer')}${ct('footer2.xml', 'footer')}${ct('settings.xml', 'settings')}</Types>`,
+    ),
+    'word/_rels/document.xml.rels': parts['word/_rels/document.xml.rels'].replace(
+      '</Relationships>',
+      `${rel(FRAME_REL.header, 'header', 'header1.xml')}${rel(FRAME_REL.headerFirst, 'header', 'header2.xml')}${rel(FRAME_REL.footer, 'footer', 'footer1.xml')}${rel(FRAME_REL.footerFirst, 'footer', 'footer2.xml')}${rel(FRAME_REL.settings, 'settings', 'settings.xml')}</Relationships>`,
+    ),
+  };
 }
 
 const STYLES_WITH_H4 = STYLES.replace(
   '</w:styles>',
   '<w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="160" w:after="40"/><w:outlineLvl w:val="3"/></w:pPr><w:rPr><w:b/><w:sz w:val="21"/></w:rPr></w:style></w:styles>',
 );
+
+/**
+ * The styles of the block documents beyond the headings — every one named, so a customer's template (`.dotx`,
+ * "Automatically update document styles") restyles them by name: Word's own Subtitle, header, footer, TOC Heading,
+ * toc 1–2 and Table Grid's first row; and the document's own Cover Mark, Cover Eyebrow, Cover Note, Callout (four
+ * tones), Callout Label, Facts Table/Title/Key/Value, Stats Table, Stat Value and Stat Label.
+ */
+const pStyle = (id: string, name: string, pPr: string, rPr: string, extra = '') =>
+  `<w:style w:type="paragraph" w:styleId="${id}"${extra}><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}</w:style>`;
+const calloutStyle = (id: string, name: string, edge: string) =>
+  pStyle(id, name, `<w:keepLines/><w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="${edge}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/><w:spacing w:before="80" w:after="160"/><w:ind w:left="170" w:right="113"/>`, '');
+const RIGHT_TAB_STOP = `<w:tabs><w:tab w:val="right" w:pos="${TEXT_WIDTH_TWIPS}"/></w:tabs>`;
+const BLOCK_STYLES = [
+  pStyle('Subtitle', 'Subtitle', '<w:spacing w:after="240"/>', '<w:color w:val="374151"/><w:sz w:val="24"/>'),
+  pStyle('Header', 'header', `<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="E5E7EB"/></w:pBdr>${RIGHT_TAB_STOP}<w:spacing w:after="0"/>`, '<w:color w:val="4B5563"/><w:sz w:val="16"/>'),
+  pStyle('Footer', 'footer', `<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="E5E7EB"/></w:pBdr>${RIGHT_TAB_STOP}<w:spacing w:after="0"/>`, '<w:color w:val="4B5563"/><w:sz w:val="16"/>'),
+  pStyle('TOCHeading', 'TOC Heading', '<w:keepNext/><w:spacing w:before="240" w:after="120"/>', '<w:b/><w:sz w:val="30"/>'),
+  pStyle('TOC1', 'toc 1', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${TEXT_WIDTH_TWIPS}"/></w:tabs><w:spacing w:after="60"/>`, ''),
+  pStyle('TOC2', 'toc 2', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${TEXT_WIDTH_TWIPS}"/></w:tabs><w:spacing w:after="40"/><w:ind w:left="220"/>`, ''),
+  pStyle('CoverMark', 'Cover Mark', `${RIGHT_TAB_STOP}<w:spacing w:after="0"/>`, '<w:b/><w:color w:val="0F172A"/><w:sz w:val="26"/>'),
+  pStyle('CoverEyebrow', 'Cover Eyebrow', '<w:spacing w:before="1200" w:after="80"/>', '<w:b/><w:caps/><w:color w:val="15803D"/><w:spacing w:val="20"/><w:sz w:val="20"/>'),
+  pStyle('CoverNote', 'Cover Note', '<w:spacing w:before="160"/>', '<w:color w:val="374151"/><w:sz w:val="18"/>'),
+  calloutStyle('Callout', 'Callout', CALLOUT_EDGE.neutral),
+  calloutStyle('CalloutGood', 'Callout Good', CALLOUT_EDGE.good),
+  calloutStyle('CalloutWarn', 'Callout Warn', CALLOUT_EDGE.warn),
+  calloutStyle('CalloutBad', 'Callout Bad', CALLOUT_EDGE.bad),
+  '<w:style w:type="character" w:styleId="CalloutLabel"><w:name w:val="Callout Label"/><w:rPr><w:b/><w:caps/><w:color w:val="4B5563"/><w:spacing w:val="10"/><w:sz w:val="16"/></w:rPr></w:style>',
+  pStyle('FactsTitle', 'Facts Title', '<w:keepNext/><w:spacing w:before="120" w:after="60"/>', '<w:b/>'),
+  pStyle('FactsKey', 'Facts Key', '<w:spacing w:after="0"/>', '<w:color w:val="4B5563"/>'),
+  pStyle('FactsValue', 'Facts Value', '<w:spacing w:after="0"/>', ''),
+  pStyle('StatValue', 'Stat Value', '<w:keepNext/><w:spacing w:before="80" w:after="0"/>', '<w:b/><w:sz w:val="36"/>'),
+  pStyle('StatLabel', 'Stat Label', '<w:spacing w:after="80"/>', '<w:color w:val="4B5563"/><w:sz w:val="18"/>'),
+  '<w:style w:type="table" w:styleId="FactsTable"><w:name w:val="Facts Table"/><w:tblPr><w:tblBorders><w:insideH w:val="single" w:sz="4" w:color="E5E7EB"/></w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>',
+  '<w:style w:type="table" w:styleId="StatsTable"><w:name w:val="Stats Table"/><w:tblPr><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tcPr><w:tcBorders><w:top w:val="single" w:sz="18" w:color="0F172A"/></w:tcBorders></w:tcPr></w:style>',
+].join('');
+
+/** Table Grid's first row: bold on a light fill — a framed document's header rows take their look from here. */
+const GRID_FIRST_ROW = '<w:tblStylePr w:type="firstRow"><w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/></w:tcPr></w:tblStylePr>';
+
+const STYLES_BLOCKS = STYLES_WITH_H4.replace('</w:tblPr></w:style>', `</w:tblPr>${GRID_FIRST_ROW}</w:style>`).replace('</w:styles>', `${BLOCK_STYLES}</w:styles>`);
 
 const PACKAGE_PARTS: Record<string, string> = {
   '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
@@ -755,6 +1017,11 @@ export interface DocxMeta {
   aiStatement?: string | null;
   /** Several statements, for a document that carries the text of several models; every one is written. */
   aiStatements?: readonly string[] | null;
+  /**
+   * The frame of a report (`DocxFrame`): running head, foot with page fields, the cover's own head, the contents as a
+   * TOC field and header rows styled by the table style. Absent: the document exactly as before.
+   */
+  frame?: DocxFrame | null;
 }
 
 /** Every statement a `DocxMeta` names, once each, in order. */
@@ -785,7 +1052,9 @@ function withCoreProperties(parts: Record<string, string>, statements: readonly 
  * browser) — Word draws the SVG, an older reader the PNG. Without a figure the parts are exactly the ones before.
  */
 export function blocksDocxParts(blocks: DocBlock[], meta: DocxMeta = {}, rasters: ReadonlySet<string> = new Set()): Record<string, string> {
-  const parts: Record<string, string> = { ...PACKAGE_PARTS, 'word/styles.xml': STYLES_WITH_H4, 'word/document.xml': blocksDocument(blocks, rasters) };
+  const frame = meta.frame ?? null;
+  let parts: Record<string, string> = { ...PACKAGE_PARTS, 'word/styles.xml': STYLES_BLOCKS, 'word/document.xml': blocksDocument(blocks, rasters, frame) };
+  if (frame) parts = withFrame(parts, frame);
   const media = docxFigureMedia(blocks);
   if (media.length) {
     parts['[Content_Types].xml'] = parts['[Content_Types].xml'].replace(
