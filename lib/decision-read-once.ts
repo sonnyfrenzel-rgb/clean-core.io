@@ -7,8 +7,8 @@ export type DecisionReadAnswer = { ok: boolean; value: DecisionRead | null };
  * (Transformation, Testing) mount together and ask for the same step, and the second joins the read under way instead
  * of sending another. Only while it is under way: a decision recorded since is read afresh on the next page.
  *
- * Keyed by the account as well as the project (QA review of e00af4745556): the answer carries `canDecide`, which is the
- * account's own, so a read started for the owner is never handed to an invited reader signed in since — or the reverse.
+ * Keyed by the account as well as the project: the answer carries `canDecide`, which is the account's own, so a read
+ * started for the owner is never handed to an invited reader signed in since — or the reverse.
  */
 const READS = new Map<string, Promise<DecisionReadAnswer>>();
 
