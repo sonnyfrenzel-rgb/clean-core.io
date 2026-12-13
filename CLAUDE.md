@@ -110,7 +110,7 @@ There is **no** Firebase Hosting deploy; `firebase.json` is only rules + emulato
 of the router cost $82.81, failed on rate limits and output limits, and hid the security cost. Requests must
 carry only parameters the model's endpoints support (`require_parameters`): `temperature` gave HTTP 404.
 
-Every push to `dev` triggers `.github/workflows/qa-review.yml` (and, after the deploy pipeline, `qa-smoke.yml`): a sealed delta review (cap $1.40, up to 20 batches)
+Every push to `dev` triggers `.github/workflows/qa-review.yml`: a sealed delta review (cap $1.40, up to 20 batches)
 plus a sealed smoke check of the deployed revision, which runs in `qa-smoke.yml` once the deploy pipeline has
 finished (since 13.12.2026). A release on `main` gets a sealed review of the whole code base (cap $3)
 **only for a larger change**, which the agent decides itself (`scripts/qa/full-scope.mjs`: no earlier full review,
