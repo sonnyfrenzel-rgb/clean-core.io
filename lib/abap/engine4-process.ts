@@ -102,7 +102,7 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
  *  B7: today's shape, the readability reference
  * ------------------------------------------------------------------ */
 
-const STEP_KINDS_TODAY_DECIDES = new Set(['output', 'task']);
+const STEP_KINDS_TODAY_DECIDES = new Set(['output', 'task', 'user-task']);
 const NOT_A_STEP = new Set(['gateway', 'parallel-gateway', 'start', 'end', 'end-error', 'error-boundary']);
 
 
@@ -542,6 +542,9 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
     if (!t) continue;
     if (t.key !== g.key) rename.set(g.key, t.key);
     g.label = t.label;
+    // What the routine does (`effects`) and its run switch (`guard`) are today's reading of the same routine.
+    if (t.effects && !g.effects) g.effects = [...t.effects];
+    if (t.guard && !g.guard) g.guard = structuredClone(t.guard);
     if (!c.entries) continue;
     if (t.runtimeRank !== undefined) g.runtimeRank = t.runtimeRank; else delete g.runtimeRank;
   }
@@ -562,6 +565,26 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
     end.anchor = null;
     end.label = te.label;
     if (te.unanchoredReason) end.unanchoredReason = te.unanchoredReason;
+  }
+  // A loop level's start and end take today's ids (`nd-<statement>-<slot>`, rule 7) where today draws them: engine 4
+  // derives them from the loop's id (`…-s`, `…-e`).
+  for (const n of sk.nodes) {
+    if (!/-[se]$/.test(n.id) || !n.anchor) continue;
+    const t = today.nodes.find((x) => x.kind === n.kind && norm(x.region) === norm(n.region) && x.anchor?.statementIndex === n.anchor!.statementIndex);
+    if (t && !sk.nodes.some((x) => x.id === t.id)) renameNode(sk, n.id, t.id);
+  }
+  // ADR-054: a `RETURN` with nothing drawn after it is the normal end, which stands where the block ends. Engine 4 ends
+  // the plane on the `RETURN` itself when nothing else ends it; the normal end goes where today's stands.
+  for (const g of sk.regions) {
+    const t = todayRegion.get(norm(g.key));
+    const te = t ? today.nodes.find((x) => x.id === t.endNodeId) : undefined;
+    const end = sk.nodes.find((x) => x.id === g.endNodeId);
+    if (!te?.anchor || !end?.anchor || end.kind !== 'end' || te.anchor.statementIndex === end.anchor.statementIndex) continue;
+    if (today.nodes.some((x) => x.kind === 'end' && x.anchor?.statementIndex === end.anchor!.statementIndex)) continue;
+    end.anchor = { ...te.anchor };
+    end.label = te.label;
+    if (end.detail) { delete end.detail.early; delete end.detail.exit; }
+    if (!sk.nodes.some((x) => x.id === te.id)) renameNode(sk, end.id, te.id);
   }
   // ADR-054 / K5: a level begins at a start event where today's does. Today draws a routine that is one step (its call
   // carries the step, `collapsedFrom`) with a level but no start; engine 4 opens every level with one.
@@ -652,7 +675,7 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
 
 /** A condition in today's spelling: engine 4 joins tokens with blanks, today writes `sy-subrc`, `cls=>c`, `ref->m`. */
 function spelled(condition: string): string {
-  return condition.replace(/([\w>)\]]) - (?=[\w<(])/g, '$1-').replace(/ ?(=>|->|~) ?/g, '$1').replace(/\[ \]/g, '[]');
+  return condition.replace(/([\w>)\]]) - (?=[\w<(])/g, '$1-').replace(/ ?(=>|->|~) ?/g, '$1').replace(/\[ \]/g, '[]').replace(/([\w>]) \[\]/g, '$1[]');
 }
 
 /**
@@ -697,16 +720,36 @@ function todaysContracts(sk: ProcessSkeleton, today: ProcessSkeleton, statements
  *     end its region's label. Any other node keeps engine 4's label.
  */
 function relabel(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readonly AbapStatement[]): ProcessSkeleton {
+  // Two starts or ends can stand on one statement (a loop level's end on the plane's last `ENDLOOP`): the twin is the
+  // one of the same level, else the first.
   const byStatement = new Map<string, string>();
   const twin = new Map<string, SkeletonNode>();
-  for (const n of today.nodes) if (n.anchor) { byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.label); twin.set(`${n.kind}@${n.anchor.statementIndex}`, n); }
+  const level = (k: string) => k.toUpperCase();
+  for (const n of today.nodes) {
+    if (!n.anchor) continue;
+    const k = `${n.kind}@${n.anchor.statementIndex}`;
+    if (!twin.has(k)) { byStatement.set(k, n.label); twin.set(k, n); }
+    twin.set(`${k}@${level(n.region)}`, n);
+  }
+  const twinOf = (n: SkeletonNode) => {
+    if (!n.anchor) return undefined;
+    const k = `${n.kind}@${n.anchor.statementIndex}`;
+    if (n.kind === 'start' || n.kind === 'end') {
+      const same = twin.get(`${k}@${level(n.region)}`);
+      if (same) return same;
+      // Of several, never one that belongs to another level.
+      return today.nodes.filter((x) => x.kind === n.kind && x.anchor?.statementIndex === n.anchor!.statementIndex).length > 1 ? undefined : twin.get(k);
+    }
+    return twin.get(k);
+  };
   // The facets today's reading attaches to a node engine 4 draws as well (same kind, same statement): the trigger of a
   // start, the early end, the loop kind, the second range of a PERFORM or macro, the token the evidence begins at.
   // Engine 4's own detail wins where both say something.
   for (const n of sk.nodes) {
-    const t = n.anchor ? twin.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
+    const t = twinOf(n);
     if (!t) continue;
     if (t.detail) n.detail = { ...t.detail, ...(n.detail ?? {}) };
+    if (t.collapsed && n.collapsed === undefined) n.collapsed = true;
     if (t.anchor && n.anchor) {
       n.anchor.tokenOffset = t.anchor.tokenOffset;
       // The range of a step today draws over several statements (a list run, a file step with its `CLOSE DATASET`,
@@ -720,7 +763,7 @@ function relabel(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readon
   const ownRegion = new Map(sk.regions.map((g) => [g.key, g.label]));
   const text = (i: number) => snippet(statements[i]?.text ?? '');
   for (const n of sk.nodes) {
-    const kept = n.anchor ? byStatement.get(`${n.kind}@${n.anchor.statementIndex}`) : undefined;
+    const kept = twinOf(n)?.label;
     if (kept !== undefined) { n.label = kept; continue; }
     if ((n.kind === 'start' || n.kind === 'end') && ownRegion.has(n.region) && !(n.detail?.loopLevel)) { n.label = ownRegion.get(n.region)!; continue; }
     if (!n.anchor) continue;

@@ -728,6 +728,16 @@ class ProcessBuilder {
         }
         return this.seq(this.emit(ctx, incoming, 'output', s, u[1] ?? 'MESSAGE'));
       }
+      case 'NewPage':
+      case 'Uline':
+      case 'Skip':
+      case 'Format':
+      case 'NewLine':
+        // List layout: no step in L6's reading. Today draws a list step on some of them (a `NEW-PAGE PRINT ON` that
+        // sends the list to the spool, a `ULINE` that opens a list block); for today's steps (`todaysSteps`) an output
+        // that B7 keeps only where today draws one.
+        if (!this.todaysSteps || (s.chain && s.chain.index > 0)) return incoming;
+        return this.seq(this.emit(ctx, incoming, 'output', s, unitsOf(s.tokens).join(' ').split(' ')[0] ?? s.kind));
       case 'Write':
         // One node per written statement: the parts of a chain are one list line.
         if (s.chain && s.chain.index > 0) return incoming;
@@ -737,6 +747,11 @@ class ProcessBuilder {
       case 'Transfer':
       case 'ReadDataset':
         return this.seq(this.emit(ctx, incoming, 'output', s, u[2] ?? u[1] ?? s.kind));
+      case 'With':
+        // `WITH +cte AS ( SELECT … ) SELECT …`: a read of the tables its subqueries name; today draws it (854c7e288bb7).
+        if (!this.todaysSteps) return this.callStep(ctx, incoming, s);
+        if (!refs.some((r) => r.kind === 'table' && r.use === 'read')) return incoming;
+        return this.seq(this.emit(ctx, incoming, 'read', s, refs.find((r) => r.kind === 'table' && r.use === 'read')!.name ?? 'WITH'));
       case 'Select':
       case 'SelectLoop':
       case 'OpenCursor':
@@ -770,8 +785,15 @@ class ProcessBuilder {
       case 'CallCustomerFunction':
       case 'Receive':
         return this.seq(this.emit(ctx, incoming, 'service-task', s, u.slice(0, 3).join(' ')));
-      default:
+      default: {
+        // ADBC (CR-07): `lv = lo_stmt->execute_update( lv_sql ).` runs native SQL through a functional call in an
+        // assignment; today draws it as an opaque call, so the CATCH around it has its step.
+        if (this.todaysSteps && s.kind === 'Assignment') {
+          const k = s.tokens.findIndex((t, i) => i > 0 && /^EXECUTE_(?:UPDATE|QUERY|DDL)$/i.test(t.text) && s.tokens[i - 1].text === '->' && s.tokens[i + 1]?.text === '(');
+          if (k > 0) return this.seq(this.emit(ctx, incoming, 'call-opaque', s, s.tokens[k].text.toUpperCase(), { detail: { nativeSql: true } }));
+        }
         return this.callStep(ctx, incoming, s);
+      }
     }
   }
 
@@ -1291,8 +1313,9 @@ class ProcessBuilder {
  * Options of the L6 reading. `prefix` keeps node ids apart across objects; `graph` and `elsewhere` are the upload's.
  * Two switches for the product map (`lib/abap/engine4-process.ts`; the benchmark's raw reading sets neither) draw what L6
  * itself leaves out but today's map shows, so that B7 (`todaysShape`) can keep each one exactly where today's map draws
- * it and take the rest out: `todaysSteps` (B7) a change to an internal table (roadmap 3.0.7) and a `RAISE EVENT` no
- * handler of the source takes (an opaque call, §5.8), `flagDecisions` (B8) a
+ * it and take the rest out: `todaysSteps` (B7) a change to an internal table (roadmap 3.0.7), a `RAISE EVENT` no
+ * handler of the source takes (an opaque call, §5.8), the read of a `WITH` (a CTE) and an ADBC call in an assignment
+ * (CR-07), `flagDecisions` (B8) a
  * decision whose arms only set fields (owner 25.11.2026: not drawn in L6's reading).
  */
 export interface L6Options { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string>; todaysSteps?: boolean; flagDecisions?: boolean }
