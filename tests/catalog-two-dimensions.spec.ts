@@ -30,7 +30,11 @@ import {
   NO_PATH_OBJECTS,
   MERGED_TABLE_MAP,
   primarySuccessor,
+  levelRuleFor,
 } from '../lib/abap/catalog-service';
+
+/** The catalog page shows the release's own level rule; from 3.5.8 (`ENGINE_READS_358_FROM`) another edition. */
+const LIVE_358 = Boolean(levelRuleFor().rule358);
 import { generateMetadata as objectMetadata } from '../app/catalog/[object]/page';
 import { joinUsageWithEvidence } from '../lib/abap/usage-join';
 
@@ -63,8 +67,9 @@ test.describe('7.9 — a catalog object has two dimensions, and the successor be
     expect(d.successors.map((s) => s.name)).toContain('CL_WEB_HTTP_UTILITY');
     expect(d.successorSource).toBe('release');
 
-    // The letter is unchanged — the target reference, not a merge summary.
-    expect(d.graded.grade, 'the grade is the clean core target reference').toBe('D');
+    // The letter is the target reference, not a merge summary: D before engine 3.5.8; from 3.5.8 the
+    // classification decides beside notToBeReleased (SAP's check asks it first), B with the successor beside it.
+    expect(d.graded.grade, 'the grade is the clean core target reference').toBe(LIVE_358 ? 'B' : 'D');
     expect(d.graded.provenance).toBe('catalog');
   });
 
@@ -100,7 +105,10 @@ test.describe('7.9 — a catalog object has two dimensions, and the successor be
     const d = getObjectDimensions(flagged);
     expect(d.needsCheck, `${flagged} is deprecated with nothing to move to`).toBe(true);
     expect(d.checkNote).toBeTruthy();
-    expect(d.graded.grade, 'the level itself is unchanged — the rule is not touched here').toBe('D');
+    // The level is the rule's, not this module's: D before engine 3.5.8; from 3.5.8 a deprecated object keeps its
+    // classification (A, SAP's level concept FAQ QG3) — and the check note says so.
+    expect(d.graded.grade, 'the level itself is the rule’s — it is not touched here').toBe(LIVE_358 ? 'A' : 'D');
+    expect(d.checkNote).toContain(LIVE_358 ? 'It keeps its level while it is deprecated' : 'the level reads the missing successor');
 
     // A deprecated object WITH a successor is a finished answer, not a check.
     const withSuccessor = deprecated.find(([, e]) => (e.successors?.length ?? 0) > 0);

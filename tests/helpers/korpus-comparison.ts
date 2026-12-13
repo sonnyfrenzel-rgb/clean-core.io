@@ -437,7 +437,8 @@ export function readWithEngine(
     const skeleton = mutate ? mutate(built, source.name) : built;
     return { file: source.name, evidence, facts, skeleton, statements: readStatements(source.code), tables };
   });
-  const grades = [...objectNames].map((name) => gradeSapObjectUse(name, uses.get(name) ?? null).grade);
+  // The level rule of the engine measured (3.5.8, `ENGINE_READS_358_FROM`); unset, this release's — as the product shows it.
+  const grades = [...objectNames].map((name) => gradeSapObjectUse(name, uses.get(name) ?? null, undefined, { engineVersion: ENGINE_VERSION }).grade);
   const base = { perFile, objectNames, worst: worstGrade(grades), routeCount };
   return { ...base, producer, businessStatements: producer.produce(korpusCase, base) };
 }

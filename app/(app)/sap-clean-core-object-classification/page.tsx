@@ -10,7 +10,7 @@ import { publicButton } from '@/components/landing/public-button';
 import { CcCleanCoreLevel } from '@/components/cc/Identifier';
 import { CcTag } from '@/components/cc/Tag';
 import CcTable from '@/components/cc/Table';
-import { getPublishedGradeDistribution } from '@/lib/abap/catalog-service';
+import { getPublishedGradeDistribution, levelRuleFor } from '@/lib/abap/catalog-service';
 import { ABCD_META, GRADES, type CloudReadinessGrade } from '@/lib/abap/abcd-classification';
 
 export const metadata: Metadata = withTwitterCard({
@@ -48,6 +48,19 @@ const CENSUS_STATES: Record<CloudReadinessGrade, string> = {
   B: 'classicAPI',
   C: 'deprecated with successor',
   D: 'noAPI · notToBeReleased · deprecated without successor',
+  Unknown: 'no state published',
+};
+
+/**
+ * The same, under the level rule of engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026): a
+ * deprecated object keeps its classification, the classification decides beside notToBeReleased, and an internal
+ * object not classified as classic API is C. The page shows the edition the release answers with (`levelRuleFor`).
+ */
+const CENSUS_STATES_358: Record<CloudReadinessGrade, string> = {
+  A: 'released · deprecated',
+  B: 'classicAPI, also beside notToBeReleased',
+  C: 'notToBeReleased without a classification',
+  D: 'noAPI',
   Unknown: 'no state published',
 };
 
@@ -205,7 +218,7 @@ export default function CleanCoreClassificationPage() {
                         <span className="font-bold text-cc-ink">{ABCD_META[g].short}</span>
                       </span>
                     ),
-                    state: <span key="state" className="text-cc-ink-muted">{CENSUS_STATES[g]}</span>,
+                    state: <span key="state" className="text-cc-ink-muted">{(levelRuleFor().rule358 ? CENSUS_STATES_358 : CENSUS_STATES)[g]}</span>,
                     objects: <span key="objects" className="font-bold">{census.distribution[g].toLocaleString('en-US')}</span>,
                     share: (
                       <span key="share" className="text-cc-ink-muted">
@@ -235,7 +248,15 @@ export default function CleanCoreClassificationPage() {
               <CcTag>Catalog-backed · two-tier</CcTag>
             </div>
             <p className={BODY}>
-              Every grade carries its provenance, because the two are not equally strong. Where SAP has published a state for an object, the grade follows from that state under a fixed, <strong>versioned rule</strong> of Clean-Core.io&apos;s: <code>released</code> &rarr; A, <code>classicAPI</code> &rarr; B, <code>noAPI</code> and <code>notToBeReleased</code> &rarr; D, <code>deprecated</code> &rarr; C with a successor and D without. An SAP object listed in neither file is graded C, which is what the clean core level concept defines level C to be &mdash; SAP-internal, not classified for customer use. Only your own Z/Y objects, which SAP cannot have classified, fall back to a <strong>heuristic</strong> over access type, risk and object type, and they are labelled as estimated wherever they appear.
+              Every grade carries its provenance, because the two are not equally strong. Where SAP has published a state for an object, the grade follows from that state under a fixed, <strong>versioned rule</strong> of Clean-Core.io&apos;s: {levelRuleFor().rule358 ? (
+                <>
+                  <code>released</code> and <code>deprecated</code> &rarr; A (a deprecated object keeps its classification), <code>classicAPI</code> &rarr; B, also beside <code>notToBeReleased</code>, <code>notToBeReleased</code> without a classification &rarr; C, <code>noAPI</code> &rarr; D.
+                </>
+              ) : (
+                <>
+                  <code>released</code> &rarr; A, <code>classicAPI</code> &rarr; B, <code>noAPI</code> and <code>notToBeReleased</code> &rarr; D, <code>deprecated</code> &rarr; C with a successor and D without.
+                </>
+              )} An SAP object listed in neither file is graded C, which is what the clean core level concept defines level C to be &mdash; SAP-internal, not classified for customer use. Only your own Z/Y objects, which SAP cannot have classified, fall back to a <strong>heuristic</strong> over access type, risk and object type, and they are labelled as estimated wherever they appear.
             </p>
             <p className={BODY}>
               It remains <strong>not</strong> an authoritative SAP ATC classification and is <strong>not</strong> part of the signed audit pack. Verify every grade with SAP ADT / ATC for your specific target release &mdash; a grade is release-dependent, and an object released in 2025 is still unreleased against a 2023 target.

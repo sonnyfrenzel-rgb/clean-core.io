@@ -298,7 +298,7 @@ export const SAP_REFERENCE_CITATIONS: SapReferenceCitation[] = [
     source: 'clean-core-skills',
     status: 'adopted',
     adopted:
-      'The level of a Classic ABAP customer object is its worst finding of the three clean core ATC checks (Allowed SAP Enhancement Technologies, Usage of APIs, Critical Statements): information (priority 3) level B, warning (priority 2) level C, error (priority 1) level D; level A is decided by the ABAP language version (ABAP for Cloud Development, ABAP for Key Users), not by the absence of findings. SAP\'s rendition of Note 3761018 v3 @e2f5d450 — the source behind `atcReading` in lib/abap/abcd-classification.ts and docs/design/abcd-vs-atc.md §2.',
+      'The level of a Classic ABAP customer object is its worst finding of the three clean core ATC checks (Allowed SAP Enhancement Technologies, Usage of APIs, Critical Statements): information (priority 3) level B, warning (priority 2) level C, error (priority 1) level D; level A is decided by the ABAP language version (ABAP for Cloud Development, ABAP for Key Users), not by the absence of findings. SAP\'s rendition of Note 3761018 v3 @e2f5d450 — the source behind `atcReading` in lib/abap/abcd-classification.ts and docs/design/abcd-vs-atc.md §2. From engine 3.5.8 (owner decision 13.12.2026) also the level of a step or program: classic ABAP is at most B (`codeLevel`, the Level A–D overlay), while a released object keeps its own A.',
     refs: [
       { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/10-sap-note-3761018-object-types.md', section: 'Level B, C, and D Objects', hashAtAdoption: 'edf7ee5547581acfc2f1162416e5ab7f22fbad26b7e190029020cd850a60548c' },
       { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/10-sap-note-3761018-object-types.md', section: 'Level A Objects', hashAtAdoption: '8c5cfbee76def14abc202cc4fa0217de2bc56417eb4a72629f1a1974180bf65a' },
@@ -318,14 +318,12 @@ export const SAP_REFERENCE_CITATIONS: SapReferenceCitation[] = [
   {
     id: 'ccs-deprecated-priority',
     source: 'clean-core-skills',
-    status: 'adopted-with-correction',
+    status: 'adopted',
     adopted:
-      'A deprecated SAP object without a classification is expected to draw an information message (priority 3) in "Usage of APIs": SAP\'s rendition of Note 3758771 v8 @e2f5d450 lists Note 3638292 "Set Finding Priority of Deprecated APIs to Information" among its prerequisites. Shown in `expectedAtcMessage()`.',
-    correction:
-      'The evidence is a note title in a prerequisite list, not the note: the line says "expected", like every other. The grade of a deprecated object (C with a successor, D without) is not moved — that is decision 3 of docs/design/abcd-vs-atc.md §6, now with SAP\'s FAQ (deprecated objects keep their classification) against it, and the owner\'s to take.',
-    refs: [{ path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md', section: 'Prerequisite SAP Notes (SAP_BASIS 758 and 816)', hashAtAdoption: 'c618bbe4db339e38c48500b79b2b67e6370dc785cc379fd8c9eb887b51c57f1c' }],
-    watched: [
-      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md', section: 'QG3: How does the level concept relate to object deprecation?', hashAtAdoption: '68bb232aabd11ab27d45c8059abd79df1f91109fbcbd6cc2de8bfadbc0ca1d3a', why: 'A deprecated released object keeps its classification — it contradicts our grade C/D for deprecated objects; a grade change is engine-version gated and waits for the owner (abcd-vs-atc.md §6, decision 3).' },
+      'A deprecated SAP object is expected to draw an information message (priority 3) in "Usage of APIs": SAP\'s rendition of Note 3758771 v8 @e2f5d450 lists Note 3638292 "Set Finding Priority of Deprecated APIs to Information" among its prerequisites — shown in `expectedAtcMessage()` as "expected", since the evidence is a note title in a prerequisite list. From engine 3.5.8 (owner decision 13.12.2026, "follow SAP") the grade follows SAP\'s level concept FAQ (QG3): a released object SAP marks deprecated "remains fully available and supported" and keeps its classification — level A with or without a successor, instead of C or D — and the engine adds one information finding per object (`deprecated-api`, "deprecated, successor X"). Runs of an earlier engine keep C or D (`engine-reads-358-gate.ts`).',
+    refs: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md', section: 'Prerequisite SAP Notes (SAP_BASIS 758 and 816)', hashAtAdoption: 'c618bbe4db339e38c48500b79b2b67e6370dc785cc379fd8c9eb887b51c57f1c' },
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md', section: 'QG3: How does the level concept relate to object deprecation?', hashAtAdoption: '68bb232aabd11ab27d45c8059abd79df1f91109fbcbd6cc2de8bfadbc0ca1d3a' },
     ],
   },
   {
@@ -344,12 +342,11 @@ export const SAP_REFERENCE_CITATIONS: SapReferenceCitation[] = [
   {
     id: 'ccs-framework-levels',
     source: 'clean-core-skills',
-    status: 'adopted-with-correction',
+    status: 'adopted',
     adopted:
-      'The levels SAP\'s rendition of Note 3578329 v21 @e2f5d450 gives the technologies the engine already words: classic BAdI and customer exits B, explicit enhancement points and sections D, implicit enhancements D, ALE/IDoc B, OData via SEGW B, BOPF B, ALV display, standard dialogs and SAP GUI B, logical databases C, SAPscript and Smart Forms B, Adobe Forms A/B. Each confirms a finding sentence as it stands (docs/design/abcd-vs-atc.md §8).',
-    correction:
-      'Three rows disagree with or extend signed finding prose and are not built: the kernel-based BAdI is level A (the BAdI finding says "do not reach level A"), batch input is B through the BDC function modules and C as a session on an SAP transaction (the BDC finding names no level), and SD/LE user exits and VOFM routines are B or D (the hook finding names none). Changing finding prose moves signed evidence, so it waits for an engine-version gate the owner sets.',
+      'The levels SAP\'s rendition of Note 3578329 v21 @e2f5d450 gives the technologies the engine words: classic BAdI and customer exits B, explicit enhancement points and sections D, implicit enhancements D, ALE/IDoc B, OData via SEGW B, BOPF B, ALV display, standard dialogs and SAP GUI B, logical databases C, SAPscript and Smart Forms B, Adobe Forms A/B — each confirms a finding sentence as it stands (docs/design/abcd-vs-atc.md §8). From engine 3.5.8 (owner decisions of 13.12.2026, `engine-reads-358-gate.ts`) also the rows that disagreed: the kernel-based BAdI is level A (`GET BADI` / `CALL BADI`), batch input is B through the BDC framework and C as a session on an individual SAP transaction, SD/LE user exits and VOFM routines are B or D by Note 3589866 — each finding sentence cites the note — and "internal SAP objects not classified as classic API" are C, with D left for not-recommended technologies: notToBeReleased beside classicAPI grades B, notToBeReleased alone C. Runs of an earlier engine keep the sentences and grades they signed.',
     refs: [
+      { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Quick Reference: Level Summary', hashAtAdoption: 'f1924e01b26f6f04f6ac8839fba9a0fd835d7586d0d20b8bfa47b08bd86411d5' },
       { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Enhancement-Related', hashAtAdoption: '8ca584ed61fa8a054a968f30cd61ac4b3751e86b2a1711ac5b6fd6a42af7ed44' },
       { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Integration-Related', hashAtAdoption: '51b202b7181031af4b8f69b7c59c91c889fb87516adc102c2fa53db2731adb45' },
       { path: 'plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md', section: 'Other Frameworks', hashAtAdoption: 'c79af57c660349977977716a6e70e7f5f687cda7d18d1f1f4aa4fac9e4987742' },

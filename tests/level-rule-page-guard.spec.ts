@@ -2,7 +2,7 @@ import { test, expect } from './helpers/test';
 import fs from 'fs';
 import path from 'path';
 import { gradeFromSapStates, gradeFromSapStatesForUse } from '../lib/abap/abcd-classification';
-import { getLevelDerivationCensus, getLevelRuleVersion } from '../lib/abap/catalog-service';
+import { getLevelDerivationCensus, getLevelRuleVersion, levelRuleFor } from '../lib/abap/catalog-service';
 import {
   enumerateLevelRule,
   fingerprintLevelRule,
@@ -124,6 +124,59 @@ test.describe('the published rule matches the code it describes', () => {
     }
   });
 
+  /**
+   * Engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026): the page carries the rule of 3.5.8 beside
+   * the earlier one and prints the edition the release answers with (`levelRuleFor`). Every row of the 3.5.8 tables
+   * is run against the function with `rule358`, exactly as the rows above are run without it.
+   */
+  test('every branch of the 3.5.8 rule the page states is the branch the function takes with rule358', () => {
+    const source = fs.readFileSync(PAGE, 'utf8');
+    const table = source.slice(source.indexOf('const RULES_358'), source.indexOf('const USE_RULES_358'));
+    expect(table.length, 'the page lost its 3.5.8 rule table').toBeGreaterThan(0);
+    const rule = { rule358: true };
+    const cases: { row: string; states: Parameters<typeof gradeFromSapStates>[0]; grade: string }[] = [
+      { row: 'released', states: { releaseState: 'released', isSapObject: true }, grade: 'A' },
+      { row: 'deprecated', states: { releaseState: 'deprecated', hasSuccessor: true, isSapObject: true }, grade: 'A' },
+      { row: 'deprecated', states: { releaseState: 'deprecated', hasSuccessor: false, isSapObject: true }, grade: 'A' },
+      { row: 'notToBeReleased + classicAPI', states: { releaseState: 'notToBeReleased', classificationState: 'classicAPI', hasSuccessor: true, isSapObject: true }, grade: 'B' },
+      { row: 'notToBeReleased + noAPI', states: { releaseState: 'notToBeReleased', classificationState: 'noAPI', isSapObject: true }, grade: 'D' },
+      { row: 'notToBeReleased', states: { releaseState: 'notToBeReleased', hasSuccessor: true, isSapObject: true }, grade: 'C' },
+      { row: 'classicAPI', states: { classificationState: 'classicAPI', isSapObject: true }, grade: 'B' },
+      { row: 'noAPI', states: { classificationState: 'noAPI', isSapObject: true }, grade: 'D' },
+      { row: 'listed in neither file', states: { isSapObject: true }, grade: 'C' },
+    ];
+    for (const c of cases) {
+      expect(table, `the 3.5.8 rule table lost the "${c.row}" row`).toMatch(
+        new RegExp(`state: '${c.row.replace(/[+]/g, '\\+')}',\\s*grade: '${c.grade}'`),
+      );
+      expect(
+        gradeFromSapStates(c.states, rule).grade,
+        `/method/levels publishes "${c.row} → ${c.grade}" for 3.5.8 and the function no longer agrees`,
+      ).toBe(c.grade);
+    }
+    // The access rows of 3.5.8, each run with the rule, and each moving the object's own level.
+    const useTable = source.slice(source.indexOf('const USE_RULES_358'), source.indexOf('const USE_RULES:'));
+    const uses: { row: string; states: Parameters<typeof gradeFromSapStatesForUse>[0]; use: 'read' | 'write'; grade: string }[] = [
+      { row: 'SAP object, written directly', states: { releaseState: 'notToBeReleased', isSapObject: true }, use: 'write', grade: 'D' },
+      { row: 'SAP object, written directly', states: { releaseState: 'deprecated', isSapObject: true }, use: 'write', grade: 'D' },
+      { row: 'SAP object, written directly', states: { classificationState: 'classicAPI', isSapObject: true }, use: 'write', grade: 'D' },
+      { row: 'customer table, read or written', states: { isSapObject: false, isCustomerObject: true }, use: 'write', grade: 'B' },
+    ];
+    for (const c of uses) {
+      expect(useTable).toMatch(new RegExp(`use: '${c.row}',\\s*grade: '${c.grade}'`));
+      const graded = gradeFromSapStatesForUse(c.states, c.use, rule);
+      expect(graded.grade).toBe(c.grade);
+      expect(graded.grade, `"${c.row}" states no rule for ${JSON.stringify(c.states)} under 3.5.8`).not.toBe(gradeFromSapStates(c.states, rule).grade);
+    }
+    // A read of a table SAP will not release is C by its name from 3.5.8, so the row that moved it is gone.
+    expect(gradeFromSapStatesForUse({ releaseState: 'notToBeReleased', isSapObject: true }, 'read', rule).grade).toBe('C');
+    expect(gradeFromSapStatesForUse({ releaseState: 'notToBeReleased', isSapObject: true }, 'read', rule).objectGrade).toBeUndefined();
+    expect(useTable).not.toContain("use: 'notToBeReleased, read'");
+    // The page prints the edition the release answers with.
+    expect(source).toContain('const rules = rule358 ? RULES_358 : RULES;');
+    expect(source).toContain('const useRules = rule358 ? USE_RULES_358 : USE_RULES;');
+  });
+
   test('the page states no count of its own', () => {
     const source = fs.readFileSync(PAGE, 'utf8');
     // The contested figure is the one most likely to be typed in and then go
@@ -179,6 +232,14 @@ test.describe('the census the page prints is derived from the artifacts', () => 
     for (const c of census.combinations) {
       expect(c.withSuccessor).toBeLessThanOrEqual(c.objects);
       expect(c.withSuccessor).toBeGreaterThanOrEqual(0);
+    }
+    // From engine 3.5.8 a deprecated object keeps its classification: A, with or without a successor, so the
+    // successor no longer splits the row and the check below is the rule before it.
+    if (levelRuleFor().rule358) {
+      const deprecated = census.combinations.filter((c) => c.releaseState === 'deprecated');
+      expect(deprecated.length).toBeGreaterThan(0);
+      for (const c of deprecated) expect(c.grade).toBe('A');
+      return;
     }
     // A deprecated object grades C precisely when SAP named a replacement, so
     // that row is the one place the two numbers must agree exactly — and it is
@@ -257,6 +318,14 @@ test.describe('the rule page carries the version of the rule', () => {
     expect(withoutDirectWrite, 'the fingerprint does not see the direct-write row').not.toBe(real);
   });
 
+  test('the two editions of the rule have two fingerprints, and a run reads the one of its engine (3.5.8)', () => {
+    const before = fingerprintLevelRule(enumerateLevelRule());
+    const from358 = fingerprintLevelRule(enumerateLevelRule({ rule: { rule358: true } }));
+    expect(from358, 'the 3.5.8 rule changed no answer, so its fingerprint cannot tell it apart').not.toBe(before);
+    expect(getLevelRuleVersion('3.5.5').fingerprint).not.toBe(getLevelRuleVersion('3.5.8').fingerprint);
+    expect(getLevelRuleVersion('3.5.8').fingerprint).toBe(getLevelRuleVersion('v3.6.0').fingerprint);
+  });
+
   test('the fingerprint does not move when only the order does', () => {
     // The page says reordering branches without changing an answer is not a new
     // rule. That is a promise about the fingerprint, so it gets checked.
@@ -298,7 +367,8 @@ test.describe('the rule page carries the version of the rule', () => {
     expect(releaseStates.length, 'the release artifact ships no states').toBeGreaterThan(0);
     expect(classificationStates.length, 'the classification artifact ships no states').toBeGreaterThan(0);
 
-    const expected = enumerateLevelRule({ releaseStates, classificationStates });
+    // The edition of the rule the release answers with (3.5.8, `levelRuleFor`).
+    const expected = enumerateLevelRule({ releaseStates, classificationStates, rule: levelRuleFor() });
     const version = getLevelRuleVersion();
     expect(version.fingerprint).toBe(fingerprintLevelRule(expected));
     expect(version.decisions).toBe(expected.length);

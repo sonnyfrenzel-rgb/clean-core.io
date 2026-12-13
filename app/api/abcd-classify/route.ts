@@ -165,6 +165,12 @@ export async function POST(req: Request) {
     readKey = catalogSnapshotKeyFor(edition, release);
   }
   const snapshot = getCatalogSnapshotRef(readKey);
+  // The engine of the run the levels are shown for (3.5.8, `ENGINE_READS_358_FROM`): the level rule is versioned
+  // with the engine, so a run keeps the levels of its own engine. A value that is not a version string is ignored
+  // and the release's own rule answers, as it does when none is sent.
+  const rawEngine = (body as { engineVersion?: unknown })?.engineVersion;
+  const engineVersion = typeof rawEngine === 'string' && /^v?\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(rawEngine.trim()) ? rawEngine.trim() : undefined;
+  const lookup = { partner: true, engineVersion };
 
   // The target, when the caller names one. Built with the snapshot this
   // lookup actually reads and the level rule's own version, so the coverage
@@ -177,7 +183,7 @@ export async function POST(req: Request) {
       release,
       components: [],
       catalogSnapshot: snapshot,
-      ruleVersion: `levels ${getLevelRuleVersion().fingerprint}`,
+      ruleVersion: `levels ${getLevelRuleVersion(engineVersion).fingerprint}`,
       languageVersions: [],
     };
     coverage = profileCoverage(profile);
@@ -207,7 +213,7 @@ export async function POST(req: Request) {
     if (!name || name.length > MAX_NAME_LENGTH) continue;
     name = name.toUpperCase();
     const key = gradeKey(name, use);
-    if (!grades[key]) grades[key] = gradeSapObjectUse(name, use, readKey, { partner: true });
+    if (!grades[key]) grades[key] = gradeSapObjectUse(name, use, readKey, lookup);
     // Keyed by name alone — hasNoReleasedApiPath does not depend on `use`, so
     // one entry serves every use of the same object. Read from the snapshot
     // the grade is read from, so one answer speaks for one catalog.
@@ -219,7 +225,7 @@ export async function POST(req: Request) {
     if (typeof raw !== 'string') continue;
     const name = raw.trim().toUpperCase().slice(0, 120);
     if (!name || name in functionModules) continue;
-    functionModules[name] = functionModuleCatalogAnswer(name, readKey, { partner: true });
+    functionModules[name] = functionModuleCatalogAnswer(name, readKey, lookup);
   }
 
   const partnerRef = getPartnerClassificationsRef();

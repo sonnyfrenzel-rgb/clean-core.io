@@ -29,6 +29,14 @@ import { readFileSync } from 'fs';
 import { CLEAN_CORE_LEVEL } from '../lib/clean-core-level';
 import { join } from 'path';
 
+/**
+ * The level rule before engine 3.5.8 (`ENGINE_READS_358_FROM`), named outright so the cases below keep pinning it
+ * after the release moves `APP_VERSION`; each pin of the 3.5.8 rule stands beside it (and in
+ * tests/engine-358-sap-levels.spec.ts).
+ */
+const BEFORE_358 = { engineVersion: '3.5.5' };
+const FROM_358 = { engineVersion: '3.5.8' };
+
 test.describe('A/B/C/D readiness derivation', () => {
   test('gradeFromCoupling maps access + risk to B/C/D — an estimate is never A', () => {
     // C4 (DSAG ABAP guideline review, 13.10.2026): level A means released (C1)
@@ -157,8 +165,11 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
   });
 
   test('real conflicted objects resolve to the release state', () => {
-    expect(gradeSapObject('CL_HTTP_CLIENT')).toMatchObject({ grade: 'D', state: 'notToBeReleased' });
-    expect(gradeSapObject('IF_AUNIT_CONSTANTS')).toMatchObject({ grade: 'C', state: 'deprecated' });
+    expect(gradeSapObject('CL_HTTP_CLIENT', undefined, BEFORE_358)).toMatchObject({ grade: 'D', state: 'notToBeReleased' });
+    expect(gradeSapObject('IF_AUNIT_CONSTANTS', undefined, BEFORE_358)).toMatchObject({ grade: 'C', state: 'deprecated' });
+    // From 3.5.8 the classification decides beside notToBeReleased, and a deprecated object keeps its classification.
+    expect(gradeSapObject('CL_HTTP_CLIENT', undefined, FROM_358)).toMatchObject({ grade: 'B', state: 'classicAPI' });
+    expect(gradeSapObject('IF_AUNIT_CONSTANTS', undefined, FROM_358)).toMatchObject({ grade: 'A', state: 'deprecated' });
   });
 
   test('both source views travel with the grade', () => {
@@ -166,8 +177,14 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
     // with only the letter on screen the merge is unreadable — which is how two
     // reviews came to opposite conclusions about CL_BCS. The halves are reported
     // so a reader can check the answer instead of reconstructing it.
-    expect(gradeSapObject('CL_BCS')).toMatchObject({
+    expect(gradeSapObject('CL_BCS', undefined, BEFORE_358)).toMatchObject({
       grade: 'D',
+      cloudView: 'not-usable',
+      classicView: 'classic-api',
+    });
+    // The halves are the same under 3.5.8; the letter follows the classification (B).
+    expect(gradeSapObject('CL_BCS', undefined, FROM_358)).toMatchObject({
+      grade: 'B',
       cloudView: 'not-usable',
       classicView: 'classic-api',
     });
@@ -200,12 +217,14 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
 
   test('real objects resolve against the generated artifacts', () => {
     // VBAK/BSEG are notToBeReleased in SAP's own release data.
-    expect(gradeSapObject('VBAK')).toMatchObject({ grade: 'D', provenance: 'catalog', state: 'notToBeReleased' });
+    expect(gradeSapObject('VBAK', undefined, BEFORE_358)).toMatchObject({ grade: 'D', provenance: 'catalog', state: 'notToBeReleased' });
+    // From 3.5.8 an internal SAP object, not classified as classic API: C (SAP's rendition of Note 3578329).
+    expect(gradeSapObject('VBAK', undefined, FROM_358)).toMatchObject({ grade: 'C', provenance: 'catalog', state: 'notToBeReleased' });
     expect(gradeSapObject('ZDOES_NOT_EXIST')).toMatchObject({ provenance: 'heuristic' });
   });
 
   test('published distribution covers both artifacts and leaves nothing Unknown', () => {
-    const { distribution, totalObjects } = getPublishedGradeDistribution();
+    const { distribution, totalObjects } = getPublishedGradeDistribution(BEFORE_358.engineVersion);
     // Every key in either artifact carries a state, so none may fall through.
     expect(distribution.Unknown).toBe(0);
     // Pinned to the synced artifacts (both checked against SAP on 2026-12-03; release file content unchanged since
@@ -218,6 +237,11 @@ test.describe('catalog-backed A/B/C/D grading (SAP published data)', () => {
     expect(totalObjects).toBe(
       distribution.A + distribution.B + distribution.C + distribution.D + distribution.Unknown,
     );
+    // The same artifacts under the rule of 3.5.8: 259 deprecated objects move to A, the 31 notToBeReleased +
+    // classicAPI to B, the 284 notToBeReleased alone to C; D is the 473 noAPI objects. Measured on 13.12.2026.
+    const from = getPublishedGradeDistribution(FROM_358.engineVersion);
+    expect(from.distribution).toEqual({ A: 25152, B: 8319, C: 284, D: 473, Unknown: 0 });
+    expect(from.totalObjects).toBe(totalObjects);
   });
 
   test('every object only the classification file names grades by its own state: classicAPI is B, noAPI is D', () => {
@@ -402,8 +426,12 @@ test.describe('the level of a use: read, write, type reference, own table', () =
   });
 
   test('real objects, graded for their use against the synced artifacts', () => {
-    expect(gradeSapObjectUse('KNA1', 'read')).toMatchObject({ grade: 'C', state: 'notToBeReleased', objectGrade: 'D' });
-    expect(gradeSapObjectUse('kna1', 'write')).toMatchObject({ grade: 'D', state: 'notToBeReleased' });
+    expect(gradeSapObjectUse('KNA1', 'read', undefined, BEFORE_358)).toMatchObject({ grade: 'C', state: 'notToBeReleased', objectGrade: 'D' });
+    expect(gradeSapObjectUse('kna1', 'write', undefined, BEFORE_358)).toMatchObject({ grade: 'D', state: 'notToBeReleased' });
+    // From 3.5.8 KNA1 is C on its own: the read moves nothing, and no object grade is kept beside it.
+    expect(gradeSapObjectUse('KNA1', 'read', undefined, FROM_358)).toEqual(expect.not.objectContaining({ objectGrade: expect.anything() }));
+    expect(gradeSapObjectUse('KNA1', 'read', undefined, FROM_358)).toMatchObject({ grade: 'C', state: 'notToBeReleased' });
+    expect(gradeSapObjectUse('kna1', 'write', undefined, FROM_358)).toMatchObject({ grade: 'D', objectGrade: 'C' });
     expect(gradeSapObjectUse('ZCC_DECISION', 'write')).toMatchObject({ grade: 'B', provenance: 'own-object' });
     expect(gradeSapObjectUse('/ACME/TABLE1', 'write')).toMatchObject({ provenance: 'heuristic' });
     expect(gradeSapObjectUse('I_CUSTOMER', 'read')).toMatchObject({ grade: 'A', state: 'released' });
@@ -411,7 +439,10 @@ test.describe('the level of a use: read, write, type reference, own table', () =
   });
 
   test('the catalog page gets both answers only where the access decides the level', () => {
-    expect(gradeSapObjectUses('KNA1')).toMatchObject({ read: { grade: 'C' }, write: { grade: 'D' } });
+    expect(gradeSapObjectUses('KNA1', BEFORE_358.engineVersion)).toMatchObject({ read: { grade: 'C' }, write: { grade: 'D' } });
+    // From 3.5.8 KNA1 is C by its name: the read moves nothing, so the page shows one answer (the write's D is the
+    // general direct-write row on /method/levels).
+    expect(gradeSapObjectUses('KNA1', FROM_358.engineVersion)).toBeNull();
     // A released view, a class in the contested overlap, and a class SAP will not
     // release: one answer each, because reading and writing do not apply or do not matter.
     expect(gradeSapObjectUses('I_CUSTOMER')).toBeNull();
@@ -452,8 +483,12 @@ test.describe('the level of a use: read, write, type reference, own table', () =
     // (`{ partner: true }`). That layer answers only where both SAP files are
     // silent, for a partner's own /NAMESPACE/ objects; for every object SAP lists
     // — everything the corpus grades — the answer is the one the corpus sees.
-    expect(route).toMatch(/gradeSapObjectUse\(name, use, readKey, \{ partner: true \}\)/);
-    expect(comparison).toMatch(/gradeSapObjectUse\(name, uses\.get\(name\) \?\? null\)/);
+    // Since 3.5.8 (`ENGINE_READS_358_FROM`) the options also carry the engine of the run the levels are shown for;
+    // without one — the corpus's case — the release's own rule answers, the one the corpus grades with.
+    expect(route).toContain('const lookup = { partner: true, engineVersion };');
+    expect(route).toMatch(/gradeSapObjectUse\(name, use, readKey, lookup\)/);
+    // With the engine version measured (KORPUS_ENGINE_VERSION; unset, the release's) — the route's `engineVersion` option.
+    expect(comparison).toMatch(/gradeSapObjectUse\(name, uses\.get\(name\) \?\? null, undefined, \{ engineVersion: ENGINE_VERSION \}\)/);
     expect(comparison).not.toMatch(/\bgradeSapObject\(/);
     expect(route).not.toMatch(/\bgradeSapObject\(/);
   });

@@ -1,6 +1,9 @@
 import { tokenize } from './declaration-parser';
 import { SAP_API_CATALOG_VERSION, successorInContext } from './sap-api-catalog';
-import { MERGED_TABLE_MAP, getMergedCatalogVersion, hasNoReleasedApiPath, getSapObjectStates, functionModuleCatalogAnswer, isSapDatabaseTable } from './catalog-service';
+import { MERGED_TABLE_MAP, getMergedCatalogVersion, hasNoReleasedApiPath, getSapObjectStates, functionModuleCatalogAnswer, isSapDatabaseTable, sapSuccessorNames } from './catalog-service';
+// From engine 3.5.8 (`ENGINE_READS_358_FROM`) the engine reads the partner classifications; registered here so the
+// evidence does not depend on which other module loaded them first.
+import './partner-registration';
 import { readBatchInput, writesOf, type BatchInputCall, type BatchInputWrite } from './batch-input';
 import { assessAuthority } from './authority-assessment';
 import { tableTerm, termFor } from './business-glossary';
@@ -17,12 +20,14 @@ import { engineReads3019Apply } from './engine-reads-3019-gate';
 import { engineReads3020Apply } from './engine-reads-3020-gate';
 import { engineReads3021Apply } from './engine-reads-3021-gate';
 import { engineReads355Apply } from './engine-reads-355-gate';
+import { engineReads358Apply } from './engine-reads-358-gate';
 import { engineReads320Apply } from './engine-reads-320-gate';
 import { engineReads330Apply } from './engine-reads-330-gate';
 import { resolveDynamicCalls } from './dynamic-call-resolution';
 import { engineReads340Apply } from './engine-reads-340-gate';
 import { engineReads350Apply } from './engine-reads-350-gate';
-import { readSapClassReferences, type SapClassKind } from './sap-class-references';
+import { readSapClassReferences, type SapClassKind, type SapClassReference } from './sap-class-references';
+import type { PartnerClassificationRef } from './partner-classification';
 import { sourceForEngine } from './input-hygiene';
 import { readStatedRequirements, statedRequirementsApply, type StatedRequirement } from './stated-requirements';
 import { keyUserApplies } from './key-user-gate';
@@ -81,7 +86,11 @@ export type EvidenceKind =
   | 'dataset-io'
   // From engine 3.4.0 (`ENGINE_READS_340_FROM`): an SAP class, interface or
   // exception class SAP's files grade C or D, one finding per object.
-  | 'unreleased-class';
+  | 'unreleased-class'
+  // From engine 3.5.8 (`ENGINE_READS_358_FROM`): an SAP object SAP lists as
+  // deprecated, one finding per object — information, no score points. The
+  // object keeps its classification (SAP's level concept FAQ, QG3).
+  | 'deprecated-api';
 
 export type EvidenceSource = 'static-parser' | 'catalog-match' | 'llm-narrative';
 
@@ -726,13 +735,38 @@ const CLASS_USE_WORDS: Record<string, string> = {
  * the signed run). Without a state, the object is an SAP name neither file lists: SAP's internal object, not
  * released.
  */
-function classStateSentence(name: string, what: string, state: string | undefined): string {
+function classStateSentence(name: string, what: string, state: string | undefined, partner?: PartnerClassificationRef): string {
   const lower = (state ?? '').toLowerCase();
+  // From 3.5.8: a partner's file decided — said as the partner's statement, with its file and commit, never as SAP's.
+  if (partner) return `${partnerWho(partner)} classifies ${what} ${name} as ${state ?? 'listed'} in ${partnerFileAt(partner)}: the partner does not offer it as an API for customer code. SAP merged that file into its Cloudification Repository; the classification is the partner's, not SAP's.`;
   if (lower === 'nottobereleased') return `SAP's release file lists ${what} ${name} as not to be released (notToBeReleased): ABAP Cloud code cannot use it.`;
   if (lower === 'deprecated') return `SAP's release file lists ${what} ${name} as deprecated: ABAP Cloud code may no longer use it.`;
   if (lower === 'noapi') return `SAP's classification file lists ${what} ${name} as noAPI: SAP does not offer it as an API for customer code.`;
   return `Neither of SAP's synced files lists ${what} ${name}: it is an SAP object that is not released for ABAP Cloud.`;
 }
+
+/** 3.5.8: who a partner classification is from — the partner that owns the namespace, never SAP. */
+function partnerWho(ref: PartnerClassificationRef): string {
+  return `The partner that owns namespace /${ref.namespace}/`;
+}
+/** 3.5.8: the partner's file, at the commit the sync read it from. */
+function partnerFileAt(ref: PartnerClassificationRef): string {
+  return ref.commit ? `${ref.file} (at ${ref.commit.slice(0, 8)})` : ref.file;
+}
+
+/**
+ * 3.5.8 (`ENGINE_READS_358_FROM`), decision 4: the level SAP's rendition of Note 3578329 v21 gives the extension
+ * technology of a hook, cited. A kernel-based BAdI is A, a classic one B (the hook reader does not tell them apart, so
+ * both are said), a customer exit B, an SD/LE user exit or a VOFM routine B or D by Note 3589866.
+ */
+// SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md — SAP's rendition of Note 3578329 v21: kernel-based BAdI A, classic BAdI B, customer exits B, SD/LE user exits and VOFM B/D
+const BATCH_INPUT_LEVEL_358 = 'SAP Note 3578329 counts batch input as level B where it runs through SAP\'s BDC framework (the BDC_* function modules) and as level C for a batch input session on an individual SAP transaction.';
+const HOOK_LEVEL_358: Record<string, string> = {
+  badi: 'SAP Note 3578329 counts a kernel-based BAdI as level A and a classic BAdI as level B',
+  'customer-exit': 'SAP Note 3578329 counts a customer exit (SMOD/CMOD) as level B',
+  'user-exit': 'SAP Note 3578329 counts an SD/LE user exit as level B or D, depending on the exit — SAP Note 3589866 says which',
+  vofm: 'SAP Note 3578329 counts a VOFM routine as level B or D, depending on the routine — SAP Note 3589866 says which',
+};
 
 /**
  * `catalogSnapshot` (roadmap 7.10): the release file SAP object states are read
@@ -776,6 +810,23 @@ function buildAbapEvidenceRead(
   const reads = engineReadsApply(engineVersion === undefined ? APP_VERSION : engineVersion);
   // The engine every quoted text of a finding is redacted for (`redactCredentials`).
   const engine = engineVersion === undefined ? APP_VERSION : engineVersion;
+  // From 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026): SAP's clean core skills on deprecated,
+  // internal and partner objects, and Note 3578329's wording. The level rule of the run's own engine is passed to
+  // every catalog lookup below, so a run of an older engine keeps the findings it signed whatever rule the release
+  // defaults to; the partner classifications are read from this engine on and never before.
+  const reads358 = engineReads358Apply(engine);
+  const levelRule = reads358 ? { rule358: true } : {};
+  const catalogOptions = { rule: levelRule, partner: reads358 };
+  /** 3.5.8: the deprecated SAP objects the source uses, one entry per object, said once at the end. */
+  const deprecatedUses = new Map<string, { name: string; objectType: string; what: string; lines: number[]; snippet: string }>();
+  const noteDeprecated = (name: string, objectType: string, what: string, line: number, snippet: string) => {
+    const held = deprecatedUses.get(name);
+    if (held) {
+      if (!held.lines.includes(line)) held.lines.push(line);
+    } else {
+      deprecatedUses.set(name, { name, objectType, what, lines: [line], snippet });
+    }
+  };
   // From 3.0.13: the statements read once for the engine rules, and the program
   // units they stand in — the program an enhancement point is declared in
   // decides whether it is the customer's own.
@@ -960,7 +1011,9 @@ function buildAbapEvidenceRead(
       technicalDetail: queued
         ? `The batch-input session for ${tcode} (BDC_INSERT, line ${line}) fills ${write.raw.join(', ')} (line${write.lines.length > 1 ? 's' : ''} ${write.lines.join(', ')}). This program only queues the session; the change to ${write.table} is made when the session is processed (SM35), and this program writes nothing to it directly.`
         : `The batch input to ${tcode} (line ${line}) fills ${write.raw.join(', ')} (line${write.lines.length > 1 ? 's' : ''} ${write.lines.join(', ')}). The transaction writes the change to ${write.table}; this program writes nothing to it directly.`,
-      cleanCoreImpact: `The change to ${write.table} rests on the SAP GUI screens of ${tcode}. They carry no stability contract and do not run in ABAP Cloud.`,
+      cleanCoreImpact: reads358
+        ? `The change to ${write.table} rests on the SAP GUI screens of ${tcode}. They carry no stability contract and do not run in ABAP Cloud. ${BATCH_INPUT_LEVEL_358}`
+        : `The change to ${write.table} rests on the SAP GUI screens of ${tcode}. They carry no stability contract and do not run in ABAP Cloud.`,
       recommendation: entry
         ? `Make the change through the released API for ${tablePhrase(write.table)}: SAP names ${entry.view} as the successor of ${write.table}.`
         : `Make the change through a released SAP API for ${tablePhrase(write.table)}; the catalogue names no successor for ${write.table}.`,
@@ -998,6 +1051,12 @@ function buildAbapEvidenceRead(
     // table — the most severe access the engine reports — on the strength of a
     // permission for a different operation.
     if (!isWrite && sapStates.releaseState === 'released') return;
+    // From 3.5.8: a deprecated object keeps its classification (SAP's level concept FAQ, QG3) — a read of a released
+    // view SAP has since marked deprecated is the read the release covered. It is said once, as deprecated, at the end.
+    if (reads358 && !isWrite && sapStates.releaseState === 'deprecated') {
+      noteDeprecated(table, 'Database Table or View', 'table or view', line, text);
+      return;
+    }
 
     // A reserved-namespace table SAP does not list is of unknown provenance —
     // more likely a partner or customer object than SAP standard. Calling it a
@@ -1012,6 +1071,15 @@ function buildAbapEvidenceRead(
     // alone does not say whose it is — a partner's or the customer's. The
     // finding is written for "not SAP's", and says no more than that.
     const unownedNamespace = !table.startsWith('Z') && !table.startsWith('Y');
+    // From 3.5.8: where a partner's file lists the name, the namespace is the partner's, and the finding says what the
+    // partner classifies it as — the partner's statement, never SAP's.
+    const partnerOf = reads358 && unownedNamespace && !knownToSap
+      ? getSapObjectStates(table, catalogSnapshot, catalogOptions).partnerClassification
+      : undefined;
+    const partnerState = partnerOf ? getSapObjectStates(table, catalogSnapshot, catalogOptions).classificationState : undefined;
+    const partnerSentence = partnerOf
+      ? ` ${partnerWho(partnerOf)} classifies ${table} as ${partnerState} in ${partnerFileAt(partnerOf)}; SAP merged that file into its Cloudification Repository, and the classification is the partner's, not SAP's.`
+      : '';
     if (isCustom) {
       if (isWrite) {
         addFinding({
@@ -1025,7 +1093,9 @@ function buildAbapEvidenceRead(
           objectType: 'Database Table',
           lineStart: line,
           snippet: text,
-          technicalDetail: unownedNamespace
+          technicalDetail: partnerOf
+            ? `Direct modification statement (INSERT/UPDATE/MODIFY/DELETE) on ${table}, a reserved-namespace table SAP does not list.${partnerSentence}${routeNote}`
+            : unownedNamespace
             ? `Direct modification statement (INSERT/UPDATE/MODIFY/DELETE) on ${table}, a reserved-namespace table SAP does not list — a partner's or the customer's; the name does not say which.${routeNote}`
             : `Direct modification statement (INSERT/UPDATE/MODIFY/DELETE) on custom table ${table}.${routeNote}`,
           // Writing to a table that is not SAP's is not itself a clean core
@@ -1047,7 +1117,9 @@ function buildAbapEvidenceRead(
           objectType: 'Database Table',
           lineStart: line,
           snippet: text,
-          technicalDetail: unownedNamespace
+          technicalDetail: partnerOf
+            ? `SELECT statement reading from ${table}, a reserved-namespace table SAP does not list.${partnerSentence}${routeNote}`
+            : unownedNamespace
             ? `SELECT statement reading from ${table}, a reserved-namespace table SAP does not list — a partner's or the customer's; the name does not say which.${routeNote}`
             : `SELECT statement reading from custom table ${table}.${routeNote}`,
           // From 3.0.12 (`GUIDELINE_CHECKS_FROM`): the clean core level concept,
@@ -1221,7 +1293,9 @@ function buildAbapEvidenceRead(
         lineStart: stmt.line,
         snippet: text,
         technicalDetail: `CALL TRANSACTION statement to drive SAP screens programmatically.${batchInputDetail(call, writes, tcode)}`,
-        cleanCoreImpact: 'BDC relies on traditional SAP GUI screen flows. These are highly unstable, prone to breaking during upgrades, and do not work in SAP Fiori or Cloud environments.',
+        cleanCoreImpact: reads358
+          ? `BDC relies on traditional SAP GUI screen flows. These are highly unstable, prone to breaking during upgrades, and do not work in SAP Fiori or Cloud environments. ${BATCH_INPUT_LEVEL_358}`
+          : 'BDC relies on traditional SAP GUI screen flows. These are highly unstable, prone to breaking during upgrades, and do not work in SAP Fiori or Cloud environments.',
         // Domain-neutral: the example named the sales order API for every
         // transaction, purchase orders included (MM case review).
         // Where the filled fields name the table, the successor SAP lists for
@@ -1626,22 +1700,35 @@ function buildAbapEvidenceRead(
       const local = /^\s*CALL\s+FUNCTION\s+'([^']+)'/i.exec(fmText);
       if (local && (guideline ? rfcDestinationOf(text, fixes) !== 'remote' : !/\bDESTINATION\b/i.test(codeText))) {
         const fm = local[1].toUpperCase();
-        const answer = functionModuleCatalogAnswer(fm, catalogSnapshot);
+        // From 3.5.8 the run's level rule and the partner classifications; before, the call reads as it was signed.
+        const answer = functionModuleCatalogAnswer(fm, catalogSnapshot, catalogOptions);
+        // 3.5.8: a partner's file answered — every sentence below says it is the partner's statement.
+        const partnerRef = answer && answer.file === 'partner' ? answer.partnerClassification : undefined;
+        // 3.5.8: an internal SAP module (notToBeReleased, no classification) is level C by SAP's rendition of
+        // Note 3578329, not D: a warning, so Medium; noAPI stays High.
+        const internal = reads358 && !partnerRef && answer?.state.toLowerCase() === 'nottobereleased';
         // Only an earlier finding of this kind stands in for it: the update-task
         // and mail findings name their module too since 11.10.2026, and they
         // say something else about the same call.
         if (answer?.notAnApi && !findings.some((f) => f.kind === 'unreleased-api' && f.lineStart === stmt.line && f.objectName === fm)) {
           addFinding({
             kind: 'unreleased-api',
-            title: `Call of function module ${fm}, which SAP lists as ${answer.state}`,
-            severity: 'High',
+            title: partnerRef
+              ? `Call of function module ${fm}, which the partner that owns /${partnerRef.namespace}/ classifies as ${answer.state}`
+              : `Call of function module ${fm}, which SAP lists as ${answer.state}`,
+            severity: internal ? 'Medium' : 'High',
             confidence: 'High',
             objectName: fm,
             objectType: 'Function Module',
             lineStart: stmt.line,
             snippet: text,
             technicalDetail: answer.answer,
-            cleanCoreImpact: 'SAP does not offer this function module as an API for customer code, so the call depends on SAP internals that carry no stability contract and is not available in ABAP Cloud.',
+            cleanCoreImpact: partnerRef
+              ? `The partner that owns namespace /${partnerRef.namespace}/ does not offer this function module as an API for customer code (its own classification file, which SAP merged into the Cloudification Repository — the partner's statement, not SAP's). The call depends on the partner's internals, which carry no stability contract, and it is not available in ABAP Cloud.`
+              : internal
+              // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md — SAP's rendition of Note 3578329 v21: internal objects not classified as classic API = C
+              ? 'SAP lists this function module as not to be released and does not classify it as a classic API: an internal SAP object. SAP Note 3578329 counts internal SAP objects that are not classified as classic APIs as level C — usable from classic ABAP with a changelog check before each upgrade, not available in ABAP Cloud.'
+              : 'SAP does not offer this function module as an API for customer code, so the call depends on SAP internals that carry no stability contract and is not available in ABAP Cloud.',
             recommendation: 'Replace the call with a released API for the same business object, or wrap the need behind a released interface; check the SAP catalog page of the module for a named successor.',
             targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
             source: 'catalog-match',
@@ -1664,7 +1751,9 @@ function buildAbapEvidenceRead(
         ) {
           addFinding({
             kind: 'classic-api',
-            title: `Call of function module ${fm}, a classic API not released for ABAP Cloud`,
+            title: partnerRef
+              ? `Call of function module ${fm}, a classic API by the classification of the partner that owns /${partnerRef.namespace}/, not released for ABAP Cloud`
+              : `Call of function module ${fm}, a classic API not released for ABAP Cloud`,
             severity: 'Medium',
             confidence: 'High',
             objectName: fm,
@@ -1674,12 +1763,16 @@ function buildAbapEvidenceRead(
             technicalDetail: answer.answer,
             // No A–D letter here: the finding goes into the signed run, and the
             // level stays out of it (tests/catalog-answers-calls.spec.ts).
-            cleanCoreImpact: 'Classic ABAP in SAP Cloud ERP Private may call a classic API (SAP Note 3578329 accepts a documented classic API for classic ABAP). ABAP Cloud code may not: it calls only APIs SAP releases for ABAP Cloud, so on the ABAP Cloud route this call has no counterpart as written.',
+            cleanCoreImpact: partnerRef
+              ? `The partner that owns namespace /${partnerRef.namespace}/ classifies this function module as a classic API in its own file, which SAP merged into the Cloudification Repository — the partner's statement, not SAP's. Classic ABAP may call it on the partner's word; ABAP Cloud code may not: it calls only APIs released for ABAP Cloud, so on the ABAP Cloud route this call has no counterpart as written.`
+              : 'Classic ABAP in SAP Cloud ERP Private may call a classic API (SAP Note 3578329 accepts a documented classic API for classic ABAP). ABAP Cloud code may not: it calls only APIs SAP releases for ABAP Cloud, so on the ABAP Cloud route this call has no counterpart as written.',
             recommendation: 'On the ABAP Cloud route, replace the call with the released API of the same business object (a released RAP business object interface, called through EML, or a released class), or keep it in classic ABAP behind a wrapper the ABAP Cloud code calls. Check the SAP catalog page of the module for a named successor.',
             targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
             source: 'catalog-match',
           });
         }
+        // From 3.5.8: a module SAP lists as deprecated keeps its classification; it is said once, at the end.
+        if (reads358 && answer?.state.toLowerCase() === 'deprecated') noteDeprecated(fm, 'Function Module', 'function module', stmt.line, text);
       }
     }
 
@@ -1810,18 +1903,29 @@ function buildAbapEvidenceRead(
     // BAdI usage — SAP's own classic extension point. Reportable, not a blocker.
     const badi = codeText.match(/\b(GET|CALL)\s+BADI\s+([\w\/]+)/i);
     if (badi) {
+      const badiName = badi[2].toUpperCase();
+      // From 3.5.8 (decision 4): GET BADI / CALL BADI is the kernel-based BAdI, which SAP Note 3578329 counts as level A —
+      // the sentence "they do not reach level A" was the classic BAdI's. The statement names the BAdI reference, not
+      // the BAdI, and SAP's release file lists no BAdI definitions, so whether this one is released is not stated.
+      // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md — SAP's rendition of Note 3578329 v21: BAdI (kernel-based) A, BAdI (classic) B
       addFinding({
         kind: 'enhancement',
-        title: `BAdI usage ${badi[2].toUpperCase()}`,
+        title: `BAdI usage ${badiName}`,
         severity: 'Low',
         confidence: 'High',
-        objectName: badi[2].toUpperCase(),
+        objectName: badiName,
         objectType: 'BAdI',
         lineStart: stmt.line,
         snippet: text,
-        technicalDetail: `Business Add-In accessed via ${badi[1].toUpperCase()} BADI.`,
-        cleanCoreImpact: 'BAdIs are SAP-provided classic extension points. Under the clean core level concept they qualify as level B — acceptable where no released ABAP Cloud alternative exists, but they do not reach level A.',
-        recommendation: `Keep the BAdI, and check whether SAP has since published a released ABAP Cloud extension point or API for the same scenario — that would move the extension from level B to level A.`,
+        technicalDetail: reads358
+          ? `Kernel-based Business Add-In accessed via ${badi[1].toUpperCase()} BADI.`
+          : `Business Add-In accessed via ${badi[1].toUpperCase()} BADI.`,
+        cleanCoreImpact: reads358
+          ? 'GET BADI and CALL BADI use a kernel-based BAdI, the extension point SAP recommends: SAP Note 3578329 counts the kernel-based BAdI as level A. ABAP Cloud code may use a BAdI where SAP has released it for ABAP Cloud; otherwise it stays usable from classic ABAP.'
+          : 'BAdIs are SAP-provided classic extension points. Under the clean core level concept they qualify as level B — acceptable where no released ABAP Cloud alternative exists, but they do not reach level A.',
+        recommendation: reads358
+          ? 'Keep the BAdI. Before the code moves to ABAP Cloud, check that SAP has released this BAdI for ABAP Cloud, or a released extension point or API for the same scenario.'
+          : `Keep the BAdI, and check whether SAP has since published a released ABAP Cloud extension point or API for the same scenario — that would move the extension from level B to level A.`,
         targetOptions: ['Developer Extensibility / RAP']
       });
     }
@@ -1838,7 +1942,10 @@ function buildAbapEvidenceRead(
         lineStart: stmt.line,
         snippet: text,
         technicalDetail: `Classic BAdI instantiation through CL_EXITHANDLER=>GET_INSTANCE.`,
-        cleanCoreImpact: 'The classic exit handler predates the Enhancement Framework and is not available in ABAP Cloud. It signals an older extension that needs re-pointing.',
+        cleanCoreImpact: reads358
+          // From 3.5.8 (decision 4): the classic BAdI's level, cited.
+          ? 'The classic exit handler predates the Enhancement Framework and is not available in ABAP Cloud. SAP Note 3578329 counts a classic BAdI as level B and names the kernel-based BAdI as its successor.'
+          : 'The classic exit handler predates the Enhancement Framework and is not available in ABAP Cloud. It signals an older extension that needs re-pointing.',
         recommendation: `Migrate to the new BAdI (GET BADI / enhancement spot) or, where SAP provides one, to a released API.`,
         targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP']
       });
@@ -2143,7 +2250,10 @@ function buildAbapEvidenceRead(
             : delegatedMembers.length ? `Delegated to a class: in part — ${delegatedMembers.length} of ${group.members.length} methods hand their work to ${delegatedTo.join(', ')}.`
             : 'Delegated to a class: no.',
         ].filter(Boolean).join(' '),
-        cleanCoreImpact: 'How much logic stands in the hook decides the effort of a move, not the level: the hook\'s level is that of the extension technology (a BAdI is level B; a user exit or a VOFM routine is customer code in an SAP include).',
+        cleanCoreImpact: reads358 && HOOK_LEVEL_358[group.kind]
+          // From 3.5.8 (decision 4): the technology's level by SAP Note 3578329, cited.
+          ? `How much logic stands in the hook decides the effort of a move, not the level: the hook's level is that of the extension technology. ${HOOK_LEVEL_358[group.kind]}.`
+          : 'How much logic stands in the hook decides the effort of a move, not the level: the hook\'s level is that of the extension technology (a BAdI is level B; a user exit or a VOFM routine is customer code in an SAP include).',
         recommendation: allDelegated
           ? `The logic moves with ${delegatedTo.join(', ')}; on a move only the call in the hook is re-pointed to the successor extension point.`
           : `Move the ${plural(ownLogic || inHook)} of logic into a class of your own and leave only the call in the hook. The logic can then be tested on its own, and a move to a released extension point re-points one call instead of rebuilding the hook.`,
@@ -2214,16 +2324,68 @@ function buildAbapEvidenceRead(
       }
       return at >= 0 ? statements[at] : null;
     };
-    for (const ref of readSapClassReferences(code, catalogSnapshot)) {
+    // In line order among the findings before it, as every statement-reading detector adds its own: appended at
+    // the end, the finding of the first program in a concatenation stood after the second program's findings
+    // (metamorphic P4, concatenation is union).
+    const placeLast = (kind: EvidenceKind) => {
+      const added = findings[findings.length - 1];
+      if (added?.kind === kind) {
+        const at = findings.findIndex((f) => f !== added && f.lineStart > added.lineStart);
+        if (at >= 0) {
+          findings.pop();
+          findings.splice(at, 0, added);
+        }
+      }
+    };
+    /** 3.5.8: a class SAP lists as not to be released and as a classic API — B, a classic API on the ABAP Cloud route. */
+    const addClassicClassFinding = (ref: SapClassReference, what: string, lines: number[], where: string, snippet: string) => {
+      const successors = sapSuccessorNames(ref.name, catalogSnapshot);
+      addFinding({
+        kind: 'classic-api',
+        title: `Use of ${what} ${ref.name}, a classic API not released for ABAP Cloud`,
+        severity: 'Medium',
+        confidence: 'High',
+        objectName: ref.name,
+        objectType: CLASS_OBJECT_TYPES[ref.kind],
+        lineStart: lines[0],
+        lines,
+        snippet,
+        technicalDetail: `SAP's classification file lists ${what} ${ref.name} as a classic API (classicAPI), and SAP's release file lists it as not to be released (notToBeReleased)${successors.length ? `, naming ${successors.join(', ')} as its successor` : ''}. The source uses it on ${where} (${ref.uses.map((u) => CLASS_USE_WORDS[u] ?? u).join(', ')}). This is SAP's published classification of the object, not a check of what the code does with it at runtime.`,
+        // No A–D letter here: the finding goes into the signed run, and the level stays out of it.
+        cleanCoreImpact: 'Classic ABAP may use a classic API (SAP Note 3578329 accepts a documented classic API for classic ABAP; SAP\'s clean core check reports it as information). ABAP Cloud code may not: it uses only classes and interfaces SAP releases for it, so on the ABAP Cloud route this use has no counterpart as written.',
+        recommendation: successors.length
+          ? `On the ABAP Cloud route, move to the successor SAP names (${successors.join(', ')}); in classic ABAP the use may stay.`
+          : 'On the ABAP Cloud route, replace the use with a released class or interface for the same purpose, or keep it in classic ABAP behind a wrapper the ABAP Cloud code calls.',
+        targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
+        source: 'catalog-match',
+      });
+      placeLast('classic-api');
+    };
+    // The run's own level rule (and from 3.5.8 the partner classifications): a run of an older engine reads the
+    // references it signed.
+    for (const ref of readSapClassReferences(code, catalogSnapshot, catalogOptions)) {
       if (named.has(ref.name)) continue;
       const first = statementAt(ref.lines[0]);
       const lines = [...new Set(ref.lines.map((l) => statementAt(l)?.line ?? l))];
       const what = CLASS_KIND_WORDS[ref.kind];
       const where = lines.length === 1 ? `line ${lines[0]}` : `lines ${lines.join(', ')}`;
-      const said = classStateSentence(ref.name, what, ref.state);
+      // From 3.5.8: a deprecated class keeps its classification — said once, with the other deprecated objects.
+      if (ref.reading === 'deprecated') {
+        for (const l of lines) noteDeprecated(ref.name, CLASS_OBJECT_TYPES[ref.kind], what, l, first ? first.text : ref.name);
+        continue;
+      }
+      // From 3.5.8: SAP lists it as not to be released and as a classic API — level B with the successor beside it,
+      // not D: a classic API on the ABAP Cloud route, said the way a classic function module's call is.
+      if (ref.reading === 'classic') {
+        addClassicClassFinding(ref, what, lines, where, first ? first.text : ref.name);
+        continue;
+      }
+      const said = classStateSentence(ref.name, what, ref.state, ref.partner);
       addFinding({
         kind: 'unreleased-class',
-        title: `Use of ${what} ${ref.name}, ${ref.state ? `which SAP lists as ${ref.state}` : 'which SAP does not release for ABAP Cloud'}`,
+        title: ref.partner
+          ? `Use of ${what} ${ref.name}, which the partner that owns /${ref.partner.namespace}/ classifies as ${ref.state}`
+          : `Use of ${what} ${ref.name}, ${ref.state ? `which SAP lists as ${ref.state}` : 'which SAP does not release for ABAP Cloud'}`,
         // D: SAP says the object is not for customer code at all; C: it is SAP's internal object.
         severity: ref.grade === 'D' ? 'High' : 'Medium',
         confidence: 'High',
@@ -2234,21 +2396,47 @@ function buildAbapEvidenceRead(
         snippet: first ? first.text : ref.name,
         technicalDetail: `${said} The source uses it on ${where} (${ref.uses.map((u) => CLASS_USE_WORDS[u] ?? u).join(', ')}).`,
         // No A–D letter here: the finding goes into the signed run, and the level stays out of it.
-        cleanCoreImpact: 'ABAP Cloud code may use only classes and interfaces SAP releases for it. Every use of this one ties the program to an SAP object that carries no stability contract, so it is replaced before the code runs in ABAP Cloud, and it is a risk in every upgrade of classic ABAP.',
-        recommendation: 'Replace the use with a released class or interface for the same purpose (SAP names a successor for many deprecated objects on its catalog page), or wrap it in classic ABAP behind a released interface the ABAP Cloud code calls.',
+        cleanCoreImpact: ref.partner
+          ? 'ABAP Cloud code may use only classes and interfaces released for it. Every use of this one ties the program to a partner object its owner does not offer for customer code, so it is replaced before the code runs in ABAP Cloud, and it is a risk in every upgrade of the partner\'s solution.'
+          : 'ABAP Cloud code may use only classes and interfaces SAP releases for it. Every use of this one ties the program to an SAP object that carries no stability contract, so it is replaced before the code runs in ABAP Cloud, and it is a risk in every upgrade of classic ABAP.',
+        recommendation: ref.partner
+          ? `Replace the use with an API the partner that owns /${ref.partner.namespace}/ offers for the same purpose, or wrap it in classic ABAP behind an interface the ABAP Cloud code calls.`
+          : 'Replace the use with a released class or interface for the same purpose (SAP names a successor for many deprecated objects on its catalog page), or wrap it in classic ABAP behind a released interface the ABAP Cloud code calls.',
         targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
         source: 'catalog-match',
       });
-      // In line order among the findings before it, as every statement-reading detector adds its own: appended at
-      // the end, the finding of the first program in a concatenation stood after the second program's findings
-      // (metamorphic P4, concatenation is union).
-      const added = findings[findings.length - 1];
-      if (added?.kind === 'unreleased-class') {
-        const at = findings.findIndex((f) => f !== added && f.lineStart > added.lineStart);
-        if (at >= 0) {
-          findings.pop();
-          findings.splice(at, 0, added);
-        }
+      placeLast('unreleased-class');
+    }
+
+    // From 3.5.8 (`ENGINE_READS_358_FROM`, owner decision 13.12.2026): every SAP object the source uses that SAP lists
+    // as deprecated, one finding per object — information. It keeps its classification while it is deprecated
+    // (SAP's level concept FAQ, QG3), and SAP's clean core check reports it as information (priority 3, Note 3638292
+    // in the prerequisites of Note 3758771), so it costs no points and blocks nothing; it says where to move.
+    // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md — SAP's rendition of the level concept FAQ, QG3: a deprecated object keeps its classification
+    if (reads358) {
+      for (const use of deprecatedUses.values()) {
+        const lines = [...use.lines].sort((a, b) => a - b);
+        const successors = sapSuccessorNames(use.name, catalogSnapshot);
+        const where = lines.length === 1 ? `line ${lines[0]}` : `lines ${lines.join(', ')}`;
+        addFinding({
+          kind: 'deprecated-api',
+          title: `Use of ${use.what} ${use.name}, which SAP lists as deprecated${successors.length ? `, successor ${successors.join(', ')}` : ''}`,
+          severity: 'Info',
+          confidence: 'High',
+          objectName: use.name,
+          objectType: use.objectType,
+          lineStart: lines[0],
+          lines,
+          snippet: use.snippet,
+          technicalDetail: `SAP's release file lists ${use.what} ${use.name} as deprecated${successors.length ? ` and names ${successors.join(', ')} as its successor` : ' and names no successor'}. The source uses it on ${where}.`,
+          cleanCoreImpact: 'A deprecated object stays fully available and supported, and it keeps the classification it had (SAP\'s clean core level concept): deprecation announces a later decommissioning. SAP\'s clean core check reports its use as information (priority 3).',
+          recommendation: successors.length
+            ? `Plan the move to ${successors.join(', ')} before SAP decommissions ${use.name}; nothing has to change for this release.`
+            : `Plan a move away from ${use.name} before SAP decommissions it; SAP names no successor, so check the current release notes for one.`,
+          targetOptions: ['Developer Extensibility / RAP'],
+          source: 'catalog-match',
+        });
+        placeLast('deprecated-api');
       }
     }
   }
@@ -2314,7 +2502,8 @@ function buildAbapEvidenceRead(
   // The catalog answers the local function-module calls it lists (roadmap
   // 3.0.6); the rest stay not assessed.
   const coverage = assessCoverage(code, {
-    answerCall: (name) => functionModuleCatalogAnswer(name, catalogSnapshot),
+    // The run's own level rule; from 3.5.8 also a partner's file, answered as the partner's statement.
+    answerCall: (name) => functionModuleCatalogAnswer(name, catalogSnapshot, catalogOptions),
     // From 3.0.18 the file statements are findings (`dataset-io` above).
     datasetAssessed: reads,
     // From 3.0.21 a macro is named where it is used (`ENGINE_READS_3021_FROM`).

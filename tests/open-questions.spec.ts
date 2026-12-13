@@ -200,7 +200,7 @@ test.describe("SAP's catalog answers local function-module calls (roadmap 3.0.6)
       expect(read(rel), rel).not.toContain('catalog-service');
     }
     const route = read('app/api/abcd-classify/route.ts');
-    expect(route).toMatch(/functionModuleCatalogAnswer\(name, readKey\)/);
+    expect(route).toMatch(/functionModuleCatalogAnswer\(name, readKey, lookup\)/);
     expect(route).toMatch(/modules\.length > MAX_OBJECTS/);
     expect(route).toMatch(/verifyRequestAuth\(req\)/);
   });

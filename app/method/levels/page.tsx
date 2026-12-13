@@ -9,6 +9,7 @@ import {
   getLevelDerivationCensus,
   getCatalogStats,
   getLevelRuleVersion,
+  levelRuleFor,
   type LevelRuleArtifact,
 } from '@/lib/abap/catalog-service';
 import type { CloudReadinessGrade } from '@/lib/abap/abcd-classification';
@@ -69,6 +70,11 @@ export default function LevelDerivationPage() {
   // table and the shas are the ones SAP served. tests/level-rule-page-guard
   // fails if any of it appears as a literal in this file.
   const ruleVersion = getLevelRuleVersion();
+  // Which edition of the rule is live (`levelRuleFor`, `ENGINE_READS_358_FROM`): the page publishes the rule the
+  // release answers with, and switches with it — owner decisions of 13.12.2026.
+  const rule358 = Boolean(levelRuleFor().rule358);
+  const rules = rule358 ? RULES_358 : RULES;
+  const useRules = rule358 ? USE_RULES_358 : USE_RULES;
 
   const contested = census.combinations.filter(
     (c) => c.releaseState && c.classificationState && c.grade !== 'A',
@@ -146,7 +152,9 @@ export default function LevelDerivationPage() {
 
       <QuickAnswer
         question="Which file wins when SAP's two catalogs disagree?"
-        answer={`The release file. If SAP will not release an object for ABAP Cloud but has named a successor for it, the level is not B — level B means 'acceptable where no level A path exists', and a named successor is that path. Of the ${contestedTotal} objects in this position, ${contestedWithSuccessor} carry a named successor, including CL_BCS and CL_HTTP_CLIENT.`}
+        answer={`${rule358
+          ? 'Released wins outright. Beside notToBeReleased, the classification file decides, as SAP’s own clean core check asks it first: a classic API is level B, with the ABAP Cloud successor shown beside it.'
+          : 'The release file. If SAP will not release an object for ABAP Cloud but has named a successor for it, the level is not B — level B means “acceptable where no level A path exists”, and a named successor is that path.'} Of the ${contestedTotal} objects in this position, ${contestedWithSuccessor} carry a named successor, including CL_BCS and CL_HTTP_CLIENT.`}
       />
 
       {/* ---------------------------------------------------------------- */}
@@ -235,7 +243,7 @@ export default function LevelDerivationPage() {
             // Every cell carries a key: these rows are built in a server
             // component, and React checks elements that arrive inside an
             // array for keys when the client table renders them.
-            rows={RULES.map((rule, i) => ({
+            rows={rules.map((rule, i) => ({
               key: rule.state,
               cells: {
                 n: <span key="n" className="font-cc-mono text-xs text-cc-ink-muted tabular-nums">{i + 1}</span>,
@@ -277,7 +285,7 @@ export default function LevelDerivationPage() {
               { key: 'level', label: 'Level' },
               { key: 'why', label: 'Why' },
             ]}
-            rows={USE_RULES.map((rule) => ({
+            rows={useRules.map((rule) => ({
               key: rule.use,
               cells: {
                 use: <span key="use" className="font-cc-mono text-xs font-bold text-cc-ink">{rule.use}</span>,
@@ -291,6 +299,13 @@ export default function LevelDerivationPage() {
         <p className="text-sm text-cc-ink-muted leading-relaxed max-w-3xl">
           Each level belongs to one object and one access. There is no level here for a program as a
           whole: a report that only reads released views still runs as classic ABAP.
+          {rule358 && (
+            <>
+              {' '}SAP decides level A by the ABAP language version, not by the objects used: code written in
+              classic ABAP is at most level B, however clean its objects are (SAP Note 3761018). Where the
+              analysis shows the level of a step, it says so.
+            </>
+          )}
         </p>
       </section>
 
@@ -352,9 +367,23 @@ export default function LevelDerivationPage() {
             an API classic ABAP may use, which on its own is level B. The release file calls it{' '}
             <span className="font-mono">notToBeReleased</span> and names{' '}
             <span className="font-mono font-bold">CL_BCS_MAIL_MESSAGE</span> as its successor. We
-            publish D.
+            publish {rule358 ? 'B, with the successor beside it' : 'D'}.
           </p>
 
+          {rule358 ? (
+            <p className="mt-3 text-cc-ink leading-relaxed">
+              Until release 3.5.8 we published D here: level B means &ldquo;acceptable where no level A
+              path exists&rdquo;, and a named successor is that path. SAP&rsquo;s own clean core skills
+              settled it the other way. SAP&rsquo;s check asks the classification file first and reports a
+              classic API as information, which is level B; SAP&rsquo;s rendition of Note 3578329 keeps D for
+              technologies SAP does not recommend and counts internal objects not classified as classic
+              API as C. So the classification decides beside{' '}
+              <span className="font-mono">notToBeReleased</span>, and the successor is shown next to the
+              letter rather than folded into it. Of the {contestedTotal} objects in this position,{' '}
+              {contestedWithSuccessor} carry an explicit successor
+              {contestedWithout === 1 ? ' and one does not' : contestedWithout > 1 ? ` and ${contestedWithout} do not` : ''}.
+            </p>
+          ) : (
           <p className="mt-3 text-cc-ink leading-relaxed">
             That reads as the release state wrongly overruling SAP&rsquo;s own classification, and
             it is the reading two independent code reviews of this project arrived at in September
@@ -366,12 +395,12 @@ export default function LevelDerivationPage() {
             {contestedWithSuccessor} carry an explicit successor
             {contestedWithout === 1 ? ' and one does not' : contestedWithout > 1 ? ` and ${contestedWithout} do not` : ''}.
           </p>
+          )}
 
           <p className="mt-3 text-cc-ink leading-relaxed">
-            Reasonable people can disagree with that call — it is an interpretation of SAP&rsquo;s
-            level definitions, not a quotation of them. What should not happen is disagreeing with
-            it by accident, which is why the object pages now show both files side by side and why
-            this page exists at all.
+            {rule358
+              ? 'The object pages show both files side by side, so a reader can see which file said what without reconstructing the rule.'
+              : 'Reasonable people can disagree with that call — it is an interpretation of SAP’s level definitions, not a quotation of them. What should not happen is disagreeing with it by accident, which is why the object pages now show both files side by side and why this page exists at all.'}
           </p>
         </div>
       </section>
@@ -384,10 +413,10 @@ export default function LevelDerivationPage() {
             <span aria-hidden="true" className="mt-2 w-1.5 h-1.5 rounded-full bg-cc-field-border shrink-0" />
             <span>
               <span className="font-bold text-cc-ink">Not an ATC verdict.</span> Each level
-              carries an ATC severity in our data, and it is labelled as{' '}
-              <em>our reading</em> rather than SAP doctrine. We have not found an SAP source that
-              states the mapping outright. ADT/ATC against your target release is the authority;
-              this is preparation for that check, not a substitute.
+              carries the ATC severity it maps to — information B, warning C, error D, as SAP&rsquo;s
+              rendition of Note 3761018 states it in SAP&rsquo;s clean core skills — and each object
+              shows the message SAP&rsquo;s check is expected to report. ADT/ATC against your target
+              release is the authority; this is preparation for that check, not a substitute.
             </span>
           </li>
           <li className="flex gap-3">
@@ -506,6 +535,76 @@ const RULES: { state: string; grade: CloudReadinessGrade; why: string }[] = [
     state: 'listed in neither file',
     grade: 'C',
     why: 'An SAP object with no published classification is what the level C definition describes — internal, usable with a changelog check before each upgrade.',
+  },
+];
+
+/**
+ * The branches of `gradeFromSapStates` from engine 3.5.8 (`rule358`, owner decisions of 13.12.2026), in order — the
+ * table the page prints once the release carries that rule (`levelRuleFor`). Hand-written for the same reason as
+ * `RULES`; `tests/level-rule-page-guard.spec.ts` runs every row against the function with `rule358`.
+ */
+const RULES_358: { state: string; grade: CloudReadinessGrade; why: string }[] = [
+  {
+    state: 'released',
+    grade: 'A',
+    why: 'SAP has released it for ABAP Cloud. This wins outright, including for the objects the classic file also names.',
+  },
+  {
+    state: 'deprecated',
+    grade: 'A',
+    why: 'SAP has marked it for removal, but it stays fully available and supported and keeps its classification while it is deprecated (SAP’s level concept FAQ). The analysis says it is deprecated and names the successor beside the level; SAP’s check reports it as information.',
+  },
+  {
+    state: 'notToBeReleased + classicAPI',
+    grade: 'B',
+    why: 'SAP will not release it for ABAP Cloud and classifies it as a classic API. SAP’s check asks the classification file first and reports a classic API as information — level B, with the ABAP Cloud successor shown beside it.',
+  },
+  {
+    state: 'notToBeReleased + noAPI',
+    grade: 'D',
+    why: 'SAP will not release it and classifies it as not intended for customer use.',
+  },
+  {
+    state: 'notToBeReleased',
+    grade: 'C',
+    why: 'SAP will not release it and does not classify it: an internal SAP object, which SAP Note 3578329 counts as level C — usable from classic ABAP with a changelog check before each upgrade. In almost every case SAP names what to use instead.',
+  },
+  {
+    state: 'classicAPI',
+    grade: 'B',
+    why: 'SAP classifies it as fair game for classic ABAP, and no release-file state has claimed it above.',
+  },
+  {
+    state: 'noAPI',
+    grade: 'D',
+    why: 'SAP classifies it as not intended for customer use.',
+  },
+  {
+    state: 'a state neither file’s vocabulary covers',
+    grade: 'Unknown',
+    why: 'SAP keeps the state verbatim and can publish one this rule does not map. The file then says something rather than nothing, so the row below — which reads "listed nowhere" — does not describe it, and no level follows until the state is read and mapped on purpose.',
+  },
+  {
+    state: 'listed in neither file',
+    grade: 'C',
+    why: 'An SAP object with no published classification is what the level C definition describes — internal, usable with a changelog check before each upgrade.',
+  },
+];
+
+/**
+ * The access rows from engine 3.5.8: a table SAP will not release is C by its name already, so the rows that moved it
+ * to C for a read or a type reference move nothing and are gone. Run against the function by the same guard.
+ */
+const USE_RULES_358: { use: string; grade: CloudReadinessGrade; why: string }[] = [
+  {
+    use: 'SAP object, written directly',
+    grade: 'D',
+    why: 'INSERT, UPDATE, MODIFY or DELETE on an SAP table or view — FROM TABLE included, and a dynamic name once the source resolves it — bypasses the application that owns the rows. That is level D whatever the object is on its own: a release is permission to use the object, not to change its rows behind the application, and an internal object is no cleaner for being written than for being read. The object’s own level is kept beside the D. Writing through SAP’s own path — EML on a business object, a BAPI, a released class — is not a direct write and keeps the level of what it calls.',
+  },
+  {
+    use: 'customer table, read or written',
+    grade: 'B',
+    why: 'Your own table or view (Z*, Y*). SAP’s files do not classify it, and the analysis has seen the whole dependency, so it is not Unknown: classic ABAP working on its own data is level B. A customer function or class the code only calls is not covered — its implementation was not read.',
   },
 ];
 

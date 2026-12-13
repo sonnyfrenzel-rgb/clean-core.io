@@ -71,6 +71,11 @@ interface Settled {
 export function useAbcdCatalogLookup(
   objects: AbcdCatalogLookupObject[],
   target: CatalogLookupTarget | null,
+  /**
+   * The engine of the project's signed run, where the caller knows it: the level rule is versioned with the engine
+   * (3.5.8, `ENGINE_READS_358_FROM`), so a run keeps the levels of its own engine. Absent, the release's rule.
+   */
+  engineVersion?: string | null,
 ): AbcdCatalogLookup {
   // A stable string key over the requested objects, so the effect below only
   // re-fires when the actual set of objects to grade changes — not on every
@@ -88,7 +93,8 @@ export function useAbcdCatalogLookup(
   // profile are another lookup, and an answer for the old one is stale.
   const edition = target?.edition ?? null;
   const release = target?.release ?? '';
-  const requestKey = objectsKey ? `${objectsKey}#${edition === null ? '' : `${edition}@${release}`}` : '';
+  const engine = typeof engineVersion === 'string' && engineVersion ? engineVersion : null;
+  const requestKey = objectsKey ? `${objectsKey}#${edition === null ? '' : `${edition}@${release}`}${engine ? `#${engine}` : ''}` : '';
 
   // Only ever set once a fetch for a given key actually settles (inside the
   // async callback below, never synchronously in the effect body itself) —
@@ -131,6 +137,7 @@ export function useAbcdCatalogLookup(
           body: JSON.stringify({
             objects: payload,
             ...(edition === null ? {} : { profile: { edition, release } }),
+            ...(engine ? { engineVersion: engine } : {}),
           }),
         });
         if (cancelled) return;
@@ -149,8 +156,8 @@ export function useAbcdCatalogLookup(
     return () => {
       cancelled = true;
     };
-    // `requestKey` carries the other three, so it alone decides when this runs.
-  }, [requestKey, objectsKey, edition, release]);
+    // `requestKey` carries the other four, so it alone decides when this runs.
+  }, [requestKey, objectsKey, edition, release, engine]);
 
   if (!requestKey) return { status: 'ready', ...EMPTY };
   // A settled result for an OLDER key (the objects to grade changed since it

@@ -71,9 +71,12 @@ export interface CoverageReport {
 /** A local `CALL FUNCTION` the catalog answered — see `CoverageOptions.answerCall`. */
 export interface CatalogAnsweredCall {
   name: string;
-  /** Verbatim SAP state, e.g. `classicAPI`. */
+  /** Verbatim SAP state, e.g. `classicAPI` — or, with `file: 'partner'`, the partner's. */
   state: string;
-  file: 'release' | 'classification';
+  /** From engine 3.5.8 (`ENGINE_READS_358_FROM`) also `partner`: a partner's classification file answered. */
+  file: 'release' | 'classification' | 'partner';
+  /** With `file: 'partner'`: whose file, so the answer is never read as SAP's. */
+  partnerClassification?: { namespace: string; file: string; commit?: string };
   /** What SAP's file says, and that it is a classification, not a runtime check. */
   answer: string;
   line: number;
@@ -87,7 +90,13 @@ export interface CoverageOptions {
    * browser do not ship 4 MB of SAP data. The evidence engine passes
    * `functionModuleCatalogAnswer` (`catalog-service.ts`).
    */
-  answerCall?: (name: string) => { name: string; state: string; file: 'release' | 'classification'; answer: string } | null;
+  answerCall?: (name: string) => {
+    name: string;
+    state: string;
+    file: 'release' | 'classification' | 'partner';
+    answer: string;
+    partnerClassification?: { namespace: string; file: string; commit?: string };
+  } | null;
   /**
    * From engine 3.0.18 (`ENGINE_READS_FROM`) the evidence engine reports
    * application-server file access as a finding (`dataset-io`), so it is no
