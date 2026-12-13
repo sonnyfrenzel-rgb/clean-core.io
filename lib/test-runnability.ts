@@ -2,7 +2,7 @@
  * Whether the generated suite of a project can run here at all — one rule for
  * the Testing page (what it offers) and the execution hook (what it sends).
  *
- * Pure, no imports.
+ * Pure: its one import is the pure `lib/build-route.ts`.
  *
  * The isolated runner (`runner/`, SECURITY.md §7) executes node:test over the
  * generated JavaScript/TypeScript package. On the ABAP Cloud route the testing
@@ -15,9 +15,14 @@
  * click and not after it.
  */
 
-/** The project's route puts the code on the ABAP stack (RAP), so its suite is ABAP Unit. */
-export function isAbapUnitRoute(project: { extensibilityRoute?: string | null } | null | undefined): boolean {
-  return (project?.extensibilityRoute || '').includes('ABAP Cloud');
+import { buildRouteString, type BuildRouteSubject } from './build-route';
+
+/**
+ * The project builds on the ABAP stack (RAP), so its suite is ABAP Unit. The route is the one the project builds on
+ * (`buildRouteString`, owner decision 13.12.2026): the decided target when one is on record, else the engine's route.
+ */
+export function isAbapUnitRoute(project: BuildRouteSubject | null | undefined): boolean {
+  return (buildRouteString(project) || '').includes('ABAP Cloud');
 }
 
 /** Why an ABAP Unit suite gets no run here — shown where the run would be offered, and by the hook if asked anyway. */
