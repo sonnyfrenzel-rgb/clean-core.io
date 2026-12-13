@@ -177,7 +177,9 @@ export function evidenceDiff(read: unknown, now: unknown): EvidenceChange[] {
  *
  * Empty when nothing named moved — which is a real outcome, not a bug: the
  * `run=` fact can differ while every other one matches, because `runHash`
- * covers the whole signed payload including the narrative and the worklist.
+ * covers the whole signed payload — the worklist and the narrative's response
+ * hash among it, but not the narrative text (`analysis` is in
+ * `UNSIGNED_FIELDS`, `lib/run-signature.ts`).
  * The caller says so rather than printing nothing.
  */
 export function describeEvidenceDiff(changes: EvidenceChange[]): string {
