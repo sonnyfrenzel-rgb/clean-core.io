@@ -10,11 +10,12 @@ import { engineVersionAtLeast } from '../score-rule';
  *      only possible. From this version the access type, the counts and the risk come from the established accesses;
  *      the possible ones are listed on the entry (`possibleWriteOf`, `possibleReadOf`) and named first in its
  *      recommendation.
- *   2. **Incomplete coverage caps the verdict** (`routeExtensibility`, `lib/abap/extensibility-router.ts`). A
+ *   2. **A material coverage gap caps the verdict** (`routeExtensibility`, `lib/abap/extensibility-router.ts`). A
  *      reading with statements no detector assessed only lowered the confidence; both tracks could still come out
  *      "Highly Compatible", "Excellent fit", and the ABAP Cloud checkpoint "High compatibility". From this version a
- *      track that would be "Highly Compatible" is "Partially Compatible" while the coverage is incomplete, and its
- *      sentence names what was not assessed.
+ *      track that would be "Highly Compatible" is "Partially Compatible" while a gap that can hide a database or API
+ *      access went unassessed (`MATERIAL_COVERAGE_GAPS`, `lib/abap/coverage.ts`), and its sentence names it.
+ *      Classic list output alone caps nothing; the ABAP Cloud track names it as not assessed.
  *   3. **Wrapper advice follows the edition** (`routeExtensibility` and the `classic-api`, `unreleased-api` and
  *      `unreleased-class` findings of `buildAbapEvidence`). SAP S/4HANA Cloud Public Edition has no classic ABAP tier
  *      a wrapper could live in, and the router's own assumption says an unreleased API cannot be wrapped there; the

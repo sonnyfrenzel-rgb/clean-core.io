@@ -9,6 +9,7 @@ import { keyUserApplies } from './key-user-gate';
 import { engineReads3021Apply } from './engine-reads-3021-gate';
 import { engineReads340Apply } from './engine-reads-340-gate';
 import { engineReads359Apply } from './engine-reads-359-gate';
+import { MATERIAL_COVERAGE_GAPS } from './coverage';
 import type { KeyUserBlockerCode, KeyUserReading, KeyUserScope, KeyUserTool } from './key-user-candidates';
 
 export interface DecisionCheckpoint {
@@ -637,12 +638,23 @@ export function routeExtensibility(
   /**
    * From 3.5.9 (`ENGINE_READS_359_FROM`): what was not assessed caps the
    * verdict, not only the confidence. A track that would be "Highly
-   * Compatible" is "Partially Compatible" while statements went unassessed,
-   * and its sentence says what was not read; nothing found in the part that
-   * was read is no finding about the rest.
+   * Compatible" is "Partially Compatible" while a material gap
+   * (`MATERIAL_COVERAGE_GAPS`, `coverage.ts`) went unassessed, and its
+   * sentence says what was not read; nothing found in the part that was read
+   * is no finding about the rest. Classic list output alone caps nothing: it
+   * reads or writes no SAP object. It is still named on the ABAP Cloud track,
+   * which has no list processing.
    */
-  const capUnassessed = engineReads359Apply(engineVersion) && coverageIncomplete;
-  const notAssessedSentence = `Not established for the whole program: ${unassessedSummary || 'part of the code'} was not assessed by any detector.`;
+  const reads359 = engineReads359Apply(engineVersion);
+  const materialGaps = (coverage?.gaps ?? []).filter((g) => MATERIAL_COVERAGE_GAPS[g.gap]);
+  const presentationGaps = (coverage?.gaps ?? []).filter((g) => !MATERIAL_COVERAGE_GAPS[g.gap]);
+  const gapSummary = (gaps: typeof materialGaps) =>
+    gaps.map((g) => `${g.count} × ${g.label.toLowerCase()} (from line ${g.firstLine})`).join(', ');
+  const capUnassessed = reads359 && coverageIncomplete && materialGaps.length > 0;
+  const notAssessedSentence = `Not established for the whole program: ${gapSummary(materialGaps) || 'part of the code'} was not assessed by any detector.`;
+  const listOutputSentence = reads359 && presentationGaps.length > 0
+    ? ` Not assessed: ${gapSummary(presentationGaps)} — ABAP Cloud has no list processing, so the output is rebuilt as a Fiori UI; it reads or writes no SAP object.`
+    : '';
 
   // 1. Calculate Clean Core Score deterministically
   // Start at 100%. Deduct per CATEGORY (not per-finding) with diminishing returns.
@@ -1116,7 +1128,7 @@ export function routeExtensibility(
         ? `Partial compatibility. What was found — ${reworkList} — does not run unchanged on ABAP Cloud${reworkCheckpoint}`
         : capUnassessed
         ? `Partial compatibility. ${notAssessedSentence} In the part that was read, standard reads and helper logic can be modernized using RAP CDS views and classes.`
-        : 'High compatibility. Standard reads and helper logic can be directly modernized using RAP CDS views and classes.')
+        : `High compatibility. Standard reads and helper logic can be directly modernized using RAP CDS views and classes.${listOutputSentence}`)
         + (followStatedSide ? ` The target is set off the stack by ${statedSideSentence}.` : ''),
       resultState: routeBtp ? 'Side-by-Side Preferred' : 'In-App Preferred',
       cleanCoreImpact: legacyRule
@@ -1171,7 +1183,7 @@ export function routeExtensibility(
       ? reworkFit
       : capUnassessed
       ? `${notAssessedSentence} In the part that was read, nothing was found that keeps the code off ABAP Cloud.`
-      : 'Excellent fit. On-stack RAP execution provides high performance and direct access to standard released views.',
+      : `Excellent fit. On-stack RAP execution provides high performance and direct access to standard released views.${listOutputSentence}`,
     pros: [
       'High-performance database access (local reads)',
       'Direct integration with SAP GUI / Fiori Launchpad',

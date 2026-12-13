@@ -4,6 +4,7 @@ import path from 'path';
 import { buildAbapEvidence } from '../lib/abap/evidence-model';
 import { routeExtensibility } from '../lib/abap/extensibility-router';
 import { extractDataCoupling } from '../lib/abap/code-assessment';
+import { MATERIAL_COVERAGE_GAPS } from '../lib/abap/coverage';
 import { gradeSapObjectUse, hasNoReleasedApiPath, primarySuccessor, getSapObjectStates } from '../lib/abap/catalog-service';
 import { resolvePublicCloudFit } from '../lib/abap/public-cloud-fit-resolver';
 import { ENGINE_READS_359_FROM, engineReads359Apply } from '../lib/abap/engine-reads-359-gate';
@@ -72,7 +73,7 @@ test('an established write keeps its reading under 3.5.9', () => {
 // 2. Incomplete coverage caps the verdict.
 const PARTLY_READ = ['REPORT zcc_359_partly.', 'INCLUDE zcc_359_missing.', 'DATA lv TYPE i.', 'lv = 1.', ''].join('\n');
 
-test('a reading with unassessed statements is never "Highly Compatible" from 3.5.9; 3.5.8 keeps its verdict', () => {
+test('a reading with an unread include is never "Highly Compatible" from 3.5.9; 3.5.8 keeps its verdict', () => {
   for (const deployment of ['private', 'public'] as const) {
     const evBefore = buildAbapEvidence(PARTLY_READ, 'zcc_359_partly.abap', deployment, undefined, BEFORE);
     expect(evBefore.findings).toEqual([]);
@@ -103,6 +104,36 @@ test('a fully read program with nothing found stays "Highly Compatible" under 3.
   const ev = buildAbapEvidence(code, 'zcc_359_clean.abap', 'private', undefined, FROM);
   expect(ev.coverage?.complete).toBe(true);
   expect(routeExtensibility(ev, 'private', FROM).comparativeAnalysis.inAppABAPCloud.technicalFeasibility).toBe('Highly Compatible');
+});
+
+test('classic list output alone caps nothing under 3.5.9 and is named on the ABAP Cloud track; with an unread include, only the include is named', () => {
+  const listOnly = ['REPORT zcc_359_list.', 'DATA lv TYPE i.', 'lv = 1.', 'WRITE lv.', ''].join('\n');
+  const ev = buildAbapEvidence(listOnly, 'zcc_359_list.abap', 'private', undefined, FROM);
+  expect(ev.findings).toEqual([]);
+  expect(ev.coverage?.gaps.map((g) => g.gap)).toEqual(['classic-list-output']);
+  const after = routeExtensibility(ev, 'private', FROM);
+  expect(after.comparativeAnalysis.inAppABAPCloud.technicalFeasibility).toBe('Highly Compatible');
+  expect(after.comparativeAnalysis.sideBySideBTP.technicalFeasibility).toBe('Highly Compatible');
+  expect(after.comparativeAnalysis.inAppABAPCloud.fitDetails).toContain('Not assessed: 1 × classic list output (from line 4)');
+  expect(after.comparativeAnalysis.inAppABAPCloud.fitDetails).toContain('ABAP Cloud has no list processing');
+  // 3.5.8 keeps its words.
+  const before = routeExtensibility(buildAbapEvidence(listOnly, 'zcc_359_list.abap', 'private', undefined, BEFORE), 'private', BEFORE);
+  expect(before.comparativeAnalysis.inAppABAPCloud.fitDetails).toBe(
+    'Excellent fit. On-stack RAP execution provides high performance and direct access to standard released views.',
+  );
+
+  const withInclude = PARTLY_READ.replace('lv = 1.', 'lv = 1.\nWRITE lv.');
+  const capped = routeExtensibility(buildAbapEvidence(withInclude, 'zcc_359_partly.abap', 'private', undefined, FROM), 'private', FROM);
+  expect(capped.comparativeAnalysis.inAppABAPCloud.technicalFeasibility).toBe('Partially Compatible');
+  expect(capped.comparativeAnalysis.inAppABAPCloud.fitDetails).toContain('include whose source was not uploaded');
+  expect(capped.comparativeAnalysis.inAppABAPCloud.fitDetails).not.toContain('classic list output');
+});
+
+test('every coverage gap is classified material or not, and only list output is not', () => {
+  expect(Object.entries(MATERIAL_COVERAGE_GAPS).filter(([, material]) => !material).map(([gap]) => gap)).toEqual(['classic-list-output']);
+  expect(Object.keys(MATERIAL_COVERAGE_GAPS).sort()).toEqual(
+    ['classic-list-output', 'dynamic-invocation', 'dynamic-target', 'file-io', 'generated-code', 'include-not-read', 'local-function-call', 'macro'],
+  );
 });
 
 // 3. Wrapper advice follows the edition.
