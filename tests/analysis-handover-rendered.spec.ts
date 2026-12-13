@@ -174,6 +174,20 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
     expect(names).toEqual(['Z_MM_PO_APPROVAL-analysis-report.docx', 'Z_MM_PO_APPROVAL-analysis-tables.xlsx', 'Z_MM_PO_APPROVAL_Process.bpmn']);
     const bpmn = await zip.file('Z_MM_PO_APPROVAL_Process.bpmn')!.async('string');
     expect(bpmn).toContain('<bpmn:definitions');
+    // Read back by a real BPMN parser (QA review of dc103d19e0d3): well-formed BPMN 2.0, no warning, one process
+    // with its elements and a diagram — not only the root tag's text.
+    const moddle = (await import('bpmn-moddle')) as unknown as {
+      BpmnModdle: new () => {
+        fromXML(xml: string): Promise<{ rootElement: { $type: string; rootElements?: Array<{ $type: string; flowElements?: unknown[] }>; diagrams?: unknown[] }; warnings: Array<{ message: string }> }>;
+      };
+    };
+    const parsedBpmn = await new moddle.BpmnModdle().fromXML(bpmn);
+    expect(parsedBpmn.warnings.map((w) => w.message)).toEqual([]);
+    expect(parsedBpmn.rootElement.$type).toBe('bpmn:Definitions');
+    const processes = (parsedBpmn.rootElement.rootElements ?? []).filter((r) => r.$type === 'bpmn:Process');
+    expect(processes.length).toBeGreaterThan(0);
+    expect(processes.reduce((n, p) => n + (p.flowElements?.length ?? 0), 0)).toBeGreaterThan(0);
+    expect((parsedBpmn.rootElement.diagrams ?? []).length).toBeGreaterThan(0);
     await shot(page, 'report-downloaded-1440');
 
     // One format: its own file, no ZIP.

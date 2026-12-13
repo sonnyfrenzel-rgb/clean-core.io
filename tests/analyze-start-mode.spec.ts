@@ -219,6 +219,9 @@ test.describe('the replay: four phases, about five seconds (owner decision 1)', 
     expect(phaseHeadline(FACTS, 'sign', false).sub).not.toMatch(/is signed/);
     expect(phaseAnnouncement(FACTS, 'sign', true)).toBe('Run signed.');
     expect(phaseHeadline(FACTS, 'sign', true).sub).toMatch(/The run is signed/);
+    // A caller that omits the state never announces a signature (QA review of dc103d19e0d3).
+    expect(phaseAnnouncement(FACTS, 'sign')).toBe('Signing the run.');
+    expect(phaseHeadline(FACTS, 'sign').sub).not.toMatch(/is signed/);
     const opening = read('components/analyze/AnalyzeOpening.tsx');
     expect(opening).toMatch(/phaseHeadline\(facts, phase, isSigned\)/);
     expect(opening).toMatch(/phaseAnnouncement\(facts, phase, isSigned\)/);

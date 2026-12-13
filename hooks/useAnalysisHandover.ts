@@ -126,7 +126,8 @@ export function useAnalysisHandover(projectId: string): AnalysisHandoverRead {
     () => (report?.findings ?? []).filter((f) => f.objectName).map((f) => ({ name: f.objectName!.trim().toUpperCase(), use: accessUseOfKind(f.kind) })),
     [report],
   );
-  const levelLookup = useAbcdCatalogLookup(levelObjects, project ? catalogLookupTargetOf(project) : null);
+  // The run's engine decides the level rule (3.5.8, `ENGINE_READS_358_FROM`), as on the Analyze page.
+  const levelLookup = useAbcdCatalogLookup(levelObjects, project ? catalogLookupTargetOf(project) : null, engineVersion);
 
   // The rules and the text around the map, exactly as Analyze reads them — `model: false`: no rewording is asked for.
   const around = useAroundTheMap({ project, projectId, owner: false, model: false, source: signedSource?.source ?? null });

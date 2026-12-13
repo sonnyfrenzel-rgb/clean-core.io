@@ -941,7 +941,7 @@ function objectCells(r: ItObjectRow): Record<string, React.ReactNode> {
     ),
     owner: (
       <span className="block text-[12px] font-semibold text-cc-ink" data-it-object-owner={r.owner}>
-        {wt(OWNER_WORDS[r.owner])}
+        {openSource ? wt('itv.ownerOpenSource') : wt(OWNER_WORDS[r.owner])}
         {r.owner === 'undetermined' ? (
           <span className="block text-[11px] font-medium text-cc-ink-muted">
             {openSource ? `${wt('itv.ownerOpenSourceWhy')} ${openSource.namespace} (${openSource.project})` : wt('itv.ownerUndeterminedWhy')}

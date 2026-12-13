@@ -205,6 +205,15 @@ test.describe('decision 4 — finding wording by Note 3578329: kernel-based BAdI
     '  vbak-zzflag = abap_true.',
     'ENDFORM.',
   ].join('\n');
+  // QA review of dc103d19e0d3: a session batch input and a VOFM routine had no fixture of their own.
+  const session = [
+    'REPORT zcc_358_session.',
+    'DATA lt_bdc TYPE TABLE OF bdcdata.',
+    "CALL FUNCTION 'BDC_OPEN_GROUP' EXPORTING group = 'ZCC'.",
+    "CALL FUNCTION 'BDC_INSERT' EXPORTING tcode = 'VA02' TABLES dynprotab = lt_bdc.",
+    "CALL FUNCTION 'BDC_CLOSE_GROUP'.",
+  ].join('\n');
+  const vofm = ['FORM kobed_901.', '  sy-subrc = 4.', 'ENDFORM.'].join('\n');
 
   test('engine 3.5.8: the kernel-based BAdI is level A by the note; 3.5.5 still says it does not reach A', () => {
     const from = evidence(badi, FROM).findings.find((f) => f.objectType === 'BAdI')!;
@@ -219,6 +228,30 @@ test.describe('decision 4 — finding wording by Note 3578329: kernel-based BAdI
     expect(from.cleanCoreImpact).toContain('SAP Note 3578329 counts batch input as level B where it runs through SAP\'s BDC framework');
     expect(from.cleanCoreImpact).toContain('level C for a batch input session on an individual SAP transaction');
     const before = evidence(bdc, BEFORE).findings.find((f) => f.kind === 'bdc')!;
+    expect(before.cleanCoreImpact).not.toContain('Note 3578329');
+  });
+
+  test('a session batch input is read through its BDC function modules, not as a CALL TRANSACTION, under both engines', () => {
+    for (const engine of [BEFORE, FROM]) {
+      const findings = evidence(session, engine).findings;
+      // No screen-driving finding: the session's calls are the BDC framework's classic APIs, one finding each.
+      expect(findings.filter((f) => f.kind === 'bdc'), engine).toEqual([]);
+      for (const fm of ['BDC_OPEN_GROUP', 'BDC_INSERT', 'BDC_CLOSE_GROUP']) {
+        expect(byObject(findings, fm).map((f) => f.kind), `${engine} ${fm}`).toEqual(['classic-api']);
+      }
+    }
+    // The CALL TRANSACTION path is the one that carries the Note 3578329 batch-input sentence from 3.5.8.
+    expect(evidence(session, FROM).findings.some((f) => f.cleanCoreImpact.includes('counts batch input'))).toBe(false);
+    expect(evidence(bdc, FROM).findings.some((f) => f.cleanCoreImpact.includes('counts batch input'))).toBe(true);
+  });
+
+  test('engine 3.5.8: a VOFM routine is B or D by Note 3589866, worded apart from the user exit; 3.5.5 keeps its sentence', () => {
+    const from = evidence(vofm, FROM).findings.find((f) => f.kind === 'hook-implementation')!;
+    expect(from.title).toBe('VOFM routine KOBED_901: 1 statement of logic in the hook');
+    expect(from.cleanCoreImpact).toContain('SAP Note 3578329 counts a VOFM routine as level B or D, depending on the routine — SAP Note 3589866 says which');
+    expect(from.cleanCoreImpact).not.toContain('SD/LE user exit');
+    const before = evidence(vofm, BEFORE).findings.find((f) => f.kind === 'hook-implementation')!;
+    expect(before.cleanCoreImpact).toContain('a user exit or a VOFM routine is customer code in an SAP include');
     expect(before.cleanCoreImpact).not.toContain('Note 3578329');
   });
 
@@ -278,6 +311,17 @@ test.describe('decision 5 — the partner classifications in the signed engine, 
     expect((report.coverage.answered ?? []).some((a) => (a.file as string) === 'partner')).toBe(false);
   });
 
+  test('engine 3.5.8: a partner\'s classic-API class is graded B but is no finding, and the CHANGELOG says so', () => {
+    // QA review of dc103d19e0d3: the release note promised findings for every partner classic-API object.
+    const [classicClass] = pick('classicAPI', 'CLAS');
+    const src = ['REPORT zcc_358_partner_classic.', `DATA lo_classic TYPE REF TO ${classicClass.toLowerCase()}.`].join('\n');
+    expect(gradeSapObject(classicClass, undefined, { partner: true, engineVersion: FROM }).grade).toBe('B');
+    expect(byObject(evidence(src, FROM).findings, classicClass)).toEqual([]);
+    const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+    expect(changelog).not.toContain("a partner's noAPI or classic-API objects become findings");
+    expect(changelog).toContain("A partner's classic-API class or interface is graded B in the levels, not a finding.");
+  });
+
   test('SAP\'s files win any overlap, and nothing the census or /method/levels counts is a partner\'s', () => {
     // A partner object is never an SAP object: neither the residual C nor the direct-write row applies.
     expect(gradeSapObjectUse(noApiFm, 'write', undefined, { partner: true, engineVersion: FROM }).grade).toBe('D');
@@ -307,6 +351,25 @@ test.describe('Level A–D stays orientation, outside every signed field', () =>
 
   test('the level rule has a version per edition, and the run reads the one of its engine', () => {
     expect(getLevelRuleVersion(BEFORE).fingerprint).not.toBe(getLevelRuleVersion(FROM).fingerprint);
+  });
+
+  test('every display that looks up levels for a project names the engine of the run, so an older run keeps its levels', () => {
+    // QA review of dc103d19e0d3: the Analyze page asked without it, and the route then graded by the release's rule.
+    const callers = [
+      'app/(app)/project/[projectId]/analyze/page.tsx',
+      'hooks/useAnalysisHandover.ts',
+      'hooks/useFitByPlatform.ts',
+      'components/workspace/PublicCloudFitPanel.tsx',
+      'hooks/useProcessOverlays.ts',
+    ];
+    for (const file of callers) {
+      const calls = fs.readFileSync(path.join(ROOT, file), 'utf8').match(/useAbcdCatalogLookup\([^;]*\);/g) ?? [];
+      expect(calls.length, file).toBeGreaterThan(0);
+      for (const call of calls) expect(call, file).toMatch(/,\s*(engineVersion|engineVersionOfProject\(project\))\)\s*;$/);
+    }
+    // The hook sends it and the route reads it into every lookup it makes.
+    expect(fs.readFileSync(path.join(ROOT, 'hooks/useAbcdCatalogLookup.ts'), 'utf8')).toContain('...(engine ? { engineVersion: engine } : {})');
+    expect(fs.readFileSync(path.join(ROOT, 'app/api/abcd-classify/route.ts'), 'utf8')).toContain('const lookup = { partner: true, engineVersion };');
   });
 
   test('the (c) rows are adopted in the SAP reference citations, with the sources they follow', () => {

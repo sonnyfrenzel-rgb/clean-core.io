@@ -62,4 +62,10 @@ test('both IT tables say the project, and neither puts a key on the page', () =>
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     expect(text, file).toContain('openSourceOwnerOf(');
   }
+  // The workspace table's owner label itself names the open-source namespace instead of "Not determined"
+  // (QA review of dc103d19e0d3); the row keeps its owner classification in the data attribute.
+  const answers = fs.readFileSync(path.join(__dirname, '..', 'components/workspace/ItAnswers.tsx'), 'utf8');
+  expect(answers).toContain("{openSource ? wt('itv.ownerOpenSource') : wt(OWNER_WORDS[r.owner])}");
+  expect(answers).not.toMatch(/^\s*\{wt\(OWNER_WORDS\[r\.owner\]\)\}\s*$/m);
+  expect(answers).toContain('data-it-object-owner={r.owner}');
 });

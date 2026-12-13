@@ -999,7 +999,8 @@ function AnalyzeScorePage() {
         .map((r) => ({ name: r.finding.objectName!.trim().toUpperCase(), use: accessUseOfKind(r.finding.kind) })),
     [evidenceRows],
   );
-  const levelLookup = useAbcdCatalogLookup(levelObjects, project ? catalogLookupTargetOf(project) : null);
+  // The run's engine decides the level rule (3.5.8, `ENGINE_READS_358_FROM`): a run keeps its own engine's levels.
+  const levelLookup = useAbcdCatalogLookup(levelObjects, project ? catalogLookupTargetOf(project) : null, engineVersionOfProject(project));
   const levelOf = useMemo(
     () => (f: EvidenceFinding): CloudReadinessGrade | null => {
       if (!f.objectName || levelLookup.status !== 'ready') return null;

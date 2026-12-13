@@ -357,9 +357,10 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en
 
 /**
  * The headline and the line under it, per phase — every number from the facts, a clause left out where one is missing.
- * `signed`: the run is signed; after a start the sign phase says it is being signed until it is.
+ * `signed`: the run is signed; after a start the sign phase says it is being signed until it is. Omitted, not signed —
+ * a caller that does not pass the state never announces a signature that is not there.
  */
-export function phaseHeadline(facts: OpeningFacts, phase: OpeningPhase, signed = true): { title: string; sub: string } {
+export function phaseHeadline(facts: OpeningFacts, phase: OpeningPhase, signed = false): { title: string; sub: string } {
   switch (phase) {
     case 'read':
       return {
@@ -391,7 +392,7 @@ export function phaseHeadline(facts: OpeningFacts, phase: OpeningPhase, signed =
 }
 
 /** The one live line per phase (§2.8): the phase and its result, nothing in between; "signed" only once it is. */
-export function phaseAnnouncement(facts: OpeningFacts, phase: OpeningPhase, signed = true): string {
+export function phaseAnnouncement(facts: OpeningFacts, phase: OpeningPhase, signed = false): string {
   switch (phase) {
     case 'read':
       return facts.lines !== null ? `Reading the code: ${plural(facts.lines, 'line', 'lines')}.` : 'Reading the code.';

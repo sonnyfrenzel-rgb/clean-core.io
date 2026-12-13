@@ -25,9 +25,11 @@ scheduled run reaches the admin the same day, and main deploys wait for the owne
   findings, byte for byte.
 - Classes like CL_BCS become classic-API findings naming SAP's successor; the BAdI, batch-input and exit findings cite
   Note 3578329 (a kernel-based BAdI is level A; batch input B or C; user exits and VOFM routines B or D).
-- The engine reads the partner classification files: a partner's noAPI or classic-API objects become findings worded
-  as the partner's statement, with file and commit — never as SAP's.
-- Level A–D stays orientation and never enters the signed audit pack.
+- The engine reads the partner classification files: a call to a partner's noAPI or classic-API function module and a
+  reference to a partner's noAPI class or interface become findings worded as the partner's statement, with file and
+  commit — never as SAP's. A partner's classic-API class or interface is graded B in the levels, not a finding.
+- Level A–D stays orientation and never enters the signed audit pack. The levels Analyze, the report, Public Cloud
+  fit and the platform comparison show follow the engine of the project's run, as the process map's do.
 
 ### Fixed — found through SAP's and the community's own GitHub material
 

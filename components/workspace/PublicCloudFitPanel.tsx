@@ -27,6 +27,7 @@ import { useAbcdCatalogLookup } from '@/hooks/useAbcdCatalogLookup';
 import { useProjectEvidence } from '@/hooks/useProjectEvidence';
 import type { EvidenceFinding } from '@/lib/abap/evidence-model';
 import { catalogLookupTargetOf } from '@/lib/assessment-target';
+import { engineVersionOfProject } from '@/lib/run-engine-version';
 import type { Project } from '@/lib/types';
 import { wt, cloudFitDetailLabel, cloudFitNotAssigned, cloudFitTargetPlatform, type WorkspaceMessageKey } from '@/lib/workspace-messages';
 
@@ -152,7 +153,7 @@ export default function PublicCloudFitPanel({
 
   const lookupObjects = useMemo(() => (findings ? publicCloudFitLookupObjects(findings) : []), [findings]);
   // Graded under the project's target profile (owner decision 30.09.2026).
-  const lookup = useAbcdCatalogLookup(lookupObjects, project ? catalogLookupTargetOf(project) : null);
+  const lookup = useAbcdCatalogLookup(lookupObjects, project ? catalogLookupTargetOf(project) : null, engineVersionOfProject(project));
 
   const result = useMemo(() => {
     if (!findings || !project || lookup.status !== 'ready') return null;

@@ -6,6 +6,7 @@ import type { EvidenceFinding } from '@/lib/abap/evidence-model';
 import { publicCloudFitLookupObjects, resolvePublicCloudFit, type PublicCloudFitFinding } from '@/lib/abap/public-cloud-fit-resolver';
 import { useAbcdCatalogLookup } from '@/hooks/useAbcdCatalogLookup';
 import { catalogLookupTargetOf } from '@/lib/assessment-target';
+import { engineVersionOfProject } from '@/lib/run-engine-version';
 import type { ItFindingsSource } from '@/lib/it-findings';
 import type { FitByPlatform, Loaded } from '@/lib/management-overview';
 import { sapCallsOf } from '@/lib/standard-fit';
@@ -43,7 +44,7 @@ export function useFitByPlatform(
   );
   // Graded under the project's target profile, as its run and the IT rows are
   // (owner decision 30.09.2026).
-  const lookup = useAbcdCatalogLookup(lookupObjects, project ? catalogLookupTargetOf(project) : null);
+  const lookup = useAbcdCatalogLookup(lookupObjects, project ? catalogLookupTargetOf(project) : null, engineVersionOfProject(project));
 
   return useMemo<Loaded<FitByPlatform>>(() => {
     if (findings.state === 'loading') return { state: 'loading' };
