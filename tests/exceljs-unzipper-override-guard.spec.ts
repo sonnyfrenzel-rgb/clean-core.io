@@ -25,6 +25,6 @@ function files(dir: string): string[] {
 test('no app code uses exceljs streaming reader while unzipper is overridden', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { overrides?: Record<string, unknown> };
   expect((pkg.overrides?.exceljs as Record<string, string> | undefined)?.unzipper).toBe('0.12.5');
-  const offenders = ROOTS.flatMap(files).filter((f) => /WorkbookReader|stream\.xlsx|from 'unzipper'|require\('unzipper'\)/.test(readFileSync(f, 'utf8')));
+  const offenders = ROOTS.flatMap(files).filter((f) => /WorkbookReader|stream\.xlsx|stream\/xlsx|workbook-reader|['"]unzipper['"]/.test(readFileSync(f, 'utf8')));
   expect(offenders).toEqual([]);
 });

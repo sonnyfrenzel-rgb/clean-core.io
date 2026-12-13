@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exceljs pulls in: exceljs' unzipper is overridden to 0.12.5. exceljs reads unzipper only in its streaming reader,
   which does not work with 0.12.x and which the app never uses (it reads workbooks with `xlsx.load`); a guard keeps it
   so while the override stands. dompurify 3.5.1 and tar 7.5.24 are taken in within their ranges.
+- Every override in package.json names one exact version, and overridden direct dependencies (postcss, undici) name
+  the same version in both places: a range override let `npm ci` fail the day upstream published a patch (js-yaml,
+  06.12.2026). A guard keeps every override exact and the lock on its pins.
 - The CI shard plan names every spec file again.
 - The next step's decision read under way is shared per account and project, no longer per project alone, so a read
   started for the owner is never handed to an invited reader signed in since in the same tab (QA review of

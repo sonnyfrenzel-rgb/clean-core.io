@@ -240,6 +240,10 @@ const nextConfig = {
     ],
   },
   webpack: (config, {dev}) => {
+    // unzipper 0.12 (exceljs' unzipper, overridden for GHSA-2756-j7rr-9464) requires the AWS S3 client lazily inside
+    // `Open.s3_v3`, which nothing here calls; webpack still tries to resolve it and fails the build. An empty module
+    // in its place is what that never-taken branch needs.
+    config.resolve.alias = { ...config.resolve.alias, '@aws-sdk/client-s3': false };
     // DISABLE_HMR=true switches off file watching in `npm run dev`, so a coding
     // agent editing many files does not make the dev server reload on every write.
     if (dev && process.env.DISABLE_HMR === 'true') {
