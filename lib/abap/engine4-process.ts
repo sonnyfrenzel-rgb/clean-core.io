@@ -260,6 +260,10 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
     // today's kind and name.
     const other = (todayAt.get(at(n)) ?? []).some((x) => x.kind === n.kind) ? undefined : todayStep(n);
     if (other) { n.kind = other.kind; n.label = other.label; n.detail = { ...structuredClone(other.detail ?? {}), ...(n.detail ?? {}) }; continue; }
+    // A helper engine 4 folds where today opens the routine as a level: today's step, without the level engine 4 has
+    // nothing to fill with.
+    const level = n.detail?.helperCall === true ? (todayAt.get(at(n)) ?? []).find((x) => x.expandsTo && !NOT_A_STEP.has(x.kind) && x.kind !== 'loop') : undefined;
+    if (level) { n.kind = level.kind; n.label = level.label; n.detail = { ...structuredClone(level.detail ?? {}), helperCall: true }; continue; }
     const dialogMessage = n.kind === 'user-task' && /^MESSAGE\b/i.test(statements[at(n)]?.text ?? '');
     if (!STEP_KINDS_TODAY_DECIDES.has(n.kind) && !dialogMessage) continue;
     if ((todayAt.get(at(n)) ?? []).some((x) => x.kind === n.kind)) continue;

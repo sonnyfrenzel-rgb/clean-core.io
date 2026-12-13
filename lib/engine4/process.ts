@@ -313,7 +313,9 @@ class ProcessBuilder {
     // decision (`<fs_order>-action = 'SET_DELIVERY_BLOCK'`), classifies. It is drawn, as a business-rule task.
     const rule = new Set<string>();
     for (const k of this.classifiers()) if (!effectOrUi.has(k) && !tableChange.has(k)) rule.add(k);
-    const direct = new Set([...effectOrUi, ...callerChange, ...[...fieldSymbolChange].filter((k) => !rule.has(k))]);
+    // For today's steps (`todaysSteps`) a routine that only builds or changes an internal table is visible too: today
+    // opens some of them as a level of their own, and B7 keeps a level only where today opens one.
+    const direct = new Set([...effectOrUi, ...callerChange, ...[...fieldSymbolChange].filter((k) => !rule.has(k)), ...(this.todaysSteps ? tableChange : [])]);
     const close = (seed: Set<string>) => {
       const out = new Set(seed);
       for (let changed = true; changed;) {
@@ -569,7 +571,13 @@ class ProcessBuilder {
 
   /** A call of routine `key` at `s`: a sub-process node into its region, or nothing for a folded helper (pass 4). */
   private callRoutine(ctx: RegionCtx, incoming: Pending[], s: Statement, key: string, others: readonly string[] = []): Pending[] | null {
-    if (!this.visible.has(key)) { this.folded.add(key); return null; }
+    if (!this.visible.has(key)) {
+      this.folded.add(key);
+      // A folded technical helper: no step in L6's reading. Today draws its call as a task where it is all an arm
+      // does (engine 3.1.0); for today's steps (`todaysSteps`) a task that B7 keeps only where today draws one.
+      const helper = this.routineByKey.get(key);
+      return this.todaysSteps && helper ? this.seq(this.emit(ctx, incoming, 'task', s, helper.name, { detail: { helperCall: true } })) : null;
+    }
     const r = this.routineByKey.get(key)!;
     // A recursive call is drawn and points to the region being read; it is not expanded again (review F23).
     if (ctx.stack.includes(key)) {
@@ -661,6 +669,10 @@ class ProcessBuilder {
         // spool, a `ULINE` that opens a list block).
         if (s.chain && s.chain.index > 0) return incoming;
         return this.seq(this.emit(ctx, incoming, 'output', s, unitsOf(s.tokens)[0] ?? s.kind));
+      case 'Append':
+      case 'Collect':
+        // A row added to an internal table (roadmap 3.0.7): a plain task where today draws one.
+        return this.seq(this.emit(ctx, incoming, 'task', s, s.kind.toUpperCase(), { detail: { operation: s.kind.toUpperCase(), internalTable: true } }));
       case 'With': {
         // `WITH +cte AS ( SELECT … ) SELECT …`: a read of the tables its subqueries name.
         const read = refs.find((r) => r.kind === 'table' && r.use === 'read');
