@@ -12,11 +12,13 @@
  *   D = not-recommended objects & technologies (modifications, …)
  *
  * The severity each level maps to in the ABAP Test Cockpit is recorded per grade
- * as `atcReading` — deliberately named as OUR reading, not an SAP specification.
- * We have not been able to cite an SAP source that states the mapping outright;
- * what SAP does document is the recommendation to run ATC in blocking mode for
- * Priority 1 and 2 findings. Until a source is confirmed, the field is presented
- * as an interpretation, not as SAP doctrine.
+ * as `atcReading`. The mapping is now sourced: SAP's rendition of Note 3761018
+ * (v3) states that a Classic ABAP customer object is level B, C or D by its worst
+ * finding of the three clean core checks — information (priority 3) B, warning
+ * (priority 2) C, error (priority 1) D — and that level A is decided by the
+ * ABAP language version (ABAP for Cloud Development, ABAP for Key Users), not
+ * by the absence of findings. The field keeps its name: it is the mapping as
+ * SAP summarises it, read here from a rendition, not from the note itself.
  *
  * Clean-Core.io derives this grade DETERMINISTICALLY — from the Cloudification
  * Repository release state where an object is known, and otherwise from the
@@ -58,6 +60,7 @@ export interface GradeMeta {
 
 // Aligned to SAP's official clean core level concept (ABAP extensibility guide, 2025)
 // and the matching ABAP Test Cockpit behaviour.
+// SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/10-sap-note-3761018-object-types.md — SAP's rendition of Note 3761018 v3: priority 3 = B, 2 = C, 1 = D
 export const ABCD_META: Record<CloudReadinessGrade, GradeMeta> = {
   A: {
     grade: 'A',
@@ -515,10 +518,24 @@ export function gradeFromSapStatesForUse(s: SapObjectStates, use: ObjectUse | nu
  * and an SAP object it does not list as "internal API", a warning (priority 2)
  * — whatever else the release file says. Released and noAPI at once is a
  * contradiction no source resolves. Where no public source says what the
- * check reports (that contradiction, a deprecated object, a direct write, a
- * type reference, the customer's own objects, an estimate), the answer is
- * "not determined", never a guess. Not
+ * check reports (that contradiction, a type reference, the customer's own
+ * objects, an estimate), the answer is "not determined", never a guess. Not
  * verified in an SAP system yet: the doc above carries the recipe for that.
+ *
+ * Since 13.12.2026 three answers more, and the message codes, from SAP's clean
+ * core skills (SAP/ai-skills-library, `docs/design/abcd-vs-atc.md` §8):
+ *   - the message codes the check writes into its result list — CLSSIC (classic
+ *     API), INTRNL (internal object), SELECT and UPDATE (database read and
+ *     write of an SAP table) — so a reader can find the line in ATC;
+ *   - a direct read of an internal SAP table is a warning (priority 2), a direct
+ *     write an error (priority 1). The dashboard names SELECT for a table; for
+ *     an internal view the check reports INTRNL at the same priority, and the
+ *     grade cannot tell a table from a view, so the line names both;
+ *   - a deprecated object (no classification) is information (priority 3): SAP
+ *     lists Note 3638292 "Set Finding Priority of Deprecated APIs to
+ *     Information" among the prerequisites of the changelog note. The grade
+ *     (C or D) is not moved by this — that is `docs/design/abcd-vs-atc.md`
+ *     §6 decision 3, the owner's.
  *
  * Informational only: no grade is derived from it, so the level rule's
  * fingerprint (`level-rule-version.ts`) does not move.
@@ -528,7 +545,7 @@ export interface AtcExpectation {
   priority: 0 | 1 | 2 | 3 | null;
   /** The finding in plain words, e.g. "internal API"; `null` when there is none or it is not determined. */
   finding: string | null;
-  /** The line a surface prints: "ATC expected: internal API · priority 2 (warning)" or "ATC: not determined". */
+  /** The line a surface prints: "ATC expected: internal API (INTRNL) · priority 2 (warning)" or "ATC: not determined". */
   text: string;
 }
 
@@ -545,9 +562,20 @@ export function expectedAtcMessage(
   if (!g || g.grade === 'Unknown') return ATC_NOT_DETERMINED;
   if (g.provenance === 'heuristic' || g.provenance === 'own-object') return ATC_NOT_DETERMINED;
   // A table the code reads, writes or names as a type: SAP's check has
-  // messages of its own for database reads and updates, and no public source
-  // we could read gives their priority (`docs/design/abcd-vs-atc.md`).
-  if (g.use) return ATC_NOT_DETERMINED;
+  // messages of its own for database reads (SELECT) and writes (UPDATE).
+  // SAP's ATC dashboard of the clean core skills reads a table read as a
+  // warning and a write as an error; it says so for the SAP objects that are
+  // neither released nor classified — the internal ones. Of a released or
+  // classic table, and of a type reference, no source says what the check
+  // reports (`docs/design/abcd-vs-atc.md` §8).
+  // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility-atc-assessment/scripts/generate_dashboard.py — SAP's ATC dashboard: message codes, SELECT priority 2, UPDATE priority 1
+  if (g.use) {
+    const internal = g.classicView === 'unlisted'
+      && (g.cloudView === 'not-usable' || (g.cloudView === 'unlisted' && g.provenance === 'catalog-residual'));
+    if (internal && g.use === 'read') return atcExpected(2, 'database read (SELECT) or internal API (INTRNL)');
+    if (internal && g.use === 'write') return atcExpected(1, 'database write (UPDATE)');
+    return ATC_NOT_DETERMINED;
+  }
   // Released and listed as noAPI at once: the two files contradict each other,
   // and no public source says which one the check follows there — not
   // determined, rather than "no finding". Released
@@ -555,12 +583,17 @@ export function expectedAtcMessage(
   // file answers released first (`docs/design/abcd-vs-atc.md` §3, rows 1–2).
   if (g.cloudView === 'usable' && g.classicView === 'not-recommended') return ATC_NOT_DETERMINED;
   if (g.cloudView === 'usable') return { priority: 0, finding: null, text: 'ATC expected: no finding (released API)' };
-  if (g.classicView === 'classic-api') return atcExpected(3, 'classic API');
+  if (g.classicView === 'classic-api') return atcExpected(3, 'classic API (CLSSIC)');
   if (g.classicView === 'not-recommended') return atcExpected(1, 'noAPI');
   if (g.classicView !== 'unlisted') return ATC_NOT_DETERMINED;
   if (g.cloudView === 'not-usable' || (g.cloudView === 'unlisted' && g.provenance === 'catalog-residual')) {
-    return atcExpected(2, 'internal API');
+    return atcExpected(2, 'internal API (INTRNL)');
   }
+  // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md — SAP's rendition of Note 3758771 v8, prerequisite Note 3638292
+  // Deprecated, no classification: information, by the title of Note 3638292
+  // (SAP's rendition of Note 3758771 lists it). Not the grade's answer, which
+  // stays C or D until the owner decides (`docs/design/abcd-vs-atc.md` §6, 3).
+  if (g.cloudView === 'deprecated') return atcExpected(3, 'deprecated API');
   return ATC_NOT_DETERMINED;
 }
 
