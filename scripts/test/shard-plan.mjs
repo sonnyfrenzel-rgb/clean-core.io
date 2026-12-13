@@ -18,9 +18,15 @@
  *
  * `files` never lets a spec fall through: a spec file on disk that the plan
  * does not name yet is added to the shard with the least time (at the median
- * duration), and a planned file that no longer exists is left out. The plan
- * spec (tests/shard-plan.spec.ts) still fails on either, so the table is
- * regenerated rather than patched at run time for ever.
+ * duration of its class, see `specClass`), and a planned file that no longer
+ * exists is left out. The plan spec (tests/shard-plan.spec.ts) still fails on
+ * either, so the table is regenerated rather than patched at run time for ever.
+ *
+ * A file without a measurement counts at the median of its *class*, not of the
+ * whole table (Playwright review, 13.12.2026): the table measured on 23.10 had
+ * 241 files without a measurement by December, all counted at the global median
+ * of 0.6 s, among them three rendered specs of 6-7 minutes each. On the green
+ * run 47145090449 the rendered median was 8.1 s and the server-free one 0.3 s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,7 +54,9 @@ export function discoverSpecFiles(root = ROOT) {
   return out.sort();
 }
 
-const TEST_LINE = /^\[(\d+)\/(\d+)\] \[[^\]]+\] › (tests\/[^:\s]+):\d+:\d+ › /;
+// A retry is printed as `[n/N] (retries) [chromium] › …`: without the optional
+// group its time was booked to the test printed before it.
+const TEST_LINE = /^\[(\d+)\/(\d+)\] (?:\(retries\) )?\[[^\]]+\] › (tests\/[^:\s]+):\d+:\d+ › /;
 const SUMMARY_LINE = /^\s+\d+ (passed|failed|flaky) \(/;
 
 /**
@@ -113,6 +121,37 @@ function roundAll(obj) {
   return out;
 }
 
+/**
+ * A spec opens a page or calls the server when a test, hook or fixture callback
+ * destructures `page`, `context`, `browser` or `request` (the same reading as
+ * tests/test-helper-guard.spec.ts). Everything else reads source or calls
+ * library code and needs neither.
+ */
+const USES_SERVER_FIXTURE = /async\s*\(\s*\{[^}]*\b(page|context|browser|request)\b[^}]*\}/;
+
+/** `rendered` or `serverFree`, read from the spec's source; a file that cannot be read counts as rendered. */
+export function specClass(file, root = ROOT) {
+  try {
+    return USES_SERVER_FIXTURE.test(fs.readFileSync(path.join(root, file), 'utf8')) ? 'rendered' : 'serverFree';
+  } catch {
+    return 'rendered';
+  }
+}
+
+/**
+ * What a file without a measurement costs: the median of the measured files of
+ * its class, or the median of the whole table when no file of that class is
+ * measured, or without a classifier (the behaviour before 13.12.2026).
+ */
+export function fallbackCost(durations, classify) {
+  const all = median(Object.values(durations));
+  if (!classify) return () => all;
+  const byClass = {};
+  for (const [f, s] of Object.entries(durations)) (byClass[classify(f)] ||= []).push(s);
+  const medians = Object.fromEntries(Object.entries(byClass).map(([k, v]) => [k, median(v)]));
+  return (f) => medians[classify(f)] ?? all;
+}
+
 export function median(values) {
   const v = [...values].sort((a, b) => a - b);
   if (!v.length) return 1;
@@ -124,9 +163,9 @@ export function median(values) {
  * the least seconds so far (ties to the lower shard; equal durations by name, so
  * the plan is a pure function of the table).
  */
-export function planShards(files, durations, shardCount = SHARD_COUNT) {
-  const fallback = median(Object.values(durations));
-  const cost = (f) => (f in durations ? durations[f] : fallback);
+export function planShards(files, durations, shardCount = SHARD_COUNT, classify = undefined) {
+  const fallback = fallbackCost(durations, classify);
+  const cost = (f) => (f in durations ? durations[f] : fallback(f));
   const order = [...files].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : a > b ? 1 : 0));
   const shards = Array.from({ length: shardCount }, () => ({ files: [], seconds: 0 }));
   for (const f of order) {
@@ -143,19 +182,19 @@ export function planShards(files, durations, shardCount = SHARD_COUNT) {
  * plus every file on disk no shard plans, each placed on the shard that is
  * lightest at that point. Every file on disk ends up in exactly one shard.
  */
-export function shardFiles(plan, onDisk, index) {
+export function shardFiles(plan, onDisk, index, classify = undefined) {
   const exists = new Set(onDisk);
   const planned = new Set(plan.shards.flatMap((s) => s.files));
-  const fallback = median(Object.values(plan.durations || {}));
+  const fallback = fallbackCost(plan.durations || {}, classify);
   const shards = plan.shards.map((s) => ({
     files: s.files.filter((f) => exists.has(f)),
-    seconds: s.files.filter((f) => exists.has(f)).reduce((n, f) => n + (plan.durations?.[f] ?? fallback), 0),
+    seconds: s.files.filter((f) => exists.has(f)).reduce((n, f) => n + (plan.durations?.[f] ?? fallback(f)), 0),
   }));
   for (const f of onDisk.filter((x) => !planned.has(x)).sort()) {
     let best = 0;
     for (let i = 1; i < shards.length; i++) if (shards[i].seconds < shards[best].seconds) best = i;
     shards[best].files.push(f);
-    shards[best].seconds += fallback;
+    shards[best].seconds += fallback(f);
   }
   if (!Number.isInteger(index) || index < 1 || index > shards.length) {
     throw new Error(`shard ${index} is not one of 1..${shards.length}`);
@@ -207,10 +246,10 @@ function refresh() {
 function writePlan(durations, sources) {
   const onDisk = discoverSpecFiles();
   const kept = Object.fromEntries(Object.entries(durations).filter(([f]) => onDisk.includes(f)));
-  const shards = planShards(onDisk, kept);
+  const shards = planShards(onDisk, kept, SHARD_COUNT, specClass);
   const plan = {
     $comment:
-      'Generated by scripts/test/shard-plan.mjs from measured per-file seconds (a file without a measurement counts at the median). Do not hand-edit: after adding or removing a spec run `node scripts/test/shard-plan.mjs refresh`; to re-measure, `generate --json <the e2e-results.json of every shard of one green run>`. tests/shard-plan.spec.ts fails when the plan is not what the generator makes of this table.',
+      'Generated by scripts/test/shard-plan.mjs from measured per-file seconds (a file without a measurement counts at the median of its class, rendered or server-free). Do not hand-edit: after adding or removing a spec run `node scripts/test/shard-plan.mjs refresh`; to re-measure, `generate --log <gh run view --log of one green run>` or `generate --json <the e2e-results.json of every shard of one green run>`. tests/shard-plan.spec.ts fails when the plan is not what the generator makes of this table.',
     sources,
     shardCount: SHARD_COUNT,
     durations: kept,
@@ -232,7 +271,7 @@ if (isMain) {
     else if (cmd === 'refresh') refresh();
     else if (cmd === 'show') show(readPlan());
     else if (cmd === 'files') {
-      const files = shardFiles(readPlan(), discoverSpecFiles(), Number(rest[0]));
+      const files = shardFiles(readPlan(), discoverSpecFiles(), Number(rest[0]), specClass);
       if (!files.length) throw new Error(`shard ${rest[0]} has no spec file`);
       const clashes = overlappingFilters(discoverSpecFiles());
       if (clashes.length) throw new Error(`a spec path also matches another spec file: ${clashes.map((c) => c.join(' ~ ')).join(', ')}`);
