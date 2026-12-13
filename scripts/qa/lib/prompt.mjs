@@ -150,16 +150,52 @@ export function carriedSections(files, register) {
 }
 
 /**
+ * The deterministic signals that concern these files (13.12.2026). Until then every batch got every signal of the
+ * delta but only its own diffs, and was asked to "confirm or clear each" — it could do neither for a file it did not
+ * hold. A signal travels with its file, like the register (carriedFor); its characters count with that file
+ * (signalChars), so the shared part does not grow with the number of signals.
+ */
+export const renderSignal = (s) => `- ${s.file}: ${s.signal}${s.weight === 'low' ? ' (lower weight)' : ''} — \`${s.line}\``;
+
+export function signalsFor(files, triage) {
+  const paths = new Set(files.map((f) => f.path));
+  const own = (triage?.signals || []).filter((s) => paths.has(s.file));
+  return { own, other: (triage?.signals || []).length - own.length };
+}
+
+/** The dependency-manifest facts (triage.mjs manifestFacts) of these files, rendered; '' when none. */
+export function manifestText(files, triage) {
+  const paths = new Set(files.map((f) => f.path));
+  return (triage?.manifests || [])
+    .filter((m) => paths.has(m.file))
+    .map((m) => `${m.file}:\n${m.lines.map((l) => `- ${l}`).join('\n')}`)
+    .join('\n');
+}
+
+/** Characters one file's signals and manifest facts add to whichever batch it lands in. */
+export function signalChars(file, triage) {
+  const facts = manifestText([file], triage);
+  return signalsFor([file], triage).own.reduce((n, s) => n + renderSignal(s).length + 1, 0) + (facts ? facts.length + 200 : 0);
+}
+
+/**
  * One user message per batch. Range, triage and claims repeat in every batch so
- * each call can judge its files on its own; the register does not (carriedFor).
+ * each call can judge its files on its own; the register and the test signals do
+ * not (carriedFor, signalsFor). The acceptance criteria do: a criterion can be
+ * met or broken anywhere in the delta, so each batch judges it from its own files
+ * and report.mjs merges the answers per criterion (mergeAcceptance).
  */
 export function buildUserMessage({ range, batch, batchIndex, batchCount, triage, claims, previousOpen, refuted }) {
+  const signals = signalsFor(batch.files, triage);
   const triageText = [
     `Risk tags: ${triage.tags.join(', ') || 'none'}`,
     `Code changed without any test file in the delta: ${triage.codeWithoutTests ? 'YES — check whether that is acceptable' : 'no'}`,
-    triage.signals.length
-      ? `Test-weakening signals (confirm or clear each; "lower weight" = the same hunk adds an assertion on the same subject, check that it is no weaker):\n${triage.signals.map((s) => `- ${s.file}: ${s.signal}${s.weight === 'low' ? ' (lower weight)' : ''} — \`${s.line}\``).join('\n')}`
-      : 'Test-weakening signals: none',
+    signals.own.length
+      ? `Test-weakening signals in the files of this batch (confirm or clear each; "lower weight" = the same hunk adds an assertion on the same subject, check that it is no weaker):\n${signals.own.map(renderSignal).join('\n')}`
+      : 'Test-weakening signals in the files of this batch: none',
+    ...(signals.other ? [`(${signals.other} more test-weakening signal(s) concern files outside this batch — another batch judges them.)`] : []),
+    // package-lock.json never reaches the model; these facts are read from it and from package.json at base and head.
+    ...(manifestText(batch.files, triage) ? [`Dependency manifest facts (read deterministically from package.json and package-lock.json at the base and the head; no npm run — check a claim about the lockfile against these lines, not against its absence from the delta):\n${manifestText(batch.files, triage)}`] : []),
     // Commit trailers `Test-Change: owner decision <date> <id>`: the stated reason, to check against the diff.
     // A removed assertion stays a signal; the trailer only says which decision the change claims to follow.
     triage.testChanges?.length
@@ -167,7 +203,9 @@ export function buildUserMessage({ range, batch, batchIndex, batchCount, triage,
       : 'Test changes attributed to an owner decision: none',
   ].join('\n');
 
-  const criteria = triage.criteria.length ? triage.criteria.map((c) => `- ${c}`).join('\n') : '(none quoted — derive what the commits claim and check that)';
+  const criteria = triage.criteria.length
+    ? `${triage.criteria.map((c) => `- ${c}`).join('\n')}\n\nJudge each from the files of this batch only: \`met\` or \`not_met\` when they show it, \`not_verifiable_from_delta\` when they neither meet nor break it — other batches hold the rest of the delta, and the answers are merged per criterion (not_met over met over not verifiable). Quote each criterion exactly as listed.`
+    : '(none quoted — derive what the commits claim and check that)';
 
   const carried = carriedSections(batch.files, { previousOpen, refuted });
 

@@ -57,7 +57,10 @@ export function fairShares(needs, maxCalls) {
  * @param only     self-test: the paths to include, everything else is left out of the run entirely
  * @param pinned   consultant -> reference paths copied into every one of its calls (lib/team.mjs PINNED)
  */
-export function planBatches(files, prepare, { batchChars = AUDIT.batchChars, maxCalls = AUDIT.maxConsultantCalls, only = null, pinned: pinnedFor = PINNED } = {}) {
+// `later`: paths that are in scope only because an earlier audit carried them forward (lib/surface.mjs auditScope).
+// They are packed after the files this release changed, so a long carry can never push the release's own delta out
+// of the call limit; what does not fit is carried again.
+export function planBatches(files, prepare, { batchChars = AUDIT.batchChars, maxCalls = AUDIT.maxConsultantCalls, only = null, pinned: pinnedFor = PINNED, later = null } = {}) {
   const assigned = new Map(Object.keys(CONSULTANTS).map((k) => [k, []]));
   const patternOnly = [];
   for (const f of files) {
@@ -81,7 +84,8 @@ export function planBatches(files, prepare, { batchChars = AUDIT.batchChars, max
     const own = [];
     const order = [];
     let current = null;
-    for (const f of [...list].sort((a, b) => a.path.localeCompare(b.path))) {
+    const rank = (f) => (later?.has(f.path) ? 1 : 0);
+    for (const f of [...list].sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))) {
       // A pinned file is already in every call of this consultant; packing it a
       // second time would spend the budget on a duplicate.
       if (pinned.some((p) => p.path === f.path)) continue;

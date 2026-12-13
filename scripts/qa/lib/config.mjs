@@ -76,8 +76,12 @@ const DELTA_BUDGET = {
   /**
    * $6.50 from 01.10.2026 with the Auto Router; $1 since 06.10.2026, back on the pinned Luna. Ten worst-case
    * batches at $0.10/$0.50 with the 96,000-token output allowance come to about $0.54, under 80 % of the cap.
+   *
+   * $1.40 since 13.12.2026 (owner decision), with `maxBatches` at 20: twenty worst-case batches come to about
+   * $1.07, under 80 % of $1.40 (tests/qa-review-guard.spec.ts) — the least cap at which the budget still cannot be
+   * what leaves a review incomplete. Actual spend was about $0.04 a review.
    */
-  maxCostUsd: 1,
+  maxCostUsd: 1.4,
   /** Delta context per model call, in characters. */
   maxBatchChars: 200_000,
   /**
@@ -96,8 +100,12 @@ const DELTA_BUDGET = {
    * this number now costs review coverage nothing and money almost nothing — which is a reason to leave it
    * at ten deliberately rather than by inertia: a review that reads more than ten batches is reading a
    * backlog, and the answer to a backlog is a push, not a bigger budget.
+   *
+   * Raised to 20 on 13.12.2026 (owner decision, "this costs quality and money"): 28 % of the push reviews were
+   * incomplete at ten batches — each one keeps the checkpoint and re-reads its delta on the next push — while a
+   * review cost about $0.04. The cap moved with it, just enough (maxCostUsd).
    */
-  maxBatches: 10,
+  maxBatches: 20,
   /**
    * Includes reasoning tokens. The first live run (15.09.2026) spent a 12,000
    * allowance entirely on reasoning at effort `high` and returned no review.
@@ -282,8 +290,20 @@ export const IGNORED_PATHS = [
   /(service-account|firebase-adminsdk|credentials)[^/]*\.json$/i,
 ];
 
-/** What a reviewer reads as code. Markdown is prose and goes through the claims channel instead. */
-export const REVIEWABLE = /(\.(ts|tsx|js|mjs|cjs|json|ya?ml|css)$)|(^firestore\.rules$)|(^Dockerfile$)/;
+/**
+ * What a reviewer reads as code. Markdown is prose and goes through the claims channel instead. Python, shell and
+ * PowerShell scripts since 13.12.2026: the benchmark's validators, the runner's entrypoints and the owner's
+ * maintenance scripts ran unreviewed until then.
+ */
+export const REVIEWABLE = /(\.(ts|tsx|js|mjs|cjs|json|ya?ml|css|py|sh|ps1)$)|(^firestore\.rules$)|(^Dockerfile$)/;
+
+/**
+ * The agents' own prompts (13.12.2026): the reviewer brief, the CISO's and the UX agent's briefs, and the skills
+ * that tell Claude Code how to act on their reports. Prose, but prose that steers an agent — a changed brief changes
+ * what every later review finds — so it is read like code despite `docs/` and `.md`, and judged as agent
+ * infrastructure (AGENT_INFRASTRUCTURE: a `medium` there does not hold a release).
+ */
+export const AGENT_PROMPTS = [/^docs\/(qa\/reviewer|security\/ciso|ux\/ux)-brief\.md$/, /^\.claude\/skills\/[^/]+\/SKILL\.md$/];
 
 /** Prose whose added lines are claims the code has to back (CHANGELOG entries quote acceptance criteria). */
 export const CLAIM_SOURCES = [/^CHANGELOG\.md$/, /^README\.md$/, /^SECURITY\.md$/];
@@ -312,6 +332,12 @@ export const RISK_RULES = [
     test: (p) => /^\.github\/workflows\//.test(p) || /^(package\.json|next\.config\.mjs|playwright\.config\.ts|tsconfig\.json)$/.test(p),
   },
   { tag: 'engine', elevated: false, test: (p) => /^lib\/abap\//.test(p) },
+  /**
+   * Shared logic outside the engine, and the hooks every page reads through (13.12.2026). Until then `lib/` outside
+   * `lib/abap` and `hooks/` carried no tag at all, so the packing ranked them *below* page styling (`ui`) and they
+   * were the first code a full delta left unread. Ranked between `engine` and `ui` (pack.mjs RISK_ORDER).
+   */
+  { tag: 'lib', elevated: false, test: (p) => /^lib\/(?!abap\/)/.test(p) || /^hooks\//.test(p) },
   { tag: 'tests', elevated: false, test: (p) => /^tests\//.test(p) },
   { tag: 'ui', elevated: false, test: (p) => /^(app|components)\/.*\.tsx$/.test(p) },
 ];

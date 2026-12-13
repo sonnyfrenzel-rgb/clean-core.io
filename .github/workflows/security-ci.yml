@@ -98,6 +98,13 @@ jobs:
   # Mail, not a GitHub issue: this repository is public, and an issue would
   # announce the open window to everyone before the one person who can close it
   # had read it.
+  #
+  # No npm in this job (13.12.2026): it used to run `npm ci` before sending and
+  # died on the very lockfile error it was meant to report (run 47760777185).
+  # The sender is plain Node — built-in fetch, the two TypeScript modules it
+  # needs loaded by Node's own type stripping — so nothing it shares with the
+  # gates above can silence it. scheduled-watch.yml mails a shorter note on the
+  # same red run; this one says which gate failed and what that means.
   alert-admin:
     name: Mail the admin about a red scheduled run
     needs: [secret-scan, dependency-audit, sbom]
@@ -107,16 +114,14 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.test_alert)
       ) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-          cache: 'npm'
-      # One retry after `npm cache verify`: the restored npm cache can hold an entry
-      # npm then fails to rename over (EEXIST, run 37986060490 on 09.10.2026). A
-      # second failure still fails the job.
-      - run: npm ci --ignore-scripts || { npm cache verify && npm ci --ignore-scripts; }
       - name: Send the alert
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
@@ -127,4 +132,4 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TEST_ALERT: ${{ github.event_name == 'workflow_dispatch' && inputs.test_alert }}
-        run: npx tsx scripts/send-security-alert.ts --apply
+        run: node --experimental-strip-types scripts/send-security-alert.mjs --apply

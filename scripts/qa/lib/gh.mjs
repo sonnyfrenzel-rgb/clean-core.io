@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 
 /**
  * The GitHub CLI, read-only. The token it runs with in CI has `contents: read`
@@ -28,6 +28,26 @@ export function killSwitch(name, run = gh) {
 
 export function ghJson(args) {
   return JSON.parse(gh(args) || 'null');
+}
+
+/**
+ * `gh` without blocking the event loop, so independent reads can run side by side (the weekly health makes
+ * about sixty of them; one after the other they took ~67 s against the 45 s SessionStart hook). A failure
+ * rejects with the same `stderr`/`message` fields `execFileSync` throws, so `classifyGhError` reads both alike.
+ */
+export function ghAsync(args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    execFile('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
+      if (err) {
+        err.stderr = stderr;
+        reject(err);
+      } else resolve(String(stdout).trim());
+    });
+  });
+}
+
+export async function ghJsonAsync(args) {
+  return JSON.parse((await ghAsync(args)) || 'null');
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,6 +102,24 @@ export function sliceRunFor(workflow, sha, branch = 'dev', { list = ghJson, name
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
       .find((r) => names(r.databaseId).some((n) => re.test(n))) || null
   );
+}
+
+/**
+ * The smoke check of a dev push, or null while none exists (13.12.2026). It runs in qa-smoke.yml, started by the
+ * finished deploy pipeline (`workflow_run`), and such a run belongs to the default branch's head, not to the pushed
+ * commit — so it is found by its name, `QA smoke <sha>` (the workflow's run-name). While none exists, the deploy
+ * pipeline of the commit says why: still running (keep waiting), or cancelled because a newer push superseded it —
+ * then no smoke check will come, and the answer is a completed, cancelled stand-in so the caller stops waiting.
+ */
+export function smokeRunFor(workflow, sha, _branch = null, { list = ghJson, pipeline = (s) => runFor('deploy.yml', s, 'dev') } = {}) {
+  const head = String(sha).replace(/[^0-9a-f]/g, '');
+  if (head.length !== 40) return null;
+  const runs = list(['run', 'list', '--workflow', workflow, '--event', 'workflow_run', '--limit', '50', '--json', 'databaseId,displayTitle,status,conclusion,createdAt,event']) || [];
+  const run = runs.filter((r) => r.displayTitle === `QA smoke ${head}`).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+  if (run) return run;
+  const deploy = pipeline(head);
+  if (deploy?.status === 'completed' && (deploy.conclusion === 'cancelled' || deploy.conclusion === 'skipped')) return { databaseId: null, status: 'completed', conclusion: 'cancelled', pipelineSuperseded: true };
+  return null;
 }
 
 export function jobsOf(runId) {

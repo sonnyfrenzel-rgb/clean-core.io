@@ -17,7 +17,8 @@ he revokes it. You act only inside the guardrails below — nothing else, nothin
 ## 0. Is the loop on?
 
 `gh variable get QA_REVIEW_ENABLED` → `false` means revoked: do nothing, mention it once in the report.
-`await.mjs` checks this itself and exits 2.
+`await.mjs` checks this itself and exits 2 — also when the variable cannot be read (gh login or network; since
+13.12.2026, before it exited 3).
 
 ## 1. After the push
 
@@ -34,9 +35,13 @@ checkpoint the report names, each next from the previous head, each awaited with
 Complete slices that chain from the checkpoint move it for the next push, and so does a complete full review of a
 release on `main`; a slice with any other base, or an incomplete one, moves nothing — §4 "What moves the checkpoint").
 The review comes first (Sonny, 16.09.2026): with findings, `await.mjs` returns exit `3` as soon as the review
-job is done — one to two minutes after the push — and notes the smoke check as pending; do not wait for it,
-the push that fixes the findings gets its own. Only a clean review keeps waiting for the smoke check.
-On `2` with "superseded": await the newer head instead. On a failed run: `gh run view <id> --log-failed`,
+job is done — one to two minutes after the push — and does not wait for the smoke check; the push that fixes the
+findings gets its own. Only a clean review keeps waiting for the smoke check. Since 13.12.2026 that check is its
+own workflow, `qa-smoke.yml`, started when the deploy pipeline of the push has finished (run name `QA smoke <sha>`,
+artifact `qa-smoke-<sha>-<attempt>` as before); `await.mjs <sha>` finds it by that name. It runs the smoke
+scripts as they are on `main`, so a change to them reaches dev pushes with the next release.
+On `2` with "superseded" (the review run, or the deploy pipeline of the push, was cancelled by a newer push):
+await the newer head instead. On a failed run: `gh run view <id> --log-failed`,
 fix the cause if it is ours (never print or paste the report content into a commit, issue or public place).
 
 ## 2. Read the result without wasting context

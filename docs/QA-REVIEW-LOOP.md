@@ -4,7 +4,9 @@
 
 > **Changed on 06.10.2026 (owner decision) — this block wins over anything below that contradicts it.**
 > - Pinned models again, no Auto Router: delta review `openai/gpt-6-luna`, full review `openai/gpt-6-luna-pro`,
->   both $0.10/$0.50 per M tokens (`MODELS` in `scripts/qa/lib/config.mjs`). Caps: $1 per push, $3 per full review.
+>   both $0.10/$0.50 per M tokens (`MODELS` in `scripts/qa/lib/config.mjs`). Caps: $1 per push, $3 per full review;
+>   since 13.12.2026 (owner decision) **$1.40 and 20 calls per push** (28 % of the reviews were incomplete at ten
+>   calls while a review cost about $0.04; twenty worst-case calls estimate at $1.07, under 80 % of $1.40).
 > - The request carries only parameters the model's endpoints support; with `require_parameters` one
 >   unsupported parameter (`temperature`) left no endpoint (HTTP 404).
 > - A release on `main` gets a full review only for a larger change (job `full-scope`, `scripts/qa/full-scope.mjs`,
@@ -66,10 +68,15 @@ only asked for once the loop is clean.
                 │   5. Auto Router (high), strict answer, no tools        │
                 │   6. seal the report → artifact qa-review-<head>        │
                 │                                                         ▼
-                └── job smoke ── waits for deploy.yml of the same commit ─┘
+                │                          deploy.yml finished (workflow_run, since 13.12.2026)
+                │                                                         │
+                └─ qa-smoke.yml ── job smoke, run name "QA smoke <sha>" ◄─┘
+                    default branch's scripts/qa only (sparse checkout, no npm);
                     checks /api/health (commit) and its deep probe, routes incl. sign-in,
                     security headers, build assets, the Ed25519 signing key
                     seal → artifact qa-smoke-<sha>
+                    (until 13.12.2026 a job in qa-review.yml that polled up to 105 min for the
+                    pipeline — a newer push cancelled the whole QA run while it waited)
 
  Claude Code (local) ── node scripts/qa/await.mjs <sha>
                     downloads both artifacts, unseals into .qa-review/ (git-ignored)
@@ -88,18 +95,20 @@ only asked for once the loop is clean.
 | Component | File | Task |
 |---|---|---|
 | Configuration | `scripts/qa/lib/config.mjs` | model, budgets, path filters, risk rules, smoke targets — the only place for all of that |
+| Reviewable | `scripts/qa/lib/config.mjs` `REVIEWABLE`, `AGENT_PROMPTS` | code incl. `.py`, `.sh`, `.ps1` (since 13.12.2026); the agents' own prompts — `docs/qa/reviewer-brief.md`, `docs/security/ciso-brief.md`, `docs/ux/ux-brief.md`, `.claude/skills/*/SKILL.md` — are read like code and judged as agent infrastructure |
 | Delta | `scripts/qa/lib/git-delta.mjs` | range, changed files, hunks with 12 lines of context, callers of changed symbols outside the delta |
-| Pre-check | `scripts/qa/lib/triage.mjs` | risk tags, test-weakening signals, cited acceptance criteria, "code without test" |
+| Pre-check | `scripts/qa/lib/triage.mjs` | risk tags, test-weakening signals, cited acceptance criteria, "code without test"; since 13.12.2026 `manifestFacts`: for a changed `package.json` the changed dependency/override entries, whether its `package-lock.json` changed in the same delta, and what the lock at the head resolves each changed name to — read from the files, no npm run, sent only to the batch holding `package.json` (the lock itself is never sent; a review raised a false HIGH "override not reflected in the lockfile" for a commit that held both) |
 | Redaction | `scripts/qa/lib/redact.mjs` | replace key patterns before sending, report hits as a critical finding |
-| Packing | `scripts/qa/lib/pack.mjs` | riskiest files first, at most 10 calls (full review: 28), earlier calls are filled up before a new one starts; a diff over 60,000 characters goes in parts at hunk boundaries and only counts as read once all parts are read; the rest named as "not reviewed", per part; the cost budget applies before every call |
+| Packing | `scripts/qa/lib/pack.mjs` | riskiest files first (since 13.12.2026 `lib/` outside `lib/abap` and `hooks/` carry the tag `lib`, ranked above `ui`), a changed test beside the changed module it imports or reads where it fits (`companionsOf`), at most 20 calls since 13.12.2026, 10 before (full review: 28), earlier calls are filled up before a new one starts; a diff over 60,000 characters goes in parts at hunk boundaries and only counts as read once all parts are read; the rest named as "not reviewed", per part; the cost budget applies before every call |
 | Full review | `scripts/qa/full-review.mjs`, `lib/full.mjs` | all reviewable files of the release commit with line numbers and a file overview; a failed batch does not cost the others (§10) |
-| Prompt | `scripts/qa/lib/prompt.mjs` + `docs/qa/reviewer-brief.md` | answer schema; role, checklist and project rules as a readable document; carried-over findings and refutations only for the files of the respective batch |
+| Prompt | `scripts/qa/lib/prompt.mjs` + `docs/qa/reviewer-brief.md` | answer schema; role, checklist and project rules as a readable document; carried-over findings, refutations and (since 13.12.2026) test-weakening signals only for the files of the respective batch; every acceptance criterion goes to every batch and the answers are merged per criterion in `report.mjs` (`mergeAcceptance`: not_met over met over not verifiable) — before, 49 % of the verdicts were "not verifiable from delta" from batches that did not hold the code |
 | Model call | `scripts/qa/lib/openrouter.mjs` | one endpoint, no tools, no fallback models, `data_collection: deny`, retry only on 429 — what might already have been generated is never paid for a second time |
 | Report | `scripts/qa/lib/report.mjs` | fingerprints, carry-over of open findings, refuted ones not carried over (re-raised ones remain, marked), `no_review` for a run that read nothing, public line without content |
 | Seal | `scripts/qa/lib/crypto.mjs`, `lib/store.mjs` | AES-256-GCM under `QA_REVIEW_KEY` |
 | Entry points | `scripts/qa/review.mjs`, `smoke.mjs`, `await.mjs`, `refute.mjs` | CI review, CI smoke (`--target production` after a main deploy, `--open <file>` to read a sealed result), local fetch, refute |
 | Smoke checks | `scripts/qa/lib/smoke.mjs` | the checks of a deployed revision, the same for dev and production (§11) |
 | Workflow | `.github/workflows/qa-review.yml` | triggers, permissions, revocation, artifacts |
+| Smoke workflow | `.github/workflows/qa-smoke.yml` | since 13.12.2026: the dev smoke check, started by the finished deploy pipeline (`workflow_run`); runs the default branch's `scripts/qa` only, no npm; found by `await.mjs` through its run name `QA smoke <sha>` (`gh.mjs smokeRunFor`) |
 | Guardrails in the test | `tests/qa-review-guard.spec.ts` | seal, no leaks, read only, cost budget, delta, report, weekly check |
 | Claude's way of working | `.claude/skills/qa-review-loop/SKILL.md` | only loaded when the loop is due — otherwise costs no context |
 
@@ -341,7 +350,7 @@ node scripts/qa/await.mjs <head> --slice                    # fetch the result o
 node scripts/qa/refute.mjs <fingerprint> "<reason>"         # file a refuted finding
 gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha>   # re-run the review of a range (full ids;
                                                             # its artifact is qa-review-<head>-<attempt>)
-gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha> -f backlog=true  # one range too large for ten batches:
+gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha> -f backlog=true  # one range too large for twenty batches:
                                                             # up to 45 batches under $4 (owner decision 14.11.2026), job limit 120 min; await with --timeout=150
 ```
 
@@ -351,7 +360,8 @@ gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha> -f backlog=t
 
 | Symptom | Cause | Procedure |
 |---|---|---|
-| `await.mjs` exit 2, "superseded" | a newer push aborted the run | wait for the newer commit — its review covers this delta as well |
+| `await.mjs` exit 2, "superseded" | a newer push aborted the review run, or cancelled the deploy pipeline of the push (then `qa-smoke.yml` does not run for it) | wait for the newer commit — its review covers this delta as well |
+| `await.mjs` exit 2, "QA_REVIEW_ENABLED could not be read" | gh login or network | fix `gh auth status`, run again (exit 2 since 13.12.2026; it was 3) |
 | Job `review` red, "OpenRouter answered HTTP 402/401" | credit or key | check the OpenRouter account; only a 429 is retried |
 | Job `review` red, "QA_REVIEW_KEY is missing" | secret missing | set the secret; without a key nothing is ever written unsealed |
 | Smoke "new revision serving: no" | deploy ran, but `/api/health` reports a different commit | check the Cloud Run revision (`gcloud run services describe clean-core-dev --region=europe-west1 --project=cleancore-491216`) |
@@ -372,9 +382,9 @@ but was not allowed to create a pull request, and the red run reported to nobody
 
 | Component | Task |
 |---|---|
-| `.github/workflows/qa-weekly-health.yml` | Mondays 07:30 UTC, after the scheduled jobs at 06:00; read only; result sealed as `qa-health-<run>` |
-| `scripts/qa/lib/health.mjs` | per workflow the latest result (red, dormant, ok), on red the job, step and first error line (redacted); bot branches that are ahead of `main` |
-| `scripts/qa/health.mjs` | `--seal` in CI, `--brief` at session start, without a switch for the maintainer |
+| `.github/workflows/qa-weekly-health.yml` | Mondays 07:30 UTC, after the scheduled jobs at 06:00; read only; result sealed as `qa-health-<run>`. Since 13.12.2026 a record that needs attention fails the job (exit 3; the sealed record is still uploaded), and `scheduled-watch.yml` mails the admin about that red scheduled run — the health check has no mail path of its own. Before, `--seal` always exited 0 and the job ended green on a red record |
+| `scripts/qa/lib/health.mjs` | per workflow the latest result (red, dormant, ok), on red the job, step and first error line (redacted); bot branches that are ahead of `main`. It leaves its own workflow out (its last result only echoes the week before; counting it would keep it red for ever). The ~60 `gh` reads run at most six at a time (`HEALTH_CONCURRENCY`): one after the other they took ~67 s against the 45 s SessionStart hook, now ~15 s |
+| `scripts/qa/health.mjs` | `--seal` in CI (exit 3 on a red record), `--brief` at session start, without a switch for the maintainer |
 | `SessionStart` hook (local `.claude/settings.json`) | brings what is red and open into Claude's context, even if nobody has pushed |
 
 No model, no costs. Since 15.09. the catalog sync no longer creates a pull request,

@@ -1,0 +1,73 @@
+name: QA Smoke Check
+run-name: QA smoke ${{ github.event.workflow_run.head_sha }}
+
+# The QA agent's smoke check of the revision a push to `dev` deployed (docs/QA-REVIEW-LOOP.md §1, §11). Since
+# 13.12.2026 (owner decision) it starts when the deploy pipeline of that push has finished, instead of a job inside
+# qa-review.yml that polled for the pipeline for up to 105 minutes — which is why most QA runs ended "cancelled":
+# the next push superseded the run while its smoke job was still waiting, and the review job's result went with it.
+#
+# `workflow_run` runs this file as it stands on the default branch, with secrets. So nothing of the triggering run
+# is checked out or executed: the checkout is the default branch's `scripts/qa` only (sparse, no npm install), the
+# pushed commit id arrives as data (QA_HEAD) and is only compared with what /api/health reports. Only a push to
+# `dev` in this repository counts — a pull request or a fork never reaches the step with the key. A pipeline that
+# was cancelled (superseded by a newer push) is not checked: the newer push's pipeline brings its own check.
+# Consequence: a change to the smoke scripts takes effect for dev pushes once it is on `main`.
+#
+# The run is named after the pushed commit (run-name above), so `scripts/qa/await.mjs <sha>` finds it; the sealed
+# result is the artifact qa-smoke-<sha>-<attempt>, exactly as before. The log says completed, sealed — never what
+# failed: the dev revision is public.
+#
+# Revocation: the same variable as the QA review (QA_REVIEW_ENABLED=false).
+on:
+  workflow_run:
+    workflows: [Secure CI/CD Pipeline]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    name: Smoke check of the deployed revision (sealed)
+    if: >-
+      ${{ vars.QA_REVIEW_ENABLED != 'false' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'dev' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.conclusion != 'cancelled' &&
+          github.event.workflow_run.conclusion != 'skipped' }}
+    runs-on: ubuntu-latest
+    # The pipeline has finished when this starts: the revision wait and the checks only (SMOKE_WAIT.jobMinutes in
+    # scripts/qa/lib/smoke.mjs; tests/qa-review-guard.spec.ts keeps the two equal).
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the default branch's QA scripts
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          # No `ref`: the default branch, never the triggering run's head.
+          # Cone mode keeps the root files too, so `.nvmrc` is there for setup-node.
+          sparse-checkout: scripts/qa
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: Smoke check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_REVIEW_KEY: ${{ secrets.QA_REVIEW_KEY }}
+          QA_HEAD: ${{ github.event.workflow_run.head_sha }}
+          QA_PIPELINE_RUN: ${{ github.event.workflow_run.id }}
+          QA_PIPELINE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: node scripts/qa/smoke.mjs
+
+      - name: Upload sealed smoke result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qa-smoke-${{ github.event.workflow_run.head_sha }}-${{ github.run_attempt }}
+          path: .qa-review/out/qa-smoke.enc.json
+          retention-days: 14
+          if-no-files-found: error

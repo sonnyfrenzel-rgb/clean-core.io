@@ -137,6 +137,80 @@ export function acceptanceCriteria(claimText) {
 }
 
 /**
+ * Facts about a changed dependency manifest, read from the files alone — no npm run (13.12.2026).
+ *
+ * The lockfile is never sent to the model (config.mjs IGNORED_PATHS: it is generated and huge), so a reviewer that
+ * saw `package.json` change an override could not know the lock had changed with it, and raised a HIGH "override
+ * not reflected in the lockfile" for a commit that held both. These lines tell the batch holding the manifest which
+ * entries changed, whether the lock changed in the same delta, and what the lock at the head resolves each changed
+ * name to — so "the lock does not match" is checked against the lock, not guessed.
+ *
+ * @param changedPaths every path the delta touched, ignored ones included (the lockfile is one)
+ * @param read         (rev, path) => text or null — the file at a commit
+ * @returns [{ file, lines: string[] }] — one entry per changed package.json that has facts to report
+ */
+export const MANIFEST_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'overrides'];
+
+/** `{ a: '1', b: { '.': '2', c: '3' } }` → [['a','1'], ['b','2'], ['b > c','3']] — override trees flattened to paths. */
+function flatten(value, prefix = '') {
+  if (value === null || typeof value !== 'object') return [[prefix, String(value)]];
+  return Object.entries(value).flatMap(([k, v]) => (k === '.' ? flatten(v, prefix) : flatten(v, prefix ? `${prefix} > ${k}` : k)));
+}
+
+const parseJson = (text) => {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+};
+
+export function manifestFacts({ changedPaths, read, base, head, maxNames = 20, maxVersions = 8 }) {
+  const changed = new Set(changedPaths);
+  const out = [];
+  for (const file of [...changed].filter((p) => /(^|\/)package\.json$/.test(p)).sort()) {
+    const dir = file.slice(0, file.length - 'package.json'.length);
+    const lockPath = `${dir}package-lock.json`;
+    const before = parseJson(base ? read(base, file) : null) || {};
+    const after = parseJson(read(head, file)) || {};
+    const changes = [];
+    for (const field of MANIFEST_FIELDS) {
+      const a = new Map(flatten(before[field] || {}).filter(([k]) => k));
+      const b = new Map(flatten(after[field] || {}).filter(([k]) => k));
+      for (const name of new Set([...a.keys(), ...b.keys()])) {
+        if (a.get(name) !== b.get(name)) changes.push({ field, name, from: a.get(name) ?? null, to: b.get(name) ?? null });
+      }
+    }
+    if (!changes.length) continue;
+    const lockChanged = changed.has(lockPath);
+    const lock = parseJson(read(head, lockPath));
+    const lines = [
+      `${changes.length} entr${changes.length === 1 ? 'y' : 'ies'} changed: ${changes
+        .slice(0, maxNames)
+        .map((c) => `${c.field}.${c.name} ${c.from ?? '(absent)'} → ${c.to ?? '(removed)'}`)
+        .join('; ')}${changes.length > maxNames ? `; and ${changes.length - maxNames} more` : ''}`,
+      `${lockPath} changed in this delta: ${lockChanged ? 'YES' : 'NO'}${lock ? '' : ` (no readable ${lockPath} at the head)`}`,
+    ];
+    if (lock?.packages) {
+      for (const c of changes.slice(0, maxNames)) {
+        if (!c.to) continue;
+        const name = c.name.split(' > ').pop();
+        const hits = Object.entries(lock.packages)
+          .filter(([p]) => p === `node_modules/${name}` || p.endsWith(`/node_modules/${name}`))
+          .map(([p, v]) => `${v?.version ?? '?'} (${p})`);
+        // The lock's root entry repeats the manifest's own ranges (not its overrides): a mismatch there is real.
+        const root = c.field === 'overrides' ? undefined : lock.packages['']?.[c.field]?.[name];
+        lines.push(
+          `lock at the head resolves ${name}: ${hits.length ? hits.slice(0, maxVersions).join(', ') + (hits.length > maxVersions ? `, and ${hits.length - maxVersions} more` : '') : 'not installed'}${root !== undefined ? `; its root entry declares ${c.field}.${name} = ${JSON.stringify(root)}` : ''}`,
+        );
+      }
+    }
+    out.push({ file, lines });
+  }
+  return out;
+}
+
+/**
  * The whole triage of one delta.
  *
  * @param files   [{ path, status }] for reviewable files

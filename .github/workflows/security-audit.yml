@@ -45,10 +45,13 @@ jobs:
     name: Scope
     if: vars.SECURITY_AUDIT_ENABLED != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # up to 30 of them waiting for the QA review of the same release
+    timeout-minutes: 175 # up to 160 of them waiting for the QA full review of the same release
     outputs:
       mode: ${{ steps.decide.outputs.mode }}
       base: ${{ steps.decide.outputs.base }}
+      # The run and artifact of the base record whose carried paths join this delta; empty without one.
+      base_run: ${{ steps.decide.outputs.base_run }}
+      base_record: ${{ steps.decide.outputs.base_record }}
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -57,31 +60,42 @@ jobs:
           persist-credentials: false
 
       # One key, one agent at a time (owner decision, 06.10.2026): 16 of the 27 QA runs that failed between
-      # 27.09. and 06.10.2026 failed on rate limits, with every agent of a release calling at once. The audit
-      # waits for the QA run of the same commit; after 30 minutes it starts anyway, so a stuck review never
-      # leaves a release unaudited.
-      - name: Wait for the QA review of this release
+      # 27.09. and 06.10.2026 failed on rate limits, with every agent of a release calling at once. The only QA job
+      # on main that calls a model is the full review, and only for a larger change (job `full-scope`). So the audit
+      # waits for exactly that job (13.12.2026, owner decision): until `Full review needed?` has decided; then not at
+      # all when no full review runs (the QA run on main is done in seconds), or until the full review has finished —
+      # it takes about an hour, and its own limit is 150 minutes. Until 13.12.2026 the audit waited for the whole run
+      # and gave up after 30 minutes, so beside a full review it never serialised anything.
+      - name: Wait for the QA full review of this release
         if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
-          # Done only once the QA run of this release (main, push — the same commit ran on dev before) has been seen
-          # and completed: right after the push GitHub may not list it yet (QA reviews of 6e61722f9e7d and
-          # 830bb7eae9e9). None after ten polls, five minutes, means QA is not running for this release, and the
-          # audit starts.
-          for i in $(seq 1 60); do
-            counts=$(gh run list --workflow qa-review.yml --branch main --event push --commit "$SHA" --json status --jq '"\(length) \([.[] | select(.status != "completed")] | length)"')
-            total=${counts% *}
-            open=${counts#* }
-            if [ "$total" -gt 0 ] && [ "$open" = "0" ]; then exit 0; fi
-            if [ "$total" = "0" ] && [ "$i" -ge 11 ]; then
-              echo "No QA run for this release after five minutes; the audit starts."
-              exit 0
+          # The QA run of this release (main, push — the same commit ran on dev before). Right after the push GitHub
+          # may not list it yet (QA reviews of 6e61722f9e7d and 830bb7eae9e9): none after ten polls, five minutes,
+          # means QA is not running for this release, and the audit starts.
+          none=0
+          for i in $(seq 1 320); do
+            run=$(gh run list --workflow qa-review.yml --branch main --event push --commit "$SHA" --json databaseId --jq '.[0].databaseId // empty')
+            if [ -z "$run" ]; then
+              if [ "$i" -ge 11 ]; then echo "No QA run for this release after five minutes; the audit starts."; exit 0; fi
+              sleep 30
+              continue
+            fi
+            jobs=$(gh run view "$run" --json status,jobs --jq '"\(.status) \([.jobs[] | select(.name == "Full review needed?") | .status] | first // "none") \([.jobs[] | select(.name | startswith("Full review of the release")) | .status] | first // "none")"')
+            read -r runstatus decide full <<< "$jobs"
+            if [ "$runstatus" = "completed" ]; then exit 0; fi
+            if [ "$decide" = "completed" ] && [ "$full" = "completed" ]; then exit 0; fi
+            # No full-review job once the decision is made: no full review for this release. Seen twice in a row, so a
+            # job GitHub is still creating is not mistaken for none.
+            if [ "$decide" = "completed" ] && [ "$full" = "none" ]; then
+              none=$((none + 1))
+              if [ "$none" -ge 2 ]; then exit 0; fi
             fi
             sleep 30
           done
-          echo "The QA review of this release is still running after 30 minutes; the audit starts anyway."
+          echo "The QA full review of this release is still running after 160 minutes; the audit starts anyway."
 
       - name: Decide
         id: decide
@@ -96,23 +110,46 @@ jobs:
             echo "mode=skip" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The base: the release whose audit last succeeded *completely* — every planned file read, every candidate
-          # verified (the audit job uploads a security-audit-complete-* marker only then). After a partial audit the
-          # next delta still covers what it left. scope.mjs falls back to a full audit when there is no base or when
-          # it is not an ancestor of this release (a rewritten history).
+          # The base: the newest successful audit on main that left a base record (security-audit-base-<sha>-<attempt>,
+          # since 13.12.2026). Every audit that succeeds leaves one, with the paths it did not read — beyond its call
+          # limit, in a failed call, outside its cap — which join this delta (scripts/security/lib/surface.mjs
+          # readBaseRecord, auditScope). Until then only a *complete* audit left a marker, a full audit never could, and
+          # every release from 25.11.2026 was audited in full; such an older marker (security-audit-complete-*) still
+          # counts, with nothing carried. scope.mjs falls back to a full audit when there is no base or when it is not
+          # an ancestor of this release (a rewritten history).
           runs=$(gh run list --workflow security-audit.yml --branch main --status success --limit 20 --json databaseId,headSha --jq ".[] | select(.databaseId != $RUN_ID) | \"\(.databaseId) \(.headSha)\"")
           base=""
+          base_run=""
+          base_record=""
+          mkdir -p .security-audit/carry
           while read -r id sha; do
             [ -z "$id" ] && continue
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[].name' | grep -q '^security-audit-complete-'; then
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
+            record=$( (grep -E '^security-audit-base-[0-9a-f]{40}-[0-9]+$' <<< "$names" || true) | sort -t- -k5,5n | tail -n 1)
+            if [ -n "$record" ]; then
+              gh run download "$id" --name "$record" -D .security-audit/carry
+              base="$sha"
+              base_run="$id"
+              base_record="$record"
+              break
+            fi
+            if grep -q '^security-audit-complete-' <<< "$names"; then
               base="$sha"
               break
             fi
           done <<< "$runs"
-          # No marked run in the window (markers expired, or only partial audits): no base, so scope.mjs audits
-          # everything. A success without the marker may have left files unread; starting a delta after it would skip them.
-          # A base given by hand wins; scope.mjs accepts only a commit id that is an ancestor of this release.
-          if [ -n "$INPUT_BASE" ]; then base="$INPUT_BASE"; fi
+          # No base in the window (records expired): scope.mjs audits everything — and that audit leaves a base record
+          # again, so the next release is a delta. A base given by hand wins and carries nothing; scope.mjs accepts only
+          # a commit id that is an ancestor of this release.
+          if [ -n "$INPUT_BASE" ]; then
+            base="$INPUT_BASE"
+            base_run=""
+            base_record=""
+            rm -f .security-audit/carry/base.json
+          fi
+          echo "base_run=$base_run" >> "$GITHUB_OUTPUT"
+          echo "base_record=$base_record" >> "$GITHUB_OUTPUT"
+          export SECURITY_AUDIT_CARRY=.security-audit/carry/base.json
           SECURITY_AUDIT_BASE="$base" node scripts/security/scope.mjs | tee -a "$GITHUB_OUTPUT"
           if grep -q '^mode=unchanged$' "$GITHUB_OUTPUT"; then
             echo "### Security audit" >> "$GITHUB_STEP_SUMMARY"
@@ -153,11 +190,21 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # The same base record the scope job read, fetched again here (jobs share no files). Paths only.
+      - name: Fetch the paths the base audit carried forward
+        if: needs.scope.outputs.base_record != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_RUN: ${{ needs.scope.outputs.base_run }}
+          BASE_RECORD: ${{ needs.scope.outputs.base_record }}
+        run: gh run download "$BASE_RUN" --name "$BASE_RECORD" -D .security-audit/carry
+
       - name: Audit the release
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SECURITY_AUDIT_MODE: ${{ needs.scope.outputs.mode }}
           SECURITY_AUDIT_BASE: ${{ needs.scope.outputs.base }}
+          SECURITY_AUDIT_CARRY: .security-audit/carry/base.json
         run: node scripts/security/audit.mjs
 
       - name: Upload sealed report
@@ -168,15 +215,15 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # Only a complete audit leaves this marker (scripts/security/audit.mjs); the next release's scope job takes
-      # its base only from a run that has one. It holds the commit id and nothing else.
-      - name: Mark a complete audit
+      # Every audit that succeeds leaves its base record (scripts/security/audit.mjs): the commit id and the paths it
+      # did not read, which the next release's delta reads. Paths only — never a finding, a candidate or a reason.
+      - name: Leave the base record for the next release
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: security-audit-complete-${{ github.sha }}-${{ github.run_attempt }}
-          path: .security-audit/out/complete
+          name: security-audit-base-${{ github.sha }}-${{ github.run_attempt }}
+          path: .security-audit/out/base.json
           retention-days: 90
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   deliver:
     name: Deliver report by mail

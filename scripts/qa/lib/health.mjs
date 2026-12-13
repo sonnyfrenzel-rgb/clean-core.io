@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gh, ghJson } from './gh.mjs';
+import { ghAsync, ghJsonAsync } from './gh.mjs';
 import { redactSecrets } from './redact.mjs';
 
 /**
@@ -87,11 +87,11 @@ function sinceWhenFailing(finished) {
 }
 
 /** The failed job, step and the first error line of a run — redacted, and short. */
-export function failureDetail(runId) {
-  const jobs = (ghJson(['run', 'view', String(runId), '--json', 'jobs'])?.jobs || []).filter((j) => RED.has(j.conclusion));
+export async function failureDetail(runId, { json = ghJsonAsync, text = ghAsync } = {}) {
+  const jobs = ((await json(['run', 'view', String(runId), '--json', 'jobs']))?.jobs || []).filter((j) => RED.has(j.conclusion));
   let error = null;
   try {
-    const log = gh(['run', 'view', String(runId), '--log-failed']);
+    const log = await text(['run', 'view', String(runId), '--log-failed']);
     const line = log.split('\n').find((l) => l.includes('##[error]'));
     error = line ? redactSecrets(line.replace(/^.*##\[error\]/, '')).text.slice(0, 300) : null;
   } catch {
@@ -116,9 +116,9 @@ export function classifyGhError(err) {
 }
 
 /** A bot branch ahead of main is an update waiting for someone. */
-export function pendingBranch(repo, branch) {
+export async function pendingBranch(repo, branch, { json = ghJsonAsync } = {}) {
   try {
-    const cmp = ghJson(['api', `repos/${repo}/compare/main...${branch}`]);
+    const cmp = await json(['api', `repos/${repo}/compare/main...${branch}`]);
     if (!cmp?.ahead_by) return null;
     return {
       branch,
@@ -153,24 +153,68 @@ export function mergeTrustedRuns(lists, max = 10) {
   return [...byId.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, max);
 }
 
-export function collect({ repo, now = Date.now() } = {}) {
-  const workflows = workflowFiles().map((wf) => {
-    let runs;
-    let scheduled = [];
-    try {
-      const queries = trustedRunQueries(wf.file);
-      const scheduleRuns = ghJson(queries.schedule);
-      runs = mergeTrustedRuns([...queries.recent.map((args) => ghJson(args)), scheduleRuns]);
-      // The schedule is kept on its own: ten pushes in a week would push the
-      // last scheduled run out of a mixed window and fake a stale workflow.
-      if (wf.scheduled) scheduled = mergeTrustedRuns([scheduleRuns], 1);
-    } catch (err) {
-      return { ...wf, state: classifyGhError(err) === 'not-on-main' ? 'not-on-main' : 'unknown', latest: null };
-    }
-    const verdict = assess(wf, runs, now, scheduled);
-    return verdict.state === 'failing' ? { ...verdict, detail: failureDetail(verdict.latest.databaseId) } : verdict;
-  });
-  const pending = BOT_BRANCHES.map((b) => pendingBranch(repo, b)).filter(Boolean);
+/**
+ * At most this many `gh` calls at once. About sixty reads one after the other took ~67 s, longer than the 45 s
+ * the SessionStart hook allows, so the check died before it said anything (review of the agents, 13.12.2026).
+ * Six in flight stays far below GitHub's secondary rate limit for reads and finishes in a fraction of that.
+ */
+export const HEALTH_CONCURRENCY = 6;
+
+/** A gate that lets at most `max` of the wrapped calls run at the same time; the rest wait in order. */
+export function limiter(max) {
+  let active = 0;
+  const queue = [];
+  const next = () => {
+    if (active >= max || !queue.length) return;
+    active += 1;
+    const { fn, resolve, reject } = queue.shift();
+    Promise.resolve()
+      .then(fn)
+      .then(resolve, reject)
+      .finally(() => {
+        active -= 1;
+        next();
+      });
+  };
+  return (fn) =>
+    new Promise((resolve, reject) => {
+      queue.push({ fn, resolve, reject });
+      next();
+    });
+}
+
+/**
+ * The health workflow leaves itself out. Its own last result only echoes what it found a week earlier: since it
+ * fails on a red record (so scheduled-watch.yml mails the admin), counting itself would keep it red for ever after
+ * one bad Monday. A crash of the check itself is still a red scheduled run, and scheduled-watch.yml mails that too.
+ */
+export const HEALTH_WORKFLOW = 'qa-weekly-health.yml';
+
+export async function collect({ repo, now = Date.now(), json = ghJsonAsync, text = ghAsync, concurrency = HEALTH_CONCURRENCY } = {}) {
+  const gate = limiter(concurrency);
+  const read = (args) => gate(() => json(args));
+  const readText = (args) => gate(() => text(args));
+  const workflows = await Promise.all(
+    workflowFiles()
+      .filter((wf) => wf.file !== HEALTH_WORKFLOW)
+      .map(async (wf) => {
+        let runs;
+        let scheduled = [];
+        try {
+          const queries = trustedRunQueries(wf.file);
+          const [scheduleRuns, ...recent] = await Promise.all([read(queries.schedule), ...queries.recent.map(read)]);
+          runs = mergeTrustedRuns([...recent, scheduleRuns]);
+          // The schedule is kept on its own: ten pushes in a week would push the
+          // last scheduled run out of a mixed window and fake a stale workflow.
+          if (wf.scheduled) scheduled = mergeTrustedRuns([scheduleRuns], 1);
+        } catch (err) {
+          return { ...wf, state: classifyGhError(err) === 'not-on-main' ? 'not-on-main' : 'unknown', latest: null };
+        }
+        const verdict = assess(wf, runs, now, scheduled);
+        return verdict.state === 'failing' ? { ...verdict, detail: await failureDetail(verdict.latest.databaseId, { json: read, text: readText }) } : verdict;
+      }),
+  );
+  const pending = (await Promise.all(BOT_BRANCHES.map((b) => pendingBranch(repo, b, { json: read })))).filter(Boolean);
   return {
     version: 1,
     createdAt: new Date(now).toISOString(),

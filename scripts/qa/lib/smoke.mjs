@@ -4,7 +4,7 @@ import { DEV_URL, PROD_URL, SIGNING_KEY_PATH, SMOKE_HEADERS, SMOKE_ROUTES } from
 /**
  * The checks of a freshly deployed revision, shared by both smoke checks:
  *
- * - dev: the QA agent's smoke after every push to `dev` (qa-review.yml, job `smoke`);
+ * - dev: the QA agent's smoke after every push to `dev` (qa-smoke.yml, started by the finished deploy pipeline since 13.12.2026);
  * - production: after every deploy from `main` (deploy.yml, job `smoke-production`;
  *   codex architecture-04 / code-ci-03).
  *
@@ -23,8 +23,13 @@ import { DEV_URL, PROD_URL, SIGNING_KEY_PATH, SMOKE_HEADERS, SMOKE_ROUTES } from
  * waited 45 minutes inside a 60-minute job and so timed out before the deploy had finished. The pipeline wait
  * now leaves 25 minutes over a 55-minute pipeline, the revision wait follows it, and the job's own limit in
  * qa-review.yml (held equal by tests/qa-review-guard.spec.ts) covers both plus setup and the checks.
+ *
+ * Since 13.12.2026 the dev check is started by the finished pipeline (qa-smoke.yml, `workflow_run`), so its job
+ * waits for no pipeline: `jobMinutes` (20) covers the revision wait, setup and the checks, and is qa-smoke.yml's
+ * limit. `pipelineMinutes` is now how long the local loop (await.mjs) allows a dev pipeline before the check
+ * starts, and what a check run by hand without a pipeline run still waits.
  */
-export const SMOKE_WAIT = Object.freeze({ pipelineMinutes: 80, revisionMinutes: 10, jobMinutes: 105 });
+export const SMOKE_WAIT = Object.freeze({ pipelineMinutes: 80, revisionMinutes: 10, jobMinutes: 20 });
 
 export const SMOKE_TARGETS = {
   dev: { name: 'dev', url: DEV_URL, service: 'clean-core-dev', file: 'qa-smoke.enc.json', artifact: 'qa-smoke', waitForPipeline: true },

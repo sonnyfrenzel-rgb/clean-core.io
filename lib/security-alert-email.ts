@@ -10,7 +10,7 @@
  * announce the open window to everyone before the one person who can close it
  * had read it.
  *
- * Pure, no imports — rendered by scripts/send-security-alert.ts and tested
+ * Pure, no imports — rendered by scripts/send-security-alert.mjs and tested
  * directly.
  */
 

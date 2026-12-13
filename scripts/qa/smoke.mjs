@@ -5,12 +5,14 @@
  * down to Firestore, do the key pages and their scripts answer, are the security
  * headers there, is the Ed25519 signing key published.
  *
- *   node scripts/qa/smoke.mjs                       dev: after a push to dev (qa-review.yml)
+ *   node scripts/qa/smoke.mjs                       dev: after the deploy pipeline of a push to dev (qa-smoke.yml)
  *   node scripts/qa/smoke.mjs --target production   production: after a deploy from main (deploy.yml)
  *   node scripts/qa/smoke.mjs --open <file>         read a sealed result locally (QA_REVIEW_KEY from .env.local)
  *
- * The checks live in lib/smoke.mjs and are the same for both targets. Dev waits
- * for the deploy pipeline of its commit and always exits 0 — the QA loop reads
+ * The checks live in lib/smoke.mjs and are the same for both targets. Dev is
+ * started by the finished deploy pipeline of its commit (qa-smoke.yml passes the
+ * run in QA_PIPELINE_RUN; run by hand without it, it waits for that pipeline)
+ * and always exits 0 — the QA loop reads
  * the sealed result (await.mjs). Production runs inside the pipeline after the
  * deploy job and exits 1 when a check fails, so the run turns red; it never
  * rolls back, it names the rollback.
@@ -69,7 +71,12 @@ async function main() {
   // Dev runs in its own workflow and waits for the deploy; production runs in the
   // deploy workflow itself, behind a deploy job that succeeded.
   let pipeline = null;
-  if (target.waitForPipeline) {
+  const pipelineRun = /^\d{1,20}$/.test(process.env.QA_PIPELINE_RUN || '') ? process.env.QA_PIPELINE_RUN : null;
+  if (target.waitForPipeline && pipelineRun) {
+    // Started by the finished pipeline itself (qa-smoke.yml, workflow_run, since 13.12.2026): nothing to wait for.
+    pipeline = { conclusion: String(process.env.QA_PIPELINE_CONCLUSION || 'unknown').replace(/[^a-z_]/g, '').slice(0, 20) || 'unknown', jobs: jobsOf(pipelineRun) };
+  } else if (target.waitForPipeline) {
+    // By hand, without a pipeline run: wait for the deploy pipeline of this commit as the old in-workflow job did.
     const run = await waitForRun('deploy.yml', sha, { timeoutMs: SMOKE_WAIT.pipelineMinutes * 60_000 });
     pipeline = run ? { conclusion: run.timedOut ? 'timed out' : run.conclusion, jobs: jobsOf(run.databaseId) } : { conclusion: 'no pipeline run found', jobs: [] };
   }
