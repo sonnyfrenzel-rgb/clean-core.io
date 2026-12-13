@@ -84,6 +84,13 @@ export interface PlaneLayout {
   labels: Map<string, PlacedLabel>;
   /** Wrapped names inside activities, by element id. */
   inside: Map<string, InsideText>;
+  /**
+   * Release 3.5.9 (external review A4-5): the flows and associations the router found no way for in the attempt the
+   * layout kept. Each sequence flow among them is drawn as a plain elbow from its source to its target, which may
+   * cross a shape, so it is not missing from the picture; an association among them is not drawn. The file counts
+   * them (`unroutedConnections` on `cc:reconstruction`, `BpmnExportStats.unrouted`). Undefined: everything routed.
+   */
+  unrouted?: string[];
 }
 
 export interface DiagramLayout {
@@ -609,6 +616,7 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
   }
 
   let best: PlaneLayout | null = null;
+  let bestUnrouted: string[] = [];
   let bestScore = Infinity;
   let bestRound = 0;
   for (let round = 0; round < MAX_ROUNDS && round - bestRound <= 4; round += 1) {
@@ -617,6 +625,7 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
     const score = ZERO_METRICS.reduce((n, k) => n + (report[k] as number), 0) + attempt.unrouted.length * 5;
     if (score < bestScore) {
       best = attempt.plane;
+      bestUnrouted = attempt.unrouted;
       bestScore = score;
       bestRound = round;
     }
@@ -645,7 +654,39 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
       gaps.row.forEach((r) => r.forEach((_, i) => { r[i] += sp.grow; }));
     }
   }
+  if (best && bestUnrouted.length) markUnrouted(best, container, bestUnrouted, direction);
   return best as PlaneLayout;
+}
+
+/**
+ * The best attempt still left connections without a way (external review A4-5). Until 3.5.9 it was returned as it
+ * was: the flow stood in the file's process but had no edge in its diagram, so a modeller drew a process with an
+ * arrow silently missing. Now the plane says which (`PlaneLayout.unrouted`), and each sequence flow among them gets
+ * a plain elbow — visible, if not clean, and counted.
+ */
+function markUnrouted(plane: PlaneLayout, container: ExportContainer, unrouted: string[], direction: Direction): void {
+  plane.unrouted = [...unrouted];
+  for (const id of unrouted) {
+    const flow = container.flows.find((f) => f.id === id);
+    const s = flow && plane.shapes.get(flow.sourceId);
+    const t = flow && plane.shapes.get(flow.targetId);
+    if (!s || !t) continue;
+    plane.edges.set(id, elbow(s, t, direction));
+  }
+}
+
+/** A plain connection from one box to another: out of the source's leading side, one bend, into the target. */
+function elbow(s: Bounds, t: Bounds, direction: Direction): Point[] {
+  if (direction === 'TB') {
+    const from = { x: Math.round(s.x + s.width / 2), y: s.y + s.height };
+    const to = { x: Math.round(t.x + t.width / 2), y: t.y };
+    const mid = Math.round((from.y + to.y) / 2);
+    return [from, { x: from.x, y: mid }, { x: to.x, y: mid }, to];
+  }
+  const from = { x: s.x + s.width, y: Math.round(s.y + s.height / 2) };
+  const to = { x: t.x, y: Math.round(t.y + t.height / 2) };
+  const mid = Math.round((from.x + to.x) / 2);
+  return [from, { x: mid, y: from.y }, { x: mid, y: to.y }, to];
 }
 
 /** Element ids a report holds responsible. */
