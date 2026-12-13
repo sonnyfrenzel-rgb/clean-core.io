@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `npm ci` failed in CI and in the weekly SAP catalog sync since 07.12.2026: js-yaml 4.3.3 and 3.15.3 were published,
   the range overrides resolve to them, and the lock still named 4.3.2/3.15.2. The lock now names the patched versions.
+- The deploy gate (`npm audit --omit=dev --audit-level=high`) failed on unzipper ≤0.12.4 (GHSA-2756-j7rr-9464), which
+  exceljs pulls in: exceljs' unzipper is overridden to 0.12.5. exceljs reads unzipper only in its streaming reader,
+  which does not work with 0.12.x and which the app never uses (it reads workbooks with `xlsx.load`); a guard keeps it
+  so while the override stands. dompurify 3.5.1 and tar 7.5.24 are taken in within their ranges.
+- The CI shard plan names every spec file again.
 - The next step's decision read under way is shared per account and project, no longer per project alone, so a read
   started for the owner is never handed to an invited reader signed in since in the same tab (QA review of
   e00af4745556).
