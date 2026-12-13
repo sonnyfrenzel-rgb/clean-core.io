@@ -226,8 +226,10 @@ test.describe('the page: no button without effect, nothing pre-selected, no mode
     }
     expect(page).toContain("command: 'decide'");
     expect(page).toContain("command: 'withdraw-decision'");
-    // The result opens Transformation by a plain link; Transformation's own button starts and names the provider.
-    expect(page).toContain('href={`${base}/transformation`}');
+    // The result opens the table's tool by a plain link (release 3.5.6: the one next step); only the approved button
+    // starts a generation, and Transformation's own button names the provider.
+    expect(page).toContain('href={`${base}/${way.path}`}');
+    expect(page).toContain("requestStartOnArrival(projectId, 'transformation');");
     expect(page).not.toMatch(/transformation\?generate/);
   });
 

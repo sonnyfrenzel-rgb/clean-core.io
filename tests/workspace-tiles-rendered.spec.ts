@@ -96,6 +96,8 @@ async function seedPrograms(uid: string) {
       if (p.state === 'retire') {
         doc.targetArchitecture = 'retire';
         doc.approvedByArchitect = true;
+        // Confirmed as the decide command records it: the one rule table reads the record (release 3.5.6).
+        doc.decision = { status: 'confirmed', bindings: [{ key: 'option', revision: 'retire' }] };
       }
     }
     await adminSetDoc('projects', p.id, doc);

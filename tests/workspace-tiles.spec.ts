@@ -44,6 +44,9 @@ function project(id: string, extra: Partial<ListedProject> & Record<string, unkn
   } as unknown as ListedProject;
 }
 
+/** A confirmed Retire as the decide command records it. */
+const RETIRE_RECORD = { status: 'confirmed', bindings: [{ key: 'option', revision: 'retire' }] };
+
 const signed = (id: string, extra: Record<string, unknown> = {}) =>
   project(id, {
     activeRunId: `run-${id}`,
@@ -116,9 +119,28 @@ test.describe('one tile per program, both products', () => {
   });
 
   test('W5: a decision that builds nothing says "Not needed", with its decision', () => {
-    const t = toProgramTile(signed('d', { targetArchitecture: 'retire', approvedByArchitect: true }));
+    const t = toProgramTile(signed('d', { targetArchitecture: 'retire', approvedByArchitect: true, decision: RETIRE_RECORD }));
     expect(t.decision).toEqual({ option: 'retire', confirmed: true });
     expect(t.redesign).toEqual({ kind: 'not-needed', option: 'retire', confirmed: true });
+    // The one rule table (release 3.5.6): nothing is waiting, a quiet done line with the way to the decision.
+    expect(t.next).toMatchObject({ kind: 'done-nothing', line: 'Done: Retire builds nothing', path: 'redesign#decide' });
+    // Signed in Design before 3.5.4 and never a confirmed record: chosen, so the decision is recorded first, as every
+    // tool's bar says for it.
+    const legacy = toProgramTile(signed('l', { targetArchitecture: 'retire', approvedByArchitect: true }));
+    expect(legacy.redesign).toEqual({ kind: 'not-needed', option: 'retire', confirmed: false });
+    expect(legacy.next).toMatchObject({ kind: 'record', label: 'Record the decision', path: 'redesign#decide' });
+  });
+
+  test('the tile names the table step of a Rebuild, never Economics, and the hand-over once the work is ready', () => {
+    const rebuild = { targetArchitecture: 'cap', approvedByArchitect: true, decision: { status: 'confirmed', bindings: [{ key: 'option', revision: 'cap · Side-by-side' }] } };
+    const designed = toProgramTile(signed('r', { ...rebuild, solutionDesign: '# design' }));
+    expect(designed.next).toMatchObject({ kind: 'generate', path: 'transformation' });
+    expect(designed.redesign).toEqual({ kind: 'step', index: 2, key: 'transformation' });
+    const step = programNextStep(designed);
+    expect([step.kind, programNextLabel(step), step.path]).toEqual(['continue', 'Generate the code', 'transformation']);
+    // Decided, nothing written: the design is written where Design asks its questions.
+    const decided = toProgramTile(signed('s', rebuild));
+    expect(programNextStep(decided)).toMatchObject({ kind: 'continue', label: 'Write the design', path: 'design?view=business#design-questions' });
   });
 
   test('changed code: Analyze is out of date and Re-design waits', () => {
@@ -134,7 +156,7 @@ test.describe('the counts are the filter, and the next step is one', () => {
     toProgramTile(project('a', { updatedAt: '2026-11-13T10:00:00.000Z' })),
     toProgramTile(signed('b', { updatedAt: '2026-11-12T10:00:00.000Z' })),
     toProgramTile(signed('e', { legacyCode: `${SOURCE}WRITE 2.\n`, updatedAt: '2026-10-01T10:00:00.000Z' })),
-    toProgramTile(signed('d', { targetArchitecture: 'retire', approvedByArchitect: true, updatedAt: '2026-11-10T10:00:00.000Z' })),
+    toProgramTile(signed('d', { targetArchitecture: 'retire', approvedByArchitect: true, decision: RETIRE_RECORD, updatedAt: '2026-11-10T10:00:00.000Z' })),
   ];
 
   test('five counts from the same list', () => {
@@ -166,12 +188,14 @@ test.describe('the counts are the filter, and the next step is one', () => {
 test.describe('one next step per program, one reason for attention (owner decisions 22.11.2026)', () => {
   test('the tile, the list and the Next step card read the same next step', () => {
     const cases: Array<[ListedProject, string, string, boolean]> = [
-      [project('n', { legacyCode: '' }), 'add-code', 'Add the code', false],
+      // The rule table's words since 3.5.6, the same as every tool's bar.
+      [project('n', { legacyCode: '' }), 'add-code', 'Upload the code', false],
       [project('a'), 'analyse', 'Run the analysis', true],
       [signed('e', { legacyCode: `${SOURCE}WRITE 2.
 ` }), 'rerun', 'Run the analysis again', true],
       [signed('b'), 'start-redesign', 'Re-design this program', false],
-      [signed('d', { targetArchitecture: 'retire', approvedByArchitect: true }), 'open-decision', 'Open the decision', false],
+      [signed('d', { targetArchitecture: 'retire', approvedByArchitect: true, decision: RETIRE_RECORD }), 'open-decision', 'Open the decision', false],
+      [signed('c', { targetArchitecture: 'keep' }), 'record', 'Record the decision', false],
     ];
     for (const [p, kind, label, run] of cases) {
       const next = programNextStep(toProgramTile(p));

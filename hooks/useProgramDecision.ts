@@ -175,8 +175,10 @@ export function useProgramDecision(project: Project | null, projectId: string, r
       stage: decision.state === 'ready' ? options.stage : decision.state === 'loading' ? 'unknown' : 'not-decided',
       option: options.cards.find((c) => c.chosen)?.option ?? null,
       indicated: options.proposed,
+      // What "Decide again" names (release 3.5.6): the evidence, the costs, or both.
+      ...(decision.state === 'ready' && options.stage === 'outdated' ? { moved: outdatedReasonsOfAnswer(decision.value) } : {}),
     }),
-    [decision.state, options],
+    [decision, options],
   );
 
   return { findings: findingsNow, decision, fit, options, choice, conditions, state };

@@ -564,6 +564,8 @@ test.describe('the reference cases, opened in the workspace', () => {
           // not a tool. The row tags none, and on the tool the register named (Analyze has no next-step bar; the page
           // is its own way on) the bar at the foot names the decision instead.
           await expect(bar.locator('a[data-workspace-tool-next]'), `${rc.id}: no tool tagged while the decision is next`).toHaveCount(0);
+          // Release 3.5.6: the "Decide ›" group, where the decision is taken, carries the tag instead.
+          await expect(bar.locator('[data-stage-tools-group-next]'), `${rc.id}: the Decide group is tagged`).toHaveCount(1);
           await page.goto(`/project/${projectId}/${rc.workspace.nextStep}`, { waitUntil: 'domcontentloaded' });
           await expect(page.locator('[data-next-step-bar] [data-next-step-target]'), `${rc.id}: the decision is next`).toHaveAttribute(
             'data-next-step-target',

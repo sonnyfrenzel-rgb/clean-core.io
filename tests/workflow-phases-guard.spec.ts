@@ -272,6 +272,8 @@ test.describe('dashboard, stepper and delivery agree on a test draft', () => {
       solutionDesign: '# Target architecture\n\nSide-by-side on BTP.\n',
       approvedByArchitect: true,
       approvedBy: EMAIL,
+      // A route signed in Design before 3.5.4 (never a confirmed record), with the tools built on it.
+      targetArchitecture: 'cap',
       generatedCode: 'export const ok = true;\n',
       testCases: draftTests,
       documentation: '# Blueprint\n\nLevel 1.\n',
@@ -314,18 +316,18 @@ test.describe('dashboard, stepper and delivery agree on a test draft', () => {
     // "Re-design under way (with "N of 6 steps done" and a small six-step bar)").
     // A test draft is started, never done: the row says re-design is under way
     // with testing not among the steps done, and its next step is the tile's own (owner decision 22.11.2026,
-    // `programNextLink`): "Continue: Testing".
+    // `programNextLink`), by the one rule table since 3.5.6: the draft is run, "Run the tests", in Testing.
     const row = page.locator(`[data-cc-table-row="${PROJECT_ID}"]`);
     await row.waitFor({ timeout: 60000 });
     await expect(row.locator('[data-home-status]')).toHaveAttribute('data-home-status', 'redesign');
     await expect(row.locator('[data-home-status-title]')).toHaveText('Re-design under way');
     await expect(row.locator('[data-home-status-detail]')).toHaveText('3 of 6 steps done');
     await expect(row.locator('[data-home-redesign-bar]')).toHaveAttribute('data-home-redesign-bar', '3');
-    // The way on leads through Re-design, never straight into a tool (owner decision 23.11.2026, ADR-143 (5)); the
-    // words still name the step the program is at.
-    await expect(row.locator('[data-home-next]')).toHaveAttribute('data-home-next', 'redesign');
-    await expect(row.locator('[data-home-next]')).toContainText('Continue: Testing');
-    await expect(row.locator(`[data-home-next-link="${PROJECT_ID}"]`)).toHaveAttribute('href', `/project/${PROJECT_ID}/redesign`);
+    // Action and target from the one rule table (release 3.5.6), the same as every tool's bar: the tool the step is
+    // taken in.
+    await expect(row.locator('[data-home-next]')).toHaveAttribute('data-home-next', 'testing');
+    await expect(row.locator('[data-home-next]')).toContainText('Run the tests');
+    await expect(row.locator(`[data-home-next-link="${PROJECT_ID}"]`)).toHaveAttribute('href', `/project/${PROJECT_ID}/testing`);
     await expect(row).not.toContainText('Re-design done');
     await expect(row).not.toContainText('Completed');
     await expect(row).not.toContainText('100%');

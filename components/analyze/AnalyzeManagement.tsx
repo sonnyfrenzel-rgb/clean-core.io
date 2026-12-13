@@ -28,7 +28,8 @@ import { engineVersionOfProject } from '@/lib/run-engine-version';
 import { anchorLabel } from '@/lib/first-look';
 import { DECISION_OPTION_LABELS } from '@/lib/decision-options';
 import { OPTION_SIGNAL_WORDS } from '@/lib/decision-option-signals';
-import { REDESIGN_LABEL, redesignHref, redesignModel } from '@/lib/redesign';
+import { REDESIGN_LABEL, redesignHref } from '@/lib/redesign';
+import { DECIDE_NOTE, oneNextStep } from '@/lib/next-step-rule';
 import { decideCostLine } from '@/lib/decide';
 import { initialCostAssumptions } from '@/components/tco/OptionComparison';
 import { restoreAssumptions } from '@/lib/economics-record';
@@ -86,7 +87,6 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
   const router = useRouter();
   const program = useProgramDecision(project, projectId);
   const steps = useMemo(() => workflowSteps(project), [project]);
-  const way = useMemo(() => redesignModel(steps, program.state), [steps, program.state]);
   const questions = useOpenQuestions(project, projectId);
   const customerTexts = useCustomerTexts(projectId || null);
   const legacyCode = typeof project?.legacyCode === 'string' ? project.legacyCode : '';
@@ -168,13 +168,19 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
   const needCount = needs.length + (decided ? 0 : 1);
 
   const redesign = redesignHref(projectId);
-  const continueLabel =
-    decided && way.next && way.next.key !== 'decide' && way.next.key !== 'analyze'
-      ? `Continue: ${way.steps.find((s) => s.key === way.next?.key)?.label ?? ''}`
-      : decided
-        ? 'Open the decision'
-        : 'Decide what happens to it';
-  const actionNote = decided ? way.next?.note ?? 'Every step is on record.' : 'One page: cost, the four options, your answers, one confirmation. Not counted against your runs.';
+  // The one next step of the program (release 3.5.6, `lib/next-step-rule.ts`): the same action and target as every
+  // tool's bar, the Decide result and My workspace. Before a decision the action keeps this page's own words.
+  const canDecide = program.decision.state === 'ready' ? program.decision.value.canDecide === true : true;
+  const wayOn = oneNextStep({
+    steps,
+    decision: program.state,
+    hasSource: legacyCode.trim().length > 0,
+    exportedAt: typeof project.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null,
+    canDecide,
+  });
+  const continueHref = wayOn?.path ? `${base}/${wayOn.path}` : `${redesign}#decide`;
+  const continueLabel = !wayOn || (wayOn.kind === 'decide' && !wayOn.reader) ? 'Decide what happens to it' : wayOn.label;
+  const actionNote = !wayOn ? DECIDE_NOTE : wayOn.quiet ? wayOn.line ?? '' : wayOn.note ?? '';
 
   const facets: FacetProps[] = [
     {
@@ -257,7 +263,14 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
           ) : null
         }
         action={
-          <CcLinkButton href={redesign} variant="primary" data-analyze-management-redesign="">
+          // Nothing waiting for this reader (a decision that builds nothing, a hand-over done, a reader waiting for the
+          // owner): the way to read it is secondary, not the page's primary action (owner decision 03.12.2026).
+          <CcLinkButton
+            href={continueHref}
+            variant={wayOn?.quiet ? 'secondary' : 'primary'}
+            data-analyze-management-redesign=""
+            data-analyze-management-next={wayOn?.kind ?? 'decide'}
+          >
             {continueLabel}
             <ArrowRight size={16} aria-hidden={true} />
           </CcLinkButton>

@@ -17,6 +17,7 @@
 import { DECISION_OPTION_LABELS, type DecisionOption } from './decision-options';
 import { ECONOMICS_NOTHING_STORED, inToolOrder, type PhaseKey, type PhaseState, type RailStep } from './workflow-steps';
 import { modelAbsenceReason, modelStageEnabled, type ModelStage, type ModelStageSubject } from './model-stages';
+import { DECIDE_PATH, oneNextStep } from './next-step-rule';
 
 /** The route segment under `/project/{id}/`. */
 export const REDESIGN_SEGMENT = 'redesign';
@@ -50,6 +51,8 @@ export interface RedesignDecision {
   option: DecisionOption | null;
   /** The option the evidence points to (`decisionOptionsView().proposed`) — an indication, not a decision. */
   indicated: DecisionOption | null;
+  /** Why an `outdated` record is out of date (the decision route's `outdated`): what "Decide again" names. */
+  moved?: ReadonlyArray<'evidence' | 'cost'>;
 }
 
 export type RedesignStepKey = Exclude<PhaseKey, 'analyze'> | 'decide';
@@ -161,21 +164,6 @@ function decisionWords(d: RedesignDecision): { state: RedesignStepState; words: 
   }
 }
 
-/** The action words for a step, as the primary button says them. */
-function actionOf(step: RedesignStep, first: boolean): string {
-  switch (step.key) {
-    case 'tco':
-      // Never the next step (ADR-145 (5)); kept for a caller that names the step itself.
-      return step.state === 'open' ? 'Open Economics: your own figures' : 'Continue in Economics';
-    case 'decide':
-      return 'Decide: keep, rebuild, move or retire';
-    case 'design':
-      return first ? 'Open Design' : 'Continue in Design';
-    default:
-      return `Continue in ${step.label}`;
-  }
-}
-
 /**
  * The Re-design page's model: the six tools in `PHASES` order with the decision after Economics, each state from the
  * record, and the next step. `steps` is `workflowSteps(project)`; `decision` comes from the decision record.
@@ -224,42 +212,18 @@ export function redesignModel(
     }
   }
 
-  let next: RedesignNext | null = null;
-  if (!analysed) {
-    next = {
-      key: 'analyze',
-      label: analyze?.state === 'stale' ? 'Run the analysis again' : 'Run the analysis first',
-      path: 'analyze',
-      note: 'The decision and every tool after it stand on a signed analysis run.',
-    };
-  } else if (walkEnds) {
-    // Nothing is waiting: the decision is the result. The action opens it, as the program's tile does ("Open the
-    // decision", `programNextLink`); Economics or Design stay reachable as steps, never as the next one.
-    const named = DECISION_OPTION_LABELS[decision.option as DecisionOption];
-    next = {
-      key: 'decide',
-      label: 'Open the decision',
-      path: `#${REDESIGN_DECIDE_ID}`,
-      note: `Done. ${named} builds nothing, so no step is waiting.`,
-      done: true,
-    };
-  } else {
-    // Economics is no station the walk waits at (owner decision 25.11.2026, ADR-145 (5)): the Decide page prices the
-    // four options on typical assumptions itself, as a simulation, and own figures stay in Economics. So the next
-    // step is the decision, then the tools after it; Economics stays a step anyone can open.
-    const open = out.find((s) => s.key !== 'tco' && s.state !== 'done' && s.state !== 'not-needed');
-    if (open) {
-      next = {
-        key: open.key,
-        label: actionOf(open, open.key === 'design' && out.every((s) => s.key !== 'design' || s.state === 'open')),
-        path: open.path ?? `#${REDESIGN_DECIDE_ID}`,
-        note:
-          open.key === 'decide'
-            ? 'One page: cost, the four options, your answers, one confirmation. Not counted against your runs.'
-            : `Step ${open.n} of 7.${open.blocked ? ` ${open.blocked}` : ''}`,
-      };
-    }
-  }
+  // The next step is the one rule table's (`lib/next-step-rule.ts`, release 3.5.6): the same words and target as the
+  // bar of every tool, the Decide result, Analyze in the Management view and My workspace. Economics is never it.
+  const one = oneNextStep({ steps, decision, account });
+  const next: RedesignNext | null = one
+    ? {
+        key: one.key,
+        label: one.label,
+        path: one.path === DECIDE_PATH ? `#${REDESIGN_DECIDE_ID}` : one.path ?? `#${REDESIGN_DECIDE_ID}`,
+        note: (one.quiet ? one.line : one.note) ?? '',
+        ...(one.quiet ? { done: true as const } : {}),
+      }
+    : null;
 
   // Tools after the decision already hold work (built ahead of it): the answer names them instead of "Not started"
   // above a list that says Done (journey review 26.11.2026).

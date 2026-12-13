@@ -1,5 +1,7 @@
 'use client';
 
+import { economicsWhereNext } from '@/lib/next-step-rule';
+import { tileDecision } from '@/lib/workspace-tiles';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { useFollowHash } from '@/hooks/useFollowHash';
@@ -333,6 +335,8 @@ export default function TcoCalculatorPage() {
   const analysis = project?.analysis ? readStoredAnalysis<AnalysisData>(project.analysis) : null;
   const routeCode = analysis?.extensibilityRouting?.recommendedRoute || project?.extensibilityRoute || null;
   const decision = programDecisionOf(project);
+  // The decision as every next step reads it (release 3.5.6): a confirmed record, else an option chosen, else none.
+  const decided = project ? tileDecision({ ...project, id: String(projectId) }) : null;
   // Back to the decision itself: the Decide page (ADR-143, ADR-145), not an older address that redirects; Design after it.
   const managementHref = redesignHref(String(projectId), 'decide');
   const designHref = `/project/${encodeURIComponent(String(projectId))}/design`;
@@ -364,6 +368,7 @@ export default function TcoCalculatorPage() {
           onPatchOption={patchOption}
           managementHref={managementHref}
           designHref={designHref}
+          whereNext={economicsWhereNext(decided && decided.option ? { option: decided.option, confirmed: decided.stage === 'confirmed' } : null)}
           decisionWords={
             decision
               ? `Decision: ${decision.label}${decision.confirmed ? ', signed off' : ', not signed off yet'}.`
