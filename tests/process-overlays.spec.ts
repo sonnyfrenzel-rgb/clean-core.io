@@ -274,11 +274,14 @@ test.describe('the innermost element owns a statement', () => {
 
 test.describe('the level overlay', () => {
   const graded = (grade: GradedObject['grade']): GradedObject => ({ grade, provenance: 'catalog' });
+  // The reading before engine 3.5.8 (`ENGINE_READS_358_FROM`), stated outright so these cases keep testing it after the
+  // release moves `APP_VERSION`; the 3.5.8 reading is in tests/engine-358-sap-levels.spec.ts.
+  const BEFORE_358 = { engineVersion: '3.5.5' };
 
   test('no answer yet is no overlay, not an overlay counting zero', () => {
     const { model, nav } = fixture();
     const placed = sitesByElement(model, nav, sites(), calls());
-    expect(buildLevelOverlay(placed, {}, nav)).toBeNull();
+    expect(buildLevelOverlay(placed, {}, nav, BEFORE_358)).toBeNull();
   });
 
   test('the mark is the worst level of the objects behind the element, and names it', () => {
@@ -292,7 +295,7 @@ test.describe('the level overlay', () => {
       'VBAK@read': graded('C'),
       'ZSD_LOG@write': graded('D'),
       BAPI_SALESORDER_CREATE: graded('A'),
-    }, nav);
+    }, nav, BEFORE_358);
     expect(overlay).not.toBeNull();
     expect(overlay?.ids).toEqual(['e1']);
     // Worst first, the object that carries it named, the other two counted.
@@ -302,7 +305,7 @@ test.describe('the level overlay', () => {
   test('the note says which snapshot answered, and that there is only one', () => {
     const nav = { order: ['e1'] } as unknown as ProcessNavigation;
     const placed = new Map<string, ObjectSite[]>([['e1', [{ name: 'VBAK', kind: 'table', use: 'read', line: 10 }]]]);
-    const overlay = buildLevelOverlay(placed, { 'VBAK@read': graded('C') }, nav);
+    const overlay = buildLevelOverlay(placed, { 'VBAK@read': graded('C') }, nav, BEFORE_358);
     expect(overlay?.note).toBe(LEVEL_OVERLAY_NOTE);
     expect(LEVEL_OVERLAY_NOTE).toContain('abap-atc-cr-cv-s4hc');
     expect(LEVEL_OVERLAY_NOTE).toContain('Public Edition');
@@ -318,7 +321,7 @@ test.describe('the level overlay', () => {
       { name: 'VBAK', kind: 'table', use: 'read', line: 10 },
       { name: 'NOT_IN_THE_ANSWER', kind: 'function-module', use: null, line: 11 },
     ]]]);
-    const overlay = buildLevelOverlay(placed, { 'VBAK@read': graded('C') }, nav);
+    const overlay = buildLevelOverlay(placed, { 'VBAK@read': graded('C') }, nav, BEFORE_358);
     expect(overlay?.marks.get('e1')).toBe('C · VBAK (read)');
   });
 
@@ -343,7 +346,7 @@ test.describe('the level overlay', () => {
       'ZSD_ODDER@write': graded('Unknown'),
       'ZX_ONE@read': graded('Unknown'),
       'ZX_TWO@read': graded('Unknown'),
-    }, nav);
+    }, nav, BEFORE_358);
     // The letter keeps SAP's rollup (Unknown does not make the step worse);
     // VBAK is the one other graded object; the two ungraded ones are said,
     // not counted with it.

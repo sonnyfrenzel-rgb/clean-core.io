@@ -43,14 +43,21 @@ test.describe('enhancement technology detection', () => {
     expect(sections[0].objectType).toBe('Enhancement Section');
   });
 
-  test('reports BAdI usage as level B, not as a blocker', () => {
-    const found = of(`GET BADI lo_handle.`, 'enhancement');
+  test('reports BAdI usage as level B, not as a blocker (engine before 3.5.8)', () => {
+    const found = buildAbapEvidence(`GET BADI lo_handle.`, 'ZTEST', 'private', undefined, '3.5.5').findings.filter((f) => f.kind === 'enhancement');
     expect(found).toHaveLength(1);
     expect(found[0].objectType).toBe('BAdI');
     // A BAdI is an SAP-provided extension point — it must not be reported at
     // the same severity as an enhancement implementation.
     expect(found[0].severity).toBe('Low');
     expect(found[0].cleanCoreImpact).toContain('level B');
+  });
+
+  test('from engine 3.5.8 the kernel-based BAdI is level A by SAP Note 3578329, still not a blocker', () => {
+    const found = buildAbapEvidence(`GET BADI lo_handle.`, 'ZTEST', 'private', undefined, '3.5.8').findings.filter((f) => f.kind === 'enhancement');
+    expect(found).toHaveLength(1);
+    expect(found[0].severity).toBe('Low');
+    expect(found[0].cleanCoreImpact).toContain('SAP Note 3578329 counts the kernel-based BAdI as level A');
   });
 
   test('detects the classic exit handler', () => {

@@ -75,7 +75,7 @@ test.describe('partner classifications', () => {
 
   test('a partner classic API grades B from its file, with partner provenance — and only when asked', () => {
     const [name, entry] = Object.entries(partner.entries).find(([, e]) => e.state === 'classicAPI' && e.tadir === 'CLAS')!;
-    // The engine does not ask: a namespaced object SAP does not list stays unknown there.
+    // A lookup that does not ask (the engine before 3.5.8): a namespaced object SAP does not list stays unknown.
     const plain = gradeSapObject(name);
     expect(plain.grade).toBe('Unknown');
     expect('partnerClassification' in plain).toBe(false);
@@ -123,15 +123,21 @@ test.describe('partner classifications', () => {
   test('the product surfaces ask for the partner layer and say whose statement it is', () => {
     const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
     const route = read('app/api/abcd-classify/route.ts');
-    expect(route).toContain('functionModuleCatalogAnswer(name, readKey, { partner: true })');
+    expect(route).toContain('const lookup = { partner: true, engineVersion };');
+    expect(route).toContain('functionModuleCatalogAnswer(name, readKey, lookup)');
     expect(route).toContain('partnerClassifications');
     const panel = read('components/analyze/AbcdClassificationPanel.tsx');
     expect(panel).toContain('partnerClassificationSentence(');
     expect(panel).toContain('PARTNER_CLASSIFICATION_NOTE');
     expect(read('lib/it-findings-build.ts')).toContain('partnerClassificationViewLabel(');
-    // The evidence engine never asks: its output, signed evidence and the frozen digests stay as they are.
-    expect(read('lib/abap/evidence-model.ts')).not.toMatch(/partner:\s*true/);
-    expect(read('lib/abap/sap-class-references.ts')).not.toMatch(/partner:\s*true/);
+    // The evidence engine asks only from engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decision 13.12.2026) and never
+    // unconditionally: an older engine's output, signed evidence and the frozen digests stay as they are.
+    const engine = read('lib/abap/evidence-model.ts');
+    expect(engine).not.toMatch(/partner:\s*true/);
+    expect(engine).toContain('const catalogOptions = { rule: levelRule, partner: reads358 };');
+    expect(engine).toContain('const reads358 = engineReads358Apply(engine);');
+    // The class references read the partner layer only when the engine passes it (from 3.5.8), never on their own.
+    expect(read('lib/abap/sap-class-references.ts')).toContain('...(options.partner ? { partner: true } : {})');
     expect(getPartnerClassificationsRef()?.commit).toBe(partner.meta.commit);
   });
 

@@ -92,13 +92,22 @@ test.describe('calls: the message codes of "Usage of APIs" beside the priority',
   });
 });
 
-test.describe('deprecated objects: information by Note 3638292, the grade untouched', () => {
-  test('CL_AUNIT_ASSERT (deprecated, successor) and CL_APJ_SCP_TOOLS (no successor): priority 3; grades stay C and D', () => {
-    const withSuccessor = gradeSapObject('CL_AUNIT_ASSERT');
-    const without = gradeSapObject('CL_APJ_SCP_TOOLS');
+test.describe('deprecated objects: information by Note 3638292; the grade keeps its classification from engine 3.5.8', () => {
+  test('CL_AUNIT_ASSERT (deprecated, successor) and CL_APJ_SCP_TOOLS (no successor): priority 3; grades C and D before 3.5.8, A from it', () => {
+    const before = { engineVersion: '3.5.5' };
+    const withSuccessor = gradeSapObject('CL_AUNIT_ASSERT', undefined, before);
+    const without = gradeSapObject('CL_APJ_SCP_TOOLS', undefined, before);
     expect([withSuccessor.cloudView, without.cloudView]).toEqual(['deprecated', 'deprecated']);
     expect([withSuccessor.grade, without.grade]).toEqual(['C', 'D']);
     for (const g of [withSuccessor, without]) expect(expectedAtcMessage(g).text).toBe('ATC expected: deprecated API · priority 3 (information)');
+    // Owner decision 13.12.2026 (decision 3 of docs/design/abcd-vs-atc.md §6, "follow SAP", FAQ QG3): A from 3.5.8,
+    // and the ATC line stays the same.
+    const from = { engineVersion: '3.5.8' };
+    for (const name of ['CL_AUNIT_ASSERT', 'CL_APJ_SCP_TOOLS']) {
+      const g = gradeSapObject(name, undefined, from);
+      expect(g.grade).toBe('A');
+      expect(expectedAtcMessage(g).text).toBe('ATC expected: deprecated API · priority 3 (information)');
+    }
   });
 
   test('deprecated and classic API at once: the classification answers first, as before', () => {
