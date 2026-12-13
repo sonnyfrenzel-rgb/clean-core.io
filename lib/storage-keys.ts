@@ -10,6 +10,11 @@
  * holds `namedInPolicy` against the current privacy policy in both languages: true means section 7 names the key,
  * false means it does not (yet) — so the gap is a line in this file, not a surprise in a review.
  *
+ * Release rule (lawyer, statement 26c (2), 13.12.2026): a key section 7 does not name blocks a release unless the
+ * amended policy ships with it. The one way past is an exception the owner grants, recorded on the entry
+ * (`exception`: approved, submitted to the lawyer, deadline); the spec fails on an unnamed key without one and on the
+ * day after its deadline.
+ *
  * Pure and import-free, so the spec and any page can read it.
  */
 
@@ -31,6 +36,23 @@ export interface StorageKeyEntry {
   writtenFor: 'signed-in' | 'demo' | 'anyone';
   /** Whether privacy policy section 7 names the key today (both languages). */
   namedInPolicy: boolean;
+  /**
+   * Only on a key with `namedInPolicy: false` (statement 26c (2)): the owner's exception that lets a release ship the
+   * key before section 7 names it. ISO days: `approved` — the owner granted it; `submitted` — it went to the lawyer,
+   * before the release; `deadline` — the last day the key may stay unnamed. `tests/storage-keys-register.spec.ts`
+   * fails on an unnamed key without an exception and once the deadline has passed.
+   */
+  exception?: StorageKeyException;
+}
+
+/** The owner's exception for a key not yet named in section 7 (statement 26c (2)). */
+export interface StorageKeyException {
+  /** ISO day the owner approved the exception. */
+  approved: string;
+  /** ISO day it was submitted to the lawyer — before the release that ships the key. */
+  submitted: string;
+  /** ISO day by which section 7 must name the key; the register spec fails from the day after. */
+  deadline: string;
 }
 
 /** How the policy spells an entry: the key, or a family with "…" for the variable part. */
