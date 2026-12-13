@@ -193,6 +193,8 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
     if (twin && twin.expandsTo && todayRegions.has(n.expandsTo.toUpperCase())) {
       if (twin.kind !== n.kind) n.detail = { ...structuredClone(twin.detail ?? {}), ...(n.detail ?? {}) };
       n.kind = twin.kind;
+      // A level today draws collapsed (a one-step routine: the call is the step, the level opens on demand) is collapsed.
+      if (twin.collapsed && n.collapsed === undefined) n.collapsed = true;
       continue;
     }
     if (twin) {

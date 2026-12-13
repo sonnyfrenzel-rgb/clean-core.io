@@ -1152,6 +1152,21 @@ class ProcessBuilder {
       }
       if (arm.length) outs.push(...this.walk(br.children, arm, ctx));
     }
+    // `CLEANUP` (for today's steps, `todaysSteps`; L6's own reading does not walk it): when an exception leaves the TRY
+    // uncaught, the cleanup runs and the exception goes on — a boundary on the body's last call, the cleanup's steps,
+    // and an error end on the `CLEANUP` that passes the exception on (codex code-engine-04), never the flow after ENDTRY.
+    for (const br of b.branches) {
+      if (!this.todaysSteps || br.head === null || this.list[br.head].kind !== 'Cleanup' || !this.hasExecutable(br.children)) continue;
+      const host = t.calls[t.calls.length - 1] ?? t.first;
+      const h = host ? this.nodes.find((x) => x.id === host) : undefined;
+      if (!h || ['gateway', 'parallel-gateway', 'loop', 'start', 'end', 'end-error', 'error-boundary'].includes(h.kind)) continue;
+      const head = this.list[br.head];
+      const bid = this.id(head.index);
+      this.nodes.push({ id: bid, kind: 'error-boundary', label: 'CLEANUP', anchor: this.anchor(head), region: ctx.key, container: ctx.container, detail: { attachedTo: host, source: 'CLEANUP' } });
+      this.edges.push({ from: host!, to: bid, kind: 'boundary', condition: '' });
+      const out = this.walk(br.children, [{ from: bid, kind: 'sequence', condition: '' }], ctx);
+      if (out.length) this.emit(ctx, out, 'end-error', head, 'CLEANUP', { detail: { propagates: true } });
+    }
     return outs;
   }
 
