@@ -89,7 +89,8 @@ scheduled run reaches the admin the same day, and main deploys wait for the owne
 - The analysis handover is now the **Analysis report**. One choice of reader — Steering brief, Process handover,
   Technical evidence, Complete report — preselected from the view you came from and never written into the file; the
   real A4 pages beside it with thumbnails, page numbers and contents; Word + PDF by default, the other formats one tap
-  away; a toast instead of the files step. Files are named `*-analysis-report.*`.
+  away; a toast instead of the files step. The documents and the ZIP are named `*-analysis-report.*`; the workbook
+  stays `*-analysis-tables.xlsx`, the process `*_Process.bpmn`.
 - The report leads with the answer: a cover with the score and one sentence, and an executive summary in every
   edition — four figures, the distance from 100, the objects by Level A–D as orientation, the route, where the
   decision stands and the next step. The process lists each step's rules and findings, linked by line ranges;

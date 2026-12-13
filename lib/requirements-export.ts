@@ -998,7 +998,9 @@ const BLOCK_STYLES = [
 /** Table Grid's first row: bold on a light fill — a framed document's header rows take their look from here. */
 const GRID_FIRST_ROW = '<w:tblStylePr w:type="firstRow"><w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/></w:tcPr></w:tblStylePr>';
 
-const STYLES_BLOCKS = STYLES_WITH_H4.replace('</w:tblPr></w:style>', `</w:tblPr>${GRID_FIRST_ROW}</w:style>`).replace('</w:styles>', `${BLOCK_STYLES}</w:styles>`);
+const STYLES_BLOCKS = STYLES_WITH_H4.replace('</w:styles>', `${BLOCK_STYLES}</w:styles>`);
+/** A framed document's styles: Table Grid with its first-row format. Without a frame no table takes it. */
+const STYLES_BLOCKS_FRAMED = STYLES_BLOCKS.replace('</w:tblPr></w:style>', `</w:tblPr>${GRID_FIRST_ROW}</w:style>`);
 
 const PACKAGE_PARTS: Record<string, string> = {
   '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
@@ -1053,7 +1055,7 @@ function withCoreProperties(parts: Record<string, string>, statements: readonly 
  */
 export function blocksDocxParts(blocks: DocBlock[], meta: DocxMeta = {}, rasters: ReadonlySet<string> = new Set()): Record<string, string> {
   const frame = meta.frame ?? null;
-  let parts: Record<string, string> = { ...PACKAGE_PARTS, 'word/styles.xml': STYLES_BLOCKS, 'word/document.xml': blocksDocument(blocks, rasters, frame) };
+  let parts: Record<string, string> = { ...PACKAGE_PARTS, 'word/styles.xml': frame ? STYLES_BLOCKS_FRAMED : STYLES_BLOCKS, 'word/document.xml': blocksDocument(blocks, rasters, frame) };
   if (frame) parts = withFrame(parts, frame);
   const media = docxFigureMedia(blocks);
   if (media.length) {

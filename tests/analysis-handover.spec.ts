@@ -337,6 +337,9 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
     expect(handoverZipped(new Set<HandoverFormat>(['csv', 'md']))).toBe(false);
     expect(handoverFileCount(new Set<HandoverFormat>(['csv']))).toBe(3);
     expect(handoverFileName('Z MM/PO', 'zip')).toBe('Z_MM_PO-analysis-report.zip');
+    // The names the CHANGELOG states: the documents carry the report's name, the workbook its own.
+    expect(handoverFileName('Z MM/PO', 'docx')).toBe('Z_MM_PO-analysis-report.docx');
+    expect(handoverFileName('Z MM/PO', 'xlsx')).toBe('Z_MM_PO-analysis-tables.xlsx');
     expect(analysisHandoverHref('p 1')).toBe('/project/p%201/analyze/handover');
     expect(analysisHandoverHref('p 1', 'it')).toBe('/project/p%201/analyze/handover?view=it');
   });

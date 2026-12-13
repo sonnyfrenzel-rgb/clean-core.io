@@ -185,6 +185,9 @@ test.describe('the Word report (server-free)', () => {
     // The header row keeps its direct fill there.
     expect(xml).toContain('<w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>');
     expect(xml).toContain('<w:tblStyle w:val="Grid"/><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tr>');
+    // Its tables carry no tblLook, so Table Grid carries no first-row format a reader could apply to a title page's first row.
+    expect(parts['word/styles.xml']).not.toContain('<w:tblStylePr w:type="firstRow">');
+    expect(parts['word/styles.xml']).toContain('<w:name w:val="Table Grid"/>');
   });
 
   test('the new blocks in Markdown and HTML: callout, facts, stats, the eyebrow — escaped', () => {
@@ -273,6 +276,18 @@ test.describe('the workbook (server-free)', () => {
     const second = wb.getWorksheet('Business rules')!;
     expect((second.views[0] as { state?: string }).state).toBe('frozen');
     expect(JSON.stringify(second.autoFilter)).toContain('A1:B2');
+  });
+
+  test('a digit string with a leading zero stays text, and so does its column — the literal 0005 keeps its zeros', async () => {
+    const values: HandoverTable = { name: 'Business rules', slug: 'business-rules', head: ['Rule', 'Value', 'Places'], rows: [['BR-001', '0005', '3'], ['BR-002', '10', '0']] };
+    const shape = workbookColumns(values);
+    expect(shape[1].numeric).toBe(false);
+    expect(shape[2].numeric).toBe(true);
+    const ws = (await loaded([values])).getWorksheet('Business rules')!;
+    expect(ws.getRow(2).getCell(2).value).toBe('0005');
+    expect(ws.getRow(3).getCell(2).value).toBe('10');
+    expect(ws.getRow(2).getCell(3).value).toBe(3);
+    expect(ws.getRow(3).getCell(3).value).toBe(0);
   });
 
   test('the level column says it is orientation, and its header is set apart', async () => {

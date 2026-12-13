@@ -153,7 +153,7 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
 
     // Word + PDF: one Word file saved, the PDF through the print dialog.
     const [docxDownload] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-handover-download]').click()]);
-    expect(docxDownload.suggestedFilename()).toMatch(/^Z_MM_PO_APPROVAL-analysis-(handover|report)\.docx$/);
+    expect(docxDownload.suggestedFilename()).toBe('Z_MM_PO_APPROVAL-analysis-report.docx');
     const docx = await JSZip.loadAsync(fs.readFileSync((await docxDownload.path())!));
     const xml = await docx.file('word/document.xml')!.async('string');
     expect(xml).toContain('is not signed itself');
@@ -169,10 +169,11 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
     await expect(page.locator('[data-handover-download]')).toHaveText('Download 4 files as ZIP');
     const [zipDownload] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-handover-download]').click()]);
     const zip = await JSZip.loadAsync(fs.readFileSync((await zipDownload.path())!));
+    expect(zipDownload.suggestedFilename()).toBe('Z_MM_PO_APPROVAL-analysis-report.zip');
     const names = Object.keys(zip.files).sort();
-    expect(names.some((n) => n.endsWith('.docx'))).toBe(true);
-    expect(names.some((n) => n.endsWith('.xlsx'))).toBe(true);
-    expect(names).toContain('Z_MM_PO_APPROVAL_Process.bpmn');
+    expect(names).toEqual(['Z_MM_PO_APPROVAL-analysis-report.docx', 'Z_MM_PO_APPROVAL-analysis-tables.xlsx', 'Z_MM_PO_APPROVAL_Process.bpmn']);
+    const bpmn = await zip.file('Z_MM_PO_APPROVAL_Process.bpmn')!.async('string');
+    expect(bpmn).toContain('<bpmn:definitions');
     await shot(page, 'report-downloaded-1440');
 
     // One format: its own file, no ZIP.
@@ -180,6 +181,7 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
     await page.locator('input[data-handover-format-toggle="md"]').check();
     await expect(page.locator('[data-handover-download]')).toHaveText('Download Markdown');
     const [mdDownload] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.locator('[data-handover-download]').click()]);
+    expect(mdDownload.suggestedFilename()).toBe('Z_MM_PO_APPROVAL-analysis-report.md');
     const md = fs.readFileSync((await mdDownload.path())!, 'utf8');
     expect(md).toContain('## 7 · Ready to decide? The next step');
     expect(md).toContain('No AI-written text.');

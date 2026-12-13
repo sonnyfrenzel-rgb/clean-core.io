@@ -189,8 +189,11 @@ export function columnLetters(n: number): string {
 /** The widest column the workbook draws, in characters; wider text wraps. */
 export const WORKBOOK_MAX_WIDTH = 60;
 const WORKBOOK_MIN_WIDTH = 10;
-/** A whole number short enough to stay exact — the only text the workbook writes as a number. */
-const WHOLE = /^\d{1,9}$/;
+/**
+ * A whole number short enough to stay exact — the only text the workbook writes as a number. A leading zero (`0005`,
+ * a literal from the code) is text: as a number it would lose the zeros.
+ */
+const WHOLE = /^(0|[1-9]\d{0,8})$/;
 
 /** How each column is drawn: its width from the longest line it holds (capped), whether it wraps, whether it is a count. */
 export function workbookColumns(table: Pick<HandoverTable, 'head' | 'rows'>): Array<{ width: number; wrap: boolean; numeric: boolean }> {
