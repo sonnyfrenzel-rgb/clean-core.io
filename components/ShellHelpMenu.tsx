@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronDown, CircleHelp, Keyboard, MessageSquare, X } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { BookOpen, ChevronDown, CircleHelp, Keyboard, MessageSquare, Play, Signpost, X } from 'lucide-react';
+import { ANALYZE_GUIDE_ASK_EVENT, ANALYZE_OPENING_ASK_EVENT } from '@/lib/analyze-opening';
 import { cn } from '@/lib/utils';
 import { CC_BUTTON_BASE, CC_BUTTON_DENSITY_CLASSES, CC_BUTTON_VARIANT_CLASSES } from '@/components/cc/Button';
 import CcIconButton from '@/components/cc/IconButton';
@@ -277,6 +279,9 @@ export default function ShellHelpMenu({
   } = useShellMenu();
   const [dialogOpen, setDialogOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // On Analyze, Help carries the start mode's two ways back (ADR-146): the guide through the three views, and the
+  // opening screen played again. The page listens; nothing is stored by asking.
+  const onAnalyze = /^\/project\/[^/]+\/analyze\/?$/.test(usePathname() ?? '');
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
 
@@ -370,6 +375,43 @@ export default function ShellHelpMenu({
             </span>
           </button>
           <hr className={SHELL_MENU_SEPARATOR} />
+          {onAnalyze ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                data-help-analyze-guide=""
+                onClick={() => {
+                  closeMenu(false);
+                  window.dispatchEvent(new Event(ANALYZE_GUIDE_ASK_EVENT));
+                }}
+              >
+                <Signpost size={16} aria-hidden={true} />
+                <span className="flex min-w-0 flex-col">
+                  <span>Guide: the three views</span>
+                  <span className="text-[12px] leading-snug font-medium text-cc-ink-muted">Business, IT and Management in three stops</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                data-help-analyze-opening=""
+                onClick={() => {
+                  closeMenu(false);
+                  window.dispatchEvent(new Event(ANALYZE_OPENING_ASK_EVENT));
+                }}
+              >
+                <Play size={16} aria-hidden={true} />
+                <span className="flex min-w-0 flex-col">
+                  <span>Play the opening again</span>
+                  <span className="text-[12px] leading-snug font-medium text-cc-ink-muted">What the engine did with this program</span>
+                </span>
+              </button>
+              <hr className={SHELL_MENU_SEPARATOR} />
+            </>
+          ) : null}
           <button
             type="button"
             role="menuitem"

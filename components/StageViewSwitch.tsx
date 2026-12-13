@@ -5,6 +5,7 @@ import CcSegmentedControl from '@/components/cc/SegmentedControl';
 import { VIEW_LABELS, WORKSPACE_VIEWS } from '@/lib/workspace-model';
 import { stageViewOf, switchStageView } from '@/lib/location-search';
 import { wt } from '@/lib/workspace-messages';
+import { VIEW_ANSWERS } from '@/lib/analyze-opening';
 import type { WorkspaceView } from '@/lib/workspace-model';
 
 /**
@@ -30,8 +31,11 @@ const HAND_OFF_MS = 60_000;
  * address and nowhere else, never on an artefact, a run or a signature.
  *
  * On a phone the three segments share the row under the way back (`stretch`).
+ *
+ * `hints`: each segment says under its name what the view answers — while Analyze's guide runs, and only then
+ * (ADR-146). The words are drawn, not spoken: the guide's card says them, and a radio's name stays the view's.
  */
-export default function StageViewSwitch({ search }: { search: string }) {
+export default function StageViewSwitch({ search, hints = false }: { search: string; hints?: boolean }) {
   const view = stageViewOf(search);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,7 +58,7 @@ export default function StageViewSwitch({ search }: { search: string }) {
         label={wt('page.view')}
         value={view}
         onChange={onChange}
-        segments={WORKSPACE_VIEWS.map((v) => ({ value: v, label: VIEW_LABELS[v] }))}
+        segments={WORKSPACE_VIEWS.map((v) => ({ value: v, label: VIEW_LABELS[v], ...(hints ? { hint: VIEW_ANSWERS[v] } : {}) }))}
       />
     </div>
   );

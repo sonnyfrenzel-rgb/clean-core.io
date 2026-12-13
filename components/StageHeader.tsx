@@ -120,6 +120,7 @@ export default function StageHeader({
   onTool,
   toolsAfter,
   backToMyWorkspace = false,
+  viewHints = false,
   view,
   place,
   backTo,
@@ -158,6 +159,11 @@ export default function StageHeader({
   toolsAfter?: React.ReactNode;
   /** The way back is My workspace whatever the address says — Analyze in the Business view, the project's entry. */
   backToMyWorkspace?: boolean;
+  /**
+   * The view switch says under each view what it answers — Analyze's guide through the three views, while it runs and
+   * only then (owner decision 13.12.2026, ADR-146).
+   */
+  viewHints?: boolean;
   /**
    * The right end of the head row: `switch` (Business | IT | Management), `one-page` (the note), or `none`. Defaults
    * by tool (`familyViewMode`): the switch on Analyze and Design, the note on the five others.
@@ -341,7 +347,7 @@ export default function StageHeader({
             )}
           </div>
           <div data-stage-head-end="" className={`flex flex-wrap items-center gap-2 ${mode === 'switch' ? 'max-[720px]:w-full' : ''}`}>
-            {mode === 'switch' ? <StageViewSwitch search={search} /> : null}
+            {mode === 'switch' ? <StageViewSwitch search={search} hints={viewHints} /> : null}
             {mode === 'one-page' ? (
               // On a phone the note steps back: the header's chrome stays short (UX review 22.11.2026, finding 10).
               <p data-one-page-note="" className="m-0 inline-flex min-h-8 items-center gap-2 cc-text-cell text-cc-ink-muted max-sm:hidden">

@@ -1,0 +1,208 @@
+import { test, expect, type Page } from './helpers/test';
+import { seedLayoutProject } from './helpers/analyze-layout';
+import { signInThroughForm, type SeededProject } from './helpers/seed-project';
+
+/**
+ * Analyze's start mode, rendered (ADR-146; mockup `docs/roadmap/analyze-start-mode-mockup.html`; owner decisions
+ * 13.12.2026): the opening screen on the first open of a signed project, at 1440 and at 390, with the guide through
+ * the three views after it; Esc; reduced motion; a deep link and a later open that never play it. Needs the
+ * emulators and a server. The logic is held server-free by tests/analyze-start-mode.spec.ts.
+ *
+ * The suite's other specs see every project as opened and the guide as given (`settleStartMode` in
+ * tests/helpers/test.ts); this one switches that off with `cc.test.start-mode = on`.
+ */
+
+test.describe.configure({ mode: 'serial' });
+
+let seeded: SeededProject & { po: string };
+
+test.beforeAll(async () => {
+  test.setTimeout(300_000);
+  seeded = await seedLayoutProject('start-mode');
+});
+
+async function startModeOn(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('cc.test.start-mode', 'on');
+    } catch {
+      /* no storage: the spec fails on the missing opening instead */
+    }
+  });
+}
+
+/** The findings counter never shows a number its breakdown contradicts (the mockup's nit, fixed). */
+async function findingsConsistent(page: Page): Promise<void> {
+  const tile = page.locator('[data-analyze-opening-counter="findings"]');
+  if (!(await tile.count())) return;
+  const value = Number(await tile.getAttribute('data-value'));
+  const text = (await tile.innerText()).toLowerCase();
+  if (value === 0) expect(text, 'a 0 beside a severity breakdown').not.toMatch(/\d+ (critical|high|medium|low|info)/);
+}
+
+for (const [name, width, height] of [
+  ['1440', 1440, 900],
+  ['phone', 390, 844],
+] as const) {
+  test(`${name}: the opening plays the signed run, then Analyze opens with the guide through the three views`, async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width, height });
+    await startModeOn(page);
+    await signInThroughForm(page, seeded);
+    await page.goto(`/project/${seeded.po}/analyze`, { waitUntil: 'domcontentloaded' });
+
+    const opening = page.locator('[data-analyze-opening]');
+    await expect(opening).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-analyze-opening-skip]')).toBeVisible();
+    await expect(page.locator('[data-analyze-opening-skip]')).toBeFocused();
+    // The page behind stays mounted, inert and out of the way.
+    await expect(page.locator('[data-analyze-behind-opening="covered"]')).toHaveAttribute('inert', '');
+    // "From the engine": a chip the tool pages hide is kept here.
+    await expect(opening.locator('[data-family-chip="engine"]')).toBeVisible();
+    // One live line.
+    await expect(opening.locator('[aria-live]')).toHaveCount(1);
+
+    // While it plays: counters rise with what was placed, and the findings never say 0 beside a breakdown.
+    for (let i = 0; i < 12; i += 1) {
+      const phase = await opening.getAttribute('data-analyze-opening').catch(() => null);
+      if (phase === null || phase === 'ready') break;
+      await findingsConsistent(page);
+      await page.waitForTimeout(250);
+    }
+
+    // Ready: the three views, the signed line, "Open the analysis".
+    await expect(opening).toHaveAttribute('data-analyze-opening', 'ready', { timeout: 30_000 });
+    await expect(page.locator('[data-analyze-opening-view]')).toHaveCount(3);
+    await expect(page.locator('[data-analyze-opening-signed]')).toContainText('Signed');
+    await expect(page.locator('[data-analyze-opening-open]')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`opening-ready-${name}.png`), fullPage: true });
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sideways, 'no sideways scroll').toBeLessThanOrEqual(0);
+
+    // Analyze opens by itself, at most about six and a half seconds after the start of the replay.
+    await expect(opening).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible();
+
+    // The guide: one card between the title and the answer, markers on the page's own elements, hints in the switch.
+    const guide = page.locator('[data-analyze-guide="business"]');
+    await expect(guide).toBeVisible();
+    await expect(page.locator('[data-analyze-guide-title]')).toBeFocused();
+    await expect(page.locator('[data-guide-mark="1"]')).toHaveCount(1);
+    await expect(page.locator('[data-guide-mark="2"]')).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.locator('[data-cc-segment-hint]')).toHaveCount(3);
+    const order = await page.evaluate(() => {
+      const g = document.querySelector('[data-analyze-guide]')!.getBoundingClientRect();
+      const title = document.querySelector('[data-stage-title]')!.getBoundingClientRect();
+      const answer = document.querySelector('[data-analyze-summary]')?.getBoundingClientRect();
+      return { afterTitle: g.top >= title.bottom, beforeAnswer: answer ? g.bottom <= answer.top : true };
+    });
+    expect(order).toEqual({ afterTitle: true, beforeAnswer: true });
+    await page.screenshot({ path: test.info().outputPath(`guide-business-${name}.png`), fullPage: false });
+
+    await page.locator('[data-analyze-guide-next="it"]').click();
+    await expect(page.locator('[data-analyze-guide="it"]')).toBeVisible({ timeout: 120_000 });
+    expect(new URL(page.url()).searchParams.get('view')).toBe('it');
+    await page.locator('[data-analyze-guide-next="management"]').click();
+    await expect(page.locator('[data-analyze-guide="management"]')).toBeVisible({ timeout: 120_000 });
+    await page.locator('[data-analyze-guide-next="finish"]').click();
+    await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-analyze-guide]')).toHaveCount(0);
+    await expect(page.locator('[data-analyze-guide-after]')).toBeVisible();
+    await expect(page.locator('[data-guide-mark]')).toHaveCount(0);
+    await expect(page.locator('[data-cc-segment-hint]')).toHaveCount(0);
+
+    // Remembered in this browser only.
+    const stored = await page.evaluate((po) => ({
+      opened: window.localStorage.getItem(`cc.analyze.opened.${po}`),
+      guide: window.localStorage.getItem('cc.analyze.guide.done'),
+    }), seeded.po);
+    expect(stored).toEqual({ opened: '1', guide: '1' });
+
+    // A later open: straight to Analyze, no opening, no guide.
+    await page.goto(`/project/${seeded.po}/analyze`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-analyze-opening]')).toHaveCount(0);
+    await expect(page.locator('[data-analyze-guide]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('Esc skips to exactly the page Analyze opens on', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startModeOn(page);
+  await signInThroughForm(page, seeded);
+  await page.goto(`/project/${seeded.po}/analyze`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-analyze-opening]')).toBeVisible({ timeout: 120_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0);
+  await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible();
+  await expect(page.locator('[data-analyze-behind-opening]')).toHaveCount(1);
+  await expect(page.locator('[data-analyze-behind-opening="covered"]')).toHaveCount(0);
+});
+
+test('reduced motion: the ready frame stands still, "Open the analysis" focused, and opens after three seconds', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startModeOn(page);
+  await signInThroughForm(page, seeded);
+  await page.goto(`/project/${seeded.po}/analyze`, { waitUntil: 'domcontentloaded' });
+  const opening = page.locator('[data-analyze-opening]');
+  await expect(opening).toHaveAttribute('data-analyze-opening', 'ready', { timeout: 120_000 });
+  await expect(opening).toHaveAttribute('data-analyze-opening-motion', 'reduced');
+  await expect(page.locator('[data-analyze-opening-open]')).toBeFocused();
+  await expect(opening).toContainText('Opens by itself in 3 s.');
+  await expect(opening).toHaveCount(0, { timeout: 10_000 });
+});
+
+test('a deep link never plays the opening', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startModeOn(page);
+  await signInThroughForm(page, seeded);
+  for (const address of [`/project/${seeded.po}/analyze#L42`, `/project/${seeded.po}/analyze?view=it`]) {
+    await page.goto(address, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-stage-title]')).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-analyze-opening]'), address).toHaveCount(0);
+  }
+  // Nothing was recorded either: the first open from a tile still has it to come.
+  const opened = await page.evaluate((po) => window.localStorage.getItem(`cc.analyze.opened.${po}`), seeded.po);
+  expect(opened).toBeNull();
+});
+
+test('Help plays the opening again and brings the guide back, on Analyze only', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startModeOn(page);
+  await signInThroughForm(page, seeded);
+  // Opened before in this browser: no opening on arrival.
+  await page.addInitScript((po) => {
+    window.localStorage.setItem(`cc.analyze.opened.${po}`, '1');
+    window.localStorage.setItem('cc.analyze.guide.done', '1');
+  }, seeded.po);
+  await page.goto(`/project/${seeded.po}/analyze`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0);
+
+  await page.locator('[data-help-menu-trigger]').click();
+  await page.locator('[data-help-analyze-guide]').click();
+  await expect(page.locator('[data-analyze-guide="business"]')).toBeVisible();
+  await page.locator('[data-analyze-guide-end]').click();
+  await expect(page.locator('[data-analyze-guide]')).toHaveCount(0);
+  await expect(page.locator('[data-analyze-guide-after]')).toBeVisible();
+
+  await page.locator('[data-help-menu-trigger]').click();
+  await page.locator('[data-help-analyze-opening]').click();
+  await expect(page.locator('[data-analyze-opening]')).toBeVisible();
+  await page.locator('[data-analyze-opening-skip]').click();
+  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0);
+
+  // Not on another tool.
+  await page.goto(`/project/${seeded.po}/tco`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-stage-title]')).toBeVisible({ timeout: 120_000 });
+  await page.locator('[data-help-menu-trigger]').click();
+  await expect(page.locator('[data-help-analyze-guide]')).toHaveCount(0);
+});

@@ -183,9 +183,11 @@ radius like the element. Never `outline: none` without this substitute. The focu
   (checked 15.09.2026). Integration only after checking the individual assets and the bundle size (icons around 5 MB
   unpacked) — as SVG paths, never as web components.
 - **Motion only where it explains a change of state**, 150–250 ms, can be switched off with `prefers-reduced-motion`. No
-  continuous motion, no blinking, no pulsing dots without text. Two stagings are allowed because they explain
-  something: the build-up — nodes grow out of their line (§5.1) — and the three views in "New project" (§6.1.1). Both
-  run once, can be skipped and stand still under reduced motion. **On the public home page**
+  continuous motion, no blinking, no pulsing dots without text. Three stagings are allowed because they explain
+  something: the build-up — nodes grow out of their line (§5.1) —, the three views in "New project" (§6.1.1), and
+  since 13.12.2026 Analyze's opening screen (ADR-146, §5.4): the engine's four stages replayed from the signed run on
+  the first open of a project, about five seconds. All three run once, can be skipped and stand still under reduced
+  motion. **On the public home page**
   (mockup `docs/roadmap/clean-core-landing-v3_0.html`, accepted) the same rules apply to its interactions:
   the views stage runs once, everything else moves only on the visitor's action.
 - **Focus on the dark code surface:** the ring takes `--cc-code-name` `#93c5fd` (11.2 : 1 on `#030712`) instead of
@@ -734,7 +736,7 @@ the process owner.*), *Who is involved* (*Reconstructed*) and *Questions to sett
 surprises for the business, then the rule questions, the basket line into Design). Every sentence carries its line,
 which opens the code beside the map; each block stands as a placeholder that says what it is reading until its text
 is in; the AI chip stands only on a block a model wrote. *Next step* stands under it until AB-4's two endings replace
-it. Analyze shows no coach marks. The paced build-up
+it. Analyze shows no coach marks; since 13.12.2026 it has a start mode instead — an opening screen on a project's first open and a guide card per view (ADR-146, §5.4). The paced build-up
 described in §5.1–§5.2 retired with v3.1.0 (AB-3): the names arrive on the map itself (below), and the sections
 describing the build-up stand as the record of what it was. **Since 3.5.0 Analyze, Management is a page of its own**
 (AB-10, ADR-143, `components/analyze/AnalyzeManagement.tsx`): the answer card *Keep, rebuild or retire: what does this
@@ -868,6 +870,21 @@ build-up ends (owner decisions 03.10.2026). The limits stay: "Skip" is always vi
 "Continue" runs it on, `prefers-reduced-motion` and Skip go straight to the end state, a second visit has no build-up,
 and the end state never waits for a model — the map's place says what is still being written and signed
 (`lib/first-look-buildup.ts`).
+
+**The third staging — Analyze's start mode (ADR-146, owner decisions 13.12.2026, mockup
+`docs/roadmap/analyze-start-mode-mockup.html`).** On the first open of a project in this browser — from a My workspace
+tile, or right after a start — an opening screen lies over Analyze for a few seconds and shows only what the engine
+did with this program: read the code, rebuild the process, find the rules, sign the run, then the three views and
+*Open the analysis*. Opening an analysed project has nothing left to compute, so it **replays the stored run at a fixed
+pace of about five seconds** — the one accepted exception to "no artificial minimum durations", because every frame
+shows the run's real content (lines, the map's own elements with their lines, the rules with their lines, the findings
+by severity) and nothing waits for a model; after a start the last phase ends when the run is signed. Never on a deep
+link or a later open; Skip is always visible, Esc works, both land on the same page; reduced motion shows the ready
+frame still and opens after 3 s; Help plays it again. No model text and no invented number: a fact the run lacks is
+left out. On the first project opened in a browser a **guide through the three views** follows — one card per view
+between the title and the answer, numbered markers on the page's own elements, covering nothing, ended at every stop,
+brought back from Help; while it runs the view switch says what each view answers. Remembered in the browser only
+(`cc.analyze.opened.<projectId>`, `cc.analyze.guide.done`). It is not a coach mark: those stay retired (ADR-109 (5)).
 
 ### 5.5 What is there afterwards
 
@@ -1396,6 +1413,7 @@ Sonny 15.09.2026):
 
 | Version | Date | What |
 |---|---|---|
+| 1.8.21 | 13.12.2026 | Analyze start mode (ADR-146, owner decisions 13.12.2026): the opening screen on a project's first open in a browser and after a start — the engine's four stages replayed from the signed run, about 5 s, skippable, still under reduced motion — and the guide through the three views; §1.7 allows a third staging, §5.4 records the fixed-pace replay as its one exception, §5 says Analyze's start mode replaces no coach mark |
 | 1.8.20 | 27.11.2026 | Decide in one go (ADR-145, owner decisions 25.11.2026): §2.12 the Decide page (was Re-design) with the cost line, the four options as one choice, route and business questions or reason, one bar and one dialog, and the result that ends; Design's Management view shows the decided option (no *Confirm target*, no checklist, no four options); §5 Analyze, Management's one action *Decide what happens to it* |
 | 1.8.19 | 23.11.2026 | Analyze, IT is one page, code first, in the family frame (AB-9, ADR-140, §5.6); the workspace page dissolves and `/project/<id>` redirects every address to Analyze (AB-11, §2.3); the coach marks retire (§6.2); one line-anchor notation, "line 243" (Q11, §3) |
 | 1.8.18 | 23.11.2026 | Analyze, Management as a page of its own and Re-design as the way on (ADR-143, owner 23.11.2026): §2.12 the *Re-design ›* group in the tool row of Analyze and the Re-design page (`/project/[id]/redesign`) with the decision as step 2; §5 the Management page of Analyze (AB-10), one primary action *Re-design this program*, the decision read-only. |
