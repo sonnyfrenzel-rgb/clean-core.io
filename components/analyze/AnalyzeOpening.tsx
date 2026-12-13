@@ -212,8 +212,21 @@ export default function AnalyzeOpening({
     return () => document.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (reduced && isReady) openRef.current?.focus({ preventScroll: true });
-  }, [reduced, isReady]);
+    if (!reduced || !isReady) return;
+    // The button stands in the ready frame, which can mount a frame after `isReady` turns true (the facts read first):
+    // focus it now if it is there, else on the next frames until it is.
+    let frame = 0;
+    let tries = 0;
+    const focusOpen = () => {
+      if (openRef.current) {
+        openRef.current.focus({ preventScroll: true });
+        return;
+      }
+      if (tries++ < 30) frame = requestAnimationFrame(focusOpen);
+    };
+    focusOpen();
+    return () => cancelAnimationFrame(frame);
+  }, [reduced, isReady, facts]);
 
   const counters = facts ? countersAt(facts, shownT, isSigned) : null;
   const head = facts ? phaseHeadline(facts, phase) : { title: 'Reading your code', sub: '' };

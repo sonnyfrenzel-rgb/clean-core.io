@@ -35,8 +35,8 @@ async function startModeOn(page: Page): Promise<void> {
 async function findingsConsistent(page: Page): Promise<void> {
   const tile = page.locator('[data-analyze-opening-counter="findings"]');
   if (!(await tile.count())) return;
-  const value = Number(await tile.getAttribute('data-value'));
-  const text = (await tile.innerText()).toLowerCase();
+  // One read of both: the counter rises between two separate reads.
+  const { value, text } = await tile.evaluate((el) => ({ value: Number(el.getAttribute('data-value')), text: (el as HTMLElement).innerText.toLowerCase() }));
   if (value === 0) expect(text, 'a 0 beside a severity breakdown').not.toMatch(/\d+ (critical|high|medium|low|info)/);
 }
 
