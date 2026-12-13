@@ -513,3 +513,34 @@ test('the contract is not folded into the run signature', () => {
   expect(routeSrc).not.toContain('architecture-contract');
   expect(routeSrc).toContain("Omit<AnalysisRun, 'runHash' | 'signature' | 'analysis'>");
 });
+
+// QA full review of a715901aafed (bd6788f3a351): under a deviation to the on-stack route, the side-by-side
+// alternative said "no construct of this run requires a decoupled runtime" while the run's drivers said the
+// opposite. From engine 3.5.9 it names the drivers and the deviation; a contract of an older run keeps its bytes.
+test.describe('a deviation does not deny the drivers that pointed off the stack', () => {
+  test('the side-by-side alternative names the drivers and the deviation, never "no construct requires"', () => {
+    const c = contractFor(SOURCE_OFF_STACK, 'public', {
+      deviation: { chosen: 'in-app-rap', reason: 'The RFC target is retired this quarter.' },
+    });
+    expect(c.route.recommended).toBe('side-by-side-cap');
+    const side = alt(c, 'side-by-side-cap');
+    expect(side.verdict).toBe('rejected');
+    expect(side.basis).toBe('stipulation');
+    expect(side.reason).toContain('declared deviation');
+    expect(side.reason).toContain('first at line');
+    expect(side.reason).not.toMatch(/no construct of this run requires/i);
+    expect(side.citations.length).toBeGreaterThan(0);
+  });
+
+  test('a run of engine 3.5.8 keeps the contract it was bound to', () => {
+    const c = contractFor(SOURCE_OFF_STACK, 'public', {
+      deviation: { chosen: 'in-app-rap', reason: 'The RFC target is retired this quarter.' },
+    }, '3.5.8');
+    expect(alt(c, 'side-by-side-cap').reason).toMatch(/no construct of this run requires/i);
+  });
+
+  test('without drivers the side-by-side setting is unchanged', () => {
+    const c = contractFor(SOURCE_ON_STACK, 'public');
+    expect(alt(c, 'side-by-side-cap').reason).toMatch(/no construct of this run requires/i);
+  });
+});

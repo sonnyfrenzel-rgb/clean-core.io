@@ -1,6 +1,6 @@
 import type { BpmnTag, ExportContainer, ExportFlow, ExportModel, ExportNode } from './model';
 import { measureDrawing, ZERO_METRICS, type Drawing, type DrawnShape, type QualityReport, type ShapeKind } from './layout-quality';
-import { Router, type PortChoice, type Side } from './router';
+import { Router, ROUTING_BUDGET, type PortChoice, type RoutingBudget, type Side } from './router';
 import { blockWidth, lineHeight, textWidth, wrapText } from './text-metrics';
 
 /**
@@ -84,6 +84,13 @@ export interface PlaneLayout {
   labels: Map<string, PlacedLabel>;
   /** Wrapped names inside activities, by element id. */
   inside: Map<string, InsideText>;
+  /**
+   * Release 3.5.9 (external review A4-5): the flows and associations the router found no way for in the attempt the
+   * layout kept. Each sequence flow among them is drawn as a plain elbow from its source to its target, which may
+   * cross a shape, so it is not missing from the picture; an association among them is not drawn. The file counts
+   * them (`unroutedConnections` on `cc:reconstruction`, `BpmnExportStats.unrouted`). Undefined: everything routed.
+   */
+  unrouted?: string[];
 }
 
 export interface DiagramLayout {
@@ -123,6 +130,8 @@ export interface LayoutOptions {
   wrapOf?: (containerId: string) => number | undefined;
   /** Width of a note that explains a whole plane. Default {@link NOTE_W}. */
   noteWidth?: number;
+  /** The search work the drawing may spend, all planes together. Default {@link ROUTING_BUDGET}. */
+  routingBudget?: number;
 }
 
 /** The spacing a layout works with — the normal one, or `compact`. */
@@ -258,8 +267,9 @@ export function layoutModel(model: ExportModel, options: LayoutOptions = {}): Di
   const planes = new Map<string, PlaneLayout>();
   const base = options.compact ? (options.narrow && direction === 'TB' ? NARROW : COMPACT) : NORMAL;
   const sp = options.noteWidth ? { ...base, note: options.noteWidth } : base;
+  const budget: RoutingBudget = { left: options.routingBudget ?? ROUTING_BUDGET };
   for (const container of model.containers) {
-    planes.set(container.id, layoutContainer(container, direction, options.wrapOf?.(container.id) ?? options.wrap, sp));
+    planes.set(container.id, layoutContainer(container, direction, options.wrapOf?.(container.id) ?? options.wrap, sp, budget));
   }
 
   if (!model.pools.length) return { planes, direction };
@@ -529,7 +539,7 @@ interface Gaps {
   lead: number[];
 }
 
-function layoutContainer(container: ExportContainer, direction: Direction, wrap: number | undefined, sp: Spacing): PlaneLayout {
+function layoutContainer(container: ExportContainer, direction: Direction, wrap: number | undefined, sp: Spacing, budget: RoutingBudget): PlaneLayout {
   const byId = new Map(container.nodes.map((n) => [n.id, n]));
   const anchorOf = (n: ExportNode) => nodeAnchor(n);
   const taskSize = new Map<string, { lines: string[]; width: number; height: number }>();
@@ -609,18 +619,20 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
   }
 
   let best: PlaneLayout | null = null;
+  let bestUnrouted: string[] = [];
   let bestScore = Infinity;
   let bestRound = 0;
   for (let round = 0; round < MAX_ROUNDS && round - bestRound <= 4; round += 1) {
-    const attempt = attemptPlane(container, direction, grids, gaps, taskSize, sp);
+    const attempt = attemptPlane(container, direction, grids, gaps, taskSize, sp, budget);
     const report = measureDrawing(planeDrawing(container, attempt.plane));
     const score = ZERO_METRICS.reduce((n, k) => n + (report[k] as number), 0) + attempt.unrouted.length * 5;
     if (score < bestScore) {
       best = attempt.plane;
+      bestUnrouted = attempt.unrouted;
       bestScore = score;
       bestRound = round;
     }
-    if (score === 0) break;
+    if (score === 0 || budget.left <= 0) break;
     // Open the gaps next to everything that still collides, and try again.
     const blame = new Set<string>([...attempt.unrouted, ...blameOf(report)]);
     let grown = false;
@@ -645,7 +657,39 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
       gaps.row.forEach((r) => r.forEach((_, i) => { r[i] += sp.grow; }));
     }
   }
+  if (best && bestUnrouted.length) markUnrouted(best, container, bestUnrouted, direction);
   return best as PlaneLayout;
+}
+
+/**
+ * The best attempt still left connections without a way (external review A4-5). Until 3.5.9 it was returned as it
+ * was: the flow stood in the file's process but had no edge in its diagram, so a modeller drew a process with an
+ * arrow silently missing. Now the plane says which (`PlaneLayout.unrouted`), and each sequence flow among them gets
+ * a plain elbow — visible, if not clean, and counted.
+ */
+function markUnrouted(plane: PlaneLayout, container: ExportContainer, unrouted: string[], direction: Direction): void {
+  plane.unrouted = [...unrouted];
+  for (const id of unrouted) {
+    const flow = container.flows.find((f) => f.id === id);
+    const s = flow && plane.shapes.get(flow.sourceId);
+    const t = flow && plane.shapes.get(flow.targetId);
+    if (!s || !t) continue;
+    plane.edges.set(id, elbow(s, t, direction));
+  }
+}
+
+/** A plain connection from one box to another: out of the source's leading side, one bend, into the target. */
+function elbow(s: Bounds, t: Bounds, direction: Direction): Point[] {
+  if (direction === 'TB') {
+    const from = { x: Math.round(s.x + s.width / 2), y: s.y + s.height };
+    const to = { x: Math.round(t.x + t.width / 2), y: t.y };
+    const mid = Math.round((from.y + to.y) / 2);
+    return [from, { x: from.x, y: mid }, { x: to.x, y: mid }, to];
+  }
+  const from = { x: s.x + s.width, y: Math.round(s.y + s.height / 2) };
+  const to = { x: t.x, y: Math.round(t.y + t.height / 2) };
+  const mid = Math.round((from.x + to.x) / 2);
+  return [from, { x: mid, y: from.y }, { x: mid, y: to.y }, to];
 }
 
 /** Element ids a report holds responsible. */
@@ -691,6 +735,7 @@ function attemptPlane(
   gaps: Gaps,
   taskSize: Map<string, { lines: string[]; width: number; height: number }>,
   sp: Spacing,
+  budget: RoutingBudget,
 ): Attempt {
   const plane: PlaneLayout = { shapes: new Map(), edges: new Map(), labels: new Map(), inside: new Map() };
   const byId = new Map(container.nodes.map((n) => [n.id, n]));
@@ -908,7 +953,7 @@ function attemptPlane(
     xs.push(p.x);
     ys.push(p.y);
   }
-  const router = new Router(xs, ys, obstacles);
+  const router = new Router(xs, ys, obstacles, budget);
 
   // ---- a branch label, on the first leg of its flow, placed as soon as the
   // flow is drawn — and from then on an obstacle every later line goes around ----

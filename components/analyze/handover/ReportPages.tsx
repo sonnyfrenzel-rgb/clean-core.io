@@ -83,8 +83,9 @@ export function useReportLayout(input: HandoverInput, options: HandoverOptions):
       style={{ width: PAGE_CONTENT_WIDTH }}
     >
       {blocks.map((b, i) => (
-        // A block drawn in a column of a pair is measured at the column's width.
-        <div key={i} data-measure={i} style={inPair(blocks, i) ? { width: PAIR_COLUMN_WIDTH } : undefined}>
+        // A block drawn in a column of a pair is measured at the column's width. `flow-root` keeps a block's own
+        // top margin (a sub-heading's) inside the measurement, as the sheet's flex column keeps it on the page.
+        <div key={i} data-measure={i} className="flow-root" style={inPair(blocks, i) ? { width: PAIR_COLUMN_WIDTH } : undefined}>
           <ReportBlockView b={b} />
         </div>
       ))}

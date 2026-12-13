@@ -414,7 +414,8 @@ test.describe('the store, against the Firestore emulator', () => {
   test('the test suite is stored beside the project, held to the rules the browser write was held to', async () => {
     const ref = await seed({ ...BASE });
     const cases = [{ id: 'TC_1', name: 'n', status: 'Pending' }];
-    const body = { testCases: cases, testSuite: { code: 'c', extra: 'dropped' }, coverageEstimate: { percentage: '80%' }, manualTestingRequirements: [] };
+    // `generatedCodeSha256: null` — the page names the package it wrote for, here none (required since 3.5.9, A4-7).
+    const body = { testCases: cases, testSuite: { code: 'c', extra: 'dropped' }, coverageEstimate: { percentage: '80%' }, manualTestingRequirements: [], generatedCodeSha256: null };
     const out = await storeTestSuite(db(), { projectId: ref.id, uid: 'owner', body });
     expect(out.status).toBe(200);
     const project = await withStoredArtefacts(db(), ref, await raw(ref));

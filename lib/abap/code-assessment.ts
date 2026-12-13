@@ -14,6 +14,7 @@ import { APP_VERSION } from '../version';
 import { guidelineChecksApply } from './guideline-checks-gate';
 import { precisionFixesApply } from './precision-fixes-gate';
 import { readClaimsApply } from './read-claims-gate';
+import { engineReads359Apply } from './engine-reads-359-gate';
 import { isCustomerObject, isNamespacedObject } from './abcd-classification';
 
 // Well-known SAP standard tables and their recommended API/CDS replacements
@@ -188,6 +189,8 @@ export function extractDataCoupling(
   const engine = engineVersion === undefined ? APP_VERSION : engineVersion;
   const contextual = guidelineChecksApply(engine);
   const precisionFixes = precisionFixesApply(engine);
+  // From 3.5.9 (`ENGINE_READS_359_FROM`): a possible access stays possible beside an established one.
+  const possibleStaysPossible = engineReads359Apply(engine);
   const entries: DataCouplingEntry[] = [];
 
   interface TableStats {
@@ -198,6 +201,12 @@ export function extractDataCoupling(
     /** Occurrences that are the table itself rather than a possible target. */
     known: number;
     possibleTargetOf: Set<string>;
+    /** Established accesses only: the occurrences that are the table itself. */
+    knownReads: number;
+    knownWrites: number;
+    /** The dynamic names through which a read or a write of this table is only possible. */
+    possibleReadOf: Set<string>;
+    possibleWriteOf: Set<string>;
     routes: Set<DependencyRoute>;
     programs: Set<string>;
     lineNumbers: number[];
@@ -221,6 +230,10 @@ export function extractDataCoupling(
         references: 0,
         known: 0,
         possibleTargetOf: new Set(),
+        knownReads: 0,
+        knownWrites: 0,
+        possibleReadOf: new Set(),
+        possibleWriteOf: new Set(),
         routes: new Set(),
         programs: new Set(),
         lineNumbers: [],
@@ -231,8 +244,15 @@ export function extractDataCoupling(
     if (dependency.access === 'write') stats.writes++;
     else if (dependency.access === 'read') stats.reads++;
     else stats.references++;
-    if (dependency.possibleTargetOf) stats.possibleTargetOf.add(dependency.possibleTargetOf);
-    else stats.known++;
+    if (dependency.possibleTargetOf) {
+      stats.possibleTargetOf.add(dependency.possibleTargetOf);
+      if (dependency.access === 'write') stats.possibleWriteOf.add(dependency.possibleTargetOf);
+      else if (dependency.access === 'read') stats.possibleReadOf.add(dependency.possibleTargetOf);
+    } else {
+      stats.known++;
+      if (dependency.access === 'write') stats.knownWrites++;
+      else if (dependency.access === 'read') stats.knownReads++;
+    }
     stats.routes.add(dependency.route);
     if (dependency.program) stats.programs.add(dependency.program);
     if (!stats.lineNumbers.includes(dependency.line)) {
@@ -243,8 +263,21 @@ export function extractDataCoupling(
 
   // Convert map to entries
   for (const [tableName, stats] of statsMap) {
-    const hasRead = stats.reads > 0;
-    const hasWrite = stats.writes > 0;
+    const possibleOnly = stats.known === 0;
+    /**
+     * From 3.5.9: where the table has established accesses, they alone set the
+     * access type, the counts and the risk. A write through a dynamic name the
+     * source does not close (`MODIFY (p_tab)` with `p_tab` DEFAULT 'ZORDERS')
+     * is possible, not established, and turned a certain read into
+     * "Read/Write", High, with nothing saying so. The possible accesses are
+     * listed on the entry and named in its recommendation instead. An entry of
+     * possible accesses only keeps its reading (`possibleTargetOf`).
+     */
+    const splitPossible = possibleStaysPossible && !possibleOnly;
+    const hasRead = splitPossible ? stats.knownReads > 0 : stats.reads > 0;
+    const hasWrite = splitPossible ? stats.knownWrites > 0 : stats.writes > 0;
+    const possibleWriteOf = splitPossible && stats.knownWrites === 0 ? [...stats.possibleWriteOf].sort() : [];
+    const possibleReadOf = splitPossible && stats.knownReads === 0 ? [...stats.possibleReadOf].sort() : [];
     const isCustom = tableName.startsWith('Z') || tableName.startsWith('Y');
     /**
      * Who owns the table, asked separately from whether this file happens to
@@ -270,7 +303,6 @@ export function extractDataCoupling(
     const isStandard = !isCustom && !isNamespaced;
     const hasReplacement = STANDARD_TABLE_MAP[tableName] !== undefined;
     const referenceOnly = !hasRead && !hasWrite;
-    const possibleOnly = stats.known === 0;
 
     let accessType: DataCouplingEntry['accessType'] = 'Reference';
     if (hasRead && hasWrite) accessType = 'Read/Write';
@@ -282,6 +314,8 @@ export function extractDataCoupling(
     else if (hasWrite && isCustom) riskLevel = 'High';
     else if (hasWrite) riskLevel = 'Medium';
     else if (hasRead && isStandard) riskLevel = 'Medium';
+    // A write that is only possible is not a write, and not a reason for Low either: Medium until it is settled.
+    if (possibleWriteOf.length > 0 && riskLevel === 'Low') riskLevel = 'Medium';
 
     let recommendation = '';
     let replacementConfidence: 'Catalog Match' | 'Verified' | 'Candidate' | 'Needs Validation' = 'Needs Validation';
@@ -329,6 +363,16 @@ export function extractDataCoupling(
         recommendation;
       replacementConfidence = 'Needs Validation';
     }
+    if (possibleWriteOf.length > 0 || possibleReadOf.length > 0) {
+      const which = [
+        possibleWriteOf.length > 0 ? `a write through ${possibleWriteOf.join(', ')}` : '',
+        possibleReadOf.length > 0 ? `a read through ${possibleReadOf.join(', ')}` : '',
+      ].filter(Boolean).join(' and ');
+      recommendation =
+        `Possible, not established: ${which} — the name is given at runtime and the source shows this table as a value for it (a DEFAULT or an assignment), which does not close what it can be. The access type counts the established accesses only${possibleWriteOf.length > 0 ? ', and the risk is at least Medium while the write is possible' : ''}. ` +
+        recommendation;
+      replacementConfidence = 'Needs Validation';
+    }
 
     const via = [...stats.routes].sort();
     entries.push({
@@ -343,13 +387,15 @@ export function extractDataCoupling(
       riskLevel,
       recommendation,
       occurrences: stats.reads + stats.writes + stats.references,
-      readCount: stats.reads,
-      writeCount: stats.writes,
+      readCount: splitPossible ? stats.knownReads : stats.reads,
+      writeCount: splitPossible ? stats.knownWrites : stats.writes,
       lineNumbers: stats.lineNumbers,
       snippets: stats.snippets,
       replacementConfidence,
       ...(via.some((route) => route !== 'open-sql') ? { via } : {}),
       ...(possibleOnly ? { possibleTargetOf: [...stats.possibleTargetOf].sort() } : {}),
+      ...(possibleWriteOf.length > 0 ? { possibleWriteOf } : {}),
+      ...(possibleReadOf.length > 0 ? { possibleReadOf } : {}),
     });
   }
 

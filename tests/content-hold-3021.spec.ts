@@ -55,16 +55,38 @@ function makeDb() {
   const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
   let auto = 0;
   const reads: string[] = [];
+  // Each document's update time, as a counter: bumped by every write, read back as `snap.updateTime`.
+  const versions = new Map<string, number>();
+  let clock = 0;
+  const touch = (p: string) => void versions.set(p, ++clock);
+  const put = (p: string, data: unknown) => {
+    store.set(p, clone(data));
+    touch(p);
+  };
+  const remove = (p: string) => {
+    store.delete(p);
+    versions.delete(p);
+  };
+  // Lets a spec act in the middle of a step: called after every document read and every `getAll`.
+  const hooks: { onRead?: (path: string) => Promise<void> | void; onGetAll?: () => Promise<void> | void } = {};
 
   const docRef = (p: string): any => ({
     path: p,
     id: p.split('/').pop(),
     get: async () => {
       reads.push(p);
-      return snap(p);
+      const s = snap(p);
+      await hooks.onRead?.(p);
+      return s;
     },
-    set: async (data: any) => void store.set(p, clone(data)),
+    set: async (data: any) => put(p, data),
     update: async (patch: Record<string, any>) => applyUpdate(p, patch),
+    delete: async (pre?: { lastUpdateTime?: number }) => {
+      if (pre && 'lastUpdateTime' in pre && versions.get(p) !== pre.lastUpdateTime) {
+        throw Object.assign(new Error('FAILED_PRECONDITION'), { code: 9 });
+      }
+      remove(p);
+    },
     collection: (name: string) => colRef(`${p}/${name}`),
     listCollections: async () => {
       const names = new Set<string>();
@@ -74,7 +96,10 @@ function makeDb() {
       return [...names].map((n) => colRef(`${p}/${n}`));
     },
   });
-  const snap = (p: string) => ({ exists: store.has(p), id: p.split('/').pop(), ref: docRef(p), data: () => (store.has(p) ? clone(store.get(p)) : undefined) });
+  const snap = (p: string) => {
+    const data = store.has(p) ? clone(store.get(p)) : undefined;
+    return { exists: store.has(p), id: p.split('/').pop(), ref: docRef(p), updateTime: versions.get(p), data: () => (data === undefined ? undefined : clone(data)) };
+  };
   const childDocs = (c: string) => [...store.keys()].filter((k) => k.startsWith(`${c}/`) && !k.slice(c.length + 1).includes('/'));
   const colRef = (c: string): any => ({
     path: c,
@@ -100,24 +125,48 @@ function makeDb() {
       else if (value && typeof value === 'object' && '__union' in value) target[last] = [...(target[last] ?? []), ...clone((value as any).__union)];
       else target[last] = value instanceof Date ? value.toISOString() : clone(value);
     }
+    touch(p);
   };
   const db = {
     collection: (name: string) => colRef(name),
     doc: (p: string) => docRef(p),
-    getAll: async (...refs: any[]) => refs.map((r) => snap(r.path)),
+    getAll: async (...refs: any[]) => {
+      const snaps = refs.map((r) => snap(r.path));
+      await hooks.onGetAll?.();
+      return snaps;
+    },
+    // Optimistic, as the server's: a transaction whose read documents changed before it commits runs again.
+    runTransaction: async <T,>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const seen = new Map<string, number | undefined>();
+        const ops: Array<() => void> = [];
+        const tx = {
+          get: async (ref: { path: string }) => {
+            seen.set(ref.path, versions.get(ref.path));
+            return docRef(ref.path).get();
+          },
+          update: (ref: { path: string }, patch: Record<string, unknown>) => ops.push(() => applyUpdate(ref.path, patch)),
+        };
+        const out = await fn(tx);
+        if ([...seen].some(([p, v]) => versions.get(p) !== v)) continue;
+        ops.forEach((o) => o());
+        return out;
+      }
+      throw new Error('transaction contention');
+    },
     batch: () => {
       const ops: Array<() => void> = [];
       return {
-        set: (ref: any, data: any) => ops.push(() => store.set(ref.path, clone(data))),
+        set: (ref: any, data: any) => ops.push(() => put(ref.path, data)),
         update: (ref: any, patch: Record<string, any>) => ops.push(() => applyUpdate(ref.path, patch)),
         commit: async () => ops.forEach((o) => o()),
       };
     },
     recursiveDelete: async (ref: any) => {
-      for (const k of [...store.keys()]) if (k === ref.path || k.startsWith(`${ref.path}/`)) store.delete(k);
+      for (const k of [...store.keys()]) if (k === ref.path || k.startsWith(`${ref.path}/`)) remove(k);
     },
   };
-  return { db, store, reads };
+  return { db, store, reads, hooks };
 }
 
 function seed() {
@@ -360,4 +409,76 @@ test('the account reads why its project is gone, and that it cannot delete it wh
   expect(s).toMatch(/cannot be deleted from here while it is retained/);
   expect(read('app/(app)/dashboard/LegacyDashboard.tsx')).toContain('<ContentBlockNotice profile={profile} />');
   expect(contentBlocksOfProfile({ contentBlocks: { x: { projectId: 1 } } })).toEqual([]);
+});
+
+/* ------------------------------------------- QA full review of a715901aafed */
+
+test.describe('a block and a deletion are safe against writes at the same moment', () => {
+  test('a document written or changed while the project is moved is held in its latest version, never lost (7d6ed4a370c8)', async () => {
+    const { db, store, hooks } = seed();
+    let fired = false;
+    hooks.onGetAll = async () => {
+      if (fired) return;
+      fired = true;
+      // The owner's browser and a run being created write while the block has read the project but not yet removed it.
+      await db.doc('projects/p1/runs/r1').update({ evidenceReport: [{ kind: 'changed' }] });
+      await db.doc('projects/p1/runs/r2').set({ userId: 'owner1', evidenceReport: [{ kind: 'new' }] });
+    };
+    const hold = await blockProjectContent(db, FieldValue, 'admin1', { projectId: 'p1', criminalSuspicion: true, csamSuspicion: false });
+    expect([...store.keys()].filter((k) => k.startsWith('projects/p1'))).toEqual([]);
+    const heldPrefix = `${CONTENT_HOLD_COLLECTION}/${hold.id}/${HELD_DOCUMENTS}/`;
+    const heldOf = (p: string) => heldContentOf(store.get(`${heldPrefix}${heldDocumentId(p)}`)!);
+    expect(heldOf('projects/p1/runs/r1')).toEqual({ userId: 'owner1', evidenceReport: [{ kind: 'changed' }] });
+    expect(heldOf('projects/p1/runs/r2')).toEqual({ userId: 'owner1', evidenceReport: [{ kind: 'new' }] });
+    expect(hold.documentCount).toBe(4);
+  });
+
+  test('a project that never stops changing is not removed past what was moved', async () => {
+    const { db, store, hooks } = seed();
+    let n = 0;
+    hooks.onGetAll = async () => {
+      await db.doc(`projects/p1/runs/late${++n}`).set({ userId: 'owner1' });
+    };
+    await expect(blockProjectContent(db, FieldValue, 'admin1', { projectId: 'p1', criminalSuspicion: true, csamSuspicion: false })).rejects.toMatchObject({ code: 'content-hold-busy' });
+    // Every document is either still in place or held — none is gone.
+    hooks.onGetAll = undefined;
+    const holdId = [...store.keys()].find((k) => k.startsWith(`${CONTENT_HOLD_COLLECTION}/`) && k.split('/').length === 2)!.split('/')[1];
+    const heldPrefix = `${CONTENT_HOLD_COLLECTION}/${holdId}/${HELD_DOCUMENTS}/`;
+    const held = new Set([...store.keys()].filter((k) => k.startsWith(heldPrefix)).map((k) => heldDocumentPath(k.slice(heldPrefix.length))));
+    for (let i = 1; i <= n; i += 1) {
+      const p = `projects/p1/runs/late${i}`;
+      expect(store.has(p) || held.has(p), p).toBe(true);
+    }
+  });
+
+  test('an extension recorded while a deletion is under way is never passed by it (c2fcfc0cbfe4)', async () => {
+    const { db, store, hooks } = seed();
+    const hold = await blockProjectContent(db, FieldValue, 'admin1', { projectId: 'p1', criminalSuspicion: true, csamSuspicion: false });
+    await recordPoliceInformed(db, FieldValue, 'admin1', hold.id, '2026-08-01');
+    const due = new Date('2026-11-10T00:00:00.000Z');
+    expect(holdDue(holdOfStored(hold.id, store.get(`${CONTENT_HOLD_COLLECTION}/${hold.id}`)!), due.getTime())).toBe(true);
+    let fired = false;
+    hooks.onRead = async (p) => {
+      if (fired || p !== `${CONTENT_HOLD_COLLECTION}/${hold.id}`) return;
+      fired = true;
+      // A second administrator records the authority's request just after the deletion read the hold.
+      await extendHoldRetention(db, FieldValue, 'admin2', hold.id, '2027-03-01');
+    };
+    await expect(deleteHeldContent(db, FieldValue, 'admin1', hold.id, due)).rejects.toMatchObject({ code: 'content-hold-not-yet' });
+    expect([...store.keys()].some((k) => k.startsWith(`${CONTENT_HOLD_COLLECTION}/${hold.id}/${HELD_DOCUMENTS}/`))).toBe(true);
+    expect(store.get(`${CONTENT_HOLD_COLLECTION}/${hold.id}`)?.extendedUntil).toBe('2027-03-01T00:00:00.000Z');
+  });
+
+  test('a hold claimed for deletion takes no extension and is not put back; the next call finishes it', async () => {
+    const { db, store } = seed();
+    const hold = await blockProjectContent(db, FieldValue, 'admin1', { projectId: 'p1', criminalSuspicion: true, csamSuspicion: false });
+    await recordPoliceInformed(db, FieldValue, 'admin1', hold.id, '2026-08-01');
+    // A deletion that stopped after its claim.
+    await db.doc(`${CONTENT_HOLD_COLLECTION}/${hold.id}`).update({ status: 'deleting' });
+    await expect(extendHoldRetention(db, FieldValue, 'admin2', hold.id, '2027-03-01')).rejects.toMatchObject({ code: 'content-hold-closed' });
+    await expect(recordAuthorityDecision(db, FieldValue, 'admin2', hold.id, 'secured', '2026-11-01')).rejects.toMatchObject({ code: 'content-hold-closed' });
+    const done = await deleteHeldContent(db, FieldValue, 'admin1', hold.id, new Date('2026-11-10T00:00:00.000Z'));
+    expect(done.status).toBe('deleted');
+    expect(store.get(`${CONTENT_HOLD_COLLECTION}/${hold.id}`)?.status).toBe('deleted');
+  });
 });

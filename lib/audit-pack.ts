@@ -502,7 +502,9 @@ export function generateDecisionRecord(project: Project): object {
     projectId: project.id,
     runId: project.activeRunId,
     generatedAt: new Date().toISOString(),
-    engineVersion: APP_VERSION,
+    // The engine that made the run (`analyzerVersion`, inside its signature),
+    // not the one exporting the pack; null for a run that recorded none.
+    engineVersion: project.analyzerVersion || null,
     // The engine's side of the decision: deterministic router output from the
     // signed run. Confidence and justification are the router's, not a model's.
     recommendation: {

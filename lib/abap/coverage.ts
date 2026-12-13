@@ -43,6 +43,32 @@ export type CoverageGap =
   | 'generated-code'
   | 'include-not-read';
 
+/**
+ * Which gaps can hide clean-core-relevant behaviour — a database access, an
+ * API call, a write — and therefore cap a verdict from engine 3.5.9
+ * (`ENGINE_READS_359_FROM`, `routeExtensibility`). A gap that is false here is
+ * known for what it is and touches no SAP object; it is still listed as not
+ * assessed, it only does not stand in for an unknown.
+ */
+export const MATERIAL_COVERAGE_GAPS: Readonly<Record<CoverageGap, boolean>> = {
+  // Statements no detector read: any access may stand in them.
+  'include-not-read': true,
+  // Data leaves or enters the system through the server's file system, which ABAP Cloud does not have.
+  'file-io': true,
+  // A function module none of SAP's files list: it may read or write SAP's tables or be an unreleased API.
+  'local-function-call': true,
+  // The target is computed at runtime: the call may reach anything the engine would flag.
+  'dynamic-invocation': true,
+  // The table or type is named at runtime: which SAP object is read or written is not settled.
+  'dynamic-target': true,
+  // The statements a macro stands for are not read where they run.
+  'macro': true,
+  // The code that runs does not exist until runtime.
+  'generated-code': true,
+  // WRITE list output: presentation of data already read; it reads or writes no SAP object.
+  'classic-list-output': false,
+};
+
 export interface UnassessedConstruct {
   gap: CoverageGap;
   /** What was seen, in the reader's words rather than a regex. */

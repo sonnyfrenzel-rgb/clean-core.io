@@ -15,8 +15,8 @@ import type { LegalLang } from './open-values';
  * (`LEGAL_TEXTS_NAMES_AUTOMATIC`, `lib/legal/names-wording.ts`), version 1.1 before — 1.2 was that version from
  * 3.1.0, 1.3 (the usage figures of section 9, lawyer-approved document 21) from 3.2.0, 1.4 (My workspace, statement 20c)
  * from 3.3.0, 1.5 (two storage entries 3.5.0 no longer writes leave section 7, statement 22c, 1) from 3.5.2, 1.6 (the
- * storage entry of the view in My workspace leaves section 7, owner decision 27.11.2026) from 3.5.4. Every version
- * comes from
+ * storage entry of the view in My workspace leaves section 7, owner decision 27.11.2026) from 3.5.4, 1.7 (section 7
+ * names the four entries of the Analyze start mode, statement 26c) from 3.5.9. Every version comes from
  * the one source (`privacyDeFor` / `privacyEnFor`, rendered by version id), and `tests/legal-names-wording.spec.ts`
  * holds each archived file to the source as rendered for its version.
  *
@@ -27,7 +27,7 @@ import type { LegalLang } from './open-values';
  * Import-light (the names rule and a type), so the sign-up dialog and the consent record read it.
  */
 
-export type PrivacyVersionId = '1.1' | '1.2' | '1.3' | '1.4' | '1.5' | '1.6';
+export type PrivacyVersionId = '1.1' | '1.2' | '1.3' | '1.4' | '1.5' | '1.6' | '1.7';
 
 /**
  * The day version 1.4 takes effect — 23.11.2026, the release day of 3.3.0 (the version was built on 22.11.2026 with
@@ -54,6 +54,16 @@ export const PRIVACY_15_DATE_ISO = '2026-11-25';
  * below, as for 1.4 and 1.5. Every date of 1.6 is derived from this one constant.
  */
 export const PRIVACY_16_DATE_ISO = '2026-11-28';
+
+/**
+ * The day version 1.7 takes effect — the release day of 3.5.9 (lawyer, statement 26c (1): the four storage entries of
+ * the Analyze start mode, shipped with 3.5.8, named in section 7 by 31.12.2026 at the latest). PROVISIONAL: the day
+ * the owner is to accept 3.5.9 (14.12.2026). If 3.5.9 goes to main on another day, it becomes that day before the
+ * release: change this constant, delete docs/privacy/1.7.md and 1.7.de.md, run
+ * `npx tsx scripts/legal/archive-privacy.ts 1.7` and put the printed digests below, as for 1.4 to 1.6. Every date of
+ * 1.7 is derived from this one constant.
+ */
+export const PRIVACY_17_DATE_ISO = '2026-12-14';
 
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -102,6 +112,13 @@ export interface PrivacyPolicyVersion {
    * (`cc.workspace.mode`) stays.
    */
   lensDropped: boolean;
+  /**
+   * Section 7 names the four entries of the Analyze start mode (3.5.8, ADR-146) — in local storage whether the opening
+   * screen was shown per project (`cc.analyze.opened.…`) and whether the guide through the three views was given
+   * (`cc.analyze.guide.done`), in session storage the project whose guide runs or just ended (`cc.analyze.guide.on`,
+   * `cc.analyze.guide.after`) — from version 1.7, in the lawyer's wording (statement 26c (1)).
+   */
+  startModeNamed: boolean;
   /** Repository-relative paths of the immutable archived texts. */
   files: Record<LegalLang, string>;
   /** SHA-256 of each LF-normalised file, lowercase hex. */
@@ -122,6 +139,7 @@ export const PRIVACY_POLICY_VERSIONS: readonly PrivacyPolicyVersion[] = [
     workspace: false,
     retiredEntriesDropped: false,
     lensDropped: false,
+    startModeNamed: false,
     files: { en: 'docs/privacy/1.1.md', de: 'docs/privacy/1.1.de.md' },
     // Rendered from the source with the names paused; byte for byte what main published from 9 November 2026
     // (compared against the rendering of the release of 13 November 2026 when this archive was made).
@@ -141,6 +159,7 @@ export const PRIVACY_POLICY_VERSIONS: readonly PrivacyPolicyVersion[] = [
     workspace: false,
     retiredEntriesDropped: false,
     lensDropped: false,
+    startModeNamed: false,
     files: { en: 'docs/privacy/1.2.md', de: 'docs/privacy/1.2.de.md' },
     sha256: {
       en: 'e77e23885f626b27cb3423577a2f51737429dfb5f27313bd831cc0394d2f98b7',
@@ -159,6 +178,7 @@ export const PRIVACY_POLICY_VERSIONS: readonly PrivacyPolicyVersion[] = [
     workspace: false,
     retiredEntriesDropped: false,
     lensDropped: false,
+    startModeNamed: false,
     files: { en: 'docs/privacy/1.3.md', de: 'docs/privacy/1.3.de.md' },
     sha256: {
       en: '94540d9a86de24f2ad06345eb794afedee155ec7eaa215e46e7453cc4806775f',
@@ -179,6 +199,7 @@ export const PRIVACY_POLICY_VERSIONS: readonly PrivacyPolicyVersion[] = [
     workspace: true,
     retiredEntriesDropped: false,
     lensDropped: false,
+    startModeNamed: false,
     files: { en: 'docs/privacy/1.4.md', de: 'docs/privacy/1.4.de.md' },
     sha256: {
       en: 'd044c4fd43d076f0ed5f3c25a9bedc890e01ef8dfbe8796e0a771c3bac2ecae6',
@@ -199,6 +220,7 @@ export const PRIVACY_POLICY_VERSIONS: readonly PrivacyPolicyVersion[] = [
     workspace: true,
     retiredEntriesDropped: true,
     lensDropped: false,
+    startModeNamed: false,
     files: { en: 'docs/privacy/1.5.md', de: 'docs/privacy/1.5.de.md' },
     sha256: {
       en: '8021afc48111d0c6b78e8c48af462b2eadd0a1ff19a14ca3752e6020dad9ae57',
@@ -220,10 +242,32 @@ export const PRIVACY_POLICY_VERSIONS: readonly PrivacyPolicyVersion[] = [
     workspace: true,
     retiredEntriesDropped: true,
     lensDropped: true,
+    startModeNamed: false,
     files: { en: 'docs/privacy/1.6.md', de: 'docs/privacy/1.6.de.md' },
     sha256: {
       en: '9b5ffb94114b4e2aaaa6849f4ca9ee647987a81ee7d4deba7d0d2411d84331b0',
       de: '9036fc31fa87a695e43099ea28d53e04822b6c52b474897e55219639f9b91983',
+    },
+  },
+  {
+    // The version that goes live with 3.5.9 (lawyer, statement 26c (1), by 31.12.2026): section 7 names the four
+    // entries of the Analyze start mode that 3.5.8 began to keep — the two local ones in the local list, the two
+    // session ones in the session list, each with its purpose, in her wording — and her change notice. Nothing else
+    // changes; no mail and no interim notice (statement 26c, F3).
+    id: '1.7',
+    dateIso: PRIVACY_17_DATE_ISO,
+    date: privacyDateOf(PRIVACY_17_DATE_ISO),
+    recordId: '1.7',
+    namesAutomatic: true,
+    usageFigures: true,
+    workspace: true,
+    retiredEntriesDropped: true,
+    lensDropped: true,
+    startModeNamed: true,
+    files: { en: 'docs/privacy/1.7.md', de: 'docs/privacy/1.7.de.md' },
+    sha256: {
+      en: '302c14f7188015b1868dd111b94e0dc8e2dcc0d58cd42662f3f03679715db578',
+      de: 'b92cf1baa97d8edc85a3b2ea560d262d2a9af0741380c4dc138e634287524dc6',
     },
   },
 ];
@@ -234,9 +278,9 @@ export function privacyVersion(id: PrivacyVersionId): PrivacyPolicyVersion {
   return v;
 }
 
-/** The version a build renders: 1.6 once business names start by themselves, 1.1 before (1.2 to 1.5 stay archived). */
+/** The version a build renders: 1.7 once business names start by themselves, 1.1 before (1.2 to 1.6 stay archived). */
 export function privacyVersionFor(namesAutomatic: boolean): PrivacyPolicyVersion {
-  return privacyVersion(namesAutomatic ? '1.6' : '1.1');
+  return privacyVersion(namesAutomatic ? '1.7' : '1.1');
 }
 
 /** The version in force in this build. */
@@ -293,7 +337,20 @@ const CHANGE_NOTES: Partial<Record<PrivacyVersionId, Record<LegalLang, string>>>
     de: 'Abschnitt 7 nennt den Eintrag für die Sicht in „My workspace“ (cc.workspace.lens) nicht mehr, weil die Oberfläche ihn seit Release 3.5.4 nicht mehr anlegt.',
     en: 'section 7 no longer names the entry for the view in My workspace (cc.workspace.lens), which the interface stopped keeping with release 3.5.4.',
   },
+  // Statement 26c (1), the change notice in the lawyer's wording. Her closing sentence names the address of the
+  // previous version without its date, so the head writes it so (PREVIOUS_UNDATED).
+  '1.7': {
+    de: 'Abschnitt 7 nennt vier weitere Einträge, mit denen sich Ihr Browser merkt, ob Ihnen der Einstieg und die Führung durch die drei Ansichten schon gezeigt wurden.',
+    en: 'section 7 names four further entries with which your browser remembers whether the introduction and the guide through the three views have already been shown to you.',
+  },
 };
+
+/**
+ * The versions whose change notice, in the lawyer's wording, names the previous version by its address alone —
+ * "Die vorige Fassung finden Sie unter …" / "The previous version is at …" (statement 26c (1)) — where 1.2 to 1.6 add
+ * its date ("vom …" / "of …").
+ */
+const PREVIOUS_UNDATED: ReadonlySet<PrivacyVersionId> = new Set<PrivacyVersionId>(['1.7']);
 
 /**
  * The head of the policy for a version: its version line and, from 1.2, the change note in the lawyer's wording
@@ -305,14 +362,15 @@ export function privacyHeadFor(id: PrivacyVersionId, lang: LegalLang): string {
   const prev = previousPrivacyVersion(id);
   if (!note || !prev) return lang === 'de' ? '**Stand:** {{releaseDate}}.' : 'Version of {{releaseDate}}.';
   const v = privacyVersion(id);
+  const undated = PREVIOUS_UNDATED.has(id);
   if (lang === 'de') {
     return [
       `**Fassung ${v.id}, Stand ${v.date.de}.**`,
-      `Geändert am ${v.date.de}: ${note.de} Die vorige Fassung vom ${prev.date.de} finden Sie unter ${privacyVersionAddress(prev.id, 'de')}.`,
+      `Geändert am ${v.date.de}: ${note.de} Die vorige Fassung ${undated ? '' : `vom ${prev.date.de} `}finden Sie unter ${privacyVersionAddress(prev.id, 'de')}.`,
     ].join('\n\n');
   }
   return [
     `Version ${v.id}, as of ${v.date.en}.`,
-    `Changed on ${v.date.en}: ${note.en} The previous version of ${prev.date.en} is at ${privacyVersionAddress(prev.id, 'en')}.`,
+    `Changed on ${v.date.en}: ${note.en} The previous version ${undated ? '' : `of ${prev.date.en} `}is at ${privacyVersionAddress(prev.id, 'en')}.`,
   ].join('\n\n');
 }

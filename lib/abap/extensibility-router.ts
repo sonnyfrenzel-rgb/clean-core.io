@@ -8,6 +8,8 @@ import { citeStatement, statedRequirementsApply, statedTargetOf, type StatedRequ
 import { keyUserApplies } from './key-user-gate';
 import { engineReads3021Apply } from './engine-reads-3021-gate';
 import { engineReads340Apply } from './engine-reads-340-gate';
+import { engineReads359Apply } from './engine-reads-359-gate';
+import { MATERIAL_COVERAGE_GAPS } from './coverage';
 import type { KeyUserBlockerCode, KeyUserReading, KeyUserScope, KeyUserTool } from './key-user-candidates';
 
 export interface DecisionCheckpoint {
@@ -633,6 +635,28 @@ export function routeExtensibility(
   // line number: the rationale is prose that formatting must not move; the
   // anchor is the construct's own `line`.
   const includesNotReadSentence = includesNotRead.map((u) => `${u.why.split('. ')[0]}.`).join(' ');
+  /**
+   * From 3.5.9 (`ENGINE_READS_359_FROM`): what was not assessed caps the
+   * verdict, not only the confidence. A track that would be "Highly
+   * Compatible" is "Partially Compatible" while a material gap
+   * (`MATERIAL_COVERAGE_GAPS`, `coverage.ts`) went unassessed, and its
+   * sentence says what was not read; nothing found in the part that was read
+   * is no finding about the rest. Classic list output alone caps nothing: it
+   * reads or writes no SAP object. It is still named on the ABAP Cloud track,
+   * which has no list processing — in the checkpoint and the track's fit
+   * whatever else was found, not only when nothing was; a capped track names
+   * only the material gap.
+   */
+  const reads359 = engineReads359Apply(engineVersion);
+  const materialGaps = (coverage?.gaps ?? []).filter((g) => MATERIAL_COVERAGE_GAPS[g.gap]);
+  const presentationGaps = (coverage?.gaps ?? []).filter((g) => !MATERIAL_COVERAGE_GAPS[g.gap]);
+  const gapSummary = (gaps: typeof materialGaps) =>
+    gaps.map((g) => `${g.count} × ${g.label.toLowerCase()} (from line ${g.firstLine})`).join(', ');
+  const capUnassessed = reads359 && coverageIncomplete && materialGaps.length > 0;
+  const notAssessedSentence = `Not established for the whole program: ${gapSummary(materialGaps) || 'part of the code'} was not assessed by any detector.`;
+  const listOutputSentence = reads359 && presentationGaps.length > 0
+    ? ` Not assessed: ${gapSummary(presentationGaps)} — ABAP Cloud has no list processing, so the output is rebuilt as a Fiori UI; it reads or writes no SAP object.`
+    : '';
 
   // 1. Calculate Clean Core Score deterministically
   // Start at 100%. Deduct per CATEGORY (not per-finding) with diminishing returns.
@@ -970,6 +994,11 @@ export function routeExtensibility(
   // What a frontend file feature means for the route, whichever branch chose
   // it — upload and download apart, because they have different remedies.
   if (!guiFileRule && fileAccess.length > 0) rationale = `${rationale} ${guiFileSentence(fileAccess, precisionFixesApply(engineVersion), readClaims)}`;
+  // From 3.5.9 (`ENGINE_READS_359_FROM`): a Public Edition target has no
+  // classic ABAP a wrapper could live in (`PUBLIC_TARGET_RULE_ASSUMPTION`), so
+  // the wrapper half of the advice is said for SAP Cloud ERP Private only.
+  const noWrapper = engineReads359Apply(engineVersion) && deploymentModel === 'public';
+  const NO_WRAPPER_PUBLIC = 'SAP S/4HANA Cloud Public Edition has no classic ABAP to keep it in behind a wrapper: where SAP has released none, the way forward is an influence request to SAP for a released API';
   // From 3.0.18 (`READ_CLAIMS_FROM`; the findings exist from that engine on):
   // what a file on the application server and a classic API mean for the
   // route, whichever branch chose it.
@@ -981,7 +1010,7 @@ export function routeExtensibility(
     const classic = findings.filter((f) => f.kind === 'classic-api');
     if (classic.length > 0) {
       const names = [...new Set(classic.map((f) => f.objectName).filter(Boolean))];
-      rationale = `${rationale} ${names.join(', ')} ${names.length === 1 ? 'is a classic API' : 'are classic APIs'} SAP does not release for ABAP Cloud: on this route ${names.length === 1 ? 'its call is' : 'their calls are'} replaced by the released API of the same business object, or kept in classic ABAP behind a wrapper.`;
+      rationale = `${rationale} ${names.join(', ')} ${names.length === 1 ? 'is a classic API' : 'are classic APIs'} SAP does not release for ABAP Cloud: on this route ${names.length === 1 ? 'its call is' : 'their calls are'} replaced by the released API of the same business object${noWrapper ? `; ${NO_WRAPPER_PUBLIC}.` : ', or kept in classic ABAP behind a wrapper.'}`;
     }
   }
   // From 3.4.0 (`ENGINE_READS_340_FROM`; the findings exist from that engine
@@ -992,7 +1021,7 @@ export function routeExtensibility(
     if (classes.length > 0) {
       const names = [...new Set(classes.map((f) => f.objectName).filter(Boolean))];
       const shown = names.length > 5 ? `${names.slice(0, 5).join(', ')} and ${names.length - 5} more` : names.join(', ');
-      rationale = `${rationale} The program uses ${names.length} SAP ${names.length === 1 ? 'class or interface' : 'classes and interfaces'} SAP does not release for ABAP Cloud (${shown}): each use is replaced by a released class or interface for the same purpose, or wrapped in classic ABAP behind a released interface.`;
+      rationale = `${rationale} The program uses ${names.length} SAP ${names.length === 1 ? 'class or interface' : 'classes and interfaces'} SAP does not release for ABAP Cloud (${shown}): each use is replaced by a released class or interface for the same purpose${noWrapper ? `; ${NO_WRAPPER_PUBLIC}.` : ', or wrapped in classic ABAP behind a released interface.'}`;
     }
   }
   // From 3.0.13 (`PRECISION_FIXES_FROM`, roadmap 3.0.13 rule 2): how much of
@@ -1094,12 +1123,14 @@ export function routeExtensibility(
       checkpointName: legacyRule ? 'In-App Developer Extensibility (Tier 1)' : 'In-App Developer Extensibility (ABAP Cloud)',
       question: 'Is the logic compatible with strict ABAP Cloud (RAP) on the S/4HANA stack?',
       evaluation: (needsBtp
-        ? `Partial compatibility. What was found — ${btpTriggerList} — cannot run unchanged on the strict ABAP Cloud stack and has to be replaced or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${commitSentence}`
+        ? `Partial compatibility. What was found — ${btpTriggerList} — cannot run unchanged on the strict ABAP Cloud stack and has to be replaced or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${commitSentence}${listOutputSentence}`
         : standardWritesOnStack
-        ? `Partial compatibility. ${standardWrites.length} direct write(s) to SAP standard tables cannot run unchanged on ABAP Cloud; they have to be replaced by ${standardWriteRemedy}.${commitSentence}`
+        ? `Partial compatibility. ${standardWrites.length} direct write(s) to SAP standard tables cannot run unchanged on ABAP Cloud; they have to be replaced by ${standardWriteRemedy}.${commitSentence}${listOutputSentence}`
         : onStackRework
-        ? `Partial compatibility. What was found — ${reworkList} — does not run unchanged on ABAP Cloud${reworkCheckpoint}`
-        : 'High compatibility. Standard reads and helper logic can be directly modernized using RAP CDS views and classes.')
+        ? `Partial compatibility. What was found — ${reworkList} — does not run unchanged on ABAP Cloud${reworkCheckpoint}${listOutputSentence}`
+        : capUnassessed
+        ? `Partial compatibility. ${notAssessedSentence} In the part that was read, standard reads and helper logic can be modernized using RAP CDS views and classes.`
+        : `High compatibility. Standard reads and helper logic can be directly modernized using RAP CDS views and classes.${listOutputSentence}`)
         + (followStatedSide ? ` The target is set off the stack by ${statedSideSentence}.` : ''),
       resultState: routeBtp ? 'Side-by-Side Preferred' : 'In-App Preferred',
       cleanCoreImpact: legacyRule
@@ -1143,16 +1174,18 @@ export function routeExtensibility(
   const modificationBlocks = modifications.length > 0;
 
   const inAppABAPCloud: ComparativeTrack = {
-    technicalFeasibility: modificationBlocks ? 'Incompatible' : needsBtp || standardWritesOnStack || onStackRework ? 'Partially Compatible' : 'Highly Compatible',
+    technicalFeasibility: modificationBlocks ? 'Incompatible' : needsBtp || standardWritesOnStack || onStackRework || capUnassessed ? 'Partially Compatible' : 'Highly Compatible',
     fitDetails: modificationBlocks
       ? `Not reachable as it stands. ${modifications.length} core modification(s) sit inside SAP standard code and have to be reset via SPAU before any ABAP Cloud target applies.`
       : needsBtp
-      ? `Requires refactoring: ${btpTriggerList} must be replaced with released APIs or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}`
+      ? `Requires refactoring: ${btpTriggerList} must be replaced with released APIs or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${listOutputSentence}`
       : standardWritesOnStack
-      ? `Requires refactoring: ${standardWrites.length} direct write(s) to SAP standard tables must be replaced by ${standardWriteRemedy}.`
+      ? `Requires refactoring: ${standardWrites.length} direct write(s) to SAP standard tables must be replaced by ${standardWriteRemedy}.${listOutputSentence}`
       : onStackRework
-      ? reworkFit
-      : 'Excellent fit. On-stack RAP execution provides high performance and direct access to standard released views.',
+      ? `${reworkFit}${listOutputSentence}`
+      : capUnassessed
+      ? `${notAssessedSentence} In the part that was read, nothing was found that keeps the code off ABAP Cloud.`
+      : `Excellent fit. On-stack RAP execution provides high performance and direct access to standard released views.${listOutputSentence}`,
     pros: [
       'High-performance database access (local reads)',
       'Direct integration with SAP GUI / Fiori Launchpad',
@@ -1197,6 +1230,11 @@ export function routeExtensibility(
       `Requires separate licensing for ${BTP} runtimes`
     ]
   };
+  // From 3.5.9: the same cap on the side-by-side track (`capUnassessed`).
+  if (capUnassessed && sideBySideBTP.technicalFeasibility === 'Highly Compatible') {
+    sideBySideBTP.technicalFeasibility = 'Partially Compatible';
+    sideBySideBTP.fitDetails = `${sideBySideBTP.fitDetails} ${notAssessedSentence}`;
+  }
 
   // 5. Calculate evidence counts
   const supportingFindings = needsBtp

@@ -479,11 +479,12 @@ const DECLINE =
 
 /**
  * Where one clause of a sentence ends and the next begins: `;`, `:`, `, and`, a plain `and` that opens a clause with a
- * subject of its own (`… and it deletes …`), and the contrasting conjunctions. A plain
+ * subject of its own (`… and it deletes …`), the contrasting conjunctions, and the ones that give a reason or a
+ * consequence (`because`, `since`, `so that`, …) — not `which`, which a refusal uses for its question. A plain
  * `and` between two verbs or objects (`whether it reads and writes the table`) stays inside the refusal.
  */
 const CLAUSE_BREAK =
-  /\s*(?:[;:]|,\s*and\b|\s\band\s+(?=(?:it|its|this|that|these|those|they|there|he|she|the|a|an|every|all)\s)|,?\s*\b(?:but|however|yet|whereas|although|though|while)\b)\s*/i;
+  /\s*(?:[;:]|,\s*and\b|\s\band\s+(?=(?:it|its|this|that|these|those|they|there|he|she|the|a|an|every|all)\s)|,?\s*\b(?:but|however|yet|whereas|although|though|while|because|since|given\s+that|due\s+to|so\s+that|hence|thus|therefore)\b)\s*/i;
 
 /**
  * Upper-case words of this length or more that are prose, not a name out of
@@ -597,7 +598,9 @@ export function guardCaseAnswer(text: string, facts: readonly CaseFact[], legacy
     // "The evidence does not answer this" claims nothing about the code, with or without an anchor beside it.
     // It shields only itself: a clause beside it is read as a claim of its own.
     if (mayDecline && DECLINE.test(sentence)) {
-      const claims = sentence.split(CLAUSE_BREAK).filter((c) => /\w/.test(c) && !DECLINE.test(c));
+      // A refusal clause that names something out of the code (an identifier, a number) says more than a refusal,
+      // so it is read as a claim as well.
+      const claims = sentence.split(CLAUSE_BREAK).filter((c) => /\w/.test(c) && (!DECLINE.test(c) || sentenceClaims(c).length > 0));
       if (claims.length === 0) return { text: sentence, verdict: 'declined', cited: [...cited], invented, missing: [] };
       const failed = claims.map((c) => read(c, false)).find((r) => r.verdict !== 'anchored');
       if (failed) return { text: sentence, verdict: failed.verdict, cited: failed.cited, invented, missing: failed.missing };

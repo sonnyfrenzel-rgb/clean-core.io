@@ -117,6 +117,9 @@ test.describe('rendered: the analysis handover (needs the emulators and a server
       expect(n).toBeGreaterThan(3);
       await expect(page.locator('[data-handover-thumb]')).toHaveCount(n);
       await expect(page.locator('[data-handover-viewer] [data-handover-sheet-chapter="cover"]')).toHaveCount(1);
+      // The executive summary is one sheet, its decision box on it (3.5.9: it spilled onto a third sheet alone).
+      await expect(page.locator('[data-handover-viewer] [data-handover-sheet-chapter="summary"]')).toHaveCount(1);
+      await expect(page.locator('[data-handover-viewer] [data-handover-sheet-chapter="summary"] [data-report-decision]')).toHaveCount(1);
       await expect(page.locator('[data-handover-cover-statement]').first()).toContainText('is not signed itself');
       await expect(page.locator('[data-handover-viewer] [data-handover-page-sheet="1"]')).toContainText(`Page 1 of ${n}`);
       await expect(page.locator('[data-handover-preview-meta]')).toContainText(`Process handover · ${n} pages · A4`);

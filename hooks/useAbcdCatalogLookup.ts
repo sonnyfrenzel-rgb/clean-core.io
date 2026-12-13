@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { getAuthIfStarted } from '@/lib/firebase';
-import { gradeKey, type GradedObject, type ObjectUse } from '@/lib/abap/abcd-classification';
+import type { GradedObject, ObjectUse } from '@/lib/abap/abcd-classification';
+import { abcdClassifyObjectsKey, abcdClassifyRequestBody } from '@/lib/abcd-classify-request';
 import type { CatalogLookupTarget } from '@/lib/assessment-target';
 
 /**
@@ -80,15 +81,7 @@ export function useAbcdCatalogLookup(
   // A stable string key over the requested objects, so the effect below only
   // re-fires when the actual set of objects to grade changes — not on every
   // render that happens to build a new array with the same contents.
-  const objectsKey = useMemo(
-    () =>
-      objects
-        .filter((o) => o.name)
-        .map((o) => gradeKey(o.name, o.use ?? null))
-        .sort()
-        .join('|'),
-    [objects],
-  );
+  const objectsKey = useMemo(() => abcdClassifyObjectsKey(objects), [objects]);
   // The target is part of the question: the same objects under another
   // profile are another lookup, and an answer for the old one is stale.
   const edition = target?.edition ?? null;
@@ -108,12 +101,9 @@ export function useAbcdCatalogLookup(
     if (!requestKey) return;
     let cancelled = false;
 
-    // Mirrors AbcdClassificationPanel.tsx's own decoding of the same gradeKey
-    // shape — object names never contain '@', so a plain split is safe.
-    const payload = objectsKey.split('|').map((key) => {
-      const [name, use] = key.split('@');
-      return use ? { name, use } : name;
-    });
+    // The objects (decoded as AbcdClassificationPanel.tsx decodes the same
+    // gradeKey shape), the target profile and the run's engine.
+    const body = abcdClassifyRequestBody(objectsKey, edition, release, engine);
 
     const attempt = async (retriesLeft: number) => {
       if (cancelled) return;
@@ -134,11 +124,7 @@ export function useAbcdCatalogLookup(
         const res = await fetch('/api/abcd-classify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            objects: payload,
-            ...(edition === null ? {} : { profile: { edition, release } }),
-            ...(engine ? { engineVersion: engine } : {}),
-          }),
+          body: JSON.stringify(body),
         });
         if (cancelled) return;
         if (!res.ok) {

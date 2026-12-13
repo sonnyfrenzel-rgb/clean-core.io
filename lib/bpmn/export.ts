@@ -5,6 +5,7 @@ import type { ProvenanceValue } from '../provenance';
 import { APP_VERSION } from '../version';
 import { engineReads3021Apply } from '../abap/engine-reads-3021-gate';
 import { engineReads310Apply } from '../abap/engine-reads-310-gate';
+import { engineReads359Apply } from '../abap/engine-reads-359-gate';
 import { anchorText, flowText, layoutModel, NOTE_W, type Bounds, type Direction, type PlaneLayout, type Point } from './layout';
 
 /** Columns per row on a reading surface (workspace, landing, download): wide levels wrap. */
@@ -120,6 +121,11 @@ export interface BpmnExportStats {
   /** Flow nodes with a line range, and flow nodes visibly without one. */
   anchored: number;
   unanchored: number;
+  /**
+   * Release 3.5.9 (external review A4-5): connections the layout found no way for (`PlaneLayout.unrouted`), on every
+   * plane. Zero on a clean drawing; above it the file says so in `cc:reconstruction@unroutedConnections`.
+   */
+  unrouted?: number;
 }
 
 /** The tables one element reads and writes, upper-cased, in the order the model holds them. */
@@ -168,7 +174,7 @@ export function buildBpmnExport(skeleton: ProcessSkeleton, options: BpmnExportOp
   const version = readingEngineOf(options);
   const model = buildExportModel(skeleton, options.names === 'plain'
     ? businessLevelOf(skeleton, options.source, version, options.customerTexts)
-    : { businessLevel: engineReads3021Apply(version) });
+    : { businessLevel: engineReads3021Apply(version), exactBranches: engineReads359Apply(version) });
   const nodes = model.containers.flatMap((c) => c.nodes);
   const anchored = nodes.filter((n) => n.source.anchor).length;
   // Before the layout, so a model-written name is measured as the name it is.
@@ -179,6 +185,7 @@ export function buildBpmnExport(skeleton: ProcessSkeleton, options: BpmnExportOp
     text: reconstructionNote(options, anchored, nodes.length, ai),
   });
   const layout = layoutModel(model, { direction: options.direction, wrap: options.wrap, wrapOf: options.wrapOf, noteWidth: options.noteWidth });
+  const unrouted = [...layout.planes.values()].reduce((n, plane) => n + (plane.unrouted?.length ?? 0), 0);
 
   const elementNode: Record<string, string> = {};
   const dataByElement: Record<string, ElementData> = {};
@@ -219,6 +226,8 @@ export function buildBpmnExport(skeleton: ProcessSkeleton, options: BpmnExportOp
       ['cloneGroups', skeleton.notDrawn.clones.length],
       ['notes', skeleton.notes.length],
       ['lanes', model.lanes.length],
+      // Written only when the drawing is not whole, so every clean file keeps its bytes.
+      ['unroutedConnections', unrouted > 0 ? unrouted : undefined],
     ])]),
     // Roadmap 2.16. Before the flow elements, because that is the order the
     // BPMN 2.0 schema fixes for `tProcess`: laneSet*, then flowElement*.
@@ -264,6 +273,7 @@ export function buildBpmnExport(skeleton: ProcessSkeleton, options: BpmnExportOp
       lanes: model.lanes.length,
       anchored,
       unanchored: nodes.length - anchored,
+      unrouted,
     },
   };
 }
@@ -286,6 +296,7 @@ export function businessLevelOf(
     businessLevel: engineReads3021Apply(engineVersion),
     foldTechnique: engineReads310Apply(engineVersion),
     readsObjects: engineReads310Apply(engineVersion),
+    exactBranches: engineReads359Apply(engineVersion),
   };
 }
 
@@ -657,7 +668,10 @@ function containerContent(container: ExportContainer, options: BpmnExportOptions
   const out: XmlElement[] = [];
   for (const node of container.nodes) out.push(flowNode(node, container, options, aiNamed));
   for (const flow of container.flows) {
-    const conditional = flow.condition !== '';
+    // The whole condition (`ExportFlow.formal`), never what the map draws of it: a run of collapsed checks draws
+    // `… OR … (2 more)`, and a modeller evaluates the expression (external review A4-2).
+    const condition = flow.formal ?? flow.condition;
+    const conditional = condition !== '';
     const shown = flowText(flow);
     // What the flow says on the map (a branch label, or the condition cut to
     // fit) is its name; the whole condition is its expression, its trace and,
@@ -668,15 +682,15 @@ function containerContent(container: ExportContainer, options: BpmnExportOptions
       ['sourceRef', flow.sourceId],
       ['targetRef', flow.targetId],
     ], [
-      ...(conditional && shown !== flow.condition ? [textEl('bpmn:documentation', `Condition in the code: ${flow.condition}`)] : []),
+      ...(conditional && shown !== condition ? [textEl('bpmn:documentation', `Condition in the code: ${condition}`)] : []),
       el('bpmn:extensionElements', [], [trace({
         kind: flow.edge.kind,
         reason: flow.bypassOf ? 'guard-bypass' : flow.runtimeOrder ? 'runtime-order' : flow.edge.reason,
         bypasses: flow.bypassOf,
-        condition: conditional ? flow.condition : undefined,
+        condition: conditional ? condition : undefined,
       })]),
       ...(conditional
-        ? [textEl('bpmn:conditionExpression', flow.condition, [['xsi:type', 'bpmn:tFormalExpression']])]
+        ? [textEl('bpmn:conditionExpression', condition, [['xsi:type', 'bpmn:tFormalExpression']])]
         : []),
     ]));
   }

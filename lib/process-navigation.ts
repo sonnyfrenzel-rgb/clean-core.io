@@ -773,12 +773,40 @@ function unwrapNot(condition: string): string | null {
   return null;
 }
 
+/** The operands of the `AND`s outside every parenthesis and literal; one element when there is none. */
+function topLevelAnd(condition: string): string[] {
+  return topLevel(condition, 'AND');
+}
+
+/** The operands of `keyword` (`AND` or `OR`) outside every parenthesis and literal; one element when there is none. */
+function topLevel(condition: string, keyword: 'AND' | 'OR'): string[] {
+  const word = new RegExp(`^${keyword}\\b`, 'i');
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < condition.length; i += 1) {
+    const ch = condition[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === "'" || ch === '`') quote = ch;
+    else if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    else if (depth === 0 && word.test(condition.slice(i)) && (i === 0 || /\s/.test(condition[i - 1]))) {
+      out.push(condition.slice(from, i).trim());
+      from = i + keyword.length;
+    }
+  }
+  out.push(condition.slice(from).trim());
+  return out.filter(Boolean);
+}
+
 /**
  * True when the condition can only hold with this switch in this position.
  *
  * Deliberately narrow: an equality against one of the two literals ABAP writes
- * a switch with, in a condition that has no `OR` in it. A condition with an
- * `OR` may hold without this switch, so claiming the branch cannot run would be
+ * a switch with, in an operand of the top-level `AND` that has no `OR` in it.
+ * An `OR` around that operand may hold without this switch, so claiming the branch cannot run would be
  * a claim the code does not make — and the whole of `DESIGN.md` §5.9 item 7 is
  * that a variant says what the code says.
  *
@@ -792,6 +820,14 @@ function unwrapNot(condition: string): string | null {
 function conditionNeeds(condition: string, name: string, on: boolean): boolean {
   const inner = unwrapNot(condition);
   if (inner !== null) return conditionNeeds(inner, name, !on);
+  // An `OR` outside every parenthesis lets the whole condition hold without the switch (ABAP's `AND` binds tighter).
+  if (topLevel(condition, 'OR').length > 1) return false;
+  // A conjunction holds only when every operand does. Read operand by operand, or the switch inside
+  // `NOT ( p_down = abap_true ) AND p_mail = abap_true` — the bypass `bpmn/model.ts` writes from engine 3.5.9 on —
+  // would be read as demanded on; and an `OR` inside one operand, `p_mail = abap_true AND ( s = 'A' OR s = 'B' )`,
+  // takes nothing from the switch in another.
+  const operands = topLevelAnd(condition);
+  if (operands.length > 1) return operands.some((operand) => conditionNeeds(operand, name, on));
   if (/\bOR\b/i.test(condition)) return false;
   const literals = [...TRUE_FORMS, ...FALSE_FORMS].map(escapeRegExp).join('|');
   const positive = new RegExp(`(^|[^\\w/])${escapeRegExp(name)}\\s*=\\s*(${literals})`, 'i');

@@ -193,15 +193,18 @@ test.describe('the store records the package the suite was written for', () => {
     expect(staleness(after as unknown as Project).testsPackage).toBe(true);
   });
 
-  test('a page from before the record stores the suite without one, and an older record goes with it', async () => {
+  // Until 3.5.9 a page from before the record stored its suite with `testSuiteBasis: null`, which no reader can turn
+  // into stale. External review A4-7: the basis is required, so that page is refused and nothing changes.
+  test('a page from before the record is refused, and the record on the project stays as it was', async () => {
+    const before = { codeSha256: sha256Hex(PACKAGE_A), recordedAt: '2026-10-16T08:00:00.000Z' };
     const ref = await seed({
       userId: 'owner', name: 'SD', status: 'testing', activeRunId: 'run-1', legacyCode: SOURCE, generatedCode: PACKAGE_B,
-      testSuiteBasis: { codeSha256: sha256Hex(PACKAGE_A), recordedAt: '2026-10-16T08:00:00.000Z' },
+      testSuiteBasis: before,
     });
-    expect((await storeTestSuite(db(), { projectId: ref.id, uid: 'owner', body })).status).toBe(200);
+    expect(await storeTestSuite(db(), { projectId: ref.id, uid: 'owner', body })).toMatchObject({ status: 400, code: 'basis-required' });
     const stored = ((await ref.get()).data() || {}) as Record<string, unknown>;
-    expect(stored.testSuiteBasis).toBeNull();
-    expect(staleness({ ...stored, testCases: CASES } as unknown as Project).tests).toBe(false);
+    expect(stored.testSuiteBasis).toEqual(before);
+    expect(stored.testCases).toBeUndefined();
   });
 
   test('a Documentation write that takes old documentation files out of the package keeps the suite current', async () => {

@@ -45,6 +45,50 @@ function keysNamedInSection7(text: string): string[] {
   return [...new Set(found.map((k) => (k.endsWith('…') ? k : k.replace(/[.:]+$/, ''))))];
 }
 
+/** Today as an ISO day (UTC): a deadline holds through its own day. */
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * The release rule of statement 26c (2): a key with `namedInPolicy: false` needs the owner's exception, approved and
+ * submitted to the lawyer by today, with a deadline today or later; a named key carries none. Returns one line per
+ * breach; empty when the register may ship.
+ */
+function releaseRuleViolations(entries: readonly StorageKeyEntry[], today: string): string[] {
+  const out: string[] = [];
+  // A calendar day, not only its shape: `2026-02-30` or `9999-99-99` would compare as a future deadline (QA review of
+  // ecb34036be57, 557b7529179b).
+  const isIsoDay = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const day = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+  };
+  for (const e of entries) {
+    const name = policyName(e);
+    if (e.namedInPolicy) {
+      if (e.exception) out.push(`${name}: named in section 7 and still carries an exception — remove it`);
+      continue;
+    }
+    const x = e.exception;
+    if (!x) {
+      out.push(`${name}: not named in section 7 and no owner exception recorded`);
+      continue;
+    }
+    const bad = (['approved', 'submitted', 'deadline'] as const).filter((f) => !isIsoDay(x[f] ?? ''));
+    if (bad.length > 0) {
+      for (const f of bad) out.push(`${name}: exception.${f} is not an ISO day: ${x[f]}`);
+      continue;
+    }
+    if (x.approved > today) out.push(`${name}: the exception is not yet approved (${x.approved})`);
+    if (x.submitted > today) out.push(`${name}: the exception is not yet submitted to the lawyer (${x.submitted})`);
+    if (x.submitted < x.approved) out.push(`${name}: submitted to the lawyer before the owner approved it`);
+    if (x.deadline < x.approved) out.push(`${name}: the deadline lies before the approval`);
+    if (today > x.deadline) out.push(`${name}: the exception's deadline ${x.deadline} has passed`);
+  }
+  return out;
+}
+
 /** What the receiver says about the area, where it says anything (`store.setItem` says nothing). */
 function areaOf(receiver: string): 'local' | 'session' | null {
   if (/localStorage|\blocal\(\)/.test(receiver)) return 'local';
@@ -167,6 +211,51 @@ test.describe('the register', () => {
       const named = keysNamedInSection7(text);
       for (const e of STORAGE_CLEANUPS) expect(named, `${lang}: ${policyName(e)}`).not.toContain(policyName(e));
     }
+  });
+
+  // Statement 26c (2), 13.12.2026: the release rule. The four start-mode keys of 3.5.8 shipped before section 7 named
+  // them; from now on a key the register marks as not named blocks a release, unless the owner granted an exception,
+  // recorded on the entry with its dates and submitted to the lawyer before the release — and never past its deadline.
+  test('release rule: every key section 7 does not name carries the owner\'s exception, inside its deadline', () => {
+    const violations = releaseRuleViolations(STORAGE_KEYS, todayIso());
+    expect(violations, 'name the key in the next privacy policy version, or record the owner\'s exception (statement 26c (2))').toEqual([]);
+  });
+
+  test('release rule: the check itself, in both directions', () => {
+    const base: StorageKeyEntry = {
+      key: 'fx.key',
+      match: 'exact',
+      area: 'local',
+      holds: 'x',
+      purpose: 'x',
+      lifetime: 'x',
+      writtenFor: 'signed-in',
+      namedInPolicy: true,
+    };
+    const exception = { approved: '2026-12-10', submitted: '2026-12-11', deadline: '2026-12-31' };
+    const check = (entry: Partial<StorageKeyEntry>, today = '2026-12-14') => releaseRuleViolations([{ ...base, ...entry }], today);
+    // Passes: a named key; an unnamed key with a complete exception up to and on its deadline.
+    expect(check({})).toEqual([]);
+    expect(check({ namedInPolicy: false, exception })).toEqual([]);
+    expect(check({ namedInPolicy: false, exception }, '2026-12-31')).toEqual([]);
+    // Fails: an unnamed key without an exception; the day after the deadline; an exception not yet approved or not
+    // yet submitted (a day in the future); dates out of order or not ISO days; an exception left on a named key.
+    expect(check({ namedInPolicy: false })).toEqual(['fx.key: not named in section 7 and no owner exception recorded']);
+    expect(check({ namedInPolicy: false, exception }, '2027-01-01')).toEqual(['fx.key: the exception\'s deadline 2026-12-31 has passed']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, approved: '2026-12-15', submitted: '2026-12-15' } })).toEqual([
+      'fx.key: the exception is not yet approved (2026-12-15)',
+      'fx.key: the exception is not yet submitted to the lawyer (2026-12-15)',
+    ]);
+    expect(check({ namedInPolicy: false, exception: { ...exception, submitted: '2026-12-09' } })).toEqual(['fx.key: submitted to the lawyer before the owner approved it']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '2026-12-09' } })).toEqual([
+      'fx.key: the deadline lies before the approval',
+      'fx.key: the exception\'s deadline 2026-12-09 has passed',
+    ]);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '31.12.2026' } })).toEqual(['fx.key: exception.deadline is not an ISO day: 31.12.2026']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '9999-99-99' } })).toEqual(['fx.key: exception.deadline is not an ISO day: 9999-99-99']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '2027-02-30' } })).toEqual(['fx.key: exception.deadline is not an ISO day: 2027-02-30']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '2028-02-29' } })).toEqual([]);
+    expect(check({ exception })).toEqual(['fx.key: named in section 7 and still carries an exception — remove it']);
   });
 
   test('the reading of section 7 finds keys in their written forms', () => {

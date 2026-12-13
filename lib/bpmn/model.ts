@@ -186,6 +186,13 @@ export interface ExportFlow {
    * or `stop` for `STOP` going on with `END-OF-SELECTION`).
    */
   runtimeOrder?: boolean;
+  /**
+   * Release 3.5.9 (external review A4-2, A4-1): the condition the file writes as the flow's `conditionExpression`, its
+   * trace and its documentation when it is not `condition`. `condition` is what the map draws and may be cut to fit
+   * (`… OR … (2 more)` on a run of collapsed checks); `formal` is the whole condition, so a modeller that evaluates the
+   * file never evaluates a display label. Undefined: `condition` is the whole condition.
+   */
+  formal?: string;
 }
 
 export interface ExportBand {
@@ -458,12 +465,36 @@ export interface ExportModelOptions {
    * Default: off.
    */
   readsObjects?: boolean;
+  /**
+   * Exact branch conditions (release 3.5.9, `ENGINE_READS_359_FROM`; external review A4-1). BPMN 2.0 evaluates the
+   * conditional flows out of an exclusive gateway in order and takes the first that holds, but takes *every* one that
+   * holds out of an activity (an implicit inclusive split). Two readings relied on the first rule where the second
+   * applies:
+   *
+   *   - **the bypass of a folded run switch** (`bypassGuard`) out of a step that also leads into a guarded step: the
+   *     flows `p_down`, `p_mail`, `NOT ( p_mail )` out of one routine send two tokens with both switches on. Each
+   *     bypass now carries, in its `formal` condition, the negation of every switch it went past, joined by `AND`, so
+   *     the flows out of one element exclude one another and cover every position;
+   *   - **a run of collapsed checks** (`collapseGuardChains`): the way on carried the last guard's condition only, and
+   *     the way out was empty where every guard's leaving arm was the `ELSE`. The way out now carries every guard's
+   *     leaving condition (its arm's, or `NOT ( … )` of the way on) joined by `OR`, and the way on is the gateway's
+   *     default; a run in which a guard has no condition on either arm is not collapsed.
+   *
+   * The map draws what it drew (the labels stay); only the file's conditions change. Default: off — the reading of
+   * every engine before 3.5.9.
+   */
+  exactBranches?: boolean;
+}
+
+/** A condition as one operand of `AND`: parenthesised when it has an `OR` or `EQUIV` of its own, which bind looser. */
+function conjunct(condition: string): string {
+  return /\b(?:OR|EQUIV)\b/i.test(condition) ? `( ${condition} )` : condition;
 }
 
 export function buildExportModel(skeleton: ProcessSkeleton, options: ExportModelOptions = {}): ExportModel {
   const technique = !!options.labels && (options.foldTechnique ?? false);
   return new ModelBuilder(skeleton, options.labels ?? null, options.chainEntries ?? !!options.labels, options.businessLevel ?? false,
-    technique, technique && (options.readsObjects ?? false)).build();
+    technique, technique && (options.readsObjects ?? false), options.exactBranches ?? false).build();
 }
 
 /**
@@ -516,7 +547,11 @@ class ModelBuilder {
     private businessLevel = false,
     private technique = false,
     private objects = false,
+    private exact = false,
   ) {}
+
+  /** 3.5.9 (`exactBranches`): the switches a bypass flow went past, negated — the prefix of every bypass after it. */
+  private bypassPrefix = new Map<ExportFlow, string[]>();
 
   build(): ExportModel {
     for (const region of this.skeleton.regions) this.regionByKey.set(region.key, region);
@@ -819,6 +854,10 @@ class ModelBuilder {
       }
       for (const c of chain) done.add(c.node.id);
       if (chain.length < GUARD_CHAIN_MIN) continue;
+      // 3.5.9 (`exactBranches`): each guard's leaving condition — its arm's, or the negation of its way on (the arm
+      // that leaves is often the `ELSE`). A guard with neither has no condition the file could write: not collapsed.
+      const leaveOf = chain.map((c) => c.leave.condition || (this.exact && c.on.condition ? `NOT ( ${c.on.condition} )` : ''));
+      if (this.exact && leaveOf.some((l) => !l)) continue;
 
       const removed = new Set<string>();
       for (const c of chain) {
@@ -829,7 +868,7 @@ class ModelBuilder {
       const keptEnd = chain[0].end;
       const tail = chain[chain.length - 1];
       const lines = chain.map((c) => c.node.source.anchor?.lineStart).filter((l): l is number => typeof l === 'number');
-      const leaveConditions = chain.map((c) => c.leave.condition).filter(Boolean);
+      const leaveConditions = leaveOf.filter(Boolean);
       const anchorOf = (n: ExportNode) => n.source.anchor;
       const from = anchorOf(first);
       const to = anchorOf(tail.node);
@@ -868,16 +907,23 @@ class ModelBuilder {
       // on (the last guard's way on) and out (to the kept early end), with the guards' own conditions.
       const keepFlows = into.flows.filter((f) => !removed.has(f.sourceId) && (!removed.has(f.targetId) || f.targetId === first.id) && f.targetId !== keptEnd.id);
       for (const f of keepFlows) if (f.targetId === first.id) f.targetId = task.id;
-      const mk = (id: string, src: ExportNode, dst: ExportNode, condition: string, kind: SkeletonEdge['kind']): ExportFlow => {
+      const mk = (id: string, src: ExportNode, dst: ExportNode, condition: string, kind: SkeletonEdge['kind'], formal?: string): ExportFlow => {
         const edge: SkeletonEdge = { from: src.source.id, to: dst.source.id, kind, condition };
-        return { id, sourceId: src.id, targetId: dst.id, condition, edge, back: false, label: this.labels ? this.labels.flow(edge) : undefined };
+        const flow: ExportFlow = { id, sourceId: src.id, targetId: dst.id, condition, edge, back: false, label: this.labels ? this.labels.flow(edge) : undefined };
+        if (formal !== undefined && formal !== condition) flow.formal = formal;
+        return flow;
       };
       const onTarget = byId.get(tail.on.targetId)!;
+      // The map draws at most three conditions (`shown`); the file writes them all (`formal`, external review A4-2).
       const shown = leaveConditions.slice(0, 3).join(' OR ') + (leaveConditions.length > 3 ? ` OR … (${leaveConditions.length - 3} more)` : '');
+      const whole = leaveConditions.map((c) => (/\bEQUIV\b/i.test(c) ? `( ${c} )` : c)).join(' OR ');
       const flows = [
         mk(`${first.id}__fl-checks`, task, join, '', 'sequence'),
-        mk(`${first.id}__fl-passed`, join, onTarget, tail.on.condition, tail.on.edge.kind === 'default' ? 'default' : 'conditional'),
-        mk(`${first.id}__fl-failed`, join, keptEnd, shown, 'conditional'),
+        // 3.5.9: the way on is the default — every check passed is exactly "no leaving condition holds".
+        this.exact
+          ? mk(`${first.id}__fl-passed`, join, onTarget, '', 'default')
+          : mk(`${first.id}__fl-passed`, join, onTarget, tail.on.condition, tail.on.edge.kind === 'default' ? 'default' : 'conditional'),
+        mk(`${first.id}__fl-failed`, join, keptEnd, shown, 'conditional', whole),
       ];
       // The kept early end keeps only the new way in.
       into.flows = [...keepFlows.filter((f) => f.targetId !== onTarget.id || !removed.has(f.sourceId)), ...flows];
@@ -1400,6 +1446,12 @@ class ModelBuilder {
         // The condition the step it arrives at demands: its own switch when it
         // is guarded too, and otherwise the negation of the switch just skipped.
         const condition = guardOf(to) ?? `NOT ( ${guard} )`;
+        // 3.5.9 (`exactBranches`, external review A4-1): out of an activity BPMN takes every flow whose condition
+        // holds, so the file's condition also negates every switch this way went past — the flow into the guarded
+        // step and the bypass beside it then exclude one another. The map keeps drawing `condition`.
+        const prefix = [...(this.bypassPrefix.get(into) ?? []), `NOT ( ${guard} )`];
+        const arrives = guardOf(to);
+        const formal = [...prefix, ...(arrives ? [conjunct(arrives)] : [])].join(' AND ');
         const flow: ExportFlow = {
           id: `bp-${into.sourceId}-${out.targetId}`,
           sourceId: into.sourceId,
@@ -1414,6 +1466,10 @@ class ModelBuilder {
           back: out.back,
           bypassOf: node.id,
         };
+        if (this.exact) {
+          if (formal !== condition) flow.formal = formal;
+          this.bypassPrefix.set(flow, prefix);
+        }
         if (this.labels) flow.label = this.labels.flow(flow.edge);
         container.flows.push(flow);
         from.outgoing.push(flow.id);

@@ -140,7 +140,12 @@ function buildMerged(): { map: Record<string, MergedApiEntry>; noPath: Set<strin
     if (classificationEntryHasNoPath(e)) noPath.add(name);
   }
 
-  // Layer 1: curated entries always win (field-level knowledge).
+  // Layer 1: curated entries win the mapping (field-level knowledge) — and
+  // only the mapping. `noPath` is SAP's verdict and stays SAP's: a curated
+  // entry for an object SAP lists with no successor (KONV, COBK) used to
+  // delete it, and the Public Cloud Fit then said "SAP's Cloudification
+  // Repository names a released path" for an object SAP names none for. Who
+  // names a successor travels apart (`primarySuccessor`, `source`).
   for (const [name, e] of Object.entries(SAP_API_CATALOG)) {
     const repo = CR.entries?.[name];
     map[name] = {
@@ -149,7 +154,6 @@ function buildMerged(): { map: Record<string, MergedApiEntry>; noPath: Set<strin
       releaseState: repo?.state,
       successors: repo?.successors,
     };
-    noPath.delete(name); // a curated mapping overrides a repo no-path verdict
   }
 
   return { map, noPath };
@@ -160,7 +164,7 @@ const built = buildMerged();
 /** Drop-in for evidence-model's STANDARD_TABLE_MAP (superset of SapApiEntry). */
 export const MERGED_TABLE_MAP: Record<string, MergedApiEntry> = built.map;
 
-/** Objects with an honest 'no released-API path' verdict from the repo layer. */
+/** Objects SAP's repository files list with no released-API path — SAP's verdict, whatever the curated layer maps. */
 export const NO_PATH_OBJECTS: ReadonlySet<string> = built.noPath;
 
 export function resolveApi(objectName: string): MergedApiEntry | undefined {
@@ -173,8 +177,8 @@ export function resolveApi(objectName: string): MergedApiEntry | undefined {
  * Omitted, or naming the default file, the answer is `NO_PATH_OBJECTS`. Naming
  * another shipped snapshot (a Private Edition release list, roadmap 7.10), the
  * release state comes from that snapshot under the rules `buildMerged`
- * applies: the curated layer still wins, the classification file is
- * release-agnostic. `/api/abcd-classify` used to answer this from the default
+ * applies: SAP's verdict only — a curated mapping never answers it — and the
+ * classification file is release-agnostic. `/api/abcd-classify` used to answer this from the default
  * file while grading from the snapshot, so one response mixed two catalogs
  * under one snapshot reference.
  */
@@ -182,7 +186,6 @@ export function hasNoReleasedApiPath(objectName: string, snapshot?: string): boo
   const key = (objectName || '').toUpperCase();
   const release = releaseArtifact(snapshot);
   if (release === CR) return NO_PATH_OBJECTS.has(key);
-  if (Object.prototype.hasOwnProperty.call(SAP_API_CATALOG, key)) return false;
   const entry = release.entries?.[key];
   if (entry) return releaseEntryHasNoPath(entry);
   const classification = CR_CLASS.entries?.[key];

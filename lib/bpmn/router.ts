@@ -53,6 +53,22 @@ export function outward(side: Side, p: Point, d = STUB): Point {
 const REACHABILITY_AFTER = 20_000;
 
 /**
+ * The search work one drawing may spend, shared by every flow of every attempt (`layoutModel`): states popped by
+ * A* and states visited by the reachability walk. The grid grows with the drawing's width times its height and
+ * every flow searches it, so a long program with many branches grew far faster than its size; measured on
+ * 13.12.2026, 50 IF/ELSEIF/ELSE blocks took 30 s and 100 took nine minutes on the server. The largest real case
+ * recorded spends 7.6 million pops (the 1,500-line FI case, above); the bound is well above it, so every drawing
+ * below it is unchanged. A flow searched after the bound is spent is not routed, and the layout draws and counts
+ * it as it does any unrouted flow (`PlaneLayout.unrouted`).
+ */
+export const ROUTING_BUDGET = 40_000_000;
+
+/** What is left of {@link ROUTING_BUDGET} for one drawing. */
+export interface RoutingBudget {
+  left: number;
+}
+
+/**
  * A binary heap keyed by number — the A* open list. Ordered by key, then by
  * value, exactly as before; kept in two typed arrays, because an array of
  * `[key, value]` pairs and destructuring swaps allocated millions of small
@@ -147,7 +163,7 @@ export class Router {
   /** Reachability buffer, reset after each walk. */
   private seen: Uint8Array | null = null;
 
-  constructor(xLines: number[], yLines: number[], private obstacles: Bounds[]) {
+  constructor(xLines: number[], yLines: number[], private obstacles: Bounds[], private budget?: RoutingBudget) {
     this.xs = uniqSorted(xLines);
     this.ys = uniqSorted(yLines);
     this.xs.forEach((x, i) => this.xi.set(x, i));
@@ -278,6 +294,7 @@ export class Router {
       }
     }
     for (const s of marked) seen[s] = 0;
+    if (this.budget) this.budget.left -= marked.length;
     return ok;
   }
 
@@ -359,8 +376,11 @@ export class Router {
     // (a flow that has a way usually needs a few thousand pops); same moves,
     // same answer: null.
     let pops = 0;
+    if (this.budget && this.budget.left <= 0) return null;
     while (heap.size) {
       pops += 1;
+      // The drawing's search work is spent: keep a way already found, otherwise this flow is not routed.
+      if (this.budget && --this.budget.left <= 0) break;
       if (pops === REACHABILITY_AFTER && found < 0 && !this.reachable(starts.map((s) => s.state), goals)) return null;
       const state = heap.pop() as number;
       if (closed[state]) continue;

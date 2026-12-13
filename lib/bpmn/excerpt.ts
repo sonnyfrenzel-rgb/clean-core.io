@@ -82,6 +82,7 @@ export function businessExcerpt(model: ExportModel, options: ExcerptOptions = {}
       edge: template?.edge ?? { from: from.source.id, to: to.source.id, kind: 'sequence', condition: '' },
       back: false,
     };
+    if (template?.formal) f.formal = template.formal;
     flows.push(f);
     from.outgoing.push(id);
     to.incoming.push(id);
