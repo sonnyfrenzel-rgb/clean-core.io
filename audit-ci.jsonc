@@ -15,7 +15,88 @@
     // moves to it.
     // Review by: 2026-11-02.
     "GHSA-vfj7-8cjw-p6xm|@next/eslint-plugin-next>fast-glob>micromatch>braces",
-    "GHSA-vfj7-8cjw-p6xm|firebase-tools>chokidar>braces"
+    "GHSA-vfj7-8cjw-p6xm|firebase-tools>chokidar>braces",
+    // tar (21 high advisories, every tar < 8.0.2 affected) - owner decision 13.12.2026.
+    // Rationale: tar is reached only through development tooling - the Tailwind
+    // oxide postinstall (@tailwindcss/postcss>@tailwindcss/oxide), firebase-tools
+    // (App Hosting deploy archives, not used here) and node-gyp under re2 (the
+    // fallback build when no prebuilt re2 binary exists). Nothing ships it: the
+    // deploy gate (`npm audit --omit=dev --audit-level=high`) is clean. Scoped to
+    // these three paths, so a new path into tar still fails the gate.
+    // Why not tar 8: tried tar 8.1.8 on 13.12.2026. It is a rewrite whose
+    // streaming extract no longer returns a Node stream: node-gyp 13.0.2 (the
+    // locked version) fails with "TypeError: extract needs input or file" on
+    // `node-gyp install`, and the oxide postinstall fallback pipes into
+    // extract() the same way. node-gyp 13.2.0 supports tar 8 but needs undici 8
+    // against our exact undici 6.29.1 override, and tar 8.1.8 was one day old
+    // (14 releases in 15 days).
+    // Remediation: move the tar override to 8.x once node-gyp >= 13.2 fits the
+    // undici override and @tailwindcss/oxide no longer needs tar (oxide 4.3.x has
+    // no tar dependency), then delete these entries.
+    // Review by: 2027-01-31.
+    "GHSA-25mm-r35j-6hgm|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-25mm-r35j-6hgm|firebase-tools>tar",
+    "GHSA-25mm-r35j-6hgm|node-gyp>tar",
+    "GHSA-343g-5v7x-x325|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-343g-5v7x-x325|firebase-tools>tar",
+    "GHSA-343g-5v7x-x325|node-gyp>tar",
+    "GHSA-3wwj-8j6r-q339|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-3wwj-8j6r-q339|firebase-tools>tar",
+    "GHSA-3wwj-8j6r-q339|node-gyp>tar",
+    "GHSA-4pf9-5fpx-xmr6|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-4pf9-5fpx-xmr6|firebase-tools>tar",
+    "GHSA-4pf9-5fpx-xmr6|node-gyp>tar",
+    "GHSA-5qxq-cgm8-6j7r|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-5qxq-cgm8-6j7r|firebase-tools>tar",
+    "GHSA-5qxq-cgm8-6j7r|node-gyp>tar",
+    "GHSA-6wwr-g865-f46r|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-6wwr-g865-f46r|firebase-tools>tar",
+    "GHSA-6wwr-g865-f46r|node-gyp>tar",
+    "GHSA-72fp-85cc-g945|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-72fp-85cc-g945|firebase-tools>tar",
+    "GHSA-72fp-85cc-g945|node-gyp>tar",
+    "GHSA-7c32-79xj-j3jp|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-7c32-79xj-j3jp|firebase-tools>tar",
+    "GHSA-7c32-79xj-j3jp|node-gyp>tar",
+    "GHSA-9239-v992-p74f|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-9239-v992-p74f|firebase-tools>tar",
+    "GHSA-9239-v992-p74f|node-gyp>tar",
+    "GHSA-98v3-7xjr-fg83|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-98v3-7xjr-fg83|firebase-tools>tar",
+    "GHSA-98v3-7xjr-fg83|node-gyp>tar",
+    "GHSA-9hmx-4f52-v64x|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-9hmx-4f52-v64x|firebase-tools>tar",
+    "GHSA-9hmx-4f52-v64x|node-gyp>tar",
+    "GHSA-ffhw-4r4q-5cwv|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-ffhw-4r4q-5cwv|firebase-tools>tar",
+    "GHSA-ffhw-4r4q-5cwv|node-gyp>tar",
+    "GHSA-gvrf-jx37-rjv5|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-gvrf-jx37-rjv5|firebase-tools>tar",
+    "GHSA-gvrf-jx37-rjv5|node-gyp>tar",
+    "GHSA-hqgx-p3r3-2cfg|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-hqgx-p3r3-2cfg|firebase-tools>tar",
+    "GHSA-hqgx-p3r3-2cfg|node-gyp>tar",
+    "GHSA-jmj2-9c5q-vw73|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-jmj2-9c5q-vw73|firebase-tools>tar",
+    "GHSA-jmj2-9c5q-vw73|node-gyp>tar",
+    "GHSA-mhqm-9wj8-w7r4|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-mhqm-9wj8-w7r4|firebase-tools>tar",
+    "GHSA-mhqm-9wj8-w7r4|node-gyp>tar",
+    "GHSA-mpg7-vg3p-wc3m|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-mpg7-vg3p-wc3m|firebase-tools>tar",
+    "GHSA-mpg7-vg3p-wc3m|node-gyp>tar",
+    "GHSA-qv2w-fc3h-pm27|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-qv2w-fc3h-pm27|firebase-tools>tar",
+    "GHSA-qv2w-fc3h-pm27|node-gyp>tar",
+    "GHSA-rgjp-p5j7-w36x|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-rgjp-p5j7-w36x|firebase-tools>tar",
+    "GHSA-rgjp-p5j7-w36x|node-gyp>tar",
+    "GHSA-wpwg-r92p-fjjh|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-wpwg-r92p-fjjh|firebase-tools>tar",
+    "GHSA-wpwg-r92p-fjjh|node-gyp>tar",
+    "GHSA-xm6h-2993-3ch9|@tailwindcss/postcss>@tailwindcss/oxide>tar",
+    "GHSA-xm6h-2993-3ch9|firebase-tools>tar",
+    "GHSA-xm6h-2993-3ch9|node-gyp>tar"
   ]
   // (The former xlsx/SheetJS High advisories were resolved by migrating
   //  lib/abap/usage-parser.ts to exceljs and dropping the xlsx dep.)
