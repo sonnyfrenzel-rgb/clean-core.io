@@ -8,10 +8,28 @@
 > - The consultants read only the inventory files changed since the last release whose audit succeeded
 >   (`scripts/security/scope.mjs`, `auditScope` in `lib/surface.mjs`); the map and the dependency audit stay
 >   whole. No usable base: everything. Nothing in scope changed: no model call, no report — `inbox.mjs` exits 0.
->   Since 25.11.2026 only a *complete* audit (every planned file read, every candidate verified) becomes a base:
->   it uploads a `security-audit-complete-<sha>-<attempt>` marker, and the scope job takes the newest successful
->   run that has one (the last successful run only while none of the last 20 has a marker). The runner's own
->   `runner/package*.json` count as dependency manifests.
+>   **Since 13.12.2026 every successful audit is a base, and what it missed travels with it** (owner decision of
+>   that day). The audit always uploads a base record `security-audit-base-<sha>-<attempt>` (`base.json`: the
+>   commit id and a list of paths, nothing else — the artifact is public): every path it planned but did not read
+>   (beyond the 128-call limit, in a failed call, outside the cap), and after a *delta* with candidates left
+>   unverified, every file that delta read (the whole read set, so the record does not point at the candidates'
+>   files; the public line already shows the `notVerified` count). The scope job takes the newest successful run
+>   with a record as its base, downloads the record and adds the carried paths that are still in the inventory to
+>   the delta (`auditScope` `carry`, `readBaseRecord` in `lib/surface.mjs`); the packing reads the release's own
+>   changes first and the carried paths after them (`planBatches` `later`), so a long carry cannot crowd out the
+>   delta — what does not fit is carried again. A full audit does not carry its read set; its unverified
+>   candidates stay named in the sealed report. A base given by hand carries nothing. The public line ends with
+>   `complete=<nothing carried> carriedIn=<n> carriedOut=<n>`.
+>   *Why:* from 25.11.2026 (commit `2cf85329e`) only a *complete* audit left a marker, and a full audit of ~5,900
+>   files can never read everything inside 128 calls — so once the base was lost every release was audited in full
+>   (v3.5.3 and later: ~$0.95 and 133–146 candidates each, against ~$0.25 and 29 for the last delta, v3.5.2). An
+>   older `security-audit-complete-*` marker still counts as a base, with nothing carried.
+>   **Restarting the delta once** (after the release that carries this change, by the owner): `gh workflow run
+>   security-audit.yml --ref main -f base=e952430d55301f7e21c44f6f3939af839c312b64` — the head of v3.5.2, the
+>   last release whose audit was a delta (run 45619873205: 73 files, everything read and verified). That run
+>   reads everything changed since then, leaves a base record, and every later release is a delta again. The
+>   push-triggered audit of that same release finds no base record yet and runs in full once; the dispatched
+>   run is newer and becomes the base. The runner's own `runner/package*.json` count as dependency manifests.
 > - The scope job waits up to 30 minutes for the QA run of the same release (one agent at a time on the key).
 > Passages below that describe the Auto Router, its cost tiers and price ceilings record the week of
 > 01.–06.10.2026 and no longer apply.

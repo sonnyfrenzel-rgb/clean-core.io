@@ -49,6 +49,9 @@ jobs:
     outputs:
       mode: ${{ steps.decide.outputs.mode }}
       base: ${{ steps.decide.outputs.base }}
+      # The run and artifact of the base record whose carried paths join this delta; empty without one.
+      base_run: ${{ steps.decide.outputs.base_run }}
+      base_record: ${{ steps.decide.outputs.base_record }}
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -96,23 +99,46 @@ jobs:
             echo "mode=skip" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The base: the release whose audit last succeeded *completely* — every planned file read, every candidate
-          # verified (the audit job uploads a security-audit-complete-* marker only then). After a partial audit the
-          # next delta still covers what it left. scope.mjs falls back to a full audit when there is no base or when
-          # it is not an ancestor of this release (a rewritten history).
+          # The base: the newest successful audit on main that left a base record (security-audit-base-<sha>-<attempt>,
+          # since 13.12.2026). Every audit that succeeds leaves one, with the paths it did not read — beyond its call
+          # limit, in a failed call, outside its cap — which join this delta (scripts/security/lib/surface.mjs
+          # readBaseRecord, auditScope). Until then only a *complete* audit left a marker, a full audit never could, and
+          # every release from 25.11.2026 was audited in full; such an older marker (security-audit-complete-*) still
+          # counts, with nothing carried. scope.mjs falls back to a full audit when there is no base or when it is not
+          # an ancestor of this release (a rewritten history).
           runs=$(gh run list --workflow security-audit.yml --branch main --status success --limit 20 --json databaseId,headSha --jq ".[] | select(.databaseId != $RUN_ID) | \"\(.databaseId) \(.headSha)\"")
           base=""
+          base_run=""
+          base_record=""
+          mkdir -p .security-audit/carry
           while read -r id sha; do
             [ -z "$id" ] && continue
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[].name' | grep -q '^security-audit-complete-'; then
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
+            record=$( (grep -E '^security-audit-base-[0-9a-f]{40}-[0-9]+$' <<< "$names" || true) | sort -t- -k5,5n | tail -n 1)
+            if [ -n "$record" ]; then
+              gh run download "$id" --name "$record" -D .security-audit/carry
+              base="$sha"
+              base_run="$id"
+              base_record="$record"
+              break
+            fi
+            if grep -q '^security-audit-complete-' <<< "$names"; then
               base="$sha"
               break
             fi
           done <<< "$runs"
-          # No marked run in the window (markers expired, or only partial audits): no base, so scope.mjs audits
-          # everything. A success without the marker may have left files unread; starting a delta after it would skip them.
-          # A base given by hand wins; scope.mjs accepts only a commit id that is an ancestor of this release.
-          if [ -n "$INPUT_BASE" ]; then base="$INPUT_BASE"; fi
+          # No base in the window (records expired): scope.mjs audits everything — and that audit leaves a base record
+          # again, so the next release is a delta. A base given by hand wins and carries nothing; scope.mjs accepts only
+          # a commit id that is an ancestor of this release.
+          if [ -n "$INPUT_BASE" ]; then
+            base="$INPUT_BASE"
+            base_run=""
+            base_record=""
+            rm -f .security-audit/carry/base.json
+          fi
+          echo "base_run=$base_run" >> "$GITHUB_OUTPUT"
+          echo "base_record=$base_record" >> "$GITHUB_OUTPUT"
+          export SECURITY_AUDIT_CARRY=.security-audit/carry/base.json
           SECURITY_AUDIT_BASE="$base" node scripts/security/scope.mjs | tee -a "$GITHUB_OUTPUT"
           if grep -q '^mode=unchanged$' "$GITHUB_OUTPUT"; then
             echo "### Security audit" >> "$GITHUB_STEP_SUMMARY"
@@ -153,11 +179,21 @@ jobs:
         with:
           node-version: 22
 
+      # The same base record the scope job read, fetched again here (jobs share no files). Paths only.
+      - name: Fetch the paths the base audit carried forward
+        if: needs.scope.outputs.base_record != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_RUN: ${{ needs.scope.outputs.base_run }}
+          BASE_RECORD: ${{ needs.scope.outputs.base_record }}
+        run: gh run download "$BASE_RUN" --name "$BASE_RECORD" -D .security-audit/carry
+
       - name: Audit the release
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SECURITY_AUDIT_MODE: ${{ needs.scope.outputs.mode }}
           SECURITY_AUDIT_BASE: ${{ needs.scope.outputs.base }}
+          SECURITY_AUDIT_CARRY: .security-audit/carry/base.json
         run: node scripts/security/audit.mjs
 
       - name: Upload sealed report
@@ -168,15 +204,15 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # Only a complete audit leaves this marker (scripts/security/audit.mjs); the next release's scope job takes
-      # its base only from a run that has one. It holds the commit id and nothing else.
-      - name: Mark a complete audit
+      # Every audit that succeeds leaves its base record (scripts/security/audit.mjs): the commit id and the paths it
+      # did not read, which the next release's delta reads. Paths only — never a finding, a candidate or a reason.
+      - name: Leave the base record for the next release
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: security-audit-complete-${{ github.sha }}-${{ github.run_attempt }}
-          path: .security-audit/out/complete
+          name: security-audit-base-${{ github.sha }}-${{ github.run_attempt }}
+          path: .security-audit/out/base.json
           retention-days: 90
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   deliver:
     name: Deliver report by mail

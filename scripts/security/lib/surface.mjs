@@ -248,18 +248,59 @@ export function surfaceMap() {
  * - `unchanged` nothing in the inventory changed or went, and no dependency manifest changed: no model call at all
  *
  * Pure, so the guard can feed it lists; `changedSince` and `deletedSince` ask git.
+ *
+ * `carry` (since 13.12.2026): the inventory paths the base audit left unread — beyond its call limit, in a failed
+ * call, outside its cap — or, after a delta whose candidates were not all verified, the files it read. They join this
+ * delta, so every audit can be a base and nothing it missed is lost (the QA checkpoint's rule, per file). Until then
+ * only an audit that read and verified everything left a base, a full audit of ~5,900 files never could inside its
+ * 128 calls, and from 25.11.2026 every release was audited in full. A carried path no longer in the inventory drops
+ * out; `carried` names the ones that are in this scope only because they were carried, so the packing reads the
+ * changed files first.
  */
 export const DEPENDENCY_MANIFESTS = ['package.json', 'package-lock.json', 'runner/package.json', 'runner/package-lock.json'];
 
-export function auditScope({ list, base = null, changed = null, deleted = [] }) {
-  if (!base || !Array.isArray(changed)) return { mode: 'full', base: null, files: list, deleted: [] };
+export function auditScope({ list, base = null, changed = null, deleted = [], carry = [] }) {
+  if (!base || !Array.isArray(changed)) return { mode: 'full', base: null, files: list, deleted: [], carried: [] };
   const touched = new Set(changed);
-  const files = list.filter((f) => touched.has(f.path));
+  const carriedSet = new Set((carry || []).filter((p) => !touched.has(p)));
+  const files = list.filter((f) => touched.has(f.path) || carriedSet.has(f.path));
+  const carried = files.filter((f) => carriedSet.has(f.path)).map((f) => f.path);
   const dependencies = DEPENDENCY_MANIFESTS.some((p) => touched.has(p));
   // A deleted path counts when it would have been in the inventory: a removed route or guard is a change to audit
   // (QA review of 6e61722f9e7d, finding ff65a95a72e4).
   const gone = inventory(deleted || []).map((f) => f.path);
-  return { mode: files.length || dependencies || gone.length ? 'delta' : 'unchanged', base, files, dependencies, deleted: gone };
+  return { mode: files.length || dependencies || gone.length ? 'delta' : 'unchanged', base, files, dependencies, deleted: gone, carried };
+}
+
+/**
+ * The base an audit leaves for the next release (`.security-audit/out/base.json`, uploaded as the artifact
+ * `security-audit-base-<sha>-<attempt>`): the release it audited and the paths it carries forward. Paths only —
+ * never a finding, a candidate or a reason, because the repository and its artifacts are public. Read back strictly:
+ * anything that is not exactly this shape is no base at all, and the release is audited in full.
+ */
+export function readBaseRecord(text) {
+  let record;
+  try {
+    record = JSON.parse(String(text));
+  } catch {
+    return null;
+  }
+  if (!record || typeof record !== 'object' || !/^[0-9a-f]{40}$/.test(String(record.head || ''))) return null;
+  if (!Array.isArray(record.carry) || !record.carry.every((p) => typeof p === 'string' && p.length > 0 && p.length < 512 && !p.startsWith('/') && !p.split('/').includes('..'))) return null;
+  return { head: record.head, carry: [...new Set(record.carry)] };
+}
+
+/** The carried paths for `base` from a base record file, or [] when there is none or it belongs to another commit. */
+export function carryFor(base, file) {
+  if (!base || !file) return [];
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return [];
+  }
+  const record = readBaseRecord(text);
+  return record && record.head === base ? record.carry : [];
 }
 
 const usableBase = (base) => {

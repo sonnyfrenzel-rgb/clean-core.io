@@ -20,7 +20,7 @@ import { callReviewer as openRouterReviewer, modelsOf } from '../qa/lib/openrout
 import { redactSecrets } from '../qa/lib/redact.mjs';
 import { AUDIT_PUBLIC_PEM, sealFor } from './lib/envelope.mjs';
 import { askAgainIfTruncated, coerceConsultant, coerceFindings, coerceNarrative, consultantMessage, cutAtReserve, dedupeCandidates, deepReadCoverage, failureReason, narrativeMessage, notVerifiedEntry, numbered, planBatches, planVerification, reportWithoutNarrative, runConsultants, runVerification, verificationLimitation, verificationMessage, withCountedCoverage } from './lib/pipeline.mjs';
-import { auditScope, changedSince, deletedSince, surfaceMap } from './lib/surface.mjs';
+import { auditScope, carryFor, changedSince, deletedSince, surfaceMap } from './lib/surface.mjs';
 import { AUDIT, CONSULTANTS, CONSULTANT_SCHEMA, FINDINGS_SCHEMA, NARRATIVE_SCHEMA } from './lib/team.mjs';
 
 const SELF_TEST_MODE = process.env.SECURITY_AUDIT_MODE === 'self-test';
@@ -70,7 +70,7 @@ const estimate = (chars, maxOutputTokens) => (chars / CHARS_PER_TOKEN / 1e6) * A
 export async function runAudit({ apiKey, callReviewer = openRouterReviewer, surface = surfaceMap(), scope = null, selfTest = SELF_TEST_MODE, publicKeyPem = readFileSync(AUDIT_PUBLIC_PEM, 'utf8') }) {
   // What is read in depth: the files changed since the last audited release (lib/surface.mjs auditScope), or the
   // whole inventory when there is no usable base. The map itself — routes, sinks, rules, dependencies — stays whole.
-  const reading = scope ?? { mode: 'full', base: null, files: surface.files.list, deleted: [] };
+  const reading = scope ?? { mode: 'full', base: null, files: surface.files.list, deleted: [], carried: [] };
   const SELF_TEST = selfTest;
   const started = Date.now();
 
@@ -96,7 +96,7 @@ export async function runAudit({ apiKey, callReviewer = openRouterReviewer, surf
   const cisoTokens = SELF_TEST ? 20_000 : AUDIT.cisoOutputTokens;
   const brief = readFileSync(AUDIT.briefPath, 'utf8');
 
-  const plan = planBatches(reading.files, (path) => clean(path, numbered(raw(path) ?? '')), { only: SELF_TEST ? AUDIT.selfTestFiles : null, maxCalls: SELF_TEST ? 1 : AUDIT.maxConsultantCalls });
+  const plan = planBatches(reading.files, (path) => clean(path, numbered(raw(path) ?? '')), { only: SELF_TEST ? AUDIT.selfTestFiles : null, maxCalls: SELF_TEST ? 1 : AUDIT.maxConsultantCalls, later: new Set(reading.carried || []) });
   // Every CISO call is reserved out of the cap before any consultant spends —
   // each verification call at the size verificationMessage enforces, plus the
   // brief and the task around it, and the narrative — so the consultants can
@@ -140,7 +140,7 @@ export async function runAudit({ apiKey, callReviewer = openRouterReviewer, surf
     pattern_scanned_only: filesInScope - deepRead.length,
     notes: SELF_TEST
       ? 'Selbsttest: nur zwei Dateien, ein Berater.'
-      : `${reading.mode === 'delta' ? `Delta-Prüfung: nur die ${reading.files.length} seit ${reading.base.slice(0, 12)} geänderten Dateien des Prüfumfangs. ${reading.deleted?.length ? `Gelöscht seit dann (nicht mehr lesbar, im Umfang): ${reading.deleted.join(', ')}. ` : ''}` : 'Vollprüfung des ganzen Prüfumfangs. '}Tiefe Lektüre durch fünf Berater in ${plan.batches.length} Aufrufen; Testdateien nur über das Muster-Scanning der Angriffsflächenkarte.`,
+      : `${reading.mode === 'delta' ? `Delta-Prüfung: nur die ${reading.files.length} seit ${reading.base.slice(0, 12)} geänderten Dateien des Prüfumfangs${reading.carried?.length ? ` (davon ${reading.carried.length} aus der vorigen Prüfung übernommen, weil sie dort ungelesen blieben)` : ''}. ${reading.deleted?.length ? `Gelöscht seit dann (nicht mehr lesbar, im Umfang): ${reading.deleted.join(', ')}. ` : ''}` : 'Vollprüfung des ganzen Prüfumfangs. '}Tiefe Lektüre durch fünf Berater in ${plan.batches.length} Aufrufen; Testdateien nur über das Muster-Scanning der Angriffsflächenkarte.`,
   };
 
   // An audit that read a sixth of what it set out to read is not an audit.
@@ -334,16 +334,27 @@ export async function runAudit({ apiKey, callReviewer = openRouterReviewer, surf
     report,
   };
 
-  // Complete: every planned file read and every candidate verified. Only a complete audit becomes the base the next
-  // release's delta starts from; after a partial one the next delta still covers what this one left unread or
-  // unverified. The flag is a boolean beside the counts the public line already shows — no finding, no path.
-  payload.complete = notRead.length === 0 && notVerified.length === 0;
+  // What the next release's delta must read again (since 13.12.2026). Every audit that gets this far is a base; what it
+  // missed travels with it instead of holding the base back — until then only an audit that read and verified
+  // everything left a base, a full audit never could inside its call limit, and from 25.11.2026 every release was
+  // audited in full. Carried: every path this audit planned but did not read (beyond the call limit, in a failed call,
+  // outside the cap). After a delta with candidates left unverified, also every file it read: the unverified ones are
+  // then read and verified again, and naming only *their* files in the public base record would point at them —
+  // the record holds the read set, which says nothing the public line's notVerified count does not. A full audit does
+  // not carry its read set (that would be everything again); its unverified candidates stay named in the sealed report.
+  const inReading = new Set(reading.files.map((f) => f.path));
+  const carry = SELF_TEST
+    ? []
+    : [...new Set([...notRead.map((n) => n.path), ...(reading.mode === 'delta' && notVerified.length ? deepRead.filter((p) => inReading.has(p)) : [])])].sort();
+  payload.carry = carry;
+  // Complete: nothing carried. A boolean beside the counts the public line already shows — no finding, no path.
+  payload.complete = carry.length === 0;
 
   const sealed = sealFor(payload, publicKeyPem);
 
   // Only metadata reaches the public log: counts and cost, never a finding.
   const line = `Security audit ${surface.head.slice(0, 12)}: completed, sealed · scope=${payload.scope.mode}${reading.base ? ` since ${reading.base.slice(0, 12)}` : ''} files=${filesInScope} · calls=${payload.calls} failed=${payload.failedCalls} candidates=${candidateCount} verified=${verifiedCount} notVerified=${notVerified.length} cost=$${costUsd ?? 'unknown'} models=${payload.models.join(',') || 'none'}`;
-  return { payload, sealed, line: `${line} complete=${payload.complete}` };
+  return { payload, sealed, carry, line: `${line} complete=${payload.complete} carriedIn=${reading.carried?.length || 0} carriedOut=${carry.length}` };
 }
 
 async function main() {
@@ -355,16 +366,17 @@ async function main() {
   writeFileSync(join(WORK, 'surface.json'), JSON.stringify(surface, null, 2));
   // The base is the last release whose audit succeeded (the workflow's scope job finds it); without one, everything.
   const base = process.env.SECURITY_AUDIT_BASE || null;
-  const scope = auditScope({ list: surface.files.list, base, changed: base ? changedSince(base) : null, deleted: base ? deletedSince(base) : [] });
+  const scope = auditScope({ list: surface.files.list, base, changed: base ? changedSince(base) : null, deleted: base ? deletedSince(base) : [], carry: carryFor(base, process.env.SECURITY_AUDIT_CARRY) });
   if (scope.mode === 'unchanged') {
     // The scope job skips the audit in this case; reaching it here means the two disagree — fail loudly.
     throw new Error(`nothing in the audit scope changed since ${base.slice(0, 12)}, but the audit was started`);
   }
-  const { payload, sealed, line } = await runAudit({ apiKey, surface, scope });
+  const { sealed, carry, line } = await runAudit({ apiKey, surface, scope });
   writeFileSync(join(OUT, 'security-audit.enc.json'), JSON.stringify(sealed));
-  // The workflow uploads this marker as its own artifact; the next release's scope job takes as its base only a
-  // run that carries one (.github/workflows/security-audit.yml).
-  if (payload.complete) writeFileSync(join(OUT, 'complete'), `${surface.head}\n`);
+  // The base record: the workflow uploads it as security-audit-base-<sha>-<attempt>, and the next release's scope job
+  // takes the newest successful run that has one as its base and these paths into its delta
+  // (.github/workflows/security-audit.yml, lib/surface.mjs readBaseRecord). Paths only, never a finding.
+  writeFileSync(join(OUT, 'base.json'), JSON.stringify({ head: surface.head, carry }));
   console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Security audit\n\n${line}\n\nThe report is sealed and goes to the owner by mail.\n`);
 }

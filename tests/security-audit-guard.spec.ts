@@ -96,8 +96,9 @@ test.describe('the agent has no tools and a small budget', () => {
 
   test('the model key is the only secret the audit reads, and every outgoing text is redacted', () => {
     const src = read('scripts/security/audit.mjs');
-    // SECURITY_AUDIT_BASE (06.10.2026) is a commit id the scope job found, not a secret.
-    expect(src.match(/process\.env\.[A-Z_]+/g)?.sort()).toEqual(['process.env.GITHUB_STEP_SUMMARY', 'process.env.GITHUB_STEP_SUMMARY', 'process.env.OPENROUTER_API_KEY', 'process.env.SECURITY_AUDIT_BASE', 'process.env.SECURITY_AUDIT_MODE']);
+    // SECURITY_AUDIT_BASE (06.10.2026) is a commit id the scope job found, not a secret; SECURITY_AUDIT_CARRY
+    // (13.12.2026) is the path of the base record, paths only.
+    expect(src.match(/process\.env\.[A-Z_]+/g)?.sort()).toEqual(['process.env.GITHUB_STEP_SUMMARY', 'process.env.GITHUB_STEP_SUMMARY', 'process.env.OPENROUTER_API_KEY', 'process.env.SECURITY_AUDIT_BASE', 'process.env.SECURITY_AUDIT_CARRY', 'process.env.SECURITY_AUDIT_MODE']);
     expect(src).not.toMatch(/RESEND|PRIVATE_KEY|GITHUB_TOKEN|GH_TOKEN|ANTHROPIC/);
     // Files are numbered and redacted before they are batched; each message is redacted again on the way out.
     expect(src).toMatch(/planBatches\(reading\.files, \(path\) => clean\(path, numbered\(raw\(path\) \?\? ''\)\)/);
@@ -1479,6 +1480,29 @@ test.describe('the CISO verifies in batches, and says what it did not verify', (
       expect(out.line).toContain(`scope=delta since ${base.slice(0, 12)} files=1`);
       const mail = renderAuditMail(payload, { version: 'v9.9.9', runUrl: 'u', sealedSha256: 's' });
       expect(mail.text).toContain(`Delta-Prüfung: nur die 1 seit ${base.slice(0, 12)} geänderten Dateien des Prüfumfangs.`);
+      // Everything read and verified: nothing travels to the next release.
+      expect(out.carry).toEqual([]);
+      expect(payload.complete).toBe(true);
+    });
+
+    test('a delta with candidates left unverified carries its whole read set, not the candidates\' files (13.12.2026)', async () => {
+      const { runAudit } = await import(path.resolve(ROOT, 'scripts/security/audit.mjs'));
+      const { openWith, privateKeyFrom } = await lib('envelope.mjs');
+      const { publicKey, privateKey } = keys();
+      const fake = reviewer({ failWhen: (user) => /^### K-021 /m.test(user) });
+      const base = '0123456789abcdef0123456789abcdef01234567';
+      const scope = { mode: 'delta', base, files: FILES.map((p) => ({ path: p, domain: 'appsec-api' })), deleted: [], carried: ['app/api/health/route.ts'] };
+      const out = await runAudit({ apiKey: 'fake', callReviewer: fake.call, surface, scope, selfTest: false, publicKeyPem: publicKey });
+      const payload = openWith(out.sealed, privateKeyFrom(privateKey));
+      expect(payload.verification.notVerified).toHaveLength(20);
+      // Every candidate cites middleware.ts; the record carries both files read, so it does not point at the one.
+      expect(out.carry).toEqual([...FILES].sort());
+      expect(payload.carry).toEqual(out.carry);
+      expect(payload.complete).toBe(false);
+      expect(out.line).toContain('complete=false carriedIn=1 carriedOut=2');
+      expect(payload.report.coverage.notes).toContain('(davon 1 aus der vorigen Prüfung übernommen, weil sie dort ungelesen blieben)');
+      // The public line names counts only, never a path.
+      expect(out.line).not.toContain('middleware.ts');
     });
 
     test('one failed verification batch: its twenty candidates are named, and the mail blames a verification call, not unread files', async () => {
@@ -1493,9 +1517,11 @@ test.describe('the CISO verifies in batches, and says what it did not verify', (
       expect(payload.costUsd).toBeNull();
       expect(payload.report.coverage.deep_read, 'no file went unread').toBe(2);
       expect(line).toContain('failed=1 candidates=45 verified=25 notVerified=20');
-      // Not complete: the next delta must not start after it, or these twenty are never verified.
-      expect(payload.complete).toBe(false);
-      expect(line).toContain('complete=false');
+      // A full audit carries no read set (that would be everything again, and no full audit would ever leave a base —
+      // the dead delta mode of 25.11.–13.12.2026): it is a base, and the twenty stay named in the sealed report.
+      expect(payload.carry).toEqual([]);
+      expect(payload.complete).toBe(true);
+      expect(line).toContain('complete=true carriedIn=0 carriedOut=0');
       expect(mail.subject).toBe('Security-Audit v9.9.9 (abcdef0) — nicht vollständig geprüft: 25 von 45 Kandidaten verifiziert, 20 nicht · 0 kritisch · 25 hoch · 0 mittel · 0 niedrig');
       expect(mail.text).toContain('NICHT VERIFIZIERT (20)');
       expect(mail.text).toContain('Prüfaufruf fehlgeschlagen (timeout)');
@@ -1577,6 +1603,51 @@ test.describe('a release is audited as its delta (owner decision, 06.10.2026)', 
     expect(read('scripts/security/audit.mjs')).toMatch(/deleted: base \? deletedSince\(base\) : \[\]/);
   });
 
+  test('what the base audit left unread joins the delta, behind the changed files, and only while it is in the inventory (13.12.2026)', async () => {
+    const { auditScope, readBaseRecord, carryFor } = await lib('surface.mjs');
+    const { planBatches } = await lib('pipeline.mjs');
+    // Carried paths join; one no longer in the inventory drops out; a path both changed and carried counts as changed.
+    const s = auditScope({ list, base: 'abc1234', changed: ['lib/b.ts'], carry: ['middleware.ts', 'lib/b.ts', 'app/api/gone/route.ts'] });
+    expect(s.mode).toBe('delta');
+    expect(s.files.map((f: { path: string }) => f.path)).toEqual(['lib/b.ts', 'middleware.ts']);
+    expect(s.carried).toEqual(['middleware.ts']);
+    // Nothing changed but something carried: still a delta, never "unchanged" while a file waits to be read.
+    expect(auditScope({ list, base: 'abc1234', changed: [], carry: ['middleware.ts'] })).toMatchObject({ mode: 'delta', carried: ['middleware.ts'] });
+    expect(auditScope({ list, base: 'abc1234', changed: [], carry: [] }).mode).toBe('unchanged');
+    // A full audit has nothing carried.
+    expect(auditScope({ list, carry: ['middleware.ts'] })).toMatchObject({ mode: 'full', carried: [] });
+
+    // The record is read strictly: anything but { head: <40 hex>, carry: [relative paths] } is no base record.
+    const head = 'a'.repeat(40);
+    expect(readBaseRecord(JSON.stringify({ head, carry: ['lib/b.ts', 'lib/b.ts'] }))).toEqual({ head, carry: ['lib/b.ts'] });
+    for (const bad of ['not json', JSON.stringify({ head: 'abc', carry: [] }), JSON.stringify({ head, carry: 'lib/b.ts' }), JSON.stringify({ head, carry: ['../etc/passwd'] }), JSON.stringify({ head, carry: ['/abs'] }), JSON.stringify({ head, carry: [7] })]) {
+      expect(readBaseRecord(bad), bad).toBeNull();
+    }
+    // The carry belongs to its base: a record of another commit, or none, carries nothing.
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'audit-carry-'));
+    const file = path.join(dir, 'base.json');
+    fs.writeFileSync(file, JSON.stringify({ head, carry: ['middleware.ts'] }));
+    expect(carryFor(head, file)).toEqual(['middleware.ts']);
+    expect(carryFor('b'.repeat(40), file)).toEqual([]);
+    expect(carryFor(head, path.join(dir, 'missing.json'))).toEqual([]);
+    expect(carryFor(null, file)).toEqual([]);
+    fs.rmSync(dir, { recursive: true, force: true });
+
+    // Packing reads the release's own changes first: with room for one call, the changed file is read and the carried
+    // one is named as not read — and is carried again.
+    const files = [{ path: 'app/api/a/route.ts', domain: 'appsec-api' }, { path: 'app/api/z/route.ts', domain: 'appsec-api' }];
+    const prepare = () => 'x'.repeat(400);
+    const plain = planBatches(files, prepare, { batchChars: 800, maxCalls: 1, pinned: {} });
+    expect(plain.notRead.map((n: { path: string }) => n.path)).toEqual(['app/api/z/route.ts']);
+    const ranked = planBatches(files, prepare, { batchChars: 800, maxCalls: 1, pinned: {}, later: new Set(['app/api/a/route.ts']) });
+    expect(ranked.batches[0].files.map((f: { path: string }) => f.path)).toEqual(['app/api/z/route.ts']);
+    expect(ranked.notRead.map((n: { path: string }) => n.path)).toEqual(['app/api/a/route.ts']);
+    // Both entry points read the carry for their base.
+    expect(read('scripts/security/scope.mjs')).toContain('carryFor(base, process.env.SECURITY_AUDIT_CARRY)');
+    expect(read('scripts/security/audit.mjs')).toContain('carry: carryFor(base, process.env.SECURITY_AUDIT_CARRY)');
+    expect(read('scripts/security/audit.mjs')).toContain('later: new Set(reading.carried || [])');
+  });
+
   test('git is asked only for a commit id that is an ancestor of the release', async () => {
     const { changedSince } = await lib('surface.mjs');
     expect(changedSince('')).toBeNull();
@@ -1642,23 +1713,33 @@ test.describe('a release is audited as its delta (owner decision, 06.10.2026)', 
     const scopeJob = wf.slice(wf.indexOf('  scope:'), wf.indexOf('  audit:'));
     expect(scopeJob).not.toMatch(/secrets\./);
     expect(scopeJob).toMatch(/gh run list --workflow security-audit\.yml --branch main --status success/);
-    // Only a complete audit is a base: the scope job looks for the marker the audit job uploads only then.
+    // The base is a run that left a base record (since 13.12.2026; every successful audit leaves one), or an older
+    // complete-marker run, which carries nothing. Strict name: only our own record shape is downloaded.
+    expect(scopeJob).toContain("grep -E '^security-audit-base-[0-9a-f]{40}-[0-9]+$'");
     expect(scopeJob).toContain("grep -q '^security-audit-complete-'");
+    expect(scopeJob).toMatch(/gh run download "\$id" --name "\$record" -D \.security-audit\/carry/);
     // Fail closed: without a marked run there is no base (a full audit), never the last unmarked success.
     expect(scopeJob).not.toMatch(/latest=/);
     expect(scopeJob).not.toMatch(/base="\$latest"/);
-    expect(scopeJob).toMatch(/base=""\n\s+while read -r id sha; do/);
-    expect(scopeJob.match(/base="\$sha"/g)).toHaveLength(1);
-    expect(wf).toMatch(/name: security-audit-complete-\$\{\{ github\.sha \}\}-\$\{\{ github\.run_attempt \}\}\n\s+path: \.security-audit\/out\/complete\n[\s\S]{0,60}if-no-files-found: ignore/);
-    expect(read('scripts/security/audit.mjs')).toMatch(/if \(payload\.complete\) writeFileSync\(join\(OUT, 'complete'\)/);
+    expect(scopeJob).toMatch(/base=""\n\s+base_run=""\n\s+base_record=""\n[\s\S]*?while read -r id sha; do/);
+    expect(scopeJob.match(/base="\$sha"/g)).toHaveLength(2);
+    // A base given by hand carries nothing.
+    expect(scopeJob).toMatch(/if \[ -n "\$INPUT_BASE" \]; then\n\s+base="\$INPUT_BASE"\n\s+base_run=""\n\s+base_record=""\n\s+rm -f \.security-audit\/carry\/base\.json/);
+    // Every successful audit leaves its record; the audit always writes it, and no longer only when complete.
+    expect(wf).toMatch(/name: security-audit-base-\$\{\{ github\.sha \}\}-\$\{\{ github\.run_attempt \}\}\n\s+path: \.security-audit\/out\/base\.json\n[\s\S]{0,60}if-no-files-found: error/);
+    expect(read('scripts/security/audit.mjs')).toContain("writeFileSync(join(OUT, 'base.json'), JSON.stringify({ head: surface.head, carry }));");
+    expect(read('scripts/security/audit.mjs')).not.toMatch(/if \(payload\.complete\) writeFileSync/);
+    expect(scopeJob).toContain('export SECURITY_AUDIT_CARRY=.security-audit/carry/base.json');
     expect(scopeJob).toMatch(/SECURITY_AUDIT_BASE="\$base" node scripts\/security\/scope\.mjs/);
     expect(scopeJob).toMatch(/base: \$\{\{ steps\.decide\.outputs\.base \}\}/);
     const auditJob = wf.slice(wf.indexOf('  audit:'), wf.indexOf('  deliver:'));
     expect(auditJob).toMatch(/needs\.scope\.outputs\.mode == 'delta'/);
     expect(auditJob).not.toMatch(/'unchanged'/);
     expect(auditJob).toMatch(/SECURITY_AUDIT_BASE: \$\{\{ needs\.scope\.outputs\.base \}\}/);
+    expect(auditJob).toMatch(/if: needs\.scope\.outputs\.base_record != ''[\s\S]*?gh run download "\$BASE_RUN" --name "\$BASE_RECORD" -D \.security-audit\/carry/);
+    expect(auditJob).toContain('SECURITY_AUDIT_CARRY: .security-audit/carry/base.json');
     expect(auditJob).toMatch(/fetch-depth: 0/);
-    expect(read('scripts/security/audit.mjs')).toMatch(/const scope = auditScope\(\{ list: surface\.files\.list, base, changed: base \? changedSince\(base\) : null, deleted: base \? deletedSince\(base\) : \[\] \}\);/);
+    expect(read('scripts/security/audit.mjs')).toMatch(/const scope = auditScope\(\{ list: surface\.files\.list, base, changed: base \? changedSince\(base\) : null, deleted: base \? deletedSince\(base\) : \[\], carry: carryFor\(base, process\.env\.SECURITY_AUDIT_CARRY\) \}\);/);
   });
 });
 
@@ -1694,6 +1775,6 @@ test.describe('every response schema an agent sends passes the pinned model stri
     const wf = read('.github/workflows/security-audit.yml');
     expect(wf).toMatch(/workflow_dispatch:\s*\n\s*inputs:\s*\n\s*base:/);
     expect(wf).toMatch(/INPUT_BASE: \$\{\{ inputs\.base \}\}/);
-    expect(wf).toMatch(/if \[ -n "\$INPUT_BASE" \]; then base="\$INPUT_BASE"; fi/);
+    expect(wf).toMatch(/if \[ -n "\$INPUT_BASE" \]; then\s+base="\$INPUT_BASE"/);
   });
 });
