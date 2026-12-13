@@ -8,8 +8,9 @@
  *   included.** Blocking *moves* the project: every document of it (the project
  *   and every subcollection below it — runs, invitations, …) is written
  *   byte-for-byte, under its own path as the id, into
- *   `content_holds/{holdId}/held_documents`, and only once all of them are
- *   written and counted is the original removed. `content_holds` has no match
+ *   `content_holds/{holdId}/held_documents`, and each original is removed only
+ *   after its copy is written, and only in the version that was copied — a
+ *   document changed or added during the move is copied again, never lost. `content_holds` has no match
  *   block in `firestore.rules`, so no browser can read it (default deny, no
  *   rules change), and no route of the application reads `held_documents`
  *   except to put them back (release) or delete them. The owner's dashboard,
@@ -79,6 +80,14 @@ export const HELD_FORMAT = 2;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH = 400;
+/** Rounds of copy-and-remove a block makes before it reports a project that keeps changing (`blockProjectContent`). */
+const MOVE_ROUNDS = 8;
+
+/** A write refused because its precondition (`lastUpdateTime`) no longer held: FAILED_PRECONDITION, gRPC code 9. */
+function isPreconditionFailure(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return code === 9 || code === 'failed-precondition' || code === 'FAILED_PRECONDITION';
+}
 
 export type HoldStatus = 'blocked' | 'released' | 'deleted';
 export type AuthorityOutcome = 'secured' | 'not-needed';
@@ -290,27 +299,50 @@ export async function blockProjectContent(db: Db, FieldValue: FieldValueT, admin
   // The record first, so a move that stops half-way is visible to the operator.
   await holdRef.set(record);
 
-  const docs = await documentsUnder(projectRef);
+  // The project stays writable while it moves (its owner, a run being created), so the original is never removed
+  // wholesale: each document is deleted only in the version that was copied (`lastUpdateTime`), and the project is
+  // read again until nothing is left under it. A document written or changed during the move is copied again in
+  // the next round, never lost.
   const held = holdRef.collection(HELD_DOCUMENTS);
-  let written = 0;
-  for (let i = 0; i < docs.length; i += BATCH) {
-    const chunk = docs.slice(i, i + BATCH);
-    const snaps = await db.getAll(...chunk.map((c) => c.ref));
-    const batch = db.batch();
-    for (const snap of snaps) {
-      if (!snap.exists) continue;
-      // The content unchanged under `heldDocument`; `expiresAt` beside it is the TTL fallback's, null until set (B7).
-      batch.set(held.doc(heldDocumentId(snap.ref.path)), { heldFormat: HELD_FORMAT, heldDocument: snap.data(), expiresAt: null });
-      written += 1;
+  const heldPaths = new Set<string>();
+  // Documents found in the last round read; the move is done after a round that finds none.
+  let remaining = 0;
+  for (let round = 0; round <= MOVE_ROUNDS; round += 1) {
+    const docs = await documentsUnder(projectRef);
+    remaining = 0;
+    for (let i = 0; i < docs.length; i += BATCH) {
+      const chunk = docs.slice(i, i + BATCH);
+      const snaps = (await db.getAll(...chunk.map((c) => c.ref))).filter((s: any) => s.exists);
+      if (snaps.length === 0) continue;
+      remaining += snaps.length;
+      if (round === MOVE_ROUNDS) continue; // the last read only counts what is still there
+      const batch = db.batch();
+      for (const snap of snaps) {
+        // The content unchanged under `heldDocument`; `expiresAt` beside it is the TTL fallback's, null until set (B7).
+        batch.set(held.doc(heldDocumentId(snap.ref.path)), { heldFormat: HELD_FORMAT, heldDocument: snap.data(), expiresAt: null });
+        heldPaths.add(snap.ref.path);
+      }
+      await batch.commit();
+      // Removed one by one, each only if unchanged since the copy: a refused delete leaves that document for the next round.
+      await Promise.all(
+        snaps.map((snap: any) =>
+          snap.ref.delete({ lastUpdateTime: snap.updateTime }).catch((e: unknown) => {
+            if (!isPreconditionFailure(e)) throw e;
+          }),
+        ),
+      );
     }
-    await batch.commit();
+    if (remaining === 0) break;
   }
   // Counted by id only (`select()` reads no field), so nothing of the content is read back.
+  const written = heldPaths.size;
   const count = (await held.select().get()).size;
   if (count !== written) {
-    throw new ContentHoldRefusal(`The move wrote ${count} of ${written} documents; the original is kept. Repeat the block.`, 500, 'content-hold-incomplete');
+    throw new ContentHoldRefusal(`The move wrote ${count} of ${written} documents; what was not moved is kept in place. Repeat the block.`, 500, 'content-hold-incomplete');
   }
-  await db.recursiveDelete(projectRef);
+  if (remaining > 0) {
+    throw new ContentHoldRefusal('The project kept changing while it was moved; what was not moved is kept in place. Repeat the block.', 409, 'content-hold-busy');
+  }
   await holdRef.update({ status: 'blocked', documentCount: written });
 
   const profileRef = db.collection('users').doc(ownerUid);
@@ -324,6 +356,8 @@ async function readHold(db: Db, holdId: string): Promise<{ ref: any; hold: Conte
   const ref = db.collection(CONTENT_HOLD_COLLECTION).doc(holdId);
   const snap = await ref.get();
   if (!snap.exists) throw new ContentHoldRefusal('No such hold.', 404, 'content-hold-not-found');
+  // Claimed for deletion (`deleteHeldContent`): nothing else is recorded on it, and nothing is put back.
+  if ((snap.data() || {}).status === 'deleting') throw new ContentHoldRefusal('This content is being deleted.', 409, 'content-hold-closed');
   return { ref, hold: holdOfStored(holdId, snap.data() || {}) };
 }
 
@@ -371,13 +405,28 @@ export async function recordAuthorityDecision(db: Db, FieldValue: FieldValueT, a
   return { ...hold, authorityDecision: { outcome, at } };
 }
 
-/** The authority asked for longer retention — until this day. */
+/**
+ * The authority asked for longer retention — until this day.
+ *
+ * Read, checked and written in one transaction, as the deletion claims the hold in one: the two cannot pass each
+ * other. An extension either lands before the deletion reads the hold (which then refuses), or finds the hold claimed
+ * for deletion (`status: 'deleting'`) and is refused itself — never recorded beside content that is already going.
+ */
 export async function extendHoldRetention(db: Db, FieldValue: FieldValueT, adminUid: string, holdId: string, until: unknown): Promise<ContentHold> {
-  const { ref, hold } = await readHold(db, holdId);
   const iso = isoOf(until);
   if (!iso) throw new ContentHoldRefusal('Give the day the authority asked for.', 400, 'content-hold-date');
-  if (hold.status !== 'blocked' || !hold.policeInformedAt) throw new ContentHoldRefusal('Only held content the authority was informed about can be kept longer.', 409, 'content-hold-closed');
-  await ref.update({ extendedUntil: iso, events: FieldValue.arrayUnion(event('retention-extended', new Date().toISOString(), adminUid, iso.slice(0, 10))) });
+  const ref = db.collection(CONTENT_HOLD_COLLECTION).doc(holdId);
+  const hold: ContentHold = await db.runTransaction(async (tx: any) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ContentHoldRefusal('No such hold.', 404, 'content-hold-not-found');
+    const raw = snap.data() || {};
+    const current = holdOfStored(holdId, raw);
+    if (raw.status === 'deleting' || current.status !== 'blocked' || !current.policeInformedAt) {
+      throw new ContentHoldRefusal('Only held content the authority was informed about can be kept longer.', 409, 'content-hold-closed');
+    }
+    tx.update(ref, { extendedUntil: iso, events: FieldValue.arrayUnion(event('retention-extended', new Date().toISOString(), adminUid, iso.slice(0, 10))) });
+    return current;
+  });
   // The TTL fallback moves with the longer period (B7).
   const next = { ...hold, extendedUntil: iso };
   const fallbackAt = holdTtlFallbackAt(next);
@@ -385,11 +434,27 @@ export async function extendHoldRetention(db: Db, FieldValue: FieldValueT, admin
   return { ...next, ttlFallbackAt: fallbackAt, ttlState: fallbackAt ? 'set' : 'none' };
 }
 
-/** Deletes the held content; the record stays, without content, for its own period. */
+/**
+ * Deletes the held content; the record stays, without content, for its own period.
+ *
+ * The retention check and the claim (`status: 'deleting'`) are one transaction on the hold record, so an extension
+ * recorded at the same moment either comes first and is seen, or comes second and is refused. A deletion that
+ * stopped after its claim is finished by the next call; the check already passed for that claim.
+ */
 export async function deleteHeldContent(db: Db, FieldValue: FieldValueT, adminUid: string, holdId: string, now = new Date()): Promise<ContentHold> {
-  const { ref, hold } = await readHold(db, holdId);
-  const refusal = holdDeletionRefusal(hold, now.getTime());
-  if (refusal) throw new ContentHoldRefusal(refusal, 409, 'content-hold-not-yet');
+  const ref = db.collection(CONTENT_HOLD_COLLECTION).doc(holdId);
+  const hold: ContentHold = await db.runTransaction(async (tx: any) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ContentHoldRefusal('No such hold.', 404, 'content-hold-not-found');
+    const raw = snap.data() || {};
+    const current = holdOfStored(holdId, raw);
+    if (raw.status !== 'deleting') {
+      const refusal = holdDeletionRefusal(current, now.getTime());
+      if (refusal) throw new ContentHoldRefusal(refusal, 409, 'content-hold-not-yet');
+      tx.update(ref, { status: 'deleting' });
+    }
+    return current;
+  });
   await db.recursiveDelete(ref.collection(HELD_DOCUMENTS));
   const at = now.toISOString();
   await ref.update({

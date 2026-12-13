@@ -76,6 +76,16 @@ export type Loaded<T> =
   | { state: 'absent'; reason: string }
   | { state: 'ready'; value: T };
 
+/** Whose reads a result is: the project and its active run. A result read for another pair is never shown. */
+export function programReadKey(projectId: string, activeRunId: string | null | undefined): string {
+  return JSON.stringify([projectId, activeRunId ?? null]);
+}
+
+/** A held read, if it is the one for this key and revision; otherwise the read is still under way. */
+export function heldRead<T>(held: { key: string; rev: number; value: Loaded<T> }, key: string, revision: number): Loaded<T> {
+  return held.key === key && held.rev === revision ? held.value : { state: 'loading' };
+}
+
 export interface FitResult {
   assignments: PublicCloudFitAssignment[];
   summary: PublicCloudFitSummary;

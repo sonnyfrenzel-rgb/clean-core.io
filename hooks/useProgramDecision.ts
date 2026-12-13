@@ -7,7 +7,7 @@ import { useProcessStates } from '@/hooks/useProcessStates';
 import { decisionOptionsView, type DecisionOptionsView } from '@/lib/decision-option-signals';
 import { outdatedReasonsOfAnswer } from '@/lib/decision-cost';
 import { executiveSubject } from '@/lib/management-executive';
-import type { DecisionRead, Loaded } from '@/lib/management-overview';
+import { heldRead, programReadKey, type DecisionRead, type Loaded } from '@/lib/management-overview';
 import { fitCheck, standardConditions } from '@/lib/fit-check';
 import { standardFit, type StandardFit } from '@/lib/standard-fit';
 import { standardTouch } from '@/lib/standard-touch';
@@ -86,8 +86,11 @@ function acceptDecision(j: unknown): DecisionRead | null {
 
 export function useProgramDecision(project: Project | null, projectId: string, revision = 0): ProgramDecision {
   const hasRun = Boolean(project?.activeRunId);
-  const [findings, setFindings] = useState<Loaded<ItFindingsSource>>({ state: 'loading' });
-  const [held, setHeld] = useState<{ rev: number; value: Loaded<DecisionRead> }>({ rev: -1, value: { state: 'loading' } });
+  // Both reads are bound to the project and its active run: another project, or a new run of this one, reads
+  // again, and what was read for the previous pair is not shown meanwhile.
+  const key = programReadKey(projectId, project?.activeRunId);
+  const [findings, setFindings] = useState<{ key: string; rev: number; value: Loaded<ItFindingsSource> }>({ key: '', rev: 0, value: { state: 'loading' } });
+  const [held, setHeld] = useState<{ key: string; rev: number; value: Loaded<DecisionRead> }>({ key: '', rev: -1, value: { state: 'loading' } });
 
   useEffect(() => {
     if (!projectId || !hasRun) return;
@@ -98,29 +101,29 @@ export function useProgramDecision(project: Project | null, projectId: string, r
       (j) => (j && Array.isArray((j as ItFindingsSource).rows) ? (j as ItFindingsSource) : null),
       'the findings',
     ).then((v) => {
-      if (!cancelled) setFindings(v);
+      if (!cancelled) setFindings({ key, rev: 0, value: v });
     });
     return () => {
       cancelled = true;
     };
-  }, [projectId, hasRun]);
+  }, [projectId, hasRun, key]);
 
   useEffect(() => {
     if (!projectId || !hasRun) return;
     let cancelled = false;
     void readRoute<DecisionRead>(projectId, 'decision', acceptDecision, 'the decision').then((v) => {
-      if (!cancelled) setHeld({ rev: revision, value: v });
+      if (!cancelled) setHeld({ key, rev: revision, value: v });
     });
     return () => {
       cancelled = true;
     };
-  }, [projectId, hasRun, revision]);
+  }, [projectId, hasRun, revision, key]);
 
   // Without a signed run there is nothing to read: say so instead of "loading" forever.
-  const findingsNow = useMemo<Loaded<ItFindingsSource>>(() => (hasRun ? findings : NO_RUN), [hasRun, findings]);
+  const findingsNow = useMemo<Loaded<ItFindingsSource>>(() => (hasRun ? heldRead(findings, key, 0) : NO_RUN), [hasRun, findings, key]);
   const decision = useMemo<Loaded<DecisionRead>>(
-    () => (!hasRun ? NO_RUN : held.rev === revision ? held.value : { state: 'loading' }),
-    [hasRun, held, revision],
+    () => (!hasRun ? NO_RUN : heldRead(held, key, revision)),
+    [hasRun, held, key, revision],
   );
 
   const fitByPlatform = useFitByPlatform(findingsNow, project, 'The SAP catalog could not be read for the fit to standard.');
