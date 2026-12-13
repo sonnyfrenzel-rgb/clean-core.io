@@ -73,6 +73,7 @@ import type { UsageReport } from '../lib/abap/usage-model';
 import type { ProjectDecision } from '../lib/project-decision';
 import type { Project } from '../lib/types';
 import { APP_VERSION } from '../lib/version';
+import { packageDigest } from '../lib/test-suite-basis';
 
 /* ------------------------------------------------------------ the corpus */
 
@@ -209,9 +210,18 @@ function api(request: APIRequestContext, account: Account) {
     storeGeneration: async (projectId: string, body: Record<string, unknown>) =>
       request.post(`/api/projects/${projectId}/contract`, { headers: await headers(), data: body }),
     runTests: async (projectId: string) => request.post('/api/run-tests', { headers: await headers(), data: { projectId } }),
-    // What "Generate scenarios" stores (`hooks/useTestGeneration.ts`, `storeArtefact`).
-    storeSuite: async (projectId: string, body: Record<string, unknown>) =>
-      request.post(`/api/projects/${projectId}/artefacts`, { headers: await headers(), data: { action: 'test-suite', ...body } }),
+    // What "Generate scenarios" stores (`hooks/useTestGeneration.ts`, `storeArtefact`) — with the digest of the
+    // package it was written for, read as the page reads it; required since 3.5.9 (external review A4-7).
+    storeSuite: async (projectId: string, body: Record<string, unknown>) => {
+      const read = await request.get(`/api/projects/${projectId}/artefacts`, { headers: await headers() });
+      const { artefacts } = (await read.json()) as { artefacts?: { generatedCode?: unknown } };
+      // Stored outside the document, or inline on it (the route answers only the first).
+      const code = artefacts?.generatedCode ?? (await stored(projectId)).project.generatedCode;
+      return request.post(`/api/projects/${projectId}/artefacts`, {
+        headers: await headers(),
+        data: { action: 'test-suite', generatedCodeSha256: packageDigest(code), ...body },
+      });
+    },
     standardFit: async (projectId: string) => request.get(`/api/projects/${projectId}/standard-fit`, { headers: await headers() }),
     pack: async (projectId: string) => request.post('/api/audit-pack/create', { headers: await headers(), data: { projectId } }),
     revokeReader: async (projectId: string, uid: string) =>

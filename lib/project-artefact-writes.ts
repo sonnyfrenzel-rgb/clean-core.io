@@ -262,10 +262,20 @@ export async function storeTestSuite(
   // isValidCoverageEstimate).
   // The package the suite was written for (owner 16.10.2026): the digest of the
   // `generatedCode` the page built its prompt from. `null` is a page that had
-  // none; a body without the key is a page from before the record, and its
-  // suite is stored without one — unknown, which no reader turns into stale.
+  // none. A body without the key — a page from before the record — was stored
+  // without one until 3.5.9, unknown, which no reader turns into stale; since
+  // then the basis is required (external review A4-7), so no new suite is
+  // written that Testing and Delivery cannot tie to a package. Suites stored
+  // without one before stay as they are.
   const claimed = args.body.generatedCodeSha256;
-  if (claimed !== undefined && claimed !== null && !(typeof claimed === 'string' && /^[0-9a-f]{64}$/.test(claimed))) {
+  if (claimed === undefined) {
+    return {
+      status: 400,
+      code: 'basis-required',
+      error: 'This page is older than the server and does not name the generated code the suite was written for, so nothing was saved. Reload the stage and generate the suite again.',
+    };
+  }
+  if (claimed !== null && !(typeof claimed === 'string' && /^[0-9a-f]{64}$/.test(claimed))) {
     return { status: 400, code: 'bad-request', error: 'generatedCodeSha256 must be the SHA-256 of the generated package, or null.' };
   }
   const testSuite = storedTestSuite(args.body.testSuite);
@@ -283,7 +293,6 @@ export async function storeTestSuite(
   return inTransaction(db, args.projectId, args.uid, async (tx, stored, project) => {
     const refused = statusRefused(project);
     if (refused) return refused;
-    if (claimed === undefined) return commit(tx, db, args.projectId, stored, { ...fields, [TEST_SUITE_BASIS_FIELD]: null }, 'this test suite');
     // Written for the package the page loaded. If a new Transformation was
     // stored meanwhile, this suite tests the previous package and is not
     // written as the current one.
