@@ -83,6 +83,7 @@ function runAlert(status: number) {
       FAILED_RUN_URL: 'https://github.com/o/r/actions/runs/1',
       STARTED_AT: '2026-12-07T06:23:56Z',
       TEST_ALERT: 'false',
+      NODE_ENV: 'test',
     },
     encoding: 'utf8',
   });
