@@ -21,6 +21,7 @@ import { engineReads3020Apply } from './engine-reads-3020-gate';
 import { engineReads3021Apply } from './engine-reads-3021-gate';
 import { engineReads355Apply } from './engine-reads-355-gate';
 import { engineReads358Apply } from './engine-reads-358-gate';
+import { engineReads359Apply } from './engine-reads-359-gate';
 import { engineReads320Apply } from './engine-reads-320-gate';
 import { engineReads330Apply } from './engine-reads-330-gate';
 import { resolveDynamicCalls } from './dynamic-call-resolution';
@@ -870,6 +871,21 @@ function buildAbapEvidenceRead(
     : null;
   let idCounter = 1;
   const isPublicCloud = deployment === 'public';
+  /**
+   * From 3.5.9 (`ENGINE_READS_359_FROM`): the wrapper half of a recommendation
+   * follows the edition. SAP S/4HANA Cloud Public Edition has no classic ABAP a
+   * wrapper could live in, so a Public Edition target is told what is left
+   * there; a build without a target says the wrapper is SAP Cloud ERP
+   * Private's. SAP Cloud ERP Private, and a run of an earlier engine, keep the
+   * sentence as it was.
+   */
+  const wrapperEdition = !engineReads359Apply(engine) || deployment === 'private' ? 'wrapper' : isPublicCloud ? 'public' : 'unbound';
+  const editionAdvice = (lead: string, wrapper: string, tail: string, publicLeft = 'where SAP has released none, the way forward is an influence request to SAP for a released API'): string =>
+    wrapperEdition === 'public'
+      ? `${lead}; SAP S/4HANA Cloud Public Edition has no classic ABAP a wrapper could live in: ${publicLeft}${tail}`
+      : wrapperEdition === 'unbound'
+      ? `${lead}, or — in SAP Cloud ERP Private only — ${wrapper}${tail}`
+      : `${lead}, or ${wrapper}${tail}`;
 
   // Which tables each statement reads or writes — one reading, shared with the
   // data coupling (`table-dependencies.ts`). A type reference is a dependency
@@ -1729,7 +1745,7 @@ function buildAbapEvidenceRead(
               // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md — SAP's rendition of Note 3578329 v21: internal objects not classified as classic API = C
               ? 'SAP lists this function module as not to be released and does not classify it as a classic API: an internal SAP object. SAP Note 3578329 counts internal SAP objects that are not classified as classic APIs as level C — usable from classic ABAP with a changelog check before each upgrade, not available in ABAP Cloud.'
               : 'SAP does not offer this function module as an API for customer code, so the call depends on SAP internals that carry no stability contract and is not available in ABAP Cloud.',
-            recommendation: 'Replace the call with a released API for the same business object, or wrap the need behind a released interface; check the SAP catalog page of the module for a named successor.',
+            recommendation: editionAdvice('Replace the call with a released API for the same business object', 'wrap the need behind a released interface', '; check the SAP catalog page of the module for a named successor.', partnerRef ? `where the partner that owns /${partnerRef.namespace}/ offers none, the way forward is to ask the partner for one` : undefined),
             targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
             source: 'catalog-match',
           });
@@ -1766,7 +1782,7 @@ function buildAbapEvidenceRead(
             cleanCoreImpact: partnerRef
               ? `The partner that owns namespace /${partnerRef.namespace}/ classifies this function module as a classic API in its own file, which SAP merged into the Cloudification Repository — the partner's statement, not SAP's. Classic ABAP may call it on the partner's word; ABAP Cloud code may not: it calls only APIs released for ABAP Cloud, so on the ABAP Cloud route this call has no counterpart as written.`
               : 'Classic ABAP in SAP Cloud ERP Private may call a classic API (SAP Note 3578329 accepts a documented classic API for classic ABAP). ABAP Cloud code may not: it calls only APIs SAP releases for ABAP Cloud, so on the ABAP Cloud route this call has no counterpart as written.',
-            recommendation: 'On the ABAP Cloud route, replace the call with the released API of the same business object (a released RAP business object interface, called through EML, or a released class), or keep it in classic ABAP behind a wrapper the ABAP Cloud code calls. Check the SAP catalog page of the module for a named successor.',
+            recommendation: editionAdvice('On the ABAP Cloud route, replace the call with the released API of the same business object (a released RAP business object interface, called through EML, or a released class)', 'keep it in classic ABAP behind a wrapper the ABAP Cloud code calls', '. Check the SAP catalog page of the module for a named successor.', partnerRef ? `where the partner that owns /${partnerRef.namespace}/ offers none, the way forward is to ask the partner for one` : undefined),
             targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
             source: 'catalog-match',
           });
@@ -2355,7 +2371,7 @@ function buildAbapEvidenceRead(
         cleanCoreImpact: 'Classic ABAP may use a classic API (SAP Note 3578329 accepts a documented classic API for classic ABAP; SAP\'s clean core check reports it as information). ABAP Cloud code may not: it uses only classes and interfaces SAP releases for it, so on the ABAP Cloud route this use has no counterpart as written.',
         recommendation: successors.length
           ? `On the ABAP Cloud route, move to the successor SAP names (${successors.join(', ')}); in classic ABAP the use may stay.`
-          : 'On the ABAP Cloud route, replace the use with a released class or interface for the same purpose, or keep it in classic ABAP behind a wrapper the ABAP Cloud code calls.',
+          : editionAdvice('On the ABAP Cloud route, replace the use with a released class or interface for the same purpose', 'keep it in classic ABAP behind a wrapper the ABAP Cloud code calls', '.'),
         targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
         source: 'catalog-match',
       });
@@ -2400,8 +2416,8 @@ function buildAbapEvidenceRead(
           ? 'ABAP Cloud code may use only classes and interfaces released for it. Every use of this one ties the program to a partner object its owner does not offer for customer code, so it is replaced before the code runs in ABAP Cloud, and it is a risk in every upgrade of the partner\'s solution.'
           : 'ABAP Cloud code may use only classes and interfaces SAP releases for it. Every use of this one ties the program to an SAP object that carries no stability contract, so it is replaced before the code runs in ABAP Cloud, and it is a risk in every upgrade of classic ABAP.',
         recommendation: ref.partner
-          ? `Replace the use with an API the partner that owns /${ref.partner.namespace}/ offers for the same purpose, or wrap it in classic ABAP behind an interface the ABAP Cloud code calls.`
-          : 'Replace the use with a released class or interface for the same purpose (SAP names a successor for many deprecated objects on its catalog page), or wrap it in classic ABAP behind a released interface the ABAP Cloud code calls.',
+          ? editionAdvice(`Replace the use with an API the partner that owns /${ref.partner.namespace}/ offers for the same purpose`, 'wrap it in classic ABAP behind an interface the ABAP Cloud code calls', '.', `where the partner offers none, the way forward is to ask the partner that owns /${ref.partner.namespace}/ for one`)
+          : editionAdvice('Replace the use with a released class or interface for the same purpose (SAP names a successor for many deprecated objects on its catalog page)', 'wrap it in classic ABAP behind a released interface the ABAP Cloud code calls', '.'),
         targetOptions: ['Developer Extensibility / RAP', 'Side-by-Side CAP'],
         source: 'catalog-match',
       });

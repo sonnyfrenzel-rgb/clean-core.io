@@ -373,6 +373,15 @@ export interface DataCouplingEntry {
    * literal assignment — and nothing more (R26). Lists the dynamic names.
    */
   possibleTargetOf?: string[];
+  /**
+   * Since engine 3.5.9, on an entry with established accesses: the dynamic
+   * names through which a write (`possibleWriteOf`) or a read
+   * (`possibleReadOf`) of this table is only possible. Such an access counts
+   * in neither `accessType`, the counts nor `riskLevel`; the recommendation
+   * names it. Absent where there is none, and on entries of earlier engines.
+   */
+  possibleWriteOf?: string[];
+  possibleReadOf?: string[];
 }
 
 
