@@ -130,6 +130,30 @@ test('classic list output is named on the ABAP Cloud track beside a BTP trigger,
   }
 });
 
+test('classic list output is named on the ABAP Cloud track beside a core modification too, under 3.5.9 only', () => {
+  // QA review of 16c7eb0ad90b (0d381922da47): the modification branch was the one branch without the notice.
+  const code = [
+    'REPORT zcc_359_mod.',
+    'DATA lv_total TYPE i.',
+    '*{   INSERT         ABCK900001                                         1',
+    'lv_total = lv_total + 1.',
+    '*}   INSERT',
+    'WRITE lv_total.',
+    '',
+  ].join(String.fromCharCode(10));
+  const fit = (version: string) => {
+    const ev = buildAbapEvidence(code, 'zcc_359_mod.abap', 'private', undefined, version);
+    expect(ev.coverage?.gaps.map((g) => g.gap)).toEqual(['classic-list-output']);
+    const track = routeExtensibility(ev, 'private', version).comparativeAnalysis.inAppABAPCloud;
+    expect(track.technicalFeasibility).toBe('Incompatible');
+    return track.fitDetails;
+  };
+  const after = fit(FROM);
+  expect(after).toMatch(/^Not reachable as it stands\./);
+  expect(after).toContain('Not assessed: 1 × classic list output');
+  expect(fit(BEFORE)).not.toContain('classic list output');
+});
+
 test('a fully read program with nothing found stays "Highly Compatible" under 3.5.9', () => {
   const code = ['REPORT zcc_359_clean.', 'DATA lv TYPE i.', 'lv = 1.', ''].join('\n');
   const ev = buildAbapEvidence(code, 'zcc_359_clean.abap', 'private', undefined, FROM);

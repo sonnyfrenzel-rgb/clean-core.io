@@ -1176,7 +1176,7 @@ export function routeExtensibility(
   const inAppABAPCloud: ComparativeTrack = {
     technicalFeasibility: modificationBlocks ? 'Incompatible' : needsBtp || standardWritesOnStack || onStackRework || capUnassessed ? 'Partially Compatible' : 'Highly Compatible',
     fitDetails: modificationBlocks
-      ? `Not reachable as it stands. ${modifications.length} core modification(s) sit inside SAP standard code and have to be reset via SPAU before any ABAP Cloud target applies.`
+      ? `Not reachable as it stands. ${modifications.length} core modification(s) sit inside SAP standard code and have to be reset via SPAU before any ABAP Cloud target applies.${listOutputSentence}`
       : needsBtp
       ? `Requires refactoring: ${btpTriggerList} must be replaced with released APIs or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${listOutputSentence}`
       : standardWritesOnStack
