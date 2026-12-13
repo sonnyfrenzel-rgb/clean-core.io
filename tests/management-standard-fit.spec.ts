@@ -395,7 +395,7 @@ test.describe('Management, rendered', () => {
 
     // One primary action, the way on to Re-design; no folds of the old view.
     await expect.poll(() => visiblePrimaries(page), { timeout: 60000 }).toHaveLength(1);
-    await expect(page.locator('[data-analyze-management-redesign]')).toHaveAttribute('href', `/project/${SIGNED}/redesign`);
+    await expect(page.locator('[data-analyze-management-redesign]')).toHaveAttribute('href', `/project/${SIGNED}/redesign#decide`);
     await expect(page.locator('[data-management-fold]')).toHaveCount(0);
     // The four options are listed without a tool link, and the cost is said once.
     await expect(page.locator('[data-management-option]')).toHaveCount(4);
