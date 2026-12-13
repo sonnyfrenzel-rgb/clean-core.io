@@ -2,7 +2,7 @@ import { test, expect } from './helpers/test';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 
 /**
  * The security agent (docs/SECURITY-AUDIT-AGENT.md): every release on main gets a
@@ -1692,20 +1692,61 @@ test.describe('a release is audited as its delta (owner decision, 06.10.2026)', 
     expect(unchangedRun({ conclusion: 'failure' }, [{ name: 'Audit (sealed)', conclusion: 'skipped' }])).toBe(false);
   });
 
-  test('one agent at a time: the audit waits for the QA run of the same release, and never longer than half an hour', () => {
+  test('one agent at a time: the audit waits for the QA full review of the same release, long enough to really serialise (13.12.2026)', () => {
     const wf = read('.github/workflows/security-audit.yml');
     const scopeJob = wf.slice(wf.indexOf('  scope:'), wf.indexOf('  audit:'));
-    const wait = scopeJob.indexOf('Wait for the QA review of this release');
+    const wait = scopeJob.indexOf('Wait for the QA full review of this release');
     expect(wait).toBeGreaterThan(-1);
     expect(wait).toBeLessThan(scopeJob.indexOf('- name: Decide'));
-    expect(scopeJob).toMatch(/for i in \$\(seq 1 60\); do[\s\S]*?sleep 30/);
-    // Done only after a QA run was seen and completed — not while GitHub does not list it yet (7180ec588f09).
-    expect(scopeJob).toMatch(/if \[ "\$total" -gt 0 \] && \[ "\$open" = "0" \]; then exit 0; fi/);
+    // 320 polls of 30 s: longer than the full review's own 150-minute limit, and the job's limit covers the wait.
+    expect(scopeJob).toMatch(/for i in \$\(seq 1 320\); do[\s\S]*?sleep 30/);
+    expect(scopeJob).toMatch(/timeout-minutes: 175/);
+    const qa = read('.github/workflows/qa-review.yml');
+    expect(Number(/full:[\s\S]*?timeout-minutes: (\d+)/.exec(qa)![1])).toBeLessThan(160);
+    // It watches the two jobs by the names qa-review.yml gives them.
+    expect(qa).toContain('name: Full review needed?');
+    expect(qa).toContain('name: Full review of the release (sealed)');
     // Ten 30-second waits before the eleventh poll: five minutes (830bb7eae9e9, 2296ad58ba59).
-    expect(scopeJob).toMatch(/if \[ "\$total" = "0" \] && \[ "\$i" -ge 11 \]; then/);
+    expect(scopeJob).toMatch(/if \[ "\$i" -ge 11 \]; then echo "No QA run for this release after five minutes/);
     // Only this release's run: the same commit already had a completed QA run on dev (67f85bb9e4c3).
     expect(scopeJob).toMatch(/gh run list --workflow qa-review\.yml --branch main --event push --commit "\$SHA"/);
-    expect(scopeJob).toMatch(/timeout-minutes: 40/);
+  });
+
+  test('the wait, run with a fake gh: no full review starts the audit at once, a full review holds it until it is done', () => {
+    const wf = read('.github/workflows/security-audit.yml');
+    const step = wf.slice(wf.indexOf('- name: Wait for the QA full review of this release'), wf.indexOf('- name: Decide'));
+    const script = step.slice(step.indexOf('run: |') + 'run: |'.length).split('\n').map((l) => l.replace(/^ {10}/, '')).join('\n');
+    // A fake gh that answers `run list` with a run id (or nothing) and `run view` with the next status line of a script;
+    // a fake sleep that only counts. gh's --jq formatting is the fake's job: it prints the formatted line.
+    const runScenario = (runIds: string[], views: string[]) => {
+      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'audit-wait-'));
+      fs.writeFileSync(path.join(dir, 'lists'), runIds.join('\n') + '\n');
+      fs.writeFileSync(path.join(dir, 'views'), views.join('\n') + '\n');
+      const pop = (file: string) => `f="${dir.replace(/\\/g, '/')}/${file}"; line=$(head -n 1 "$f"); [ "$(wc -l < "$f")" -gt 1 ] && sed -i '1d' "$f"; printf '%s\\n' "$line"`;
+      fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\ncase "$2" in list) ${pop('lists')} ;; view) echo view >> "${dir.replace(/\\/g, '/')}/viewed"; ${pop('views')} ;; esac\n`);
+      fs.writeFileSync(path.join(dir, 'sleep'), `#!/bin/sh\necho z >> "${dir.replace(/\\/g, '/')}/slept"\n`);
+      fs.chmodSync(path.join(dir, 'gh'), 0o755);
+      fs.chmodSync(path.join(dir, 'sleep'), 0o755);
+      const out = spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, SHA: 'a'.repeat(40) }, encoding: 'utf8' });
+      const count = (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8').trim().split('\n').filter(Boolean).length : 0);
+      const result = { status: out.status, stdout: out.stdout, stderr: out.stderr, slept: count('slept'), viewed: count('viewed') };
+      fs.rmSync(dir, { recursive: true, force: true });
+      return result;
+    };
+    // No full review for this release: the decision job is done and no full job appears — twice, then go.
+    const none = runScenario(['42'], ['in_progress completed none', 'in_progress completed none']);
+    expect(none.status, none.stderr).toBe(0);
+    expect(none.slept).toBe(1);
+    // A full review: the audit waits through it and starts only when it has completed.
+    const full = runScenario(['42'], ['in_progress in_progress none', 'in_progress completed in_progress', 'in_progress completed in_progress', 'in_progress completed in_progress', 'in_progress completed completed']);
+    expect(full.status, full.stderr).toBe(0);
+    expect(full.viewed).toBe(5);
+    expect(full.slept).toBe(4);
+    // No QA run at all for this release: five minutes, then the audit starts.
+    const absent = runScenario([''], []);
+    expect(absent.status, absent.stderr).toBe(0);
+    expect(absent.stdout).toContain('No QA run for this release after five minutes');
+    expect(absent.slept).toBe(10);
   });
 
   test('the workflow finds the base before any key is in reach and hands it to the audit', () => {

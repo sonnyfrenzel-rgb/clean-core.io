@@ -30,7 +30,11 @@
 >   reads everything changed since then, leaves a base record, and every later release is a delta again. The
 >   push-triggered audit of that same release finds no base record yet and runs in full once; the dispatched
 >   run is newer and becomes the base. The runner's own `runner/package*.json` count as dependency manifests.
-> - The scope job waits up to 30 minutes for the QA run of the same release (one agent at a time on the key).
+> - The scope job waits for the QA **full review** of the same release (one agent at a time on the key; since
+>   13.12.2026, owner decision): until the job `Full review needed?` has decided, then not at all when no full
+>   review runs, or until the full review has finished (about an hour; at most 160 minutes of waiting, job limit
+>   175). Until then it waited up to 30 minutes for the whole QA run — beside a full review it never serialised
+>   anything, and without one the run was done in seconds anyway.
 > Passages below that describe the Auto Router, its cost tiers and price ceilings record the week of
 > 01.–06.10.2026 and no longer apply.
 

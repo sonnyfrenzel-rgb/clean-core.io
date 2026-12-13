@@ -45,7 +45,7 @@ jobs:
     name: Scope
     if: vars.SECURITY_AUDIT_ENABLED != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # up to 30 of them waiting for the QA review of the same release
+    timeout-minutes: 175 # up to 160 of them waiting for the QA full review of the same release
     outputs:
       mode: ${{ steps.decide.outputs.mode }}
       base: ${{ steps.decide.outputs.base }}
@@ -60,31 +60,42 @@ jobs:
           persist-credentials: false
 
       # One key, one agent at a time (owner decision, 06.10.2026): 16 of the 27 QA runs that failed between
-      # 27.09. and 06.10.2026 failed on rate limits, with every agent of a release calling at once. The audit
-      # waits for the QA run of the same commit; after 30 minutes it starts anyway, so a stuck review never
-      # leaves a release unaudited.
-      - name: Wait for the QA review of this release
+      # 27.09. and 06.10.2026 failed on rate limits, with every agent of a release calling at once. The only QA job
+      # on main that calls a model is the full review, and only for a larger change (job `full-scope`). So the audit
+      # waits for exactly that job (13.12.2026, owner decision): until `Full review needed?` has decided; then not at
+      # all when no full review runs (the QA run on main is done in seconds), or until the full review has finished —
+      # it takes about an hour, and its own limit is 150 minutes. Until 13.12.2026 the audit waited for the whole run
+      # and gave up after 30 minutes, so beside a full review it never serialised anything.
+      - name: Wait for the QA full review of this release
         if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
-          # Done only once the QA run of this release (main, push — the same commit ran on dev before) has been seen
-          # and completed: right after the push GitHub may not list it yet (QA reviews of 6e61722f9e7d and
-          # 830bb7eae9e9). None after ten polls, five minutes, means QA is not running for this release, and the
-          # audit starts.
-          for i in $(seq 1 60); do
-            counts=$(gh run list --workflow qa-review.yml --branch main --event push --commit "$SHA" --json status --jq '"\(length) \([.[] | select(.status != "completed")] | length)"')
-            total=${counts% *}
-            open=${counts#* }
-            if [ "$total" -gt 0 ] && [ "$open" = "0" ]; then exit 0; fi
-            if [ "$total" = "0" ] && [ "$i" -ge 11 ]; then
-              echo "No QA run for this release after five minutes; the audit starts."
-              exit 0
+          # The QA run of this release (main, push — the same commit ran on dev before). Right after the push GitHub
+          # may not list it yet (QA reviews of 6e61722f9e7d and 830bb7eae9e9): none after ten polls, five minutes,
+          # means QA is not running for this release, and the audit starts.
+          none=0
+          for i in $(seq 1 320); do
+            run=$(gh run list --workflow qa-review.yml --branch main --event push --commit "$SHA" --json databaseId --jq '.[0].databaseId // empty')
+            if [ -z "$run" ]; then
+              if [ "$i" -ge 11 ]; then echo "No QA run for this release after five minutes; the audit starts."; exit 0; fi
+              sleep 30
+              continue
+            fi
+            jobs=$(gh run view "$run" --json status,jobs --jq '"\(.status) \([.jobs[] | select(.name == "Full review needed?") | .status] | first // "none") \([.jobs[] | select(.name | startswith("Full review of the release")) | .status] | first // "none")"')
+            read -r runstatus decide full <<< "$jobs"
+            if [ "$runstatus" = "completed" ]; then exit 0; fi
+            if [ "$decide" = "completed" ] && [ "$full" = "completed" ]; then exit 0; fi
+            # No full-review job once the decision is made: no full review for this release. Seen twice in a row, so a
+            # job GitHub is still creating is not mistaken for none.
+            if [ "$decide" = "completed" ] && [ "$full" = "none" ]; then
+              none=$((none + 1))
+              if [ "$none" -ge 2 ]; then exit 0; fi
             fi
             sleep 30
           done
-          echo "The QA review of this release is still running after 30 minutes; the audit starts anyway."
+          echo "The QA full review of this release is still running after 160 minutes; the audit starts anyway."
 
       - name: Decide
         id: decide
