@@ -30,7 +30,7 @@ const editJson = (file: string, edit: (d: Record<string, unknown>) => void) => {
   fs.writeFileSync(file, `${JSON.stringify(d, null, 2)}\n`);
 };
 
-test('the checker knows the four sources as the sync declares them', async () => {
+test('the checker knows the five sources as the sync declares them', async () => {
   const { SOURCES } = await checker();
   expect(Object.fromEntries(SAP_REFERENCE_SOURCES.map((s) => [s.key, { repo: s.repo, branch: s.branch, licenceUrl: s.licenceUrl }]))).toEqual(SOURCES);
 });
@@ -39,6 +39,16 @@ test('the committed data passes, from the command line too', async () => {
   const { dataProblems } = await checker();
   expect(dataProblems(ROOT)).toEqual([]);
   expect(execFileSync(process.execPath, [SCRIPT, ROOT], { encoding: 'utf8' })).toContain('holds what the sync writes');
+});
+
+test('an anchor with a mark the GitHub slug keeps passes (the emoji heading of the SAP clean core skills)', async () => {
+  const { referenceProblems } = (await checker()) as unknown as { referenceProblems: (key: string, raw: string) => string[] };
+  const raw = fs.readFileSync(refFile(ROOT, 'clean-core-skills'), 'utf8');
+  expect(JSON.parse(raw).sections.some((x: { anchor: string }) => /\p{M}/u.test(x.anchor))).toBe(true);
+  expect(referenceProblems('clean-core-skills', raw)).toEqual([]);
+  const tampered = JSON.parse(raw);
+  tampered.sections[0].anchor = 'a b';
+  expect(referenceProblems('clean-core-skills', JSON.stringify(tampered))).toEqual(['clean-core-skills.json: a section entry is not file, heading, level, anchor and hash']);
 });
 
 test('content the sync does not write is refused, each with its reason', async () => {

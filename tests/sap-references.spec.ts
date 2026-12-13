@@ -1,7 +1,7 @@
 /**
  * SAP reference sources — roadmap 3.0.12, owner decision 13.10.2026.
  *
- * Server-free. Four SAP repositories on GitHub are synced weekly by
+ * Server-free. Five SAP repositories on GitHub are synced weekly by
  * `scripts/sync-sap-references.ts` into `lib/generated/sap-references/` (and the
  * ABAP file format schemas into `lib/generated/aff-schemas/`). This spec holds:
  *   1. each synced source names its commit and the licence the owner decision
@@ -16,8 +16,9 @@
  *      `chore/sync-sap-references` this FAILS when SAP changes or removes a cited
  *      file or section — review the row by hand, then record the new hash.
  *      Watched and not-adopted refs only add an annotation;
- *   5. every `// SAP sample: <repo>@<sha8> <path>` and `// Clean ABAP: <section>`
- *      comment in product code points to a registered, existing citation;
+ *   5. every `// SAP sample: <repo>@<sha8> <path>`, `// Clean ABAP: <section>` and
+ *      `// SAP clean core skills@<sha8> <path> — <what>` comment in product code
+ *      points to a registered, existing citation;
  *   6. NOTICE, THIRD-PARTY-NOTICES.md and the licences page name each source.
  * Plus the anchor rule the sync uses (GitHub heading ids) on known headings.
  */
@@ -27,14 +28,16 @@ import fs from 'fs';
 import path from 'path';
 import {
   CLEAN_ABAP_COMMENT_PREFIX,
+  CLEAN_CORE_SKILLS_COMMENT_PREFIX,
   SAP_REFERENCE_CITATIONS,
   SAP_REFERENCE_REVIEWED,
   SAP_SAMPLE_COMMENT_PREFIX,
   cleanAbapComment,
+  cleanCoreSkillsComment,
   sapSampleComment,
 } from '../lib/sap-reference-citations';
 import { affSchemaFiles, cleanAbapSection, sapReferenceCommitUrl, sapReferenceData, sapReferenceFile, sapReferenceSection, SAP_REFERENCE_KEYS, type SapReferenceKey } from '../lib/sap-references';
-import { AFF_SCHEMA_TYPES, githubHeadingSlug, isAffSchema, markdownSections, reuseLicences, SAP_REFERENCE_SOURCES } from '../scripts/sync-sap-references';
+import { AFF_SCHEMA_TYPES, CLEAN_CORE_SKILLS_DASHBOARD, githubHeadingSlug, isAffSchema, isCleanCoreSkillsKnowledge, markdownSections, reuseLicences, SAP_REFERENCE_SOURCES } from '../scripts/sync-sap-references';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -46,10 +49,12 @@ const EXPECTED: Record<SapReferenceKey, { repo: string; spdx: string; github: st
   // GitHub cannot classify the CC BY 3.0 text (NOASSERTION); .reuse/dep5 declares CC-BY-3.0 for every file.
   styleguides: { repo: 'SAP/styleguides', spdx: 'CC-BY-3.0', github: 'NOASSERTION', reuse: ['CC-BY-3.0'] },
   'abap-file-formats': { repo: 'SAP/abap-file-formats', spdx: 'MIT', github: 'MIT', reuse: ['MIT'] },
+  // Owner decision 13.12.2026: SAP's clean core skills, Apache-2.0 per REUSE.toml for every file.
+  'clean-core-skills': { repo: 'SAP/ai-skills-library', spdx: 'Apache-2.0', github: 'Apache-2.0', reuse: ['Apache-2.0'] },
 };
 
 test.describe('each synced source names its commit and licence, and holds metadata and hashes only', () => {
-  test('the four sources, one data file each', () => {
+  test('the five sources, one data file each', () => {
     expect(SAP_REFERENCE_KEYS.sort()).toEqual(Object.keys(EXPECTED).sort());
     expect(SAP_REFERENCE_SOURCES.map((s) => s.key).sort()).toEqual(Object.keys(EXPECTED).sort());
     const files = fs.readdirSync(path.join(ROOT, 'lib/generated/sap-references')).sort();
@@ -94,6 +99,14 @@ test.describe('each synced source names its commit and licence, and holds metada
     expect(sapReferenceData('styleguides').files.some((f) => /CleanABAP_[a-z]{2}\.md$/.test(f.path))).toBe(false);
     expect(sapReferenceData('abap-file-formats').files.every((f) => isAffSchema(f.path))).toBe(true);
     expect(sapReferenceData('abap-file-formats').sections).toEqual([]);
+    // The clean core skills: the knowledge renditions and the ATC dashboard script, nothing else of the
+    // repository — the bundled Cloudification Repository JSON copies least of all (the catalog reads SAP's own).
+    const ccs = sapReferenceData('clean-core-skills');
+    expect(ccs.files.every((f) => isCleanCoreSkillsKnowledge(f.path) || f.path === CLEAN_CORE_SKILLS_DASHBOARD)).toBe(true);
+    expect(ccs.files.some((f) => f.path === CLEAN_CORE_SKILLS_DASHBOARD)).toBe(true);
+    expect(ccs.files.some((f) => /\.json$/.test(f.path))).toBe(false);
+    expect(ccs.sections.every((x) => isCleanCoreSkillsKnowledge(x.file))).toBe(true);
+    expect(isCleanCoreSkillsKnowledge('plugins/clean-core-skills/skills/clean-core-extensibility-atc-assessment/scripts/data/objectClassifications_SAP.json')).toBe(false);
   });
 });
 
@@ -134,10 +147,10 @@ test.describe('the registry: every row has a status, and a correction where it d
     const ids = SAP_REFERENCE_CITATIONS.map((c) => c.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
     for (const c of SAP_REFERENCE_CITATIONS) {
-      const prefix = { 'abap-platform-refscen-flight': 'flight-', 'abap-cheat-sheets': 'cheat-', styleguides: 'clean-abap-', 'abap-file-formats': 'aff-' }[c.source];
+      const prefix = { 'abap-platform-refscen-flight': 'flight-', 'abap-cheat-sheets': 'cheat-', styleguides: 'clean-abap-', 'abap-file-formats': 'aff-', 'clean-core-skills': 'ccs-' }[c.source];
       expect(c.id.startsWith(prefix), c.id).toBe(true);
     }
-    for (const id of ['flight-dcl', 'flight-bdef', 'cheat-apj', 'cheat-bali', 'aff-schemas']) expect(ids).toContain(id);
+    for (const id of ['flight-dcl', 'flight-bdef', 'cheat-apj', 'cheat-bali', 'aff-schemas', 'ccs-atc-priority-levels', 'ccs-atc-message-codes']) expect(ids).toContain(id);
     for (const key of SAP_REFERENCE_KEYS) expect(SAP_REFERENCE_REVIEWED[key].commit).toMatch(/^[0-9a-f]{40}$/);
   });
 
@@ -230,7 +243,7 @@ test.describe('code that cites an SAP reference cites a registered citation', ()
   }
 
   const SAMPLE_ALLOWED = new Set(
-    SAP_REFERENCE_CITATIONS.filter((c) => c.status !== 'not-adopted' && c.source !== 'styleguides').flatMap((c) =>
+    SAP_REFERENCE_CITATIONS.filter((c) => c.status !== 'not-adopted' && c.source !== 'styleguides' && c.source !== 'clean-core-skills').flatMap((c) =>
       c.refs.map((r) => sapSampleComment(c.source, r.path)),
     ),
   );
@@ -239,6 +252,20 @@ test.describe('code that cites an SAP reference cites a registered citation', ()
       c.refs.filter((r) => r.section).map((r) => cleanAbapComment(r.section!)),
     ),
   );
+
+  /** `// SAP clean core skills@<sha8> <path>` — the head of the comment; the words after ` — ` are free. */
+  const CCS_ALLOWED = new Set(
+    SAP_REFERENCE_CITATIONS.filter((c) => c.status !== 'not-adopted' && c.source === 'clean-core-skills').flatMap((c) =>
+      c.refs.map((r) => cleanCoreSkillsComment(r.path, '').replace(/ — $/, '')),
+    ),
+  );
+  function cleanCoreSkillsProblems(found: { at: string; text: string }[]): string[] {
+    return found.flatMap((c) => {
+      const m = /^(\/\/ SAP clean core skills@[0-9a-f]{8} \S+) — \S.*$/.exec(c.text);
+      if (!m) return [`${c.at} malformed citation: ${c.text}`];
+      return CCS_ALLOWED.has(m[1]) ? [] : [`${c.at} ${c.text}`];
+    });
+  }
 
   /**
    * Every comment with the prefix is read: one that does not parse is reported
@@ -269,6 +296,20 @@ test.describe('code that cites an SAP reference cites a registered citation', ()
   test('every "// Clean ABAP:" comment names a section a styleguides row adopts', () => {
     const unknown = cleanAbapProblems(comments(CLEAN_ABAP_COMMENT_PREFIX));
     expect(unknown, 'add a clean-abap-<section> row to lib/sap-reference-citations.ts first, heading exactly as in CleanABAP.md').toEqual([]);
+  });
+
+  test('every "// SAP clean core skills@" comment names the reviewed commit and a file an adopted ccs- row cites', () => {
+    const found = comments(CLEAN_CORE_SKILLS_COMMENT_PREFIX);
+    expect(found.length, 'the A–D module cites SAP\'s renditions it rests on').toBeGreaterThan(0);
+    expect(cleanCoreSkillsProblems(found), 'cite `// SAP clean core skills@<sha8 of the reviewed commit> <path> — <what>` with a path an adopted ccs- row of lib/sap-reference-citations.ts cites').toEqual([]);
+    const good = cleanCoreSkillsComment([...CCS_ALLOWED][0].split(' ').pop()!, 'SAP\'s rendition of Note 3761018 v3');
+    expect(cleanCoreSkillsProblems(commentsIn('lib/x.ts', `  ${good}`, CLEAN_CORE_SKILLS_COMMENT_PREFIX))).toEqual([]);
+    for (const bad of ['// SAP clean core skills@e2f5d450', '// SAP clean core skills@e2f5d450 plugins/x.md', '// SAP clean core skills@zz plugins/x.md — y']) {
+      expect(cleanCoreSkillsProblems(commentsIn('lib/x.ts', `  ${bad}`, CLEAN_CORE_SKILLS_COMMENT_PREFIX)), bad).toEqual([`lib/x.ts:1 malformed citation: ${bad}`]);
+    }
+    // Well formed, but a file no adopted row cites (a not-adopted row's file, the bundled catalog copies): reported.
+    const unadopted = '// SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility-atc-assessment/scripts/data/objectClassifications_SAP.json — copy';
+    expect(cleanCoreSkillsProblems(commentsIn('lib/x.ts', `  ${unadopted}`, CLEAN_CORE_SKILLS_COMMENT_PREFIX))).toEqual([`lib/x.ts:1 ${unadopted}`]);
   });
 
   test('a comment with a citation prefix that does not parse is reported, not skipped (QA leftovers of hotfix 2)', () => {

@@ -72,7 +72,7 @@ authors endorse Clean-Core.io or the way it uses the guide.
 
 ## SAP reference sources on GitHub (synced weekly)
 
-Four SAP repositories on GitHub serve as references for Clean-Core.io's ABAP
+Five SAP repositories on GitHub serve as references for Clean-Core.io's ABAP
 analysis and generated code. Each is © SAP SE or an SAP affiliate company and
 contributors. `scripts/sync-sap-references.ts` syncs them weekly into
 `lib/generated/sap-references/` — commit, licence, a SHA-256 per file and, for
@@ -127,6 +127,23 @@ company and ABAP file formats contributors, licensed under the MIT License
 validate generated object files. **Changes:** schemas copied unchanged into
 `lib/generated/aff-schemas/`, next to the upstream `LICENSE` with its copyright and
 permission notice; metadata and hashes synced weekly.
+
+### SAP clean core skills
+
+**SAP/ai-skills-library**, plugin `plugins/clean-core-skills`
+(https://github.com/SAP/ai-skills-library, reviewed at commit
+`e2f5d450d52a7fc791ac98ee5821f7e56a095f92`), © 2026 SAP SE or an SAP affiliate company and
+ai-skills-library contributors, licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0); REUSE.toml declares Apache-2.0 for
+every file. Used as SAP's renditions of SAP notes on the clean core level concept
+(Notes 3578329, 3761018, 3758771, 3690029 and the level concept FAQ) and of its ATC
+dashboard script: the mapping of ATC priorities to levels, the message codes of the
+clean core checks and the levels of frameworks, each cited in
+`lib/sap-reference-citations.ts` as "SAP's rendition of Note X vN" — never as the note
+itself. **Changes:** levels, codes and priorities cited and paraphrased; no text or
+code copied; the copies of Cloudification Repository files bundled in the plugin are
+not used (the catalog reads SAP's own repository); metadata and section hashes synced
+weekly. The repository ships no `NOTICE` file, so Apache-2.0 §4(d) does not apply.
 
 ## Trademarks
 

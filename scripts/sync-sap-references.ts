@@ -1,15 +1,21 @@
 /**
  * scripts/sync-sap-references.ts
  *
- * Weekly sync of four SAP repositories on GitHub that Clean-Core.io uses as
- * references (roadmap 3.0.12, owner decision 13.10.2026). One table of sources,
- * one generated file per source in lib/generated/sap-references/:
+ * Weekly sync of five SAP repositories on GitHub that Clean-Core.io uses as
+ * references (roadmap 3.0.12, owner decision 13.10.2026; the fifth by owner
+ * decision 13.12.2026). One table of sources, one generated file per source in
+ * lib/generated/sap-references/:
  *
  *   abap-cheat-sheets             SAP-samples/abap-cheat-sheets (Apache-2.0)
  *   abap-platform-refscen-flight  SAP-samples/abap-platform-refscen-flight (Apache-2.0),
  *                                 branch ABAP-platform-cloud — `main` holds only a README
  *   styleguides                   SAP/styleguides, Clean ABAP (CC-BY-3.0 per .reuse/dep5)
  *   abap-file-formats             SAP/abap-file-formats (MIT)
+ *   clean-core-skills             SAP/ai-skills-library, plugins/clean-core-skills (Apache-2.0
+ *                                 per REUSE.toml) — SAP's renditions of the clean core notes
+ *                                 and its ATC dashboard script; nothing else of that repository
+ *                                 is in scope, the bundled Cloudification Repository copies
+ *                                 least of all (the catalog sync reads SAP's own repository)
  *
  * Stored per source: the commit, the licence (GitHub's detection plus the
  * SPDX identifiers the repository's REUSE files declare at that commit), a
@@ -28,6 +34,7 @@
  * Usage:
  *   npx tsx scripts/sync-sap-references.ts          # fetch, report the diff, write on a change
  *   npx tsx scripts/sync-sap-references.ts --check  # fetch and report only; exit 1 on a diff
+ *   npx tsx scripts/sync-sap-references.ts --only=<key>  # one source only (with or without --check)
  *
  * "No change" means no file, hash, section, anchor or licence moved: a new
  * upstream commit that touches nothing in scope leaves the data untouched. A
@@ -103,7 +110,27 @@ export const SAP_REFERENCE_SOURCES: SapReferenceSource[] = [
     sections: () => false,
     copy: (p) => isAffSchema(p),
   },
+  {
+    key: 'clean-core-skills',
+    repo: 'SAP/ai-skills-library',
+    branch: 'main',
+    expectedLicence: 'Apache-2.0',
+    licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+    files: (p) => isCleanCoreSkillsKnowledge(p) || p === CLEAN_CORE_SKILLS_DASHBOARD,
+    sections: (p) => isCleanCoreSkillsKnowledge(p),
+  },
 ];
+
+/** The plugin folder of SAP's clean core skills inside SAP/ai-skills-library. */
+export const CLEAN_CORE_SKILLS_ROOT = 'plugins/clean-core-skills/skills';
+
+/** SAP's ATC dashboard script of the clean core skills: message codes and debt weights (hashed, never copied). */
+export const CLEAN_CORE_SKILLS_DASHBOARD = `${CLEAN_CORE_SKILLS_ROOT}/clean-core-extensibility-atc-assessment/scripts/generate_dashboard.py`;
+
+/** `plugins/clean-core-skills/skills/<skill>/knowledge/<file>.md` — the renditions of SAP notes, papers and decks. */
+export function isCleanCoreSkillsKnowledge(p: string): boolean {
+  return /^plugins\/clean-core-skills\/skills\/[a-z0-9-]+\/knowledge\/[^/]+\.md$/.test(p);
+}
 
 /** `file-formats/<type>/<name>-v<n>.json` of a type in AFF_SCHEMA_TYPES (TABL also carries `tabt-v1.json`). */
 export function isAffSchema(p: string): boolean {
@@ -318,9 +345,11 @@ async function syncSource(src: SapReferenceSource): Promise<{ data: SapReference
 
 async function main() {
   const check = process.argv.includes('--check');
+  const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length);
+  if (only && !SAP_REFERENCE_SOURCES.some((s) => s.key === only)) throw new Error(`--only=${only}: not a source (${SAP_REFERENCE_SOURCES.map((s) => s.key).join(', ')}).`);
   let changed = 0;
   const { SAP_REFERENCE_CITATIONS } = await import('../lib/sap-reference-citations');
-  for (const src of SAP_REFERENCE_SOURCES) {
+  for (const src of SAP_REFERENCE_SOURCES.filter((s) => !only || s.key === only)) {
     const { data, copies, licenceText, toc } = await syncSource(src);
     const file = outFile(src.key);
     const before: SapReferenceData | null = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as SapReferenceData) : null;

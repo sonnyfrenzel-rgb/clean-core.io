@@ -146,9 +146,9 @@ Client surfaces receive resolved grades, never the maps:
 
 **The grade (Level A–D) is deliberately excluded from the signed audit pack.** It is an orientation aid, not evidence; a wrong grade must never become signed material. Every surface that shows a grade repeats this.
 
-The ATC severity per level is stored as `atcReading` — *our* reading, not an SAP-published mapping. No SAP source stating it outright could be cited; what SAP does document is the recommendation to run ATC in blocking mode for Priority 1 and 2 findings. Do not present it as SAP doctrine without a source.
+The ATC severity per level is stored as `atcReading`. Since 13.12.2026 it has a source: SAP's rendition of Note 3761018 (v3) in SAP's clean core skills (`SAP/ai-skills-library`, row `ccs-atc-priority-levels` in `lib/sap-reference-citations.ts`) — a Classic ABAP object is level B, C or D by its worst finding of the three clean core checks (priority 3, 2, 1), and level A is decided by the ABAP language version, not by the absence of findings. Cite it as SAP's rendition of the note, not as the note.
 
-Since 3.0.13 every catalog grade also carries what SAP's clean core ATC check ("Usage of APIs", Note 3565942) is *expected* to report for that object — `expectedAtcMessage()`, said apart from the grade ("ATC expected: classic API · priority 3 (information)", or "ATC: not determined" where no public source says). It derives no grade. Where the two disagree (an object that is `notToBeReleased` and `classicAPI`: our D, ATC's classic API), `docs/design/abcd-vs-atc.md` records the research, the owner decision list for §9 No. 18 and a manual test recipe.
+Since 3.0.13 every catalog grade also carries what SAP's clean core ATC check ("Usage of APIs", Note 3565942) is *expected* to report for that object — `expectedAtcMessage()`, said apart from the grade ("ATC expected: classic API (CLSSIC) · priority 3 (information)", or "ATC: not determined" where no public source says; message codes, table reads and writes and deprecated objects since 13.12.2026, `docs/design/abcd-vs-atc.md` §8). It derives no grade. Where the two disagree (an object that is `notToBeReleased` and `classicAPI`: our D, ATC's classic API), `docs/design/abcd-vs-atc.md` records the research, the owner decision list for §9 No. 18 and a manual test recipe.
 
 ### 4.3 Enhancement and modification detection
 

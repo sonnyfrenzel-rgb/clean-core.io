@@ -1,10 +1,11 @@
 name: Sync SAP References
 
-# Weekly pull of four SAP repositories on GitHub that Clean-Core.io uses as references
-# (roadmap 3.0.12, owner decision 13.10.2026):
+# Weekly pull of five SAP repositories on GitHub that Clean-Core.io uses as references
+# (roadmap 3.0.12, owner decision 13.10.2026; the fifth by owner decision 13.12.2026):
 #   SAP-samples/abap-cheat-sheets (Apache-2.0), SAP-samples/abap-platform-refscen-flight
-#   (Apache-2.0, branch ABAP-platform-cloud), SAP/styleguides (Clean ABAP, CC BY 3.0) and
-#   SAP/abap-file-formats (MIT).
+#   (Apache-2.0, branch ABAP-platform-cloud), SAP/styleguides (Clean ABAP, CC BY 3.0),
+#   SAP/abap-file-formats (MIT) and SAP/ai-skills-library (the clean core skills plugin
+#   only, Apache-2.0).
 #
 # Only metadata moves into lib/generated/sap-references/: commit, licence, a SHA-256 per
 # file and, for Markdown, per section with its anchor. The one exception is the ABAP file

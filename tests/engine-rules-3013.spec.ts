@@ -226,9 +226,10 @@ test.describe('the expected ATC message, said apart from the grade', () => {
 
   test('each SAP state gets its expected message; the grade is untouched', () => {
     expect(expectedAtcMessage(sap('released')).text).toBe('ATC expected: no finding (released API)');
-    expect(expectedAtcMessage(sap(undefined, 'classicAPI')).text).toBe('ATC expected: classic API · priority 3 (information)');
+    // Message codes since 13.12.2026 (SAP's ATC dashboard, docs/design/abcd-vs-atc.md §8).
+    expect(expectedAtcMessage(sap(undefined, 'classicAPI')).text).toBe('ATC expected: classic API (CLSSIC) · priority 3 (information)');
     expect(expectedAtcMessage(sap(undefined, 'noAPI')).text).toBe('ATC expected: noAPI · priority 1 (error)');
-    expect(expectedAtcMessage(sap()).text).toBe('ATC expected: internal API · priority 2 (warning)');
+    expect(expectedAtcMessage(sap()).text).toBe('ATC expected: internal API (INTRNL) · priority 2 (warning)');
     // The two overlaps the roadmap row asks about: our grade D, the check's expected message apart.
     const overlap = sap('notToBeReleased', 'classicAPI', true);
     expect(overlap.grade).toBe('D');
@@ -239,10 +240,14 @@ test.describe('the expected ATC message, said apart from the grade', () => {
   });
 
   test('where no public source says what ATC reports, it is "not determined", never a guess', () => {
-    expect(expectedAtcMessage(sap('deprecated', undefined, true)).text).toBe('ATC: not determined');
-    expect(expectedAtcMessage(sap('deprecated')).text).toBe('ATC: not determined');
+    // Since 13.12.2026 a source says it for a deprecated object (priority 3) and a direct write of an internal
+    // table (UPDATE, priority 1) — SAP's clean core skills, docs/design/abcd-vs-atc.md §8, tests/clean-core-skills.spec.ts.
+    expect(expectedAtcMessage(sap('deprecated', undefined, true)).priority).toBe(3);
+    expect(expectedAtcMessage(sap('deprecated')).priority).toBe(3);
     const write = gradeFromSapStatesForUse({ releaseState: 'notToBeReleased', isSapObject: true }, 'write');
-    expect(expectedAtcMessage(write).text).toBe('ATC: not determined');
+    expect(expectedAtcMessage(write).priority).toBe(1);
+    const typeUse = gradeFromSapStatesForUse({ releaseState: 'notToBeReleased', isSapObject: true }, 'reference');
+    expect(expectedAtcMessage(typeUse).text).toBe('ATC: not determined');
     const own = gradeFromSapStatesForUse({ isCustomerObject: true }, 'read');
     expect(expectedAtcMessage(own).text).toBe('ATC: not determined');
     expect(expectedAtcMessage(null).text).toBe('ATC: not determined');

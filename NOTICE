@@ -51,7 +51,7 @@ Details: THIRD-PARTY-NOTICES.md and lib/dsag-citations.ts.
 SAP reference sources on GitHub (synced weekly)
 --------------------------------------------------------------------------------
 
-Four SAP repositories serve as references for the ABAP analysis and generated
+Five SAP repositories serve as references for the ABAP analysis and generated
 code, each (c) SAP SE or an SAP affiliate company and contributors. Metadata and
 hashes are synced weekly into lib/generated/sap-references/ by
 scripts/sync-sap-references.ts; what is taken from each is listed in
@@ -83,7 +83,16 @@ implied.
     JSON schemas copied unchanged into lib/generated/aff-schemas/, with the
     upstream LICENSE.
 
-Neither Apache-2.0 repository ships a NOTICE file.
+  SAP/ai-skills-library, plugin clean-core-skills ("SAP clean core skills")
+    https://github.com/SAP/ai-skills-library
+    reviewed at commit e2f5d450d52a7fc791ac98ee5821f7e56a095f92
+    Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+    SAP's renditions of SAP notes on the clean core level concept and its ATC
+    dashboard script: levels, message codes and priorities cited and
+    paraphrased, no text or code copied; the bundled Cloudification Repository
+    copies are not used.
+
+None of the three Apache-2.0 repositories ships a NOTICE file.
 
 --------------------------------------------------------------------------------
 SAP data and trademarks
