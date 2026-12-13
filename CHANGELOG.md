@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.5.9] — 2026-12-14
+
+False certainty out of the chain. An external review of 13.12.2026 was checked claim by claim against the code; what
+held is fixed here. Where the engine is unsure, the page now says so instead of reading the doubt away: a possible
+write stays possible, a gap that can hide a database or API access caps the verdict, wrapper advice follows the
+edition, SAP's verdict and our curated mapping stay apart, and the exported BPMN is exact under BPMN 2.0 semantics.
+Privacy policy 1.7 names the start mode's four storage entries in the lawyer's wording (statement 26c).
+
+### Changed — engine 3.5.9 (`ENGINE_READS_359_FROM`; runs of earlier engines keep what they signed)
+
+- A write through a dynamic table name the source does not settle no longer turns a certain read into "Read/Write".
+  The data coupling counts certain accesses only, lists the possible ones (`possibleWriteOf`, `possibleReadOf`) and
+  keeps the risk at least Medium while a write is possible.
+- A coverage gap that can hide a database or API access (an unread include, a macro, a dynamic call or table name, an
+  unlisted function module, file I/O, generated code) caps both tracks at "Partially Compatible" and is named.
+  Classic list output alone caps nothing; the ABAP Cloud track names it as not assessed.
+- Wrapper advice follows the edition: a Public Edition target is offered no "classic ABAP behind a wrapper" in the
+  route rationale or in the classic-API, unreleased-API and unreleased-class recommendations.
+- The exported BPMN is exact under BPMN 2.0 semantics: a bypass around a folded run switch excludes the other ways
+  out of the same step, and a collapsed run of checks names every leaving condition with the way on as the default.
+
+### Changed — trust and wording
+
+- SAP's "no released path" verdict stays SAP's: a curated mapping (KONV, COBK) no longer removes it, and the Public
+  Cloud Fit no longer attributes our mapping to SAP's repository.
+- The evidence-only Analyze page names what the run's signature covers and says the Level A–D grades are not signed.
+  A failed classification lookup says it failed instead of "SAP has not classified them".
+- The audit pack's decision record names the engine that made the run, not the exporting one.
+- The analysis report quotes every engine recommendation and the route's reasons calmly and by today's edition
+  names, older runs included; display only, the signed evidence is unchanged.
+
+### Fixed
+
+- BPMN export: a run of collapsed checks writes its whole condition as `conditionExpression`; the map keeps the short
+  label. A connection the router cannot place is drawn as a plain elbow and counted (`unroutedConnections`) instead
+  of silently missing.
+- Delivery reads "Ready" only over a complete transformation; a partial, not-activatable or not-runnable package
+  keeps it at "Review only". A new test suite must name the generated package it was written for.
+- The analysis report's executive summary fits one A4 sheet again.
+
+### Changed — privacy and release rule (lawyer's statement 26c)
+
+- Privacy policy 1.7: section 7 names `cc.analyze.opened.…` and `cc.analyze.guide.done` in local storage and
+  `cc.analyze.guide.on` and `cc.analyze.guide.after` in session storage, in the lawyer's wording, with her change
+  notice. Earlier versions stay at /datenschutz/versions/1.1–1.6; the sign-up box and consent record name 1.7.
+- Release rule: `tests/storage-keys-register.spec.ts` fails on a storage key section 7 does not name, unless the
+  register records an owner-approved exception (approved, submitted to the lawyer, deadline); it fails from the day
+  after the deadline.
+- The Usage Risk Matrix's level lookup is tested to grade by the run's engine.
+
 ## [v3.5.8] — 2026-12-13
 
 Level A–D the way SAP counts it, a first look that explains itself, and a report people want to read. Three
