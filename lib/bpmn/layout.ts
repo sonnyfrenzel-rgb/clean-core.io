@@ -1,6 +1,6 @@
 import type { BpmnTag, ExportContainer, ExportFlow, ExportModel, ExportNode } from './model';
 import { measureDrawing, ZERO_METRICS, type Drawing, type DrawnShape, type QualityReport, type ShapeKind } from './layout-quality';
-import { Router, type PortChoice, type Side } from './router';
+import { Router, ROUTING_BUDGET, type PortChoice, type RoutingBudget, type Side } from './router';
 import { blockWidth, lineHeight, textWidth, wrapText } from './text-metrics';
 
 /**
@@ -130,6 +130,8 @@ export interface LayoutOptions {
   wrapOf?: (containerId: string) => number | undefined;
   /** Width of a note that explains a whole plane. Default {@link NOTE_W}. */
   noteWidth?: number;
+  /** The search work the drawing may spend, all planes together. Default {@link ROUTING_BUDGET}. */
+  routingBudget?: number;
 }
 
 /** The spacing a layout works with — the normal one, or `compact`. */
@@ -265,8 +267,9 @@ export function layoutModel(model: ExportModel, options: LayoutOptions = {}): Di
   const planes = new Map<string, PlaneLayout>();
   const base = options.compact ? (options.narrow && direction === 'TB' ? NARROW : COMPACT) : NORMAL;
   const sp = options.noteWidth ? { ...base, note: options.noteWidth } : base;
+  const budget: RoutingBudget = { left: options.routingBudget ?? ROUTING_BUDGET };
   for (const container of model.containers) {
-    planes.set(container.id, layoutContainer(container, direction, options.wrapOf?.(container.id) ?? options.wrap, sp));
+    planes.set(container.id, layoutContainer(container, direction, options.wrapOf?.(container.id) ?? options.wrap, sp, budget));
   }
 
   if (!model.pools.length) return { planes, direction };
@@ -536,7 +539,7 @@ interface Gaps {
   lead: number[];
 }
 
-function layoutContainer(container: ExportContainer, direction: Direction, wrap: number | undefined, sp: Spacing): PlaneLayout {
+function layoutContainer(container: ExportContainer, direction: Direction, wrap: number | undefined, sp: Spacing, budget: RoutingBudget): PlaneLayout {
   const byId = new Map(container.nodes.map((n) => [n.id, n]));
   const anchorOf = (n: ExportNode) => nodeAnchor(n);
   const taskSize = new Map<string, { lines: string[]; width: number; height: number }>();
@@ -620,7 +623,7 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
   let bestScore = Infinity;
   let bestRound = 0;
   for (let round = 0; round < MAX_ROUNDS && round - bestRound <= 4; round += 1) {
-    const attempt = attemptPlane(container, direction, grids, gaps, taskSize, sp);
+    const attempt = attemptPlane(container, direction, grids, gaps, taskSize, sp, budget);
     const report = measureDrawing(planeDrawing(container, attempt.plane));
     const score = ZERO_METRICS.reduce((n, k) => n + (report[k] as number), 0) + attempt.unrouted.length * 5;
     if (score < bestScore) {
@@ -629,7 +632,7 @@ function layoutContainer(container: ExportContainer, direction: Direction, wrap:
       bestScore = score;
       bestRound = round;
     }
-    if (score === 0) break;
+    if (score === 0 || budget.left <= 0) break;
     // Open the gaps next to everything that still collides, and try again.
     const blame = new Set<string>([...attempt.unrouted, ...blameOf(report)]);
     let grown = false;
@@ -732,6 +735,7 @@ function attemptPlane(
   gaps: Gaps,
   taskSize: Map<string, { lines: string[]; width: number; height: number }>,
   sp: Spacing,
+  budget: RoutingBudget,
 ): Attempt {
   const plane: PlaneLayout = { shapes: new Map(), edges: new Map(), labels: new Map(), inside: new Map() };
   const byId = new Map(container.nodes.map((n) => [n.id, n]));
@@ -949,7 +953,7 @@ function attemptPlane(
     xs.push(p.x);
     ys.push(p.y);
   }
-  const router = new Router(xs, ys, obstacles);
+  const router = new Router(xs, ys, obstacles, budget);
 
   // ---- a branch label, on the first leg of its flow, placed as soon as the
   // flow is drawn — and from then on an obstacle every later line goes around ----
