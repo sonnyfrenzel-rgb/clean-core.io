@@ -1062,8 +1062,13 @@ export function handoverDocument(input: HandoverInput, options: HandoverOptions 
         const places = [...new Set(findings.flatMap(findingPlaces))].sort((a, b) => a - b);
         const names = [...new Set(findings.map((f) => f.objectName?.trim().toUpperCase()).filter((o): o is string => !!o))];
         const worst = [...findings].sort((a, b) => severityRank(a.severity) - severityRank(b.severity))[0];
-        const objRows = objects.filter((o) => names.includes(o.name) && findings.some((f) => f.objectName?.trim().toUpperCase() === o.name));
-        const levels = [...new Set(objRows.map((o) => levelWords(o, input.levels !== null)))];
+        const access = accessUseOfKind(kind);
+        const useWord = access === 'read' ? 'reads' : access === 'write' ? 'writes' : inSentence(kindLabel(kind, 1));
+        // The object rows of this use only: a card on writes never shows the level of the same table's reads.
+        const objRows = objects.filter((o) => names.includes(o.name) && o.use === useWord);
+        const levelCount = new Map<string, number>();
+        for (const o of objRows) levelCount.set(levelWords(o, input.levels !== null), (levelCount.get(levelWords(o, input.levels !== null)) ?? 0) + 1);
+        const levels = [...levelCount.entries()].map(([w, n]) => (levelCount.size > 1 ? `${w} (${n})` : w));
         const successors = [...new Set(objRows.map((o) => o.successor).filter((s): s is string => !!s))];
         const stepRefs = stepsKnown ? [...new Set(places.map((l) => links.stepOf(l)).filter((r): r is string => r !== null))] : [];
         const step = !stepsKnown
@@ -1073,14 +1078,13 @@ export function handoverDocument(input: HandoverInput, options: HandoverOptions 
             : stepRefs.length
               ? `Steps ${stepOfLines(places)}`
               : 'Outside every step';
-        const use = accessUseOfKind(kind);
         return {
           severity: worst?.severity ?? 'Info',
           where: places.length <= 2 ? places.map((l) => `line ${l}`) : [plural(places.length, 'place')],
           points,
           title: `${names.length > 1 && findings.length > 1 ? kindLabel(kind, findings.length) : kindLabel(kind, 1)}${names.length ? ` ${names.length > 3 ? `${names.slice(0, 3).join(', ')} …` : names.join(', ')}` : ''}`,
           step,
-          level: objRows.every((o) => o.own) && objRows.length ? 'No level — own objects' : levels.length === 1 ? `${levels[0]}${use ? ` · ${use === 'read' ? 'reads' : 'writes'}` : ''} · orientation` : levels.length ? `${levels.join(', ')} · orientation` : 'No object to grade',
+          level: objRows.every((o) => o.own) && objRows.length ? 'No level — own objects' : levels.length ? `${levels.join(', ')} · ${useWord} · orientation` : 'No object to grade',
           successor: objRows.length && objRows.every((o) => o.own)
             ? 'Own objects — no SAP successor'
             : successors.length
@@ -1097,7 +1101,7 @@ export function handoverDocument(input: HandoverInput, options: HandoverOptions 
         const carried = bd.lines.slice(0, 6).reduce((n, l) => n + l.points, 0);
         b.push({
           k: 'p',
-          text: `${plural(rows.length, 'finding')} at ${plural(input.findings.length, 'place')}. The ${cards.length === 1 ? 'card' : `${countWord(cards.length)} cards`} below carry ${carried} of the ${100 - bd.score} points taken off${bd.unassessedPoints ? ` (${bd.unassessedPoints} of them for statements not assessed${refTail('limits', ', ')})` : ''}; each with the engine's recommendation and the successor SAP names. Levels are orientation.`,
+          text: `${plural(rows.length, 'finding')} at ${plural(input.findings.length, 'place')}. The ${cards.length === 1 ? 'card' : `${countWord(cards.length)} cards`} below carry ${carried} of the ${100 - bd.score} points taken off${bd.unassessedPoints ? `; statements not assessed take ${bd.unassessedPoints}${ref('limits') ? ` (${ref('limits')})` : ''}` : ''}. Each with the engine's recommendation and the successor SAP names; levels are orientation.`,
         });
       } else {
         const severe = findingRows(input.findings).filter((r) => severityRank(r.finding.severity) <= 1);
