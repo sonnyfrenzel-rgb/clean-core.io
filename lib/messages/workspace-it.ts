@@ -118,6 +118,7 @@ export const WORKSPACE_IT_MESSAGES = {
   'itv.ownerSap': 'SAP',
   'itv.ownerUndetermined': 'Not determined',
   'itv.ownerUndeterminedWhy': 'reserved namespace — the name does not say whose',
+  'itv.ownerOpenSourceWhy': 'SAP registered this namespace for an open-source project:',
   'itv.useDefined': 'defined here',
   'itv.useWriteBatchInput': 'written (batch input)',
   'itv.useWriteBatchInputSome': 'written, partly through batch input',

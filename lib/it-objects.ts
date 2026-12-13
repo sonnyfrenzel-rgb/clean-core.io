@@ -3,6 +3,7 @@ import type { ItFindingRow, ItUseRow } from './it-findings';
 import type { CodeInventoryItem, DataCouplingEntry } from './types';
 import { readStatements } from './abap/statement-reader';
 import { readBlocks, type Container } from './abap/block-structure';
+import { openSourceNamespaceOf, type OpenSourceNamespace } from './abap/open-source-namespaces';
 
 /**
  * "Objects & dependencies" of the IT view — one table for what used to be two
@@ -89,6 +90,15 @@ export function ownerOfName(name: string, custom?: boolean): ItObjectOwner {
   if (/^[ZY]/.test(n)) return 'own';
   if (n.startsWith('/')) return 'undetermined';
   return 'sap';
+}
+
+/**
+ * The open-source project whose namespace SAP registered for an object the owner column leaves not determined
+ * (`/ABAPGIT/…` → abapGit). This is SAP's list, not a guess from the name (`lib/abap/open-source-namespaces.ts`).
+ * Null for an own or SAP object and for a reserved namespace SAP has not registered for open source.
+ */
+export function openSourceOwnerOf(row: Pick<ItObjectRow, 'object' | 'owner'>): OpenSourceNamespace | null {
+  return row.owner === 'undetermined' ? openSourceNamespaceOf(row.object) : null;
 }
 
 function ownerOfTable(entry: DataCouplingEntry): ItObjectOwner {

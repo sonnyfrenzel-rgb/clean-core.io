@@ -30,7 +30,7 @@ import {
   wt,
   type WorkspaceMessageKey,
 } from '@/lib/workspace-messages';
-import { itObjects, type ItObjectRow, type ItObjects } from '@/lib/it-objects';
+import { itObjects, openSourceOwnerOf, type ItObjectRow, type ItObjects } from '@/lib/it-objects';
 import { IT_ANCHORS, IT_SECTION_IDS, type ItSectionKey, type RunTrust } from '@/lib/it-sections';
 import type { WorkspaceView } from '@/lib/workspace-model';
 import { BUSINESS_MAP_ID } from '@/lib/business-layers';
@@ -919,6 +919,7 @@ export function DdicTypesCard({ groups }: { groups: ItTypeGroup[] }) {
 
 function objectCells(r: ItObjectRow): Record<string, React.ReactNode> {
   const dep = r.side === 'dependency';
+  const openSource = openSourceOwnerOf(r);
   return {
     object: (
       <span
@@ -942,7 +943,9 @@ function objectCells(r: ItObjectRow): Record<string, React.ReactNode> {
       <span className="block text-[12px] font-semibold text-cc-ink" data-it-object-owner={r.owner}>
         {wt(OWNER_WORDS[r.owner])}
         {r.owner === 'undetermined' ? (
-          <span className="block text-[11px] font-medium text-cc-ink-muted">{wt('itv.ownerUndeterminedWhy')}</span>
+          <span className="block text-[11px] font-medium text-cc-ink-muted">
+            {openSource ? `${wt('itv.ownerOpenSourceWhy')} ${openSource.namespace} (${openSource.project})` : wt('itv.ownerUndeterminedWhy')}
+          </span>
         ) : null}
       </span>
     ),
