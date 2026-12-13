@@ -20,6 +20,7 @@ import {
 } from '../lib/process-map';
 import { signInViaLanding } from './helpers/sign-in';
 import { TERMS_VERSION } from '../lib/constants';
+import { APP_VERSION } from '../lib/version';
 
 /**
  * The process map — roadmap 2.5.
@@ -72,12 +73,20 @@ const FIXTURE = [
   '',                                         // 22 — no ENDFORM: the end of this
 ].join('\n');                                 //      routine has nothing to anchor to
 
+/**
+ * The engine the seeded run is stamped with, and the engine this spec builds its model with: one and the same. A run
+ * without a stamp is read by the oldest engine (`engineVersionOfProject`), so an unstamped run and a model of this
+ * release only agreed while every engine drew this fixture alike; from 3.6.0 (engine 4) they do not.
+ */
+const ENGINE = APP_VERSION;
+
 function fixtureModel() {
   const bpmn = buildBpmnExportFromSource(FIXTURE, {
     processName: 'Emergency purchase approval',
     sourceFileName: FILE_NAME,
+    exporterVersion: ENGINE,
   });
-  const named = applyNaming(namingContextOf(FIXTURE), null, 'no-key');
+  const named = applyNaming(namingContextOf(FIXTURE, { engineVersion: ENGINE }), null, 'no-key');
   return { bpmn, model: buildProcessMapModel({ bpmn, named, fileName: FILE_NAME }) };
 }
 
@@ -309,12 +318,14 @@ test.describe('the map on the page, without a mouse', () => {
       legacyCode: FIXTURE,
       activeRunId: RUN_ID,
       inputFingerprint: fingerprint,
+      analyzerVersion: ENGINE,
     });
 
     await adminSetDoc(`projects/${PROJECT_ID}/runs`, RUN_ID, {
       runId: RUN_ID, projectId: PROJECT_ID, userId: uid,
       createdAt: new Date().toISOString(), status: 'completed',
       inputFingerprint: fingerprint,
+      analyzerVersion: ENGINE,
     });
   });
 

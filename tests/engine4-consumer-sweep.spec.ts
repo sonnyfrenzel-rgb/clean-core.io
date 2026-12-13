@@ -1,14 +1,16 @@
 import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
-import { buildProcessSkeleton } from '../lib/abap/process-skeleton';
+import { buildProcessSkeleton, skeletonReadFor } from '../lib/abap/process-skeleton';
+import { buildProcessFacts } from '../lib/abap/process-facts';
+import { engineVersionOfProject } from '../lib/run-engine-version';
 import { ENGINE_READS_360_FROM } from '../lib/abap/engine-reads-360-gate';
-import { buildBpmnExportFromSource, businessLevelOf } from '../lib/bpmn/export';
+import { buildBpmnExportFromSource, buildReadingExports, businessLevelOf } from '../lib/bpmn/export';
 import { buildExportModel, type ExportContainer } from '../lib/bpmn/model';
 import { deriveBusinessRules } from '../lib/abap/business-rule-set';
 import { attachTo, buildBusinessStatements } from '../lib/abap/business-statement';
 import { applyNaming, namingContextOf } from '../lib/process-naming';
-import { buildProcessMapModel } from '../lib/process-map';
+import { buildProcessMapModel, elementsOfPlane } from '../lib/process-map';
 import { buildProcessDocumentation } from '../lib/process-documentation-build';
 import { buildProcessDocument } from '../lib/process-document-build';
 import { buildRequirementSet } from '../lib/functional-requirements';
@@ -87,6 +89,14 @@ for (const f of starters) {
       const bpmn = buildBpmnExportFromSource(source, { processName: f, sourceFileName: f, exporterVersion: engineVersion });
       const map = buildProcessMapModel({ bpmn, named: applyNaming(namingContextOf(source, { engineVersion }), null), fileName: f });
       expect(map.elements.length, 'process map elements').toBeGreaterThan(0);
+      // "Map | Steps": the step list is the map's plane in the map's order — on the model the page builds (the reading
+      // worker's plain and technical files, `useProcessMap`) as on this one. (The two models differ from each other on
+      // the two largest examples under 3.5.9 as under 3.6.0; each is only held to itself here.)
+      const reading = buildReadingExports(source, { processName: f, sourceFileName: f, exporterVersion: engineVersion });
+      const page = buildProcessMapModel({ bpmn: reading.bpmn, technical: reading.technical, named: applyNaming(namingContextOf(source, { engineVersion }), null), fileName: f });
+      for (const m of [map, page]) {
+        for (const plane of m.planes) expect(elementsOfPlane(m, plane.id).map((e) => e.id), `steps of ${plane.label}`).toEqual(plane.elementIds);
+      }
       const doc = buildProcessDocumentation({ source, map, skeleton: sk, engineVersion });
       expect(JSON.stringify(doc).length).toBeGreaterThan(100);
       const description = buildProcessDocument({ source, map, engine: doc, engineVersion });
@@ -131,3 +141,15 @@ for (const f of starters) {
     expect(steps(now), 'Business view activities').toBeGreaterThanOrEqual(Math.floor(steps(today) * 0.9));
   });
 }
+
+test('a run without an engine stamp is read by the oldest engine: never engine 4', () => {
+  // `engineVersionOfProject` returns null for a project whose run carries no stamp, and the gates read null as the
+  // oldest engine. Its map is today's builder's, so a model built for this release (3.6.0) is not the map such a page
+  // shows — a spec that compares the two must stamp its run (`tests/process-map.spec.ts`).
+  expect(engineVersionOfProject({ activeRunId: 'run-1' })).toBeNull();
+  const source = read(DEMO_SOURCE_FILE);
+  const unstamped = buildProcessSkeleton(source, { engineVersion: null });
+  expect(skeletonReadFor(unstamped, buildProcessFacts(source), null)).toBe(unstamped);
+  expect(JSON.stringify(unstamped)).not.toBe(JSON.stringify(buildProcessSkeleton(source, { engineVersion: ENGINE_READS_360_FROM })));
+  expect(engineVersionOfProject({ activeRunId: 'run-1', analyzerVersion: ENGINE_READS_360_FROM })).toBe(ENGINE_READS_360_FROM);
+});

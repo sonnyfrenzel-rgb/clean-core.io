@@ -118,8 +118,14 @@ function renameNode(sk: ProcessSkeleton, from: string, to: string): void {
   if (from === to) return;
   for (const n of sk.nodes) {
     if (n.id === from) n.id = to;
-    if (n.detail?.attachedTo === from) n.detail.attachedTo = to;
+    if (!n.detail) continue;
+    for (const [k, v] of Object.entries(n.detail)) {
+      if (v === from) n.detail[k] = to;
+      else if (Array.isArray(v) && v.includes(from)) n.detail[k] = v.map((x) => (x === from ? to : x));
+    }
   }
+  for (const l of sk.lanes) l.nodeIds = l.nodeIds.map((x) => (x === from ? to : x));
+  for (const r of sk.luw.registrations) if (r.nodeId === from) r.nodeId = to;
   for (const e of sk.edges) { if (e.from === from) e.from = to; if (e.to === from) e.to = to; }
   for (const g of sk.regions) { if (g.entryNodeId === from) g.entryNodeId = to; if (g.endNodeId === from) g.endNodeId = to; }
 }
@@ -713,6 +719,22 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
     if (e.reason) continue;
     const r = todaysReason.get(`${statementKey(sk, e.from)}>${statementKey(sk, e.to)}>${e.condition}`);
     if (r) e.reason = r;
+  }
+  // Rule 7, ids as today: two elements on one statement take today's slots (`nd-<statement>-<slot>`), so an element both
+  // engines draw keeps its id — a stored naming, a quote or a link that names it finds it under 3.6.0 as under 3.5.x.
+  {
+    const target = new Map<string, string>();
+    for (const t of today.nodes) {
+      if (!t.anchor) continue;
+      const n = sk.nodes.find((x) => x.kind === t.kind && x.anchor?.statementIndex === t.anchor!.statementIndex
+        && (x.kind !== 'start' && x.kind !== 'end' ? true : norm(x.region) === norm(t.region)) && !target.has(x.id));
+      if (n && n.id !== t.id && ![...target.values()].includes(t.id)) target.set(n.id, t.id);
+    }
+    const kept = new Set(sk.nodes.filter((n) => !target.has(n.id)).map((n) => n.id));
+    const moves = [...target].filter(([, to]) => !kept.has(to));
+    moves.forEach(([from], i) => renameNode(sk, from, `__e4slot${i}`));
+    moves.forEach(([, to], i) => renameNode(sk, `__e4slot${i}`, to));
+    if (moves.length) for (const k of [today, sk]) keys.set(k, keysOf(k));
   }
   const byStatement = new Map<string, string>();
   for (const n of sk.nodes) if (n.anchor) byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.id);
