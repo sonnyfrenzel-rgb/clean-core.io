@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis report · mock-up v2</title>
+<style>
+/* =====================================================================
+   Mock-up, not product code. "Take the analysis to your own tools", v2.
+   Owner request 13.12.2026: the analysis documentation must look more
+   professional and bring much more value at this moment, also in UX.
+   Successor of docs/roadmap/analysis-handover-mockup.html (v1, built
+   in 3.5.5). Same tokens as v1, Documentation-next and Analyze v4.
+   Content: the shipped synthetic demo Z_MM_PO_APPROVAL (552 lines).
+   Figures from lib/demo-release.json (regenerated with v3.5.5) and the
+   v1 mock-up: score 40, 24 findings at 27 places (1 critical, 3 high),
+   12 rules, 7 statements not assessed, 104 map elements. Run id, dates,
+   step line ranges and file sizes are illustrative.
+   No model call, nothing sent, nothing stored, nothing signed here.
+   ===================================================================== */
+@font-face{font-family:Inter;src:url(../../app/fonts/inter-latin-variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --cc-page:#f8f9ff;--cc-surface:#fff;--cc-surface-muted:#f9fafb;--cc-ink:#0b1c30;--cc-ink-muted:#4b5563;--cc-line:#e5e7eb;--cc-field-border:#6b7280;
+  --cc-brand:#16a34a;--cc-brand-strong:#15803d;--cc-brand-deep:#006b2c;--cc-brand-surface:#f0fdf4;--cc-focus:#1d4ed8;
+  --cc-success:#047857;--cc-success-bg:#ecfdf5;--cc-success-border:#a7f3d0;
+  --cc-warning:#92400e;--cc-warning-bg:#fffbeb;--cc-warning-border:#fde68a;--cc-warning-line:#b45309;
+  --cc-error:#b91c1c;--cc-error-bg:#fef2f2;--cc-error-border:#fecaca;
+  --cc-information:#1d4ed8;--cc-information-bg:#eff6ff;--cc-information-border:#bfdbfe;
+  --cc-neutral:#4b5563;--cc-neutral-bg:#f9fafb;--cc-neutral-border:#e5e7eb;
+  --cc-cat-1:#1e3a8a;--cc-cat-2:#0f766e;--cc-cat-3:#7c3aed;
+  --lvA:#047857;--lvB:#1d4ed8;--lvC:#b45309;--lvD:#b91c1c;
+  --sev-c:#b91c1c;--sev-h:#c2410c;--sev-m:#b45309;--sev-l:#1d4ed8;--sev-i:#6b7280;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--cc-page);font-family:var(--sans);font-size:14px;color:var(--cc-ink);-webkit-font-smoothing:antialiased}
+p{margin:0}h1,h2,h3,h4{margin:0}ul,ol{margin:0;padding:0;list-style:none}
+button{font-family:inherit;cursor:pointer;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--cc-focus);outline-offset:2px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+svg.i.s{width:12px;height:12px}
+
+/* ---------- doc chrome (not product) ---------- */
+.mock{position:sticky;top:0;z-index:200;background:#1f1147;color:#fff;font-size:12px;padding:6px 16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mock b{font-weight:700;margin-right:6px}
+.mock button{background:transparent;border:1px solid #6d5bb8;color:#e9e5ff;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600}
+.mock button.on{background:#e9e5ff;color:#1f1147}
+.mock .d{flex-basis:100%;color:#cfc8f3;font-weight:500;padding-top:2px}
+body.embed .mock{display:none}
+.mtag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#5b21b6;background:#f5f3ff;border:1px dashed #a78bfa;border-radius:4px;padding:0 5px;white-space:nowrap;vertical-align:middle;line-height:17px}
+.mtag.eng{color:#9a3412;background:#fff7ed;border-color:#fb923c}
+.callout{margin-top:12px;font-size:12px;color:#5b21b6;background:#f5f3ff;border:1px dashed #a78bfa;border-radius:8px;padding:8px 12px;line-height:1.5}
+.callout.eng{color:#9a3412;background:#fff7ed;border-color:#fb923c}
+
+/* ---------- shell ---------- */
+.shell{height:56px;display:flex;align-items:center;gap:20px;padding:0 24px;background:var(--cc-surface);border-bottom:1px solid var(--cc-line)}
+.logo{display:flex;align-items:center;gap:9px;flex:none}
+.logo .lg{width:32px;height:32px;border-radius:8px;background:var(--cc-brand-surface);color:var(--cc-brand);display:flex;align-items:center;justify-content:center}
+.logo .n{display:block;font-weight:800;font-size:16px;letter-spacing:-.02em;line-height:1.15}
+.logo .n em{font-style:normal;color:var(--cc-brand)}
+.logo .s{display:block;font-size:11px;font-weight:500;color:var(--cc-ink-muted)}
+.path{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--cc-ink-muted);white-space:nowrap;min-width:0;overflow:hidden}
+.path .cur{color:var(--cc-ink);font-weight:600}
+.shell-r{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+.av{width:28px;height:28px;border-radius:8px;background:var(--cc-ink);color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+
+/* ---------- frame, header, tools ---------- */
+.frame{max-width:1536px;margin:0 auto;padding:16px 32px 40px}
+.headrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--cc-ink-muted);text-decoration:none}
+.tools{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tool{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--cc-ink);border:1px solid var(--cc-line);background:#fff;border-radius:8px;padding:5px 10px;min-height:32px;text-decoration:none}
+.tool.cur{background:var(--cc-ink);border-color:var(--cc-ink);color:#fff}
+.sh{display:flex;align-items:flex-end;gap:16px;margin-top:14px;flex-wrap:wrap}
+.sh .t{min-width:0;flex:1 1 520px}
+.eyebrow{font-size:12px;font-weight:500;color:var(--cc-ink-muted);font-family:var(--mono)}
+.sh h1{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.25;margin-top:4px;color:#030712}
+.sh .lead{font-size:14px;color:var(--cc-ink-muted);margin-top:6px;line-height:1.5;max-width:760px}
+.made{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--cc-ink-muted);align-items:center}
+.made b{color:var(--cc-ink);font-weight:600}
+
+/* ---------- cc components ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;line-height:1.1;border-radius:8px;padding:8px 12px;min-height:32px;border:1px solid transparent;white-space:nowrap;text-decoration:none}
+.btn.primary{background:var(--cc-brand-strong);border-color:var(--cc-brand-strong);color:#fff}
+.btn.secondary{background:var(--cc-brand-surface);border-color:var(--cc-brand-strong);color:var(--cc-brand-strong)}
+.btn.ghost{background:#fff;border-color:var(--cc-field-border);color:var(--cc-ink)}
+.btn.lg{min-height:44px;font-size:14px;padding:10px 16px}
+.btn.block{width:100%}
+.lnk{font-size:13px;font-weight:600;color:var(--cc-ink);text-decoration:underline;text-underline-offset:2px;background:none;border:0;padding:0;cursor:pointer}
+.pv{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;line-height:16px;padding:0 7px 0 5px;border-radius:999px;border:1px solid;white-space:nowrap;vertical-align:middle;background:#fff}
+.pv svg.i{width:11px;height:11px}
+.pv.eng{color:var(--cc-information);border-color:var(--cc-information)}
+.pv.sig{color:var(--cc-success);border-color:var(--cc-success);background:var(--cc-success-bg)}
+.pv.rec{color:var(--cc-information);border-color:var(--cc-information)}
+.pv.ai{color:var(--cc-warning);border-color:var(--cc-warning-line);border-style:dashed}
+.pv.nd{color:var(--cc-neutral);border-color:var(--cc-neutral)}
+.pv.or{color:var(--cc-cat-3);border-color:var(--cc-cat-3);border-style:dashed}
+.card{background:#fff;border:1px solid var(--cc-line);border-radius:12px;box-shadow:0 1px 2px rgb(0 0 0 / .04);min-width:0}
+.pad{padding:16px 20px}
+.muted{color:var(--cc-ink-muted)}
+.sm{font-size:13px}.xs{font-size:12px}
+.k{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--cc-ink-muted)}
+.h2{font-size:15px;font-weight:700}
+.anc{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--cc-information);background:var(--cc-information-bg);border:1px solid var(--cc-information-border);border-radius:4px;padding:0 4px;line-height:16px;white-space:nowrap}
+.br{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--cc-cat-3);border:1px solid #ddd6fe;background:#f5f3ff;border-radius:4px;padding:0 4px;line-height:16px;white-space:nowrap}
+.tech{font-family:var(--mono);font-size:12px;color:var(--cc-ink-muted)}
+.screen{display:none}
+.screen.on{display:block}
+
+/* ---------- concept ---------- */
+.concept{max-width:1160px;margin:0 auto;padding:24px 32px 56px}
+.concept h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.concept .lead{font-size:15px;line-height:1.55;color:var(--cc-ink-muted);margin-top:8px;max-width:860px}
+.concept .quote{margin-top:14px;border-left:3px solid var(--cc-brand);background:#fff;padding:10px 14px;font-size:14px;line-height:1.5;border-radius:0 8px 8px 0}
+.concept .quote span{display:block;font-size:12px;color:var(--cc-ink-muted);margin-top:4px}
+.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.cgrid .card h2{font-size:14px;font-weight:700;margin-bottom:6px}
+.cgrid .card li,.dots li{font-size:13px;line-height:1.5;padding-left:14px;position:relative;margin-top:4px}
+.cgrid .card li::before,.dots li::before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--cc-ink-muted)}
+.csec{margin-top:28px}
+.csec > h2{font-size:17px;font-weight:700}
+.csec > p{font-size:13px;color:var(--cc-ink-muted);margin-top:4px;line-height:1.5;max-width:900px}
+.ovr{overflow-x:auto}
+.ctable{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;background:#fff;border:1px solid var(--cc-line);border-radius:12px}
+.ctable th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--cc-ink-muted);text-align:left;font-weight:600;padding:9px 12px;border-bottom:1px solid var(--cc-line);background:var(--cc-surface-muted)}
+.ctable td{padding:9px 12px;border-bottom:1px solid var(--cc-line);vertical-align:top;line-height:1.45}
+.ctable tr:last-child td{border-bottom:0}
+.ctable td.code{font-family:var(--mono);font-size:11.5px;color:var(--cc-ink-muted);white-space:nowrap}
+.kind{display:inline-flex;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.kind.ui{background:var(--cc-success-bg);color:var(--cc-success)}
+.kind.gen{background:var(--cc-information-bg);color:var(--cc-information)}
+.kind.ren{background:#f5f3ff;color:#6d28d9}
+.kind.txt{background:var(--cc-warning-bg);color:var(--cc-warning)}
+.kind.eng{background:#fff7ed;color:#9a3412;border:1px dashed #fb923c}
+.qlist li{background:#fff;border:1px solid var(--cc-line);border-radius:10px;padding:10px 14px;margin-top:8px;font-size:13px;line-height:1.5}
+.qlist li b{display:block;font-size:13.5px}
+
+/* ---------- the page: layout ---------- */
+.ho{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:20px;margin-top:18px;align-items:start}
+.ctrl{display:flex;flex-direction:column;gap:14px;position:sticky;top:44px}
+.step{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.step .no{width:22px;height:22px;border-radius:999px;background:var(--cc-ink);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.step h2{font-size:15px;font-weight:700}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset{display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 8px;align-items:start;text-align:left;border:1px solid var(--cc-line);background:#fff;border-radius:10px;padding:10px 12px;width:100%}
+.preset .rd{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--cc-field-border);margin-top:1px;display:inline-flex;align-items:center;justify-content:center;background:#fff}
+.preset.on{border-color:var(--cc-brand-strong);box-shadow:0 0 0 3px rgb(22 163 74 / .12);background:#fcfffd}
+.preset.on .rd{border-color:var(--cc-brand-strong)}
+.preset.on .rd::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--cc-brand-strong)}
+.preset .t{font-size:14px;font-weight:700;display:block}
+.preset .d{font-size:12px;color:var(--cc-ink-muted);display:block;margin-top:2px;line-height:1.4}
+.preset .pcnt{grid-column:2;font-size:11.5px;font-weight:600;color:var(--cc-brand-deep);white-space:nowrap;font-family:var(--mono)}
+.vnote{font-size:12px;color:var(--cc-ink-muted);margin-top:8px;line-height:1.45;display:flex;gap:6px;align-items:flex-start}
+details.adj{margin-top:10px;border-top:1px solid var(--cc-line);padding-top:8px}
+details.adj summary{font-size:13px;font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;min-height:32px}
+details.adj summary::-webkit-details-marker{display:none}
+details.adj summary .chev{transition:transform .15s}
+details.adj[open] summary .chev{transform:rotate(90deg)}
+.chlist li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--cc-line);font-size:13px}
+.chlist li:first-child{border-top:0}
+.chlist button{all:unset;cursor:pointer;display:contents}
+.cb{width:18px;height:18px;border:1.5px solid var(--cc-field-border);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#fff}
+.cb.on{background:var(--cc-brand-strong);border-color:var(--cc-brand-strong)}
+.cb.fix{background:var(--cc-surface-muted);border-color:var(--cc-line);color:var(--cc-ink-muted)}
+.chlist .r{font-size:11.5px;color:var(--cc-ink-muted);font-family:var(--mono)}
+.opt{display:flex;align-items:flex-start;gap:10px;margin-top:8px;font-size:12.5px;line-height:1.45}
+.sw{width:30px;height:18px;border-radius:999px;background:#d1d5db;position:relative;flex:none;border:0;margin-top:1px}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--cc-brand-strong)}
+.sw.on::after{left:14px}
+.fmts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fmt{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;text-align:left;border:1px solid var(--cc-line);background:#fff;border-radius:10px;padding:9px 10px;width:100%;align-items:start}
+.fmt.on{border-color:var(--cc-brand-strong);background:#fcfffd}
+.fmt .t{font-size:13.5px;font-weight:700;display:block}
+.fmt .t small{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--cc-ink-muted);margin-left:4px}
+.fmt .d{font-size:11.5px;color:var(--cc-ink-muted);display:block;margin-top:2px;line-height:1.35}
+.more{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--cc-line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:600;min-height:30px}
+.chip.on{border-color:var(--cc-brand-strong);background:var(--cc-brand-surface);color:var(--cc-brand-deep)}
+.chip small{font-family:var(--mono);font-weight:500;color:var(--cc-ink-muted);font-size:11px}
+.dl{border-top:1px solid var(--cc-line);margin-top:14px;padding-top:12px}
+.dl .sum{font-size:12px;color:var(--cc-ink-muted);margin-top:8px;line-height:1.45;display:flex;gap:6px}
+.dl .sum svg{color:var(--cc-success);margin-top:1px}
+
+/* ---------- live preview ---------- */
+.viewer{background:#e9ebf2;border:1px solid var(--cc-line);border-radius:12px;min-width:0;overflow:hidden}
+.vbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid var(--cc-line)}
+.vbar .ttl{font-size:13px;font-weight:700}
+.vbar .meta{font-size:12px;color:var(--cc-ink-muted)}
+.vbar .sp{margin-left:auto;display:flex;gap:6px;align-items:center}
+.thumbs{display:flex;gap:8px;padding:10px 14px;overflow-x:auto;background:#f3f4f8;border-bottom:1px solid var(--cc-line)}
+.thumb{flex:none;width:76px;text-align:left;border:0;background:transparent;padding:0}
+.thumb .tp{display:block;width:76px;height:107px;background:#fff;border:1px solid #d6d9e2;border-radius:3px;overflow:hidden;position:relative}
+.thumb.on .tp{outline:2px solid var(--cc-brand-strong);outline-offset:1px}
+.thumb .tp > .pg-s{position:absolute;left:0;top:0;transform-origin:0 0}
+.thumb .tl{display:block;font-size:10.5px;font-weight:600;color:var(--cc-ink-muted);margin-top:4px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb .tl b{color:var(--cc-ink);font-family:var(--mono);margin-right:3px}
+.pages{height:calc(100vh - 230px);min-height:560px;overflow-y:auto;padding:20px;display:flex;flex-direction:column;align-items:center;gap:18px;scroll-behavior:smooth}
+.pslot{position:relative;flex:none;box-shadow:0 2px 10px rgb(11 28 48 / .16);background:#fff}
+.pslot > .pg-s{position:absolute;left:0;top:0;transform-origin:0 0}
+.vfoot{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:#fff;border-top:1px solid var(--cc-line);font-size:12px;color:var(--cc-ink-muted);flex-wrap:wrap}
+.toast{position:fixed;right:24px;bottom:24px;z-index:300;display:none;gap:10px;align-items:flex-start;background:var(--cc-ink);color:#fff;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45;max-width:440px;box-shadow:0 10px 30px rgb(11 28 48 / .3)}
+.toast.on{display:flex}
+.toast svg{color:#86efac;margin-top:2px}
+
+/* ===================================================================
+   The document (A4 at 96 dpi: 794 x 1123 px). One master set of pages
+   lives in screen 2; the preview clones it and scales it.
+   =================================================================== */
+.docscreen{background:#e9ebf2;padding:24px 16px 56px}
+.docscreen .intro{max-width:794px;margin:0 auto 16px;font-size:13px;color:var(--cc-ink-muted);line-height:1.5}
+.docscreen .intro h1{font-size:20px;font-weight:800;color:var(--cc-ink);margin-bottom:4px}
+#doc{display:flex;flex-direction:column;align-items:center;gap:24px}
+#doc .pg{box-shadow:0 2px 12px rgb(11 28 48 / .16)}
+.pg{width:794px;height:1123px;background:#fff;position:relative;overflow:hidden;color:#111827;font-size:11.5px;line-height:1.5;padding:72px 64px 64px;flex:none;text-align:left}
+.pg .rh{position:absolute;top:28px;left:64px;right:64px;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#6b7280;letter-spacing:.02em;border-bottom:1px solid #e5e7eb;padding-bottom:7px}
+.pg .rh b{color:#111827;font-weight:700}
+.pg .rf{position:absolute;bottom:26px;left:64px;right:64px;display:flex;justify-content:space-between;font-size:9.5px;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:7px}
+.pg .chh{display:flex;align-items:baseline;gap:12px;margin-top:6px}
+.pg .chh .cn{font-size:28px;font-weight:800;color:var(--cc-brand-strong);letter-spacing:-.03em;line-height:1}
+.pg .chh h2{font-size:21px;font-weight:800;letter-spacing:-.015em;line-height:1.2;color:#030712}
+.pg .chh .pv{margin-left:auto;align-self:center}
+.pg .rule{height:3px;background:linear-gradient(90deg,var(--cc-brand-strong) 0 56px,#e5e7eb 56px);margin:10px 0 14px}
+.pg h3{font-size:12.5px;font-weight:700;margin-top:18px;color:#030712;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pg h3 .pv{font-weight:600}
+.pg h4{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;margin-top:14px}
+.pg p{margin-top:5px}
+.pg .lead{font-size:13px;line-height:1.55;color:#1f2937}
+.pg .answer{font-size:16px;font-weight:700;line-height:1.4;color:#030712;letter-spacing:-.01em}
+.pg table{width:100%;border-collapse:collapse;margin-top:8px;font-size:10.5px}
+.pg th{text-align:left;font-weight:700;font-size:9.5px;letter-spacing:.03em;text-transform:uppercase;color:#4b5563;padding:5px 6px;border-bottom:1.5px solid #9ca3af}
+.pg td{padding:5px 6px;border-bottom:1px solid #e5e7eb;vertical-align:top}
+.pg td.m,.pg .m:not(.sev):not(.fc){font-family:var(--mono);font-size:9.8px;color:#4b5563}
+.pg td.n{text-align:right;font-family:var(--mono)}
+.pg .note{margin-top:10px;border-left:3px solid var(--cc-information-border);background:var(--cc-information-bg);padding:7px 10px;font-size:10.5px}
+.pg .note.w{border-left-color:var(--cc-warning-line);background:var(--cc-warning-bg)}
+.pg .note.n{border-left-color:#9ca3af;background:#f9fafb}
+.pg .note.or{border-left:3px dashed var(--cc-cat-3);background:#faf5ff}
+.lv{display:inline-flex;width:18px;height:18px;border-radius:4px;align-items:center;justify-content:center;font-weight:800;font-size:10px;color:#fff;flex:none}
+.lv.A{background:var(--lvA)}.lv.B{background:var(--lvB)}.lv.C{background:var(--lvC)}.lv.D{background:var(--lvD)}.lv.X{background:#fff;color:#4b5563;border:1px solid #9ca3af}
+.sev{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:700;white-space:nowrap}
+.sev::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.sev.c{color:var(--sev-c)}.sev.h{color:var(--sev-h)}.sev.m{color:var(--sev-m)}.sev.l{color:var(--sev-l)}.sev.i{color:var(--sev-i)}
+.sdots{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap}
+.sdots i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.sdots i.c{background:var(--sev-c)}.sdots i.h{background:var(--sev-h)}.sdots i.m{background:var(--sev-m)}.sdots i.l{background:var(--sev-l)}.sdots i.i{background:#d1d5db}
+.sdots i.nd{background:#fff;border:1.5px dashed #6b7280;width:9px;height:9px}
+
+/* cover */
+.cover{padding:0}
+.cover .band{height:10px;background:linear-gradient(90deg,var(--cc-brand-deep),var(--cc-brand))}
+.cover .in{padding:44px 64px 0}
+.cover .top{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#4b5563}
+.cover .brand{display:flex;gap:8px;align-items:center;font-weight:800;font-size:12.5px;color:#111827}
+.cover .brand em{font-style:normal;color:var(--cc-brand)}
+.cover .brand .lg{width:24px;height:24px;border-radius:6px;background:var(--cc-brand-surface);color:var(--cc-brand);display:inline-flex;align-items:center;justify-content:center}
+.cover .kind{margin-top:92px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--cc-brand-strong)}
+.cover h1{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin-top:10px;color:#030712}
+.cover .prog{font-family:var(--mono);font-size:13px;color:#4b5563;margin-top:10px}
+.cover .sub{font-size:14px;color:#374151;margin-top:16px;line-height:1.5;max-width:560px}
+.verdict{margin-top:34px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;align-items:center;border:1px solid #e5e7eb;border-radius:12px;padding:20px 22px;background:#fcfcfd}
+.dial{position:relative;width:150px;height:84px}
+.dial svg{width:150px;height:84px;display:block}
+.dial .v{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.dial .v small{font-size:12px;color:#6b7280;font-weight:600;letter-spacing:0}
+.verdict .vh{font-size:18px;font-weight:800;letter-spacing:-.01em;color:#030712}
+.verdict .vt{font-size:12.5px;color:#374151;margin-top:6px;line-height:1.5}
+.verdict .vc{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.facts3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.facts3 div{border-top:2px solid #111827;padding-top:8px}
+.facts3 b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.facts3 span{display:block;font-size:10.5px;color:#4b5563;line-height:1.4;margin-top:2px}
+.cover .lower{position:absolute;left:64px;right:64px;bottom:52px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:end}
+.toc h4{margin:0 0 6px}
+.toc li{display:flex;gap:8px;padding:4px 0;border-bottom:1px dotted #d1d5db;font-size:11px}
+.toc li .no{width:18px;font-weight:700;color:var(--cc-brand-strong)}
+.toc li .pn2{margin-left:auto;font-family:var(--mono);color:#6b7280}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;font-size:9.8px;color:#374151}
+.meta dt{color:#6b7280}
+.meta dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+.stmt{margin-top:10px;font-size:9.8px;line-height:1.5;color:#374151;border-top:1px solid #e5e7eb;padding-top:8px}
+.stmt b{color:#111827}
+
+/* exec summary */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-height:92px}
+.kpi b{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.kpi b small{font-size:11px;color:#6b7280;font-weight:600}
+.kpi span{font-size:10.5px;color:#374151;line-height:1.35}
+.kpi .pv{align-self:flex-start;margin-top:auto}
+.wf{margin-top:8px;display:grid;grid-template-columns:200px minmax(0,1fr) 42px;gap:5px 10px;align-items:center;font-size:10.5px}
+.wf .lb{color:#1f2937;line-height:1.3}
+.wf .lb .m{display:block;font-size:9.3px}
+.wf .tr{position:relative;height:16px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#eef0f4 calc(10% - 1px) 10%)}
+.wf .tr i{position:absolute;top:2px;bottom:2px;border-radius:2px}
+.wf .tr i.s{background:#9ca3af}
+.wf .tr i.d{background:var(--cc-error);opacity:.85}
+.wf .tr i.u{background:repeating-linear-gradient(135deg,#6b7280 0 3px,#fff 3px 6px);border:1px solid #6b7280}
+.wf .tr i.e{background:var(--cc-ink)}
+.wf .wpt{font-family:var(--mono);text-align:right;font-weight:700}
+.wf .tot .lb,.wf .tot.wpt{font-weight:800}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:4px}
+.lvbar{display:flex;height:22px;border-radius:4px;overflow:hidden;margin-top:8px;border:1px solid #e5e7eb}
+.lvbar span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800}
+.lvlegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:10px;color:#374151}
+.lvlegend span{display:inline-flex;align-items:center;gap:4px}
+.lvlegend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.decbox{margin-top:16px;border:1.5px solid #111827;border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:16px}
+.decbox .st{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#4b5563}
+.decbox .st i{width:9px;height:9px;border-radius:50%;border:1.5px solid #4b5563;display:inline-block}
+.decbox .q{font-size:14px;font-weight:800;margin-top:4px;letter-spacing:-.01em}
+.decbox ul li{font-size:10.8px;margin-top:4px;padding-left:12px;position:relative;line-height:1.4}
+.decbox ul li::before{content:"";position:absolute;left:0;top:6px;width:6px;height:6px;border-radius:1px;background:#111827}
+.decbox .nx{border-left:1px solid #e5e7eb;padding-left:14px;font-size:10.8px;line-height:1.45}
+.decbox .nx b{display:block;font-size:12px;margin-top:2px}
+.conf{height:8px;border-radius:4px;background:#eef0f4;position:relative;margin-top:6px;overflow:hidden}
+.conf i{position:absolute;left:0;top:0;bottom:0;background:var(--cc-information);border-radius:4px}
+
+/* process */
+.fig{margin-top:10px;border:1px solid #e5e7eb;border-radius:8px;background:#fcfcfd;padding:10px 8px 6px}
+.fig svg{width:100%;height:auto;display:block}
+.fig .cap{font-size:9.8px;color:#4b5563;margin-top:4px;padding:0 4px}
+.fig text{font-family:var(--sans)}
+.stepno{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#111827;color:#fff;font-size:9.5px;font-weight:700;align-items:center;justify-content:center}
+
+/* findings */
+.fcards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.fc{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;border-top:3px solid #9ca3af}
+.fc.c{border-top-color:var(--sev-c)}.fc.h{border-top-color:var(--sev-h)}.fc.m{border-top-color:var(--sev-m)}
+.fc .hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fc .hd .pts{margin-left:auto;font-family:var(--mono);font-weight:700;font-size:10.5px;color:var(--cc-error)}
+.fc h5{font-size:12.5px;font-weight:700;margin:0;line-height:1.3}
+.fc dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:3px 8px;margin:0;font-size:10.2px}
+.fc dt{color:#6b7280}
+.fc dd{margin:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.fc .rec{font-size:10.4px;line-height:1.45;background:#f9fafb;border-radius:6px;padding:6px 8px;color:#1f2937}
+.fc .rec b{display:block;font-size:9.3px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;margin-bottom:1px}
+
+/* next step */
+.status3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.status3 div{border:1px solid #e5e7eb;border-radius:8px;padding:9px 12px}
+.status3 .s{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;margin-top:3px}
+.status3 .s i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.status3 .s i.done{background:var(--cc-success)}
+.status3 .s i.open{border:2px solid #4b5563}
+.status3 .s i.none{border:2px dashed #9ca3af}
+.status3 span.x{display:block;font-size:10px;color:#4b5563;margin-top:2px;line-height:1.35}
+.prereq li{display:grid;grid-template-columns:62px minmax(0,1fr) 92px;gap:10px;padding:7px 0;border-bottom:1px solid #e5e7eb;font-size:10.8px;align-items:start;line-height:1.4}
+.prereq .who{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#4b5563;padding-top:1px}
+.prereq .bl{font-size:9.5px;font-weight:700;border-radius:4px;padding:1px 6px;justify-self:end;white-space:nowrap}
+.prereq .bl.y{background:var(--cc-error-bg);color:var(--cc-error)}
+.prereq .bl.n{background:#f3f4f6;color:#4b5563}
+.nextbig{margin-top:14px;background:var(--cc-brand-surface);border:1px solid var(--cc-success-border);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+.nextbig .ar{width:34px;height:34px;border-radius:50%;background:var(--cc-brand-strong);color:#fff;display:flex;align-items:center;justify-content:center}
+.nextbig b{font-size:13.5px;display:block}
+.nextbig p{font-size:10.8px;margin-top:3px;line-height:1.45}
+.legend{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 12px;margin-top:8px;align-items:center;font-size:10.5px}
+.vsteps li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;margin-top:7px;font-size:10.8px;line-height:1.45}
+.vsteps li b.n{width:20px;height:20px;border-radius:50%;border:1.5px solid #111827;display:inline-flex;align-items:center;justify-content:center;font-size:10px}
+
+/* ---------- phone frame ---------- */
+.phonewrap{display:flex;gap:32px;justify-content:center;flex-wrap:wrap;padding:24px 16px 56px}
+.phone{width:414px;border-radius:44px;background:#111827;padding:12px;box-shadow:0 20px 50px rgb(11 28 48 / .25)}
+.phone iframe{width:390px;height:844px;border:0;border-radius:32px;background:#fff;display:block}
+.phonenote{max-width:420px;font-size:13px;line-height:1.55}
+.phonenote h2{font-size:17px;font-weight:700;margin-bottom:8px}
+.phonenote li{margin-top:6px}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){
+  .ho{grid-template-columns:minmax(0,1fr)}
+  .ctrl{position:static}
+  .cgrid{grid-template-columns:minmax(0,1fr)}
+  .pages{height:auto;min-height:0}
+}
+@media (max-width:700px){
+  .frame,.concept{padding:12px 16px 96px}
+  .shell{padding:0 16px;gap:10px}
+  .path{display:none}
+  .tools{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  .tool{flex:none}
+  .sh h1{font-size:21px}
+  .made{display:none}
+  .pad{padding:14px}
+  .fmts{grid-template-columns:minmax(0,1fr)}
+  .presets{grid-template-columns:minmax(0,1fr)}
+  .viewer{border-radius:10px;margin:0 -4px}
+  .vbar .sp{display:none}
+  .thumbs{display:none}
+  .pages{flex-direction:row;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:14px;gap:12px}
+  .pslot{scroll-snap-align:center}
+  .dl.desk{display:none}
+  body .mbar{display:flex}
+  .phone{transform:scale(.8);transform-origin:top center}
+}
+.mbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:150;background:#fff;border-top:1px solid var(--cc-line);padding:10px 16px 14px;box-shadow:0 -6px 18px rgb(11 28 48 / .08);flex-direction:column;gap:4px}
+.mbar .xs{text-align:center}
+</style>
+</head>
+<body>
+
+<!-- ============================================================ doc chrome -->
+<div class="mock" role="navigation" aria-label="Mock-up screens">
+  <b>Analysis report · mock-up v2</b>
+  <button data-go="concept">Concept</button>
+  <button data-go="page" class="on">1 · The page (live preview)</button>
+  <button data-go="doc">2 · The document, page by page</button>
+  <button data-go="phone">3 · Phone 390</button>
+  <span class="d">Not product code. Owner request 13.12.2026. Demo: Z_MM_PO_APPROVAL (synthetic). Purple dashed = mock-up note · orange dashed = needs engine work.</span>
+</div>
+
+<!-- ============================================================ CONCEPT -->
+<section class="screen" id="s-concept">
+  <div class="concept">
+    <p class="k">Concept · not built · successor of the 3.5.5 handover</p>
+    <h1>The analysis as a report your organisation can file</h1>
+    <p class="lead">Today the handover is a complete and honest <em>export</em>: nineteen switches, then a document that reads like a data dump with a legal preface. v2 makes it a <em>report</em>: one choice (who reads it), the real pages beside it as you choose, and a document that opens with the answer, shows the process with its problems on it, says per finding what to do, and ends with what has to be true before the decision. The promises stay the same: made in the browser from the signed run, no model call, nothing sent or stored, the document itself not signed, Level A–D orientation only.</p>
+    <p class="quote">„die documentation der analysis phase muss noch professioneller aussehen und direkt sehr viel mehrwert bringen an dieser stelle, das geht noch besser als heute auch von der UX her“<span>Owner, 13.12.2026</span></p>
+
+    <div class="cgrid">
+      <div class="card pad">
+        <h2>What changes for the reader</h2>
+        <ul>
+          <li>One decision instead of 19: <b>who reads it</b> — steering brief, process handover, technical evidence or complete report. Chapters stay adjustable one fold deeper.</li>
+          <li>The <b>real A4 pages</b> stand beside the choice and change as you choose. No separate preview step.</li>
+          <li>Word + PDF by default; BPMN, workbook, CSV, Markdown, Confluence as one-tap extras.</li>
+        </ul>
+      </div>
+      <div class="card pad">
+        <h2>What changes in the document</h2>
+        <ul>
+          <li>A cover with the <b>answer</b> (score, band, what carries the distance), not hashes and a six-sentence disclaimer.</li>
+          <li>An <b>executive summary</b>: four figures, 100 → 40 as a waterfall, objects by level, the route, the decision status.</li>
+          <li><b>Problems on the process</b>: each step with its rules and findings, linked by line ranges.</li>
+          <li>Each finding with the engine's <b>recommendation</b> and SAP's successor — today only in the workbook.</li>
+          <li>A <b>next step</b> page: what blocks the decision, who answers, where it is decided.</li>
+        </ul>
+      </div>
+      <div class="card pad">
+        <h2>What stays exactly as it is</h2>
+        <ul>
+          <li>No model call; no inputs, no sign-off block, no owner/approval fields (owner rule for Documentation).</li>
+          <li>The document restates the signed run and is not signed itself; the audit pack is still the server's.</li>
+          <li>Level A–D marked <i>orientation · not signed</i> wherever it appears; never in the audit pack.</li>
+          <li>Business/IT/Management are views: the preset is a reading choice, held in the page only and never written into a file.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="csec">
+      <h2>What is wrong today — read from the code</h2>
+      <p>Lines refer to <span class="tech">components/analyze/AnalysisHandover.tsx</span> (AH), <span class="tech">lib/analysis-handover.ts</span> (LH), <span class="tech">lib/analysis-handover-files.ts</span> (LF) and <span class="tech">lib/requirements-export.ts</span> (RE) on <span class="tech">dev</span> e00af4745.</p>
+      <div class="ovr"><table class="ctable">
+        <thead><tr><th>#</th><th>Today</th><th>Where</th><th>Effect on the reader</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><b>Choosing blind.</b> 9 chapter checkboxes, 2 options and 8 format checkboxes before anything is visible; the preview is a separate step behind a ghost button.</td><td class="code">AH 123, 253–305, 314–344, 363–365</td><td>19 decisions with no picture of the result. Everything is on by default, so the choice is mostly noise.</td></tr>
+          <tr><td>2</td><td><b>The preview is not pages.</b> One card per chapter, any height; “Page n” counts chapters, not sheets. Contents carry no page numbers.</td><td class="code">AH 515–517, 546, 560, 659–670</td><td>Nobody can tell how long the report is or where a chapter starts on paper.</td></tr>
+          <tr><td>3</td><td><b>The Word file has no running head, no footer, no page numbers, no contents field.</b> The section has margins only; contents are plain paragraphs.</td><td class="code">RE 641, 728–729</td><td>A page printed or copied out of the file loses which program and which signed run it belongs to.</td></tr>
+          <tr><td>4</td><td><b>The cover leads with metadata.</b> Eight key–value rows (SHA-256, engine, catalog …) and a six-sentence statement; no score, no sentence of the answer.</td><td class="code">LH 373–388, 324–336</td><td>A manager sees the provenance before the result.</td></tr>
+          <tr><td>5</td><td><b>Every chapter starts with a “Source: …” sentence</b> after its heading.</td><td class="code">LH 360–362, 397</td><td>Nine repetitions of a legal sentence; a chip already says it.</td></tr>
+          <tr><td>6</td><td><b>“At a glance” is a Figure / Value / Source table</b>, the decision paragraph is phrased as a negative, and there is no next step — although <span class="tech">lib/management-executive.ts</span> and <span class="tech">lib/next-step.ts</span> already compute “the one step that clears the first obstacle”.</td><td class="code">LH 407–416, 429–430</td><td>No executive summary a board can act on.</td></tr>
+          <tr><td>7</td><td><b>The recommendation per finding never reaches the document.</b> It is computed, but only the workbook uses it; appendix A has severity, finding, object, lines; chapter 5 shows one example per severity.</td><td class="code">LH 290, 301, 606, 519–528, 717</td><td>IT learns what is wrong, not what to do instead.</td></tr>
+          <tr><td>8</td><td><b>Process, rules and findings are three separate tables</b>, although all three carry line anchors.</td><td class="code">LH 449, 467, 606</td><td>“Which step of the process has the problem?” is not answered — the question business and IT share.</td></tr>
+          <tr><td>9</td><td><b>Level A–D is a text cell per object</b>, no distribution, no link to the findings.</td><td class="code">LH 486</td><td>The orientation that helps planning is buried in a 19-row table.</td></tr>
+          <tr><td>10</td><td><b>A disabled “9 · AI-written parts” checkbox</b> stands on the page for every run without a stored narrative.</td><td class="code">AH 286–305</td><td>A dead control on most runs.</td></tr>
+          <tr><td>11</td><td><b>The summary line under the choice runs to ~60 words</b>; the files step after download replaces the document with a receipt.</td><td class="code">AH 354–362, 415–477</td><td>The page talks about itself instead of showing the result.</td></tr>
+          <tr><td>12</td><td><b>The workbook is unstyled:</b> column width from header length, no header style, no frozen row, no filter.</td><td class="code">LF 132–135</td><td>Looks like a raw dump in Excel; needs work before a backlog import.</td></tr>
+          <tr><td>13</td><td><b>Engine recommendation texts are not report-grade:</b> “REPLACE IMMEDIATELY … Do NOT perform direct writes in S/4HANA.”; some name S/4HANA Cloud for a Private target.</td><td class="code">lib/abap/evidence-model.ts 1076, 1528</td><td>Shouting caps in a consultant-grade report; needs a text pass before the document quotes them.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="csec">
+      <h2>What it takes — UI, generator, rendering, or engine</h2>
+      <p>Most of v2 restates what the engine already produces. Two items need new engine logic and are drawn as orange placeholders, not as content.</p>
+      <div class="ovr"><table class="ctable">
+        <thead><tr><th>Item</th><th>Kind</th><th>Built from (exists today)</th></tr></thead>
+        <tbody>
+          <tr><td>Reader presets, chapters one fold deeper, default from the view in the URL (not stored)</td><td><span class="kind ui">Page only</span></td><td class="code">HANDOVER_CHAPTER_SPECS, ?view=</td></tr>
+          <tr><td>Live preview of real A4 pages beside the choice; thumbnails; page count</td><td><span class="kind ui">Page only</span></td><td class="code">handoverBlocks + a paginator</td></tr>
+          <tr><td>Cover with the answer, verdict dial and contents with page numbers</td><td><span class="kind gen">Document model</span></td><td class="code">signedScore, scoreBand, breakdown, inShort</td></tr>
+          <tr><td>Executive summary: 4 figures, waterfall 100 → 40, objects by level, route, decision status</td><td><span class="kind gen">Document model</span></td><td class="code">scoreBreakdown, handoverObjects, route, management-executive</td></tr>
+          <tr><td>Step ↔ rule ↔ finding by line overlap (“where clean core breaks along the process”)</td><td><span class="kind gen">Document model (new derivation, pure)</span></td><td class="code">process.steps[].anchors, rules[].anchors, findings[].lineStart</td></tr>
+          <tr><td>Finding cards with recommendation, successor, level, points</td><td><span class="kind gen">Document model</span></td><td class="code">HandoverFindingRow.recommendation, sapReplacement</td></tr>
+          <tr><td>Next step page: decision question, blockers with owner, route with “holds if”, way to Decide</td><td><span class="kind gen">Document model</span></td><td class="code">questions, route.holdsIf, decisionQuestion, next-step</td></tr>
+          <tr><td>Word: running head + footer with run id and page numbers, a real TOC field, named styles for the company template</td><td><span class="kind gen">Generator</span></td><td class="code">RE blocksDocx (header/footer parts)</td></tr>
+          <tr><td>Workbook: styled header, frozen row, filter, widths; level column marked orientation</td><td><span class="kind gen">Generator</span></td><td class="code">LF handoverWorkbook (exceljs)</td></tr>
+          <tr><td>Finding markers on Figure 1</td><td><span class="kind ren">Rendering</span></td><td class="code">lib/process-figure.ts</td></tr>
+          <tr><td>Report-grade recommendation sentences (no caps, target-correct names)</td><td><span class="kind txt">Engine text pass</span></td><td class="code">lib/abap/evidence-model.ts</td></tr>
+          <tr><td><b>Work packages:</b> findings grouped by what replaces them, in an order that respects dependencies (e.g. the EBAN write before the BDC fallback)</td><td><span class="kind eng">Needs engine work</span></td><td>New model; today findings carry a recommendation each, nothing groups or orders them.</td></tr>
+          <tr><td><b>What each blocking question can change:</b> “if the two includes write SAP tables, the route stays / moves”</td><td><span class="kind eng">Needs engine work</span></td><td>Route sensitivity per open question; today the router gives one route and “holds if”.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="csec">
+      <h2>Design decisions</h2>
+      <ul class="dots" style="margin-top:8px">
+        <li><b>Presets are named by what the reader needs, not by view.</b> “Steering brief”, “Process handover”, “Technical evidence”, “Complete report”. The first one follows the view in the URL (Management → brief, Business → process, IT → technical), lives in page state only, and the file says only what it contains (“chapters 1, 2, 7”), never a view.</li>
+        <li><b>The executive summary is in every preset.</b> Every reader gets the answer on page 2; the presets differ in what follows.</li>
+        <li><b>Provenance once, then marks.</b> Chips beside each heading; the full statement moves from the cover to one closing page “About this document”. The cover keeps one line: restates run …, not signed, levels are orientation, no AI text.</li>
+        <li><b>No form fields, no sign-off.</b> No author, customer, logo or approval block; the company's Word template supplies those through its own styles.</li>
+        <li><b>Not determined is shown, not hidden.</b> Statements not assessed appear hatched in the waterfall and as dashed dots in the process table.</li>
+        <li><b>The page keeps the document visible after download.</b> A toast says what happened; there is no separate files step.</li>
+      </ul>
+    </div>
+
+    <div class="csec">
+      <h2>Open owner questions</h2>
+      <ol class="qlist">
+        <li><b>Q1 · Preset names.</b> Purpose names (Steering brief / Process handover / Technical evidence / Complete), with the default taken from the view the reader came from — or literally “Management / Business / IT”? Recommendation: purpose names; nothing view-shaped reaches the file.</li>
+        <li><b>Q2 · Default formats.</b> Word + PDF only (two files, no ZIP) instead of today's four (Word, PDF, BPMN, workbook)?</li>
+        <li><b>Q3 · Title.</b> Call the document “Analysis report” instead of “Analysis handover”? The page title “Take the analysis to your own tools” stays.</li>
+        <li><b>Q4 · Engine work.</b> Schedule “work packages” and “what each blocking question can change” as engine rows, or leave the document without them?</li>
+        <li><b>Q5 · Branding.</b> Keep the Clean-Core.io mark on the PDF cover? In Word it stays a style the company template overrides.</li>
+        <li><b>Q6 · Link in the file.</b> May the next-step page print the project's Decide address? It only opens for the account and invited readers, but the file travels.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ PAGE (live) -->
+<section class="screen on" id="s-page">
+  <header class="shell">
+    <div class="logo"><span class="lg"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg></span><span><span class="n">Clean-Core<em>.io</em></span><span class="s">Community edition</span></span></div>
+    <nav class="path" aria-label="Breadcrumb"><span>My workspace</span><span>›</span><span>Z_MM_PO_APPROVAL</span><span>›</span><span class="cur">Analysis report</span></nav>
+    <div class="shell-r"><span class="av">SF</span></div>
+  </header>
+  <div class="frame">
+    <div class="headrow"><a class="back" href="#"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Analyze</a></div>
+    <nav class="tools" aria-label="Tools"><a class="tool cur" href="#">Analyze</a><a class="tool" href="#">Economics</a><a class="tool" href="#">Design</a><a class="tool" href="#">Transformation</a><a class="tool" href="#">Documentation</a><a class="tool" href="#">Testing</a><a class="tool" href="#">Delivery</a></nav>
+    <div class="sh">
+      <div class="t">
+        <p class="eyebrow">Z_MM_PO_APPROVAL · Emergency purchase approval</p>
+        <h1>Take the analysis to your own tools</h1>
+        <p class="lead">A report to file or forward, made in your browser from the signed analysis run. No AI is called and nothing is sent.</p>
+      </div>
+      <div class="made" aria-label="Made from">
+        <span>Signed run <b class="tech" style="color:var(--cc-ink)">run_8f3c2a91</b> · 28 Nov 2026</span>
+        <span>Engine <b>3.5.5</b></span>
+        <span>Target <b>SAP Cloud ERP Private</b></span>
+      </div>
+    </div>
+
+    <div class="ho">
+      <!-- ---------- controls ---------- -->
+      <div class="ctrl">
+        <section class="card pad" aria-labelledby="h-who">
+          <div class="step"><span class="no">1</span><h2 id="h-who">Who will read it?</h2></div>
+          <div class="presets" role="radiogroup" aria-labelledby="h-who">
+            <button class="preset" role="radio" data-preset="brief"><span class="rd"></span><span><span class="t">Steering brief</span><span class="d">The answer, the distance, what decides it.</span></span><span class="pcnt" data-pc="brief">4 pp</span></button>
+            <button class="preset" role="radio" data-preset="process"><span class="rd"></span><span><span class="t">Process handover</span><span class="d">The process, 12 rules, where clean core breaks.</span></span><span class="pcnt" data-pc="process">6 pp</span></button>
+            <button class="preset" role="radio" data-preset="tech"><span class="rd"></span><span><span class="t">Technical evidence</span><span class="d">Findings with fixes, objects A–D, limits.</span></span><span class="pcnt" data-pc="tech">8 pp</span></button>
+            <button class="preset" role="radio" data-preset="full"><span class="rd"></span><span><span class="t">Complete report</span><span class="d">Everything, with the evidence list.</span></span><span class="pcnt" data-pc="full">10 pp</span></button>
+          </div>
+          <p class="vnote"><svg class="i s" viewBox="0 0 24 24" style="margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><span id="vnote">Preselected from the view you came from (Business). Held on this page only — the file says what it contains, never for whom.</span></p>
+          <details class="adj">
+            <summary><svg class="i s chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>Adjust chapters <span class="muted xs" id="chcount" style="font-weight:500">· 6 of 10</span></summary>
+            <ul class="chlist" id="chlist"></ul>
+            <div class="opt"><button class="sw" id="sw-ex" aria-pressed="false" aria-label="Code excerpts"></button><span><b>Code excerpts</b> in the evidence appendix, literals masked. Off: line numbers only — safer when the file travels.</span></div>
+            <p class="opt muted"><span>No AI narrative is stored with this run, so the report holds none. Nothing is generated for it.</span></p>
+          </details>
+        </section>
+
+        <section class="card pad" aria-labelledby="h-fmt">
+          <div class="step"><span class="no">2</span><h2 id="h-fmt">Formats</h2></div>
+          <div class="fmts">
+            <button class="fmt on" data-fmt="docx"><span class="cb on"><svg class="i s" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span><span><span class="t">Word<small>.docx</small></span><span class="d">Your template's styles apply.</span></span></button>
+            <button class="fmt on" data-fmt="pdf"><span class="cb on"><svg class="i s" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span><span><span class="t">PDF<small>print</small></span><span class="d">These pages, fixed.</span></span></button>
+          </div>
+          <p class="k" style="margin-top:12px">Also for your tools</p>
+          <div class="more">
+            <button class="chip" data-fmt="bpmn">BPMN 2.0 <small>Signavio</small></button>
+            <button class="chip" data-fmt="xlsx">Workbook <small>.xlsx</small></button>
+            <button class="chip" data-fmt="csv">CSV <small>× 3</small></button>
+            <button class="chip" data-fmt="md">Markdown</button>
+            <button class="chip" data-fmt="html">Confluence</button>
+            <button class="chip" data-fmt="pack"><svg class="i s" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>Signed audit pack</button>
+          </div>
+          <div class="dl desk">
+            <p class="sum" style="margin-top:0"><svg class="i s" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="dsum">Made in your browser. Nothing is sent or stored; the project does not change.</span></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ---------- live preview ---------- -->
+      <section class="viewer" aria-label="Live preview of the report">
+        <div class="vbar">
+          <span class="ttl">Live preview</span>
+          <span class="meta"><span id="vmeta">Process handover · 6 pages · A4</span></span>
+          <span class="sp"><span class="pv sig"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Restates run_8f3c2a91</span><button class="btn ghost" data-go="doc">Full size</button><button class="btn primary" data-download><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg><span class="dlabel">Download Word + PDF</span></button></span>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="pages" id="pages"></div>
+        <div class="vfoot"><span>What you see is what Word and PDF carry — the same pages, the same order.</span><span id="vpage">Page 1 of 6</span></div>
+      </section>
+    </div>
+  </div>
+  <div class="mbar">
+    <button class="btn primary lg block" data-download><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg><span class="dlabel">Download Word + PDF</span></button>
+    <p class="xs muted">Made in your browser · nothing sent · nothing stored</p>
+  </div>
+  <div class="toast" id="toast" role="status"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span id="toastt"></span></div>
+</section>
+
+<!-- ============================================================ DOCUMENT (master pages) -->
+<section class="screen" id="s-doc">
+  <div class="docscreen">
+    <div class="intro">
+      <h1>The document, page by page</h1>
+      <p>The complete report at 100 % (A4 at 96 dpi). These are the master pages the live preview clones and scales. Page numbers, contents and cross-references are computed for the chosen preset. <span class="mtag">step line ranges partly illustrative</span></p>
+    </div>
+    <div id="doc">
+
+<!-- ======================= COVER ======================= -->
+<article class="pg cover" data-page="cover" data-title="Cover">
+  <div class="band"></div>
+  <div class="in">
+    <div class="top">
+      <span class="brand"><span class="lg"><svg class="i s" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg></span><span>Clean-Core<em>.io</em></span></span>
+      <span>Restates signed run <b class="m" style="color:#111827">run_8f3c2a91</b></span>
+    </div>
+    <p class="kind">Analysis report</p>
+    <h1>Emergency purchase approval</h1>
+    <p class="prog">Z_MM_PO_APPROVAL · custom ABAP · 552 lines · SAP Cloud ERP Private</p>
+    <p class="sub">What the program does, what it touches in SAP and how far it is from clean core — read from the code by fixed rules.</p>
+
+    <div class="verdict">
+      <div class="dial" aria-label="Clean core score 40 of 100">
+        <svg viewBox="0 0 150 84" aria-hidden="true">
+          <path d="M10 78 A65 65 0 0 1 140 78" fill="none" stroke="#eef0f4" stroke-width="12" stroke-linecap="round"/>
+          <path d="M10 78 A65 65 0 0 1 140 78" fill="none" stroke="var(--cc-error)" stroke-width="12" stroke-linecap="round" stroke-dasharray="204.2" stroke-dashoffset="122.5"/>
+        </svg>
+        <span class="v">40<small> / 100</small></span>
+      </div>
+      <div>
+        <p class="vh">Far from clean core</p>
+        <p class="vt">One direct write to an SAP table and a batch input carry most of the distance; 7 statements could not be assessed and count against the score, never as clean.</p>
+        <div class="vc"><span class="pv sig"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Signed run</span><span class="pv nd">Decision: open</span></div>
+      </div>
+    </div>
+    <div class="facts3">
+      <div><b>11 steps</b><span>a process reconstructed from the code, 104 elements in the BPMN file</span></div>
+      <div><b>12 rules</b><span>business rules fixed in the code, each with its value and lines</span></div>
+      <div><b>2 blockers</b><span>open questions that block a re-design, each with who answers</span></div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="toc"><h4>In this report</h4><ol data-toc></ol></div>
+    <div>
+      <dl class="meta">
+        <dt>Source</dt><dd>Z_MM_PO_APPROVAL.abap · SHA-256 149310e0…9cf486e</dd>
+        <dt>Signed run</dt><dd>run_8f3c2a91 · 2026-11-28 09:41 UTC</dd>
+        <dt>Engine · catalog</dt><dd>3.5.5 · 2024.FPS02 + CR:latest@407843e4</dd>
+        <dt>Created</dt><dd>2026-12-13 · Clean-Core.io 3.5.6 · chapters <span data-chlist>1–7, A</span></dd>
+      </dl>
+      <p class="stmt"><b>This document restates the signed run and is not signed itself.</b> Levels A–D are orientation from SAP's published lists and never signed. No text here was written by a language model. How to check every signed value: page <span data-ref="about">9</span>.</p>
+    </div>
+  </div>
+</article>
+
+<!-- ======================= 1 EXEC SUMMARY ======================= -->
+<article class="pg" data-page="summary" data-title="Executive summary" data-num="1">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">1</span><h2>Executive summary</h2><span class="pv eng">From the engine</span></div>
+  <div class="rule"></div>
+  <p class="answer">Far from clean core: 40 of 100. A direct write to the purchase requisition table (EBAN, line 240) and a batch input to the order screen (ME21N, line 515) carry most of the distance.</p>
+  <p class="lead" style="margin-top:8px">The program approves an emergency purchase requisition and creates the purchase order: it checks the requisition, the vendor and the price against the agreed price, asks the department head or a manager to approve, and lists the result.</p>
+  <div class="kpis">
+    <div class="kpi"><b>40<small> / 100</small></b><span>Clean core score · far from clean core</span><span class="pv sig">Signed run</span></div>
+    <div class="kpi"><b>24</b><span>findings at 27 places · 1 critical, 3 high</span><span class="pv sig">Signed run</span></div>
+    <div class="kpi"><b>12</b><span>business rules fixed in the code</span><span class="pv eng">From the engine</span></div>
+    <div class="kpi"><b>7</b><span>statements not assessed · 4 kinds</span><span class="pv nd">Not determined</span></div>
+  </div>
+
+  <h3>From 100 to 40 — what carries the distance <span class="pv sig">Signed run</span></h3>
+  <div class="wf" aria-label="Deductions from 100 to 40">
+    <span class="lb">Start</span><span class="tr"><i class="s" style="left:0;width:100%"></i></span><span class="wpt">100</span>
+    <span class="lb">Direct write to an SAP table <span class="m">EBAN · line 240</span></span><span class="tr"><i class="d" style="left:80%;width:20%"></i></span><span class="wpt">−20</span>
+    <span class="lb">Batch input to a transaction <span class="m">ME21N · line 515</span></span><span class="tr"><i class="d" style="left:70%;width:10%"></i></span><span class="wpt">−10</span>
+    <span class="lb">File transfer through the SAP GUI <span class="m">GUI_UPLOAD · line 129</span></span><span class="tr"><i class="d" style="left:65%;width:5%"></i></span><span class="wpt">−5</span>
+    <span class="lb">Direct reads of SAP tables <span class="m">9 tables · 11 places</span></span><span class="tr"><i class="d" style="left:60%;width:5%"></i></span><span class="wpt">−5</span>
+    <span class="lb">Statements not assessed <span class="m">4 kinds · never counted as clean</span></span><span class="tr"><i class="u" style="left:40%;width:20%"></i></span><span class="wpt">−20</span>
+    <span class="lb" style="font-weight:800">Clean core score</span><span class="tr"><i class="e" style="left:0;width:40%"></i></span><span class="wpt" style="font-weight:800">40</span>
+  </div>
+  <p style="margin-top:4px;font-size:10px;color:#4b5563">Writes to the program's own Z tables (2) cost nothing in SAP Cloud ERP Private. Bands: 0–59 far · 60–80 significant rework · 81–90 some rework · 91–100 close.</p>
+
+  <div class="two">
+    <div>
+      <h3>Where the SAP objects stand <span class="pv or">Orientation · not signed</span></h3>
+      <div class="lvbar"><span style="flex:1;background:var(--lvD)">1</span><span style="flex:10;background:var(--lvC)">10</span><span style="flex:3;background:var(--lvB)">3</span><span style="flex:5;background:#fff;color:#4b5563;border-left:1px solid #e5e7eb">5 own</span></div>
+      <div class="lvlegend"><span><i style="background:var(--lvD)"></i>D · not allowed</span><span><i style="background:var(--lvC)"></i>C · internal, no contract</span><span><i style="background:var(--lvB)"></i>B · classic API</span><span><i style="background:var(--lvA)"></i>A · released (0)</span></div>
+      <p style="font-size:10.5px;margin-top:6px">19 object uses. Successors named by SAP for 8 of the 14 SAP objects — page <span data-ref="objects">6</span>.</p>
+    </div>
+    <div>
+      <h3>The route the rules propose <span class="pv sig">Signed run</span></h3>
+      <p style="font-size:12px;font-weight:700;margin-top:6px">In-App (ABAP Cloud) · RAP business object</p>
+      <div class="conf"><i style="width:65%"></i></div>
+      <p style="font-size:10.5px;margin-top:4px">Confidence 65 % — the router's, from the findings it counts. A proposal from fixed rules, not a decision.</p>
+    </div>
+  </div>
+
+  <div class="decbox">
+    <div>
+      <span class="st"><i></i>Decision · open</span>
+      <p class="q">Keep, rebuild, move to SAP standard or retire Z_MM_PO_APPROVAL?</p>
+      <ul>
+        <li>Two includes were not supplied (lines 363, 396) — the notification and the log are unread. <b>IT</b></li>
+        <li>The 12 rules need the business's confirmation — the 5 % price tolerance (BR-009) and the emergency shortcut (BR-011) first. <b>Business</b></li>
+      </ul>
+    </div>
+    <div class="nx"><span class="st" style="color:var(--cc-brand-strong)">Next step</span><b>Answer the two blocking questions, then decide in Clean-Core.io › Decide.</b>Page <span data-ref="next">8</span> lists who answers what.</div>
+  </div>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">2</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= 2 PROCESS ======================= -->
+<article class="pg" data-page="process" data-title="The process" data-num="2">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">2</span><h2>The process — and where clean core breaks</h2><span class="pv rec">Reconstructed</span></div>
+  <div class="rule"></div>
+  <p class="lead">It starts on a selection screen with the requisition number and ends with a result list. A missing authorization, a rejection, a blocked vendor, a price hold or a refused approval end a case early. Read from the code; names and roles are for the business to confirm.</p>
+
+  <div class="fig">
+    <svg viewBox="0 0 666 250" role="img" aria-label="Figure 1: the main path in 11 steps with finding markers">
+      <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#6b7280"/></marker></defs>
+      <g font-size="8.6" fill="#111827">
+        <!-- row 1 -->
+        <circle cx="16" cy="52" r="9" fill="#fff" stroke="#047857" stroke-width="2"/>
+        <line x1="25" y1="52" x2="36" y2="52" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(38,30)"><rect width="96" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">1</text><text x="20" y="17">Check the person</text><text x="20" y="29">may approve</text></g>
+        <line x1="134" y1="52" x2="146" y2="52" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(148,30)"><rect width="96" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">2</text><text x="20" y="17">Read the</text><text x="20" y="29">requisition</text></g>
+        <line x1="244" y1="52" x2="256" y2="52" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(258,30)"><rect width="96" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">3</text><text x="20" y="17">Check the</text><text x="20" y="29">requisition</text></g>
+        <line x1="354" y1="52" x2="366" y2="52" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(368,30)"><rect width="96" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">4</text><text x="20" y="17">Read and check</text><text x="20" y="29">the vendor</text></g>
+        <line x1="464" y1="52" x2="476" y2="52" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(478,30)"><rect width="110" height="44" rx="7" fill="#fff" stroke="var(--sev-c)" stroke-width="1.8"/><text x="8" y="17" font-weight="700">5</text><text x="20" y="17">Compare the price</text><text x="20" y="29">with the agreed price</text></g>
+        <path d="M588 52 H640 V112 H50 V152 H58" fill="none" stroke="#6b7280" marker-end="url(#ar)"/>
+        <!-- early ends row 1 -->
+        <g fill="#6b7280" font-size="7.6">
+          <line x1="86" y1="74" x2="86" y2="90" stroke="#9ca3af" stroke-dasharray="3 2"/><circle cx="86" cy="96" r="5" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/><text x="94" y="99">not allowed</text>
+          <line x1="306" y1="74" x2="306" y2="90" stroke="#9ca3af" stroke-dasharray="3 2"/><circle cx="306" cy="96" r="5" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/><text x="314" y="99">rejected</text>
+          <line x1="416" y1="74" x2="416" y2="90" stroke="#9ca3af" stroke-dasharray="3 2"/><circle cx="416" cy="96" r="5" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/><text x="424" y="99">vendor rejected</text>
+          <line x1="533" y1="74" x2="533" y2="90" stroke="#9ca3af" stroke-dasharray="3 2"/><circle cx="533" cy="96" r="5" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/><text x="541" y="99">on hold for the buyer</text>
+        </g>
+        <!-- row 2 -->
+        <g transform="translate(60,130)"><rect width="100" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">6</text><text x="20" y="17">Decide who</text><text x="20" y="29">approves</text></g>
+        <line x1="160" y1="152" x2="172" y2="152" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(174,130)"><rect width="100" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">7</text><text x="20" y="17">Send the approval</text><text x="20" y="29">request</text></g>
+        <line x1="274" y1="152" x2="286" y2="152" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(288,130)"><rect width="100" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">8</text><text x="20" y="17">Create the</text><text x="20" y="29">purchase order</text></g>
+        <line x1="388" y1="152" x2="400" y2="152" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(402,130)"><rect width="100" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">10</text><text x="24" y="17">Record it and tell</text><text x="24" y="29">the requester</text></g>
+        <line x1="502" y1="152" x2="514" y2="152" stroke="#6b7280" marker-end="url(#ar)"/>
+        <g transform="translate(516,130)"><rect width="96" height="44" rx="7" fill="#fff" stroke="#9ca3af"/><text x="8" y="17" font-weight="700">11</text><text x="24" y="17">Write the</text><text x="24" y="29">result list</text></g>
+        <line x1="612" y1="152" x2="628" y2="152" stroke="#6b7280" marker-end="url(#ar)"/>
+        <circle cx="640" cy="152" r="9" fill="#fff" stroke="#111827" stroke-width="3"/>
+        <!-- fallback 9 -->
+        <path d="M338 174 V196 H344" fill="none" stroke="#6b7280" stroke-dasharray="3 2" marker-end="url(#ar)"/>
+        <text x="300" y="188" font-size="7.6" fill="#6b7280">if no order</text>
+        <g transform="translate(346,182)"><rect width="100" height="40" rx="7" fill="#fff" stroke="var(--sev-h)" stroke-width="1.8"/><text x="8" y="16" font-weight="700">9</text><text x="20" y="16">Fall back to batch</text><text x="20" y="28">input ME21N</text></g>
+        <path d="M446 202 H452 V174" fill="none" stroke="#6b7280" stroke-dasharray="3 2" marker-end="url(#ar)"/>
+        <g fill="#6b7280" font-size="7.6">
+          <line x1="224" y1="174" x2="224" y2="192" stroke="#9ca3af" stroke-dasharray="3 2"/><circle cx="224" cy="198" r="5" fill="#fff" stroke="#b91c1c" stroke-width="2.4"/><text x="200" y="214">not approved</text>
+        </g>
+        <!-- finding markers -->
+        <g font-size="8" font-weight="700" fill="#fff" text-anchor="middle">
+          <circle cx="132" cy="30" r="8" fill="var(--sev-m)"/><text x="132" y="33">3</text>
+          <circle cx="242" cy="30" r="8" fill="var(--sev-m)"/><text x="242" y="33">1</text>
+          <circle cx="352" cy="30" r="8" fill="var(--sev-m)"/><text x="352" y="33">2</text>
+          <circle cx="462" cy="30" r="8" fill="var(--sev-m)"/><text x="462" y="33">2</text>
+          <circle cx="586" cy="30" r="9" fill="var(--sev-c)"/><text x="586" y="33">7</text>
+          <circle cx="158" cy="130" r="8" fill="var(--sev-m)"/><text x="158" y="133">2</text>
+          <circle cx="272" cy="130" r="8" fill="var(--sev-m)"/><text x="272" y="133">2</text>
+          <circle cx="386" cy="130" r="8" fill="var(--sev-l)"/><text x="386" y="133">1</text>
+          <circle cx="444" cy="182" r="8" fill="var(--sev-h)"/><text x="444" y="185">2</text>
+          <circle cx="500" cy="130" r="8" fill="var(--sev-h)"/><text x="500" y="133">2</text>
+        </g>
+        <g fill="none" stroke="#6b7280" stroke-width="1.3" stroke-dasharray="2.4 1.8"><circle cx="500" cy="174" r="6"/><circle cx="610" cy="174" r="6"/></g>
+        <g font-size="7" fill="#4b5563" text-anchor="middle"><text x="500" y="176.5">3</text><text x="610" y="176.5">2</text></g>
+      </g>
+      <g font-size="8" fill="#4b5563">
+        <circle cx="16" cy="240" r="5" fill="var(--sev-c)"/><text x="25" y="243">critical</text>
+        <circle cx="70" cy="240" r="5" fill="var(--sev-h)"/><text x="79" y="243">high</text>
+        <circle cx="112" cy="240" r="5" fill="var(--sev-m)"/><text x="121" y="243">medium</text>
+        <circle cx="165" cy="240" r="5" fill="var(--sev-l)"/><text x="174" y="243">low — number = findings in the step, colour = the most severe</text>
+        <circle cx="430" cy="240" r="5" fill="none" stroke="#6b7280" stroke-dasharray="2 1.5"/><text x="439" y="243">statements not assessed</text>
+      </g>
+    </svg>
+    <p class="cap">Figure 1 — the main path as read from the code, with the findings in each step. The BPMN 2.0 file carries the full map (104 elements), every element with its line range. <span class="mtag">finding markers: new in lib/process-figure.ts</span></p>
+  </div>
+
+  <h3>Step by step, with the rules and findings in its lines</h3>
+  <table>
+    <thead><tr><th style="width:22px">#</th><th>Step</th><th>Rules</th><th>Findings</th><th>Lines</th></tr></thead>
+    <tbody>
+      <tr><td><span class="stepno">1</span></td><td>Check the person may approve</td><td>—</td><td><span class="sdots"><i class="m"></i><i class="m"></i><i class="i"></i></span> EBAN read, file upload, authority check</td><td class="m">103–131</td></tr>
+      <tr><td><span class="stepno">2</span></td><td>Read the requisition</td><td><span class="br">BR-004</span> <span class="br">BR-005</span></td><td><span class="sdots"><i class="m"></i></span> EBAN read</td><td class="m">60–75</td></tr>
+      <tr><td><span class="stepno">3</span></td><td>Check the requisition</td><td><span class="br">BR-006</span> <span class="br">BR-007</span> <span class="br">BR-012</span></td><td><span class="sdots"><i class="m"></i><i class="l"></i></span> CSKS read, own block list</td><td class="m">77–98, 190–230</td></tr>
+      <tr><td><span class="stepno">4</span></td><td>Read and check the vendor</td><td>—</td><td><span class="sdots"><i class="m"></i><i class="m"></i></span> LFA1, LFM1 read</td><td class="m">146–170</td></tr>
+      <tr><td><span class="stepno">5</span></td><td><b>Compare the price with the agreed price</b></td><td><span class="br">BR-008</span> <span class="br">BR-009</span></td><td><span class="sdots"><i class="c"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i></span> <b>EBAN write</b>, COMMIT, 4 table reads, CL_MM_INTERNAL</td><td class="m">240–317</td></tr>
+      <tr><td><span class="stepno">6</span></td><td>Decide who approves</td><td><span class="br">BR-010</span></td><td><span class="sdots"><i class="m"></i><i class="l"></i></span> PA0105 read, own table read</td><td class="m">325–331, 357–371</td></tr>
+      <tr><td><span class="stepno">7</span></td><td>Send the approval request</td><td><span class="br">BR-011</span></td><td><span class="sdots"><i class="m"></i><i class="m"></i></span> workflow event, COMMIT</td><td class="m">421–433</td></tr>
+      <tr><td><span class="stepno">8</span></td><td>Create the purchase order</td><td>—</td><td><span class="sdots"><i class="l"></i></span> BAPI_PO_CREATE1 (level B)</td><td class="m">475–487</td></tr>
+      <tr><td><span class="stepno">9</span></td><td><b>Fall back to batch input ME21N</b></td><td>—</td><td><span class="sdots"><i class="h"></i><i class="l"></i></span> <b>batch input</b>, no authority check</td><td class="m">515–518</td></tr>
+      <tr><td><span class="stepno">10</span></td><td>Record it and tell the requester</td><td>—</td><td><span class="sdots"><i class="h"></i><i class="h"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i></span> 2 own-table writes; 2 includes missing, 1 dynamic call</td><td class="m">339–357, 531</td></tr>
+      <tr><td><span class="stepno">11</span></td><td>Write the result list</td><td>—</td><td><span class="sdots"><i class="nd"></i><i class="nd"></i></span> classic list output not assessed</td><td class="m">540–552</td></tr>
+    </tbody>
+  </table>
+  <p class="m" style="margin-top:5px">Linked by line ranges: a rule or finding belongs to a step when its lines fall inside the step's. BR-001 to BR-003 are constants at lines 17–19, used across steps. Two local function-module calls (line 173) sit outside every step. <span class="mtag">new derivation, no engine change</span></p>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">3</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= 3 RULES ======================= -->
+<article class="pg" data-page="rules" data-title="Business rules" data-num="3">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">3</span><h2>Business rules fixed in the code</h2><span class="pv eng">From the engine</span></div>
+  <div class="rule"></div>
+  <p class="lead">12 rules are fixed in the code. A re-design decides for each: keep, change or drop. The value is the one in the code; the business confirms it still holds.</p>
+  <table>
+    <thead><tr><th>Rule</th><th>What the code decides</th><th>Value in code</th><th>Step</th><th>Lines</th></tr></thead>
+    <tbody>
+      <tr><td><span class="br">BR-001</span></td><td>Purchase orders are created with a fixed document type.</td><td class="m">'NB'</td><td>8</td><td class="m">17</td></tr>
+      <tr><td><span class="br">BR-002</span></td><td>The release group of the limit check is fixed.</td><td class="m">'ZE'</td><td>6</td><td class="m">18</td></tr>
+      <tr><td><span class="br">BR-003</span></td><td>Only one purchasing organisation is used.</td><td class="m">'1000'</td><td>4, 8</td><td class="m">19</td></tr>
+      <tr><td><span class="br">BR-004</span></td><td>A value in another currency is converted to EUR.</td><td class="m">'EUR'</td><td>2</td><td class="m">69–70</td></tr>
+      <tr><td><span class="br">BR-005</span></td><td>A requisition is an emergency when the MRP controller is “EMG” or the tracking number starts with “EMERG”.</td><td class="m">'EMG', 'EMERG*'</td><td>2</td><td class="m">72–73</td></tr>
+      <tr><td><span class="br">BR-006</span></td><td>Plant 1000 (central warehouse) skips the limit check.</td><td class="m">'1000'</td><td>3</td><td class="m">95–96</td></tr>
+      <tr><td><span class="br">BR-007</span></td><td>Account assignment K: the cost center must be valid today.</td><td class="m">'K'</td><td>3</td><td class="m">203–204</td></tr>
+      <tr><td><span class="br">BR-008</span></td><td>Material status 01 or Z9 in the plant: rejected.</td><td class="m">'01', 'Z9'</td><td>5</td><td class="m">277–278</td></tr>
+      <tr><td><span class="br">BR-009</span></td><td><b>More than 5 % above the agreed price: on hold for the buyer.</b></td><td class="m">5 %</td><td>5</td><td class="m">315–317</td></tr>
+      <tr><td><span class="br">BR-010</span></td><td>Emergency up to 50,000.00: the department head approves.</td><td class="m">50,000.00</td><td>6</td><td class="m">325–327</td></tr>
+      <tr><td><span class="br">BR-011</span></td><td><b>A request to the department head counts as approved at once.</b></td><td class="m">'DEPT_HEAD'</td><td>7</td><td class="m">432–433</td></tr>
+      <tr><td><span class="br">BR-012</span></td><td>Account assignment F: an internal order is required.</td><td class="m">'F'</td><td>3</td><td class="m">205–208</td></tr>
+    </tbody>
+  </table>
+  <div class="note w"><b>Worth a look first.</b> BR-011: the order is created without waiting for the department head's answer (the comment at lines 430–431 says the approval arrives later in the workflow). BR-009: changing the 5 % needs a developer.</div>
+  <h3>Decision points that are no numbered rule</h3>
+  <table>
+    <thead><tr><th>Where</th><th>Condition as written</th><th>Then</th><th>Lines</th></tr></thead>
+    <tbody>
+      <tr><td>Step 1</td><td class="m">sy-subrc &lt;&gt; 0</td><td>Stops: not allowed</td><td class="m">119–120</td></tr>
+      <tr><td>Step 3</td><td class="m">gv_rejected = abap_true</td><td>Stops: rejected, with the reason</td><td class="m">228–230</td></tr>
+      <tr><td>Step 7</td><td class="m">gv_approved IS INITIAL</td><td>Ends without an order</td><td class="m">336–340</td></tr>
+      <tr><td>Step 8</td><td class="m">return-type = 'E'</td><td>Falls back to batch input (step 9)</td><td class="m">487</td></tr>
+    </tbody>
+  </table>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">4</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= 4 FINDINGS ======================= -->
+<article class="pg" data-page="findings" data-title="Findings" data-num="4">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">4</span><h2>Findings — and what replaces them</h2><span class="pv sig">Signed run</span></div>
+  <div class="rule"></div>
+  <p class="lead">24 findings at 27 places. The four below carry 40 of the 60 points taken off; each with the engine's recommendation and the successor SAP names. Levels are orientation.</p>
+  <div class="fcards">
+    <div class="fc c">
+      <div class="hd"><span class="sev c">Critical</span><span class="anc">line 240</span><span class="pts">−20</span></div>
+      <h5>Direct write to SAP standard table EBAN</h5>
+      <dl>
+        <dt>Step</dt><dd>5 · Compare the price (puts the requisition on hold)</dd>
+        <dt>Level</dt><dd><span class="lv D">D</span> writes · orientation</dd>
+        <dt>Successor</dt><dd><span class="m">I_PurchaseRequisitionItemAPI01</span> · SAP catalog</dd>
+      </dl>
+      <p class="rec"><b>Engine recommends</b>Replace with a released SAP API or a RAP action; no direct writes to SAP tables.</p>
+    </div>
+    <div class="fc h">
+      <div class="hd"><span class="sev h">High</span><span class="anc">line 515</span><span class="pts">−10</span></div>
+      <h5>Batch input to transaction ME21N</h5>
+      <dl>
+        <dt>Step</dt><dd>9 · Fall back to batch input when no order was created</dd>
+        <dt>Level</dt><dd><span class="lv C">C</span> batch input · orientation</dd>
+        <dt>Successor</dt><dd>Not determined — none named</dd>
+      </dl>
+      <p class="rec"><b>Engine recommends</b>Replace the batch input with a released API for the purchase order; step 8 already calls BAPI_PO_CREATE1.</p>
+    </div>
+    <div class="fc h">
+      <div class="hd"><span class="sev h">High</span><span class="anc">line 353</span><span class="anc">line 531</span><span class="pts" style="color:#4b5563">0 in Private</span></div>
+      <h5>Writes to own tables ZMM_PO_APPR, ZMM_PO_ATTACH</h5>
+      <dl>
+        <dt>Step</dt><dd>10 · Record it and tell the requester</dd>
+        <dt>Level</dt><dd><span class="lv X">–</span> own objects, no level</dd>
+        <dt>Successor</dt><dd>Own tables — stay on the stack</dd>
+      </dl>
+      <p class="rec"><b>Engine recommends</b>Expose the custom tables via RAP business objects (developer extensibility), or keep side-by-side persistence on SAP BTP (CAP).</p>
+    </div>
+    <div class="fc m">
+      <div class="hd"><span class="sev m">Medium</span><span class="anc">11 places</span><span class="pts">−5</span></div>
+      <h5>Direct reads of 9 SAP standard tables</h5>
+      <dl>
+        <dt>Steps</dt><dd>1–6 · EBAN, LFA1, LFM1, CSKS, EINA/EINE, MARC, T16FS, PA0105</dd>
+        <dt>Level</dt><dd><span class="lv C">C</span> reads · orientation</dd>
+        <dt>Successors</dt><dd>I_Supplier, I_CostCenter, I_ProductPlantBasic … (6 of 9)</dd>
+      </dl>
+      <p class="rec"><b>Engine recommends</b>Replace with released CDS views (I_ views) or official APIs.</p>
+    </div>
+  </div>
+  <p class="m" style="margin-top:6px">Recommendation sentences quoted from <span>lib/abap/evidence-model.ts</span>, shortened. <span class="mtag">text pass needed before quoting: today in caps</span></p>
+
+  <h3>All findings by severity</h3>
+  <table>
+    <thead><tr><th>Severity</th><th>Finding</th><th>Object</th><th>Step</th><th>Lines</th></tr></thead>
+    <tbody>
+      <tr><td><span class="sev c">Critical</span></td><td>Direct write to SAP standard table</td><td class="m">EBAN</td><td>5</td><td class="m">240</td></tr>
+      <tr><td><span class="sev h">High</span></td><td>Batch input (BDC) to a transaction</td><td class="m">ME21N</td><td>9</td><td class="m">515</td></tr>
+      <tr><td><span class="sev h">High</span></td><td>Direct write to own table</td><td class="m">ZMM_PO_APPR</td><td>10</td><td class="m">353</td></tr>
+      <tr><td><span class="sev h">High</span></td><td>Direct write to own table</td><td class="m">ZMM_PO_ATTACH</td><td>10</td><td class="m">531</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Explicit transaction boundary (COMMIT WORK)</td><td class="m">—</td><td>5, 7</td><td class="m">243, 428</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Call of an SAP-internal class</td><td class="m">CL_MM_INTERNAL</td><td>5</td><td class="m">292</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>File transfer through the SAP GUI</td><td class="m">GUI_UPLOAD</td><td>1</td><td class="m">129</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Direct read of SAP standard table (× 9 tables)</td><td class="m">EBAN, LFA1 …</td><td>1–6</td><td class="m">61, 106, 154 …</td></tr>
+      <tr><td colspan="5" class="m" style="text-align:center">… 16 more rows in appendix A, page <span data-ref="appA">10</span>, and in the workbook</td></tr>
+    </tbody>
+  </table>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">5</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= 5 OBJECTS ======================= -->
+<article class="pg" data-page="objects" data-title="SAP objects A–D" data-num="5">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">5</span><h2>What it touches in SAP</h2><span class="pv or">Orientation · not signed</span></div>
+  <div class="rule"></div>
+  <p class="lead">Each SAP object the code reads, writes or calls, with its clean core level for SAP Cloud ERP Private and the successor named for it. Levels are looked up in SAP's published lists (catalog 2024.FPS02 + CR:latest); they help plan, they are not evidence and are never part of a signature.</p>
+  <div class="legend">
+    <span><span class="lv A">A</span> Released</span><span>Released API or extension point — use as is.</span>
+    <span><span class="lv B">B</span> Classic API</span><span>Classic API, e.g. a BAPI — usable in Private, plan a wrapper.</span>
+    <span><span class="lv C">C</span> Internal</span><span>Internal object without a stability contract — replace when you touch it.</span>
+    <span><span class="lv D">D</span> Not allowed</span><span>Not allowed in clean core — replace before the move.</span>
+  </div>
+  <table style="margin-top:12px">
+    <thead><tr><th>Object</th><th>Use</th><th>Level</th><th>Successor named</th><th>Named by</th><th>Lines</th></tr></thead>
+    <tbody>
+      <tr><td class="m">EBAN</td><td>writes</td><td><span class="lv D">D</span></td><td class="m">I_PurchaseRequisitionItemAPI01</td><td>SAP catalog</td><td class="m">240</td></tr>
+      <tr><td class="m">EBAN</td><td>reads</td><td><span class="lv C">C</span></td><td class="m">I_PurchaseRequisitionItemAPI01</td><td>SAP catalog</td><td class="m">61, 106</td></tr>
+      <tr><td class="m">ME21N</td><td>batch input</td><td><span class="lv C">C</span></td><td>None named</td><td>—</td><td class="m">515</td></tr>
+      <tr><td class="m">LFA1</td><td>reads</td><td><span class="lv C">C</span></td><td class="m">I_Supplier</td><td>SAP catalog</td><td class="m">154</td></tr>
+      <tr><td class="m">LFM1</td><td>reads</td><td><span class="lv C">C</span></td><td class="m">I_SupplierPurchasingOrg</td><td>SAP catalog</td><td class="m">161</td></tr>
+      <tr><td class="m">CSKS</td><td>reads</td><td><span class="lv C">C</span></td><td class="m">I_CostCenter</td><td>SAP catalog</td><td class="m">192</td></tr>
+      <tr><td class="m">EINA / EINE</td><td>reads</td><td><span class="lv C">C</span></td><td class="m">I_PurchasingInfoRecordApi01</td><td>SAP catalog</td><td class="m">254, 262</td></tr>
+      <tr><td class="m">MARC</td><td>reads</td><td><span class="lv C">C</span></td><td class="m">I_ProductPlantBasic</td><td>SAP catalog</td><td class="m">274</td></tr>
+      <tr><td class="m">T16FS</td><td>reads</td><td><span class="lv C">C</span></td><td>None named</td><td>—</td><td class="m">289</td></tr>
+      <tr><td class="m">PA0105</td><td>reads</td><td><span class="lv C">C</span></td><td>None named</td><td>—</td><td class="m">368–371</td></tr>
+      <tr><td class="m">CL_MM_INTERNAL</td><td>calls</td><td><span class="lv C">C</span></td><td>None named</td><td>—</td><td class="m">292</td></tr>
+      <tr><td class="m">BAPI_PO_CREATE1</td><td>calls</td><td><span class="lv B">B</span></td><td>Classic API — wrapper in Private</td><td>SAP catalog</td><td class="m">475</td></tr>
+      <tr><td class="m">SAP_WAPI_CREATE_EVENT</td><td>calls</td><td><span class="lv B">B</span></td><td>Classic API</td><td>SAP catalog</td><td class="m">421</td></tr>
+      <tr><td class="m">GUI_UPLOAD</td><td>calls</td><td><span class="lv B">B</span></td><td>Classic API</td><td>SAP catalog</td><td class="m">129</td></tr>
+      <tr><td class="m">ZMM_PO_APPR · ZMM_PO_ATTACH</td><td>writes</td><td><span class="lv X">–</span></td><td>Own tables — free in Private</td><td>—</td><td class="m">353, 531</td></tr>
+      <tr><td class="m">ZMM_VEND_BLOCK · ZMM_DEPT_HEAD · ZMM_NOTIFY_CFG</td><td>reads</td><td><span class="lv X">–</span></td><td>Own tables — key-user candidates</td><td>—</td><td class="m">222, 357, 383</td></tr>
+    </tbody>
+  </table>
+  <div class="note or">The audit pack does not carry these levels, by design. They are looked up again from the same catalog and give the same result for the same catalog version.</div>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">6</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= 6 LIMITS + QUESTIONS ======================= -->
+<article class="pg" data-page="limits" data-title="Limits & questions" data-num="6">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">6</span><h2>Limits and open questions</h2><span class="pv nd">Not determined</span></div>
+  <div class="rule"></div>
+  <p class="lead">What the engine did not assess, and what the code cannot answer. Nobody has judged these either way — not a defect, not cleared.</p>
+  <h3>Statements not assessed</h3>
+  <table>
+    <thead><tr><th>Kind</th><th>Count</th><th>Step</th><th>From line</th></tr></thead>
+    <tbody>
+      <tr><td>Include whose source was not uploaded (<span class="m">z_mm_po_notify</span>, <span class="m">z_mm_po_log</span>)</td><td class="n">2</td><td>10</td><td class="m">363</td></tr>
+      <tr><td>Local function-module call</td><td class="n">2</td><td>—</td><td class="m">173</td></tr>
+      <tr><td>Dynamic call or field access (module name read from a table)</td><td class="n">1</td><td>10</td><td class="m">386</td></tr>
+      <tr><td>Classic list output</td><td class="n">2</td><td>11</td><td class="m">542</td></tr>
+    </tbody>
+  </table>
+  <div class="note n">Not imported in this run: usage data (SCMON, UPL or ST03N) — how often it runs and for which plants is unknown; ATC results — SAP's own code check was not compared. Both can be added in Analyze (“Add evidence”); a new report then carries them.</div>
+  <h3>Open questions</h3>
+  <table>
+    <thead><tr><th>Question</th><th>Who answers</th><th>Blocks a re-design</th><th>Lines</th></tr></thead>
+    <tbody>
+      <tr><td>Supply the two includes — what do the notification and the log do?</td><td>IT</td><td><b style="color:var(--cc-error)">Yes</b></td><td class="m">363, 396</td></tr>
+      <tr><td>Are all 12 rules still wanted? The 5 % tolerance (BR-009) and the emergency shortcut (BR-011) first.</td><td>Business</td><td><b style="color:var(--cc-error)">Yes</b></td><td class="m">315, 432</td></tr>
+      <tr><td>Which notification module runs per plant?</td><td>IT</td><td>No</td><td class="m">383–386</td></tr>
+      <tr><td>How often does it run, by whom, for which plants?</td><td>IT</td><td>No</td><td class="m">—</td></tr>
+      <tr><td>What does SAP's ATC report for it?</td><td>IT</td><td>No</td><td class="m">—</td></tr>
+      <tr><td>Keep, rebuild, move to standard or retire?</td><td>Management</td><td>—</td><td class="m">—</td></tr>
+    </tbody>
+  </table>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">7</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= 7 NEXT STEP ======================= -->
+<article class="pg" data-page="next" data-title="Next step" data-num="7">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">7</span><h2>Ready to decide? The next step</h2><span class="pv eng">From the engine</span></div>
+  <div class="rule"></div>
+  <p class="lead">This report records no decision. It says where the decision stands, what has to be true before it is taken, and where it is taken.</p>
+  <div class="status3">
+    <div><span class="k" style="font-size:9.5px">Analysis</span><span class="s"><i class="done"></i>Done · signed</span><span class="x">run_8f3c2a91, 28 Nov 2026</span></div>
+    <div><span class="k" style="font-size:9.5px">Decision</span><span class="s"><i class="open"></i>Open</span><span class="x">keep, rebuild, move to standard or retire</span></div>
+    <div><span class="k" style="font-size:9.5px">Costs</span><span class="s"><i class="none"></i>Not entered</span><span class="x">figures belong to Economics, never to the analysis</span></div>
+  </div>
+
+  <h3>What has to be true first</h3>
+  <ul class="prereq">
+    <li><span class="who">IT</span><span><b>Supply the includes z_mm_po_notify and z_mm_po_log.</b> 7 statements are unread; the notification at lines 363 and 396 may write SAP tables the score cannot see.</span><span class="bl y">Blocks</span></li>
+    <li><span class="who">Business</span><span><b>Confirm the 12 business rules</b> — the 5 % price tolerance (BR-009, page <span data-ref="rules">4</span>) and the emergency shortcut that approves at once (BR-011) first.</span><span class="bl y">Blocks</span></li>
+    <li><span class="who">IT</span><span>Import usage data (SCMON, UPL or ST03N): how often it runs, for which plants.</span><span class="bl n">Does not block</span></li>
+    <li><span class="who">IT</span><span>Import SAP's ATC results for the program.</span><span class="bl n">Does not block</span></li>
+  </ul>
+
+  <h3>The route the rules propose <span class="pv sig">Signed run</span></h3>
+  <table>
+    <tbody>
+      <tr><td style="width:120px;color:#4b5563">Proposed route</td><td><b>In-App (ABAP Cloud)</b> — developer extensibility on the SAP stack</td></tr>
+      <tr><td style="color:#4b5563">Target artefact</td><td>RAP business object</td></tr>
+      <tr><td style="color:#4b5563">Confidence</td><td>65 % — the router's, from the findings it counts</td></tr>
+      <tr><td style="color:#4b5563">Holds if</td><td>SAP Cloud ERP Private stays the target · the EBAN write (line 240) is replaced by a released API, a BAPI or a RAP action · the batch input to ME21N is replaced · the 7 statements not assessed do not change the picture</td></tr>
+      <tr><td style="color:#4b5563">Limits</td><td>The catalog that answered is the Public Cloud release list; the Private target is bound as an input, not corroborated by an edition-specific catalog.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="nextbig">
+    <span class="ar"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+    <div>
+      <b>Next step: decide in Clean-Core.io › Decide</b>
+      <p>The Decide page sets the four options side by side and takes one decision per business rule (12). The decision is the signed-in account's own; a cost comparison appears there only when figures were entered in Economics.</p>
+    </div>
+  </div>
+  <div class="callout eng" style="font-size:10.5px">Needs engine work · <b>Work packages</b>: the findings grouped by what replaces them, in an order that respects dependencies — and per blocking question, what its answer can change in the route. Not shown as content until the engine computes it.</div>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">8</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= ABOUT ======================= -->
+<article class="pg" data-page="about" data-title="About this document">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn" style="font-size:22px">i</span><h2>About this document</h2></div>
+  <div class="rule"></div>
+  <h3>What it is</h3>
+  <p>A restatement of the analysis run named on the cover. The run — its findings, score, route and input fingerprint — is signed by the Clean-Core.io server (HMAC and Ed25519). This document is not signed and can be edited; to rely on a value, check it against the run's signed audit pack. The process is reconstructed from the code, not confirmed by the business. Owner, approval and version belong to your own template.</p>
+  <h3>The marks</h3>
+  <div class="legend">
+    <span><span class="pv sig">Signed run</span></span><span>A value that is in the signed run — check it against the audit pack.</span>
+    <span><span class="pv eng">From the engine</span></span><span>Read from the code by fixed rules. The same input gives the same result.</span>
+    <span><span class="pv rec">Reconstructed</span></span><span>The process as the code runs it; names and roles still for the business to confirm.</span>
+    <span><span class="pv or">Orientation · not signed</span></span><span>The levels A–D: SAP's published lists applied to each object. Never signed.</span>
+    <span><span class="pv nd">Not determined</span></span><span>The code cannot answer it. Said here, never guessed.</span>
+    <span><span class="pv ai">AI-generated</span></span><span>Written by a language model, with provider and model. Not used in this document.</span>
+  </div>
+  <h3>How to verify the signed values</h3>
+  <ol class="vsteps">
+    <li><b class="n">1</b><span>Download the run's signed audit pack (Delivery, or with this report). It carries the findings, the decision record, the route and the input fingerprint, with SHA-256 hashes and the signature.</span></li>
+    <li><b class="n">2</b><span>Open <span class="m">clean-core.io/verify-pack</span> and drop the ZIP — or run <span class="m">node scripts/verify-pack.mjs &lt;pack.zip&gt;</span> offline with the published public key.</span></li>
+    <li><b class="n">3</b><span>Compare: source digest <span class="m">149310e0…9cf486e</span>, run <span class="m">run_8f3c2a91</span>, score 40, route In-App (ABAP Cloud). If they agree, every value marked <i>Signed run</i> restates the signed run.</span></li>
+  </ol>
+  <div class="note n">What the pack does not carry, by design: the levels A–D, the business words of the process and the rules, the links between steps and findings, this document's layout. They are read again from the same source by the same engine and give the same result for the same engine version.</div>
+  <h3>What this edition contains</h3>
+  <p>Chapters <span data-chlist>1–7, A</span> of the complete report. Code excerpts: left out, line numbers point into Z_MM_PO_APPROVAL.abap. Program literals that look like personal data (e-mail, phone, IBAN) are masked. No AI-written text.</p>
+  <h3>SAP references</h3>
+  <p style="font-size:10px;color:#4b5563">SAP object names and successor names from SAP's published Cloudification Repository, CC BY 4.0. SAP and SAP Cloud ERP are trademarks of SAP SE; this document is not an SAP document.</p>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">9</span> of <span class="pt">10</span></span></div>
+</article>
+
+<!-- ======================= APPENDIX A ======================= -->
+<article class="pg" data-page="appA" data-title="Appendix A · evidence">
+  <div class="rh"><span><b>Emergency purchase approval</b> · Z_MM_PO_APPROVAL · Analysis report</span><span class="m">run_8f3c2a91</span></div>
+  <div class="chh"><span class="cn">A</span><h2>Appendix A · Evidence list</h2><span class="pv sig">Signed run</span></div>
+  <div class="rule"></div>
+  <p class="lead">Every finding of the signed run with its lines, step and recommendation. Line numbers point into Z_MM_PO_APPROVAL.abap; code excerpts are left out.</p>
+  <table>
+    <thead><tr><th>Severity</th><th>Finding</th><th>Object</th><th>Step</th><th>Lines</th><th>Recommendation (shortened)</th></tr></thead>
+    <tbody>
+      <tr><td><span class="sev c">Critical</span></td><td>Direct write to SAP table</td><td class="m">EBAN</td><td>5</td><td class="m">240</td><td>Released API or RAP action</td></tr>
+      <tr><td><span class="sev h">High</span></td><td>Batch input to a transaction</td><td class="m">ME21N</td><td>9</td><td class="m">515</td><td>Released API for the purchase order</td></tr>
+      <tr><td><span class="sev h">High</span></td><td>Direct write to own table</td><td class="m">ZMM_PO_APPR</td><td>10</td><td class="m">353</td><td>RAP business object or CAP</td></tr>
+      <tr><td><span class="sev h">High</span></td><td>Direct write to own table</td><td class="m">ZMM_PO_ATTACH</td><td>10</td><td class="m">531</td><td>RAP business object or CAP</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>COMMIT WORK</td><td class="m">—</td><td>5, 7</td><td class="m">243, 428</td><td>Let the RAP save sequence handle it</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>SAP-internal class</td><td class="m">CL_MM_INTERNAL</td><td>5</td><td class="m">292</td><td>Released API for the same object</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>File through the SAP GUI</td><td class="m">GUI_UPLOAD</td><td>1</td><td class="m">129</td><td>UI5 upload or Document Management</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">EBAN</td><td>1, 2</td><td class="m">61, 106</td><td>I_PurchaseRequisitionItemAPI01</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">LFA1</td><td>4</td><td class="m">154</td><td>I_Supplier</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">LFM1</td><td>4</td><td class="m">161</td><td>I_SupplierPurchasingOrg</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">CSKS</td><td>3</td><td class="m">192</td><td>I_CostCenter</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">EINA / EINE</td><td>5</td><td class="m">254, 262</td><td>I_PurchasingInfoRecordApi01</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">MARC</td><td>5</td><td class="m">274</td><td>I_ProductPlantBasic</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">T16FS</td><td>5</td><td class="m">289</td><td>None named</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Read of SAP table</td><td class="m">PA0105</td><td>6</td><td class="m">368–371</td><td>None named</td></tr>
+      <tr><td><span class="sev m">Medium</span></td><td>Classic workflow event</td><td class="m">SAP_WAPI_CREATE_EVENT</td><td>7</td><td class="m">421</td><td>Classic API, wrapper in Private</td></tr>
+      <tr><td colspan="6" class="m" style="text-align:center">… 8 more rows (low, info) on the next page <span class="mtag">illustrative cut</span></td></tr>
+    </tbody>
+  </table>
+  <div class="rf"><span>Restates signed run run_8f3c2a91 · not signed · created 2026-12-13</span><span>Page <span class="pn">10</span> of <span class="pt">10</span></span></div>
+</article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ PHONE -->
+<section class="screen" id="s-phone">
+  <div class="phonewrap">
+    <div class="phone"><iframe id="phoneframe" title="The page at 390 px" loading="lazy"></iframe></div>
+    <div class="phonenote">
+      <h2>Phone, 390 px</h2>
+      <ul class="dots">
+        <li>The same page, the same order: who reads it, formats, then the pages.</li>
+        <li>Presets stack as full-width cards; “Adjust chapters” stays folded.</li>
+        <li>The preview becomes a swipeable row of whole pages, each scaled to the width — a page is never cut.</li>
+        <li>The download sits in a bar at the bottom of the screen, always reachable; the summary is one line.</li>
+        <li>Nothing scrolls sideways except the page row, on purpose.</li>
+      </ul>
+      <p class="callout">Mock-up note. The frame loads this file at 390 px with the doc chrome hidden (<span class="tech">?embed</span>). Scroll inside the phone.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  const qs = new URLSearchParams(location.search);
+  const embed = qs.has('embed');
+  if (embed) document.body.classList.add('embed');
+
+  /* ---------- screens ---------- */
+  function go(name){
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + name));
+    document.querySelectorAll('.mock [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === name));
+    if (name === 'phone'){ const f = document.getElementById('phoneframe'); if (!f.src) f.src = location.pathname.split('/').pop() + '?embed&view=business#page'; }
+    if (name === 'page') requestAnimationFrame(layout);
+    if (!embed) history.replaceState(null, '', '#' + name);
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); go(b.dataset.go); }));
+
+  /* ---------- chapters and presets ---------- */
+  const CH = [
+    {key:'cover', no:'', label:'Cover', fixed:true},
+    {key:'summary', no:'1', label:'Executive summary', fixed:true},
+    {key:'process', no:'2', label:'The process — where clean core breaks'},
+    {key:'rules', no:'3', label:'Business rules'},
+    {key:'findings', no:'4', label:'Findings and what replaces them'},
+    {key:'objects', no:'5', label:'What it touches in SAP (A–D)'},
+    {key:'limits', no:'6', label:'Limits and open questions'},
+    {key:'next', no:'7', label:'Ready to decide? The next step', fixed:true},
+    {key:'about', no:'i', label:'About this document', fixed:true},
+    {key:'appA', no:'A', label:'Appendix A · evidence list'},
+  ];
+  const PRESETS = {
+    brief:   ['cover','summary','next','about'],
+    process: ['cover','summary','process','rules','next','about'],
+    tech:    ['cover','summary','findings','objects','limits','next','about','appA'],
+    full:    CH.map(c => c.key),
+  };
+  const PRESET_NAME = {brief:'Steering brief', process:'Process handover', tech:'Technical evidence', full:'Complete report', custom:'Your selection'};
+  const VIEW_PRESET = {management:'brief', business:'process', it:'tech'};
+  const VIEW_NAME = {management:'Management', business:'Business', it:'IT'};
+  const view = (qs.get('view') || 'business').toLowerCase();
+  let preset = VIEW_PRESET[view] || 'process';
+  let chosen = new Set(PRESETS[preset]);
+  document.getElementById('vnote').textContent = `Preselected from your view (${VIEW_NAME[view] || 'Business'}). Not stored, and never written into the file.`;
+
+  const master = {};
+  document.querySelectorAll('#doc .pg').forEach(p => master[p.dataset.page] = p);
+
+  function ordered(set){ return CH.map(c => c.key).filter(k => set.has(k)); }
+
+  /* page numbers, contents and cross references for a list of pages, inside a root */
+  function number(root, keys){
+    const pageOf = {}; keys.forEach((k,i) => pageOf[k] = i + 1);
+    const total = keys.length;
+    root.querySelectorAll('.pg').forEach(p => {
+      const k = p.dataset.page;
+      p.querySelectorAll('.pn').forEach(e => e.textContent = pageOf[k] || '–');
+      p.querySelectorAll('.pt').forEach(e => e.textContent = total);
+      p.querySelectorAll('[data-ref]').forEach(e => {
+        const r = e.dataset.ref; e.textContent = pageOf[r] || (r==='appA' ? 'the workbook' : '–');
+        if (!pageOf[r] && e.previousSibling && /page\s*$/.test(e.previousSibling.textContent||'')) e.previousSibling.textContent = e.previousSibling.textContent.replace(/page\s*$/,'');
+      });
+      p.querySelectorAll('[data-chlist]').forEach(e => e.textContent = CH.filter(c => keys.includes(c.key) && c.no && c.no !== 'i').map(c => c.no).join(', '));
+      const toc = p.querySelector('[data-toc]');
+      if (toc) toc.innerHTML = keys.filter(k => k !== 'cover').map(k => { const c = CH.find(x => x.key === k); return `<li><span class="no">${c.no}</span><span>${c.label}</span><span class="pn2">${pageOf[k]}</span></li>`; }).join('');
+    });
+  }
+  number(document.getElementById('doc'), PRESETS.full);
+
+  /* ---------- chapter list ---------- */
+  const chlist = document.getElementById('chlist');
+  function renderChapters(){
+    chlist.innerHTML = CH.map(c => {
+      const on = chosen.has(c.key);
+      const box = c.fixed ? `<span class="cb fix" title="always in"><svg class="i s" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>` : `<span class="cb ${on?'on':''}">${on?'<svg class="i s" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>':''}</span>`;
+      return `<li data-ch="${c.key}" style="${c.fixed?'':'cursor:pointer'}" ${c.fixed?'':'role="checkbox" tabindex="0" aria-checked="'+on+'"'}>${box}<span>${c.no && c.no!=='i' ? '<b>'+c.no+'</b> · ' : ''}${c.label}</span><span class="r">${c.fixed?'always':''}</span></li>`;
+    }).join('');
+    document.getElementById('chcount').textContent = `· ${chosen.size} of ${CH.length}`;
+  }
+  chlist.addEventListener('click', e => {
+    const li = e.target.closest('li[data-ch]'); if (!li) return;
+    const c = CH.find(x => x.key === li.dataset.ch); if (c.fixed) return;
+    chosen.has(c.key) ? chosen.delete(c.key) : chosen.add(c.key);
+    preset = Object.keys(PRESETS).find(p => PRESETS[p].length === chosen.size && PRESETS[p].every(k => chosen.has(k))) || 'custom';
+    update();
+  });
+  chlist.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.matches('li[data-ch]')) { e.preventDefault(); e.target.click(); } });
+
+  document.querySelectorAll('[data-preset]').forEach(b => {
+    b.addEventListener('click', () => { preset = b.dataset.preset; chosen = new Set(PRESETS[preset]); update(); });
+  });
+  document.querySelectorAll('[data-pc]').forEach(e => e.textContent = PRESETS[e.dataset.pc].length + ' pages');
+
+  /* ---------- preview ---------- */
+  const pagesEl = document.getElementById('pages');
+  const thumbsEl = document.getElementById('thumbs');
+  let keys = [];
+  function update(){
+    document.querySelectorAll('[data-preset]').forEach(b => { const on = b.dataset.preset === preset; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    renderChapters();
+    keys = ordered(chosen);
+    pagesEl.innerHTML = ''; thumbsEl.innerHTML = '';
+    keys.forEach((k,i) => {
+      const slot = document.createElement('div'); slot.className = 'pslot'; slot.dataset.i = i;
+      const pg = master[k].cloneNode(true); pg.classList.add('pg-s'); slot.appendChild(pg); pagesEl.appendChild(slot);
+      const th = document.createElement('button'); th.className = 'thumb' + (i===0?' on':''); th.dataset.i = i;
+      th.innerHTML = `<span class="tp"></span><span class="tl"><b>${i+1}</b>${master[k].dataset.title}</span>`;
+      const tpg = master[k].cloneNode(true); tpg.classList.add('pg-s'); tpg.style.transform = `scale(${76/794})`; th.querySelector('.tp').appendChild(tpg);
+      th.addEventListener('click', () => { const s = pagesEl.children[i]; pagesEl.scrollTo({top: s.offsetTop - pagesEl.offsetTop - 16, left: s.offsetLeft - 14, behavior:'smooth'}); });
+      thumbsEl.appendChild(th);
+    });
+    number(pagesEl, keys); number(thumbsEl, keys);
+    document.getElementById('vmeta').textContent = `${PRESET_NAME[preset]} · ${keys.length} pages · A4`;
+    document.getElementById('vpage').textContent = `Page 1 of ${keys.length}`;
+    layout(); updateFormats();
+  }
+  function layout(){
+    const w = pagesEl.clientWidth; if (!w) return;
+    const phone = window.matchMedia('(max-width:700px)').matches;
+    const target = phone ? Math.min(w - 40, 794) : Math.min(w - 40, 640);
+    const s = target / 794;
+    pagesEl.querySelectorAll('.pslot').forEach(sl => { sl.style.width = (794*s)+'px'; sl.style.height = (1123*s)+'px'; sl.firstChild.style.transform = `scale(${s})`; });
+  }
+  pagesEl.addEventListener('scroll', () => {
+    const phone = window.matchMedia('(max-width:700px)').matches;
+    let best = 0, bd = 1e9;
+    [...pagesEl.children].forEach((sl,i) => { const d = phone ? Math.abs(sl.offsetLeft - pagesEl.scrollLeft - 14) : Math.abs(sl.offsetTop - pagesEl.offsetTop - pagesEl.scrollTop); if (d < bd){bd=d;best=i;} });
+    document.getElementById('vpage').textContent = `Page ${best+1} of ${keys.length}`;
+    thumbsEl.querySelectorAll('.thumb').forEach((t,i) => t.classList.toggle('on', i===best));
+  }, {passive:true});
+  window.addEventListener('resize', layout);
+
+  /* ---------- formats ---------- */
+  const fmts = new Set(['docx','pdf']);
+  const FN = {docx:'Word', pdf:'PDF', bpmn:'BPMN', xlsx:'workbook', csv:'CSV', md:'Markdown', html:'Confluence', pack:'audit pack'};
+  document.querySelectorAll('[data-fmt]').forEach(b => b.addEventListener('click', () => {
+    const f = b.dataset.fmt; fmts.has(f) ? fmts.delete(f) : fmts.add(f); updateFormats();
+  }));
+  function updateFormats(){
+    document.querySelectorAll('[data-fmt]').forEach(b => {
+      const on = fmts.has(b.dataset.fmt); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      const cb = b.querySelector('.cb'); if (cb){ cb.classList.toggle('on', on); cb.innerHTML = on ? '<svg class="i s" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>' : ''; }
+    });
+    const list = [...fmts].map(f => FN[f]);
+    const files = [...fmts].reduce((n,f) => n + (f==='csv'?3:1), 0);
+    const saved = [...fmts].filter(f => f !== 'pdf').length;
+    let label = !list.length ? 'Choose a format' : list.length <= 2 ? `Download ${list.join(' + ')}` : `Download ${files} files${saved >= 3 ? ' as ZIP' : ''}`;
+    document.querySelectorAll('.dlabel').forEach(e => e.textContent = label);
+    document.querySelectorAll('[data-download]').forEach(b => b.disabled = !list.length);
+    document.querySelectorAll('.dsum').forEach(e => e.textContent = fmts.has('pack')
+      ? 'Made in your browser; the signed audit pack is made by our server from the stored run, as in Delivery. Nothing else is sent; nothing is stored.'
+      : 'Made in your browser. Nothing is sent or stored; the project does not change.');
+  }
+  const toast = document.getElementById('toast');
+  document.querySelectorAll('[data-download]').forEach(b => b.addEventListener('click', () => {
+    const n = [...fmts].reduce((a,f) => a + (f==='csv'?3:1), 0);
+    document.getElementById('toastt').textContent = `Your browser was asked to save ${n === 1 ? '1 file' : n + ' files'}${fmts.has('pdf') ? ' and to print the PDF' : ''} — ${PRESET_NAME[preset].toLowerCase()}, ${keys.length} pages. They go to your device only; no AI was called and nothing was stored.`;
+    toast.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => toast.classList.remove('on'), 6000);
+  }));
+
+  /* ---------- start ---------- */
+  update();
+  const start = (location.hash || '#page').slice(1);
+  go(['concept','page','doc','phone'].includes(start) ? start : 'page');
+})();
+</script>
+</body>
+</html>
