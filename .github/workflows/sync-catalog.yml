@@ -67,12 +67,21 @@ jobs:
       # (objectClassifications_SAP.json), which SAP changes on its own dates -
       # every file shipped in lib/abap/generated/ is synced here
       # (tests/qa-review-guard.spec.ts). btp-latest is in the registry and not shipped.
-      # Same exit-code contract per file: 20 = written, 0 = unchanged.
+      # Owner decision 13.12.2026: the pinned 2025 FPS02 file (pce-2025-2) and
+      # the partner classic-API files (src/partner/, one artifact
+      # classifications-partner) as well.
+      # Same exit-code contract per file: 20 = written, 0 = unchanged; any other
+      # code - a file SAP no longer serves among them - fails the run.
+      # Every file of one run is fetched at ONE upstream commit, resolved once
+      # here and recorded in each artifact's meta.commit.
       - name: Sync catalog (latest, Private Edition and classifications)
         id: sync
         run: |
           changed=false
-          for release in latest pce-latest pce-2025-1 pce-2025-0 pce-2023-3 classifications-sap; do
+          CR_COMMIT="$(npx tsx scripts/sync-cloudification-repo.ts --resolve-commit)"
+          export CR_COMMIT
+          echo "Upstream commit: $CR_COMMIT"
+          for release in latest pce-latest pce-2025-2 pce-2025-1 pce-2025-0 pce-2023-3 classifications-sap classifications-partner; do
             set +e
             npx tsx scripts/sync-cloudification-repo.ts "$release"
             code=$?
