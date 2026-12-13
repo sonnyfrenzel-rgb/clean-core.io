@@ -111,7 +111,7 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           # >= 22.15 for `module.registerHooks` (scripts/lib/ts-extension-hook.mjs).
-          node-version: 22
+          node-version-file: .nvmrc
 
       - name: Authenticate with Google Cloud
         id: auth

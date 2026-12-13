@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: 'npm'
       # One retry after `npm cache verify`: the restored npm cache can hold an entry
       # npm then fails to rename over (EEXIST, run 37986060490 on 09.10.2026). A
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: 'npm'
       # One retry after `npm cache verify`: the restored npm cache can hold an entry
       # npm then fails to rename over (EEXIST, run 37986060490 on 09.10.2026). A
@@ -111,7 +111,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: 'npm'
       # One retry after `npm cache verify`: the restored npm cache can hold an entry
       # npm then fails to rename over (EEXIST, run 37986060490 on 09.10.2026). A
