@@ -11,9 +11,9 @@
  *   0  go: no blocking finding and the smoke check passed (--full: no blocking finding and nothing unread;
  *      --slice: no blocking finding and nothing unread — a slice has no smoke check)
  *   3  work to do: blocking findings, or the smoke check did not pass (--full: findings to verify and schedule)
- *   2  no result: the run failed, was superseded, timed out, or the loop is revoked — or the review read none of
- *      its code (verdict `no_review`): a run that read nothing has no result either, however many carried
- *      findings its report lists
+ *   2  no result: the run failed, was superseded, timed out, or the loop is revoked or its switch could not be
+ *      read — or the review read none of its code (verdict `no_review`): a run that read nothing has no result
+ *      either, however many carried findings its report lists
  *
  * The review comes first. On dev the review job finishes a minute or two after
  * the push; the smoke check behind it waits for the Cloud Run deploy, which
@@ -24,11 +24,16 @@
  * with a clean review, the smoke check is the only thing left to decide, so
  * the wait continues for it (Sonny, 16.09.2026).
  *
+ * Since 13.12.2026 the smoke check is its own workflow, qa-smoke.yml, started by the finished deploy pipeline of
+ * the push (`workflow_run`). Its run belongs to the default branch, so it is found by its name `QA smoke <sha>`
+ * (gh.mjs smokeRunFor); a deploy pipeline that was cancelled by a newer push means no smoke check will come, and
+ * that is "superseded" like a cancelled review.
+ *
  * Plaintext reports are written under .qa-review/ (git-ignored) and nowhere else.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gh, ghJson, jobsOf, killSwitch, sliceRunFor, waitForJob, waitForRun } from './lib/gh.mjs';
+import { gh, ghJson, jobsOf, killSwitch, sliceRunFor, smokeRunFor, waitForJob, waitForRun } from './lib/gh.mjs';
 import { git } from './lib/git-delta.mjs';
 import { isBlocking, needsAnotherRound, readNothing, renderHeader, renderText } from './lib/report.mjs';
 import { SMOKE_WAIT, renderSmoke } from './lib/smoke.mjs';
@@ -38,8 +43,8 @@ const arg = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const FULL = process.argv.includes('--full');
 /** A manual slice: its run belongs to the tip it was dispatched on, so it is found by its artifact's head (gh.mjs sliceRunFor). */
 const SLICE = !FULL && process.argv.includes('--slice');
-/** A dev push is done when its smoke job is: that job's own limit plus queueing (3.0.18 item 10). */
-const timeoutMin = Number((process.argv.find((a) => a.startsWith('--timeout=')) || (FULL ? '--timeout=120' : `--timeout=${SMOKE_WAIT.jobMinutes + 10}`)).split('=')[1]);
+/** A dev push is done when its smoke check is: the deploy pipeline, then the smoke job's own limit, plus queueing. */
+const timeoutMin = Number((process.argv.find((a) => a.startsWith('--timeout=')) || (FULL ? '--timeout=120' : `--timeout=${SMOKE_WAIT.pipelineMinutes + SMOKE_WAIT.jobMinutes + 15}`)).split('=')[1]);
 
 /** 'revoked', 'on' or 'unknown' (see killSwitch); anything but 'on' stops. */
 const switchState = () => killSwitch('QA_REVIEW_ENABLED');
@@ -91,8 +96,9 @@ async function main() {
     return 2;
   }
   if (state !== 'on') {
+    // No result, not work to do: exit 2, as the header says (until 13.12.2026 this returned 3).
     console.log('The repository variable QA_REVIEW_ENABLED could not be read (gh login or network). Stopping; run again once gh works.');
-    return 3;
+    return 2;
   }
   const secret = process.env.QA_REVIEW_KEY || loadDotEnv().QA_REVIEW_KEY;
   if (!secret) throw new Error('QA_REVIEW_KEY is not in the environment or .env.local.');
@@ -169,26 +175,24 @@ async function main() {
   }
 
   // Findings first: the smoke check of a commit about to be superseded decides nothing.
-  if (run.status !== 'completed' && needsAnotherRound(review)) {
-    console.log(`\n${renderText(review)}\n\nSmoke: pending — the deploy of ${short} is still running. The findings above come first; the push that fixes them gets its own smoke check.`);
+  if (needsAnotherRound(review)) {
+    console.log(`\n${renderText(review)}\n\nSmoke: not awaited — the findings above come first; the push that fixes them gets its own smoke check (qa-smoke.yml).`);
     return 3;
   }
 
-  // A clean review: the smoke check is what remains to decide.
-  let done = run;
-  if (run.status !== 'completed') {
-    console.log(`\n${renderText(review)}\n\nReview clean — waiting for the smoke check of ${short} (deploy running)…`);
-    done = await waitForRun('qa-review.yml', sha, { timeoutMs: deadline - Date.now(), branch: 'dev' });
-    if (!done || done.timedOut) {
-      console.log(`Smoke check of ${short} has not finished after ${timeoutMin} min.`);
-      return 2;
-    }
-    if (done.conclusion === 'cancelled') {
-      console.log(`QA run for ${short} was superseded by a newer push before its smoke check. Await the newer head.`);
-      return 2;
-    }
-    ({ jobs, dir, succeeded, current } = collect(done, short));
+  // A clean review: the smoke check is what remains to decide. It runs in qa-smoke.yml once the deploy pipeline of
+  // this commit has finished, and is found by its run name (gh.mjs smokeRunFor).
+  console.log(`\n${renderText(review)}\n\nReview clean — waiting for the smoke check of ${short} (qa-smoke.yml, after the deploy pipeline)…`);
+  const done = await waitForRun('qa-smoke.yml', sha, { timeoutMs: deadline - Date.now(), find: smokeRunFor });
+  if (!done || done.timedOut) {
+    console.log(`Smoke check of ${short} has not finished after ${timeoutMin} min.`);
+    return 2;
   }
+  if (done.conclusion === 'cancelled') {
+    console.log(done.pipelineSuperseded ? `The deploy pipeline of ${short} was superseded by a newer push, so it has no smoke check. Await the newer head.` : `The smoke check of ${short} was cancelled. Await the newer head, or re-run it.`);
+    return 2;
+  }
+  ({ jobs, dir, succeeded, current } = collect(done, short));
   const smoke = succeeded('Smoke check') ? sealedReports(dir, secret, 'qa-smoke.enc.json').find((s) => s.head === sha && current(s.run)) || null : null;
   if (smoke) writeFileSync(join(LOCAL_DIR, `${short}.smoke.json`), JSON.stringify(smoke, null, 2));
 

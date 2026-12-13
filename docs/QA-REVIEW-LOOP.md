@@ -68,10 +68,15 @@ only asked for once the loop is clean.
                 │   5. Auto Router (high), strict answer, no tools        │
                 │   6. seal the report → artifact qa-review-<head>        │
                 │                                                         ▼
-                └── job smoke ── waits for deploy.yml of the same commit ─┘
+                │                          deploy.yml finished (workflow_run, since 13.12.2026)
+                │                                                         │
+                └─ qa-smoke.yml ── job smoke, run name "QA smoke <sha>" ◄─┘
+                    default branch's scripts/qa only (sparse checkout, no npm);
                     checks /api/health (commit) and its deep probe, routes incl. sign-in,
                     security headers, build assets, the Ed25519 signing key
                     seal → artifact qa-smoke-<sha>
+                    (until 13.12.2026 a job in qa-review.yml that polled up to 105 min for the
+                    pipeline — a newer push cancelled the whole QA run while it waited)
 
  Claude Code (local) ── node scripts/qa/await.mjs <sha>
                     downloads both artifacts, unseals into .qa-review/ (git-ignored)
@@ -103,6 +108,7 @@ only asked for once the loop is clean.
 | Entry points | `scripts/qa/review.mjs`, `smoke.mjs`, `await.mjs`, `refute.mjs` | CI review, CI smoke (`--target production` after a main deploy, `--open <file>` to read a sealed result), local fetch, refute |
 | Smoke checks | `scripts/qa/lib/smoke.mjs` | the checks of a deployed revision, the same for dev and production (§11) |
 | Workflow | `.github/workflows/qa-review.yml` | triggers, permissions, revocation, artifacts |
+| Smoke workflow | `.github/workflows/qa-smoke.yml` | since 13.12.2026: the dev smoke check, started by the finished deploy pipeline (`workflow_run`); runs the default branch's `scripts/qa` only, no npm; found by `await.mjs` through its run name `QA smoke <sha>` (`gh.mjs smokeRunFor`) |
 | Guardrails in the test | `tests/qa-review-guard.spec.ts` | seal, no leaks, read only, cost budget, delta, report, weekly check |
 | Claude's way of working | `.claude/skills/qa-review-loop/SKILL.md` | only loaded when the loop is due — otherwise costs no context |
 
@@ -354,7 +360,8 @@ gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha> -f backlog=t
 
 | Symptom | Cause | Procedure |
 |---|---|---|
-| `await.mjs` exit 2, "superseded" | a newer push aborted the run | wait for the newer commit — its review covers this delta as well |
+| `await.mjs` exit 2, "superseded" | a newer push aborted the review run, or cancelled the deploy pipeline of the push (then `qa-smoke.yml` does not run for it) | wait for the newer commit — its review covers this delta as well |
+| `await.mjs` exit 2, "QA_REVIEW_ENABLED could not be read" | gh login or network | fix `gh auth status`, run again (exit 2 since 13.12.2026; it was 3) |
 | Job `review` red, "OpenRouter answered HTTP 402/401" | credit or key | check the OpenRouter account; only a 429 is retried |
 | Job `review` red, "QA_REVIEW_KEY is missing" | secret missing | set the secret; without a key nothing is ever written unsealed |
 | Smoke "new revision serving: no" | deploy ran, but `/api/health` reports a different commit | check the Cloud Run revision (`gcloud run services describe clean-core-dev --region=europe-west1 --project=cleancore-491216`) |

@@ -1,18 +1,20 @@
 name: QA Review
 
-# The QA agent: every push to `dev` gets a delta review by OpenRouter's Auto Router
-# (cost tier high) and a smoke check of the revision it deployed; every release on
-# `main` gets a review of the whole code base at cost tier xhigh. The router picks
-# the model per call; each sealed report names the models that answered. Runbook and guardrails:
-# docs/QA-REVIEW-LOOP.md.
+# The QA agent: every push to `dev` gets a delta review by the pinned model MODELS.delta
+# (openai/gpt-6-luna, scripts/qa/lib/config.mjs); a release on `main` gets a review of the
+# whole code base by MODELS.full (openai/gpt-6-luna-pro) when the change is large enough
+# (job full-scope). Each sealed report names the model that answered. The smoke check of
+# the revision a dev push deployed is its own workflow since 13.12.2026 (qa-smoke.yml,
+# started by the finished deploy pipeline). Runbook and guardrails: docs/QA-REVIEW-LOOP.md.
 #
 # Read-only by construction — the token below can read code and workflow runs and
 # nothing else; the model has no tools. This repository and its logs are public,
 # so both results leave the runner only sealed (AES-256-GCM, QA_REVIEW_KEY) and
 # the log says that a review ran and what it cost, never what it found.
 #
-# Revocation: `gh variable set QA_REVIEW_ENABLED --body false` stops both jobs and
-# the local loop (scripts/qa/await.mjs checks the same variable).
+# Revocation: `gh variable set QA_REVIEW_ENABLED --body false` stops every job here,
+# the smoke check in qa-smoke.yml and the local loop (scripts/qa/await.mjs checks the
+# same variable).
 on:
   push:
     branches: [dev, main]
@@ -61,8 +63,9 @@ jobs:
     # `inputs.head` only names the range to review; it is never checked out.
     if: vars.QA_REVIEW_ENABLED != 'false' && (github.ref_name == 'dev' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main'))
     runs-on: ubuntu-latest
-    # A backlog slice reads up to 45 batches; the first one (35 batches) was cancelled at 30 minutes.
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.backlog && 120 || 30 }}
+    # A backlog slice reads up to 45 batches; the first one (35 batches) was cancelled at 30 minutes. A push review
+    # reads up to 20 batches since 13.12.2026 (was 10 inside 30 minutes), so it has 60.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.backlog && 120 || 60 }}
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -127,41 +130,12 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-  smoke:
-    name: Smoke check of the deployed revision (sealed)
-    if: vars.QA_REVIEW_ENABLED != 'false' && github.event_name == 'push' && github.ref_name == 'dev'
-    runs-on: ubuntu-latest
-    # Waits for the deploy pipeline of the same commit (50-54 min on 17.10.2026) before checking. The limit is
-    # SMOKE_WAIT.jobMinutes in scripts/qa/lib/smoke.mjs; tests/qa-review-guard.spec.ts keeps the two equal.
-    timeout-minutes: 105
-    steps:
-      - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        with:
-          persist-credentials: false
+  # The smoke check of the revision a dev push deployed is no longer a job here (13.12.2026): it waited up to 105
+  # minutes for the deploy pipeline, and a newer push cancelled the whole run while it waited. It is qa-smoke.yml now,
+  # started by the finished pipeline ("Secure CI/CD Pipeline", workflow_run).
 
-      - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 22
-
-      - name: Smoke check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          QA_REVIEW_KEY: ${{ secrets.QA_REVIEW_KEY }}
-          QA_HEAD: ${{ github.sha }}
-        run: node scripts/qa/smoke.mjs
-
-      - name: Upload sealed smoke result
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: qa-smoke-${{ github.sha }}-${{ github.run_attempt }}
-          path: .qa-review/out/qa-smoke.enc.json
-          retention-days: 14
-          if-no-files-found: error
-
-  # Every release on main: the whole code base, batch by batch, by the Auto Router at xhigh
-  # (scripts/qa/full-review.mjs). Same guardrails as the delta review — read-only token,
+  # Every release on main with a large enough change: the whole code base, batch by batch, by the pinned
+  # MODELS.full (scripts/qa/full-review.mjs). Same guardrails as the delta review — read-only token,
   # no npm ci, no tools for the model, sealed result — and it gates nothing: its findings
   # are verified and fixed on dev (docs/QA-REVIEW-LOOP.md §10).
   # Owner decision, 06.10.2026: a full review only for a larger change, and the agent decides that itself

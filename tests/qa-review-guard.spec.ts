@@ -20,8 +20,10 @@ test.describe('the workflow', () => {
 
   test('runs on pushes to dev and main and can be revoked by one variable', () => {
     expect(wf()).toMatch(/on:\s*\n\s*push:\s*\n\s*branches:\s*\[dev, main\]/);
-    // Four jobs since 06.10.2026: delta review, smoke check, the full-review decision and the full review.
-    expect(wf().match(/if: vars\.QA_REVIEW_ENABLED != 'false'/g)?.length).toBe(4);
+    // Three jobs since 13.12.2026: delta review, the full-review decision and the full review. The smoke check is
+    // qa-smoke.yml, revoked by the same variable.
+    expect(wf().match(/if: vars\.QA_REVIEW_ENABLED != 'false'/g)?.length).toBe(3);
+    expect(read('.github/workflows/qa-smoke.yml')).toContain("vars.QA_REVIEW_ENABLED != 'false'");
     expect(wf()).not.toMatch(/pull_request_target/);
   });
 
@@ -31,7 +33,7 @@ test.describe('the workflow', () => {
     expect(perms).toMatch(/actions:\s*read/);
     expect(perms).not.toMatch(/write/);
     expect(wf()).not.toMatch(/gh (issue|pr) (create|comment)|gh api .*-X (POST|PATCH|PUT)|git push/);
-    expect(wf().match(/persist-credentials: false/g)?.length).toBe(4);
+    expect(wf().match(/persist-credentials: false/g)?.length).toBe(3);
   });
 
   test('passes secrets and inputs as environment, never as shell text', () => {
@@ -43,7 +45,7 @@ test.describe('the workflow', () => {
 
   test('uploads only sealed files, and every action is pinned to a commit', () => {
     expect(wf()).toContain('path: .qa-review/out/qa-review.enc.json');
-    expect(wf()).toContain('path: .qa-review/out/qa-smoke.enc.json');
+    expect(read('.github/workflows/qa-smoke.yml')).toContain('path: .qa-review/out/qa-smoke.enc.json');
     expect(wf()).toContain('path: .qa-review/out/qa-full.enc.json');
     for (const uses of wf().match(/uses: [^\s]+/g) || []) expect(uses).toMatch(/@[0-9a-f]{40}$/);
   });
@@ -570,7 +572,7 @@ test.describe('spend is capped and only the delta is reviewed', () => {
     expect(read('.github/workflows/qa-review.yml')).toMatch(/gh run list --workflow qa-review\.yml --branch dev --event push --limit 50/);
     // The delta report is the ledger: kept as long as the repository allows (90 days), so a quiet dev branch keeps it (QA f34d31d63233).
     const ledger = read('.github/workflows/qa-review.yml');
-    expect(ledger.slice(ledger.indexOf('- name: Upload sealed report'), ledger.indexOf('\n  smoke:'))).toMatch(/retention-days: 90\b/);
+    expect(ledger.slice(ledger.indexOf('- name: Upload sealed report'), ledger.indexOf('\n  full-scope:'))).toMatch(/retention-days: 90\b/);
     expect(base({ mainBase: () => 'head' }).base).toBeNull(); // head is on main
     // Reviewed up to the head already (a complete slice ending there): an empty delta, not everything not yet on main.
     expect(base({ checkpoint: 'head' }).base).toBe('head');
@@ -795,7 +797,7 @@ test.describe('spend is capped and only the delta is reviewed', () => {
     expect(src).toMatch(/succeeded\('Smoke check'\) \? sealedReports\(dir, secret, 'qa-smoke\.enc\.json'\)\.find\(\(s\) => s\.head === sha && current\(s\.run\)\)/);
     const wf = read('.github/workflows/qa-review.yml');
     expect(wf).toContain('name: qa-review-${{ steps.review.outputs.head || github.sha }}-${{ github.run_attempt }}');
-    expect(wf).toContain('name: qa-smoke-${{ github.sha }}-${{ github.run_attempt }}');
+    expect(read('.github/workflows/qa-smoke.yml')).toContain('name: qa-smoke-${{ github.event.workflow_run.head_sha }}-${{ github.run_attempt }}');
     expect(read('scripts/qa/review.mjs')).toMatch(/run: \{ id: env\.GITHUB_RUN_ID \|\| null, attempt: env\.GITHUB_RUN_ATTEMPT \|\| null \}/);
   });
 
@@ -1749,9 +1751,10 @@ test.describe('the full review of a release on main', () => {
     return next < 0 ? text.slice(start) : text.slice(start, start + 1 + next);
   };
 
-  test('each job runs where it belongs: delta and smoke on dev, the full review on a push to main only', () => {
+  test('each job runs where it belongs: delta on dev, the full review on a push to main only', () => {
     expect(job('review')).toContain("if: vars.QA_REVIEW_ENABLED != 'false' && (github.ref_name == 'dev' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main'))");
-    expect(job('smoke')).toContain("github.event_name == 'push' && github.ref_name == 'dev'");
+    // No smoke job here since 13.12.2026: it is qa-smoke.yml (its own test below).
+    expect(wf()).not.toMatch(/\n  smoke:\n/);
     expect(job('full')).toContain("if: vars.QA_REVIEW_ENABLED != 'false' && github.event_name == 'push' && github.ref_name == 'main'");
     // A release is never cancelled by the next one, and a main run never shares a group with a dev run.
     // `cancel-in-progress: false` is not enough for the first half: GitHub keeps one pending run per group
@@ -1780,7 +1783,7 @@ test.describe('the full review of a release on main', () => {
     const checkout = review.slice(review.indexOf('actions/checkout@'), review.indexOf('- name: Setup Node.js'));
     expect(checkout).toContain('ref: ${{ github.sha }}');
     expect(checkout).not.toMatch(/inputs\./);
-    for (const name of ['smoke', 'full-scope', 'full']) expect(job(name), name).toContain("github.event_name == 'push'");
+    for (const name of ['full-scope', 'full']) expect(job(name), name).toContain("github.event_name == 'push'");
   });
 
   test('the full review job holds the same guardrails: no install, two secrets, a sealed upload', () => {
@@ -1955,22 +1958,80 @@ test.describe('the smoke check of a deployed revision, dev and production', () =
     for (const route of ['/', '/?auth=signin', '/api/health', '/verify-pack']) expect(SMOKE_ROUTES).toContain(route);
   });
 
-  test('the dev check outwaits a 55-minute deploy pipeline, and its job outlasts the wait (3.0.18 item 10)', async () => {
-    // The pipeline ran 50-54 minutes on 17.10.2026; the check waited 45 inside a 60-minute job and timed out.
+  test('the dev check starts when the deploy pipeline has finished, and the local loop outwaits pipeline and check (13.12.2026)', async () => {
+    // Until 13.12.2026 a job inside qa-review.yml polled up to 105 minutes for the pipeline, and a newer push
+    // cancelled the whole QA run while it waited. Now qa-smoke.yml is started by the finished pipeline.
     const { SMOKE_WAIT } = await lib('smoke.mjs');
     expect(SMOKE_WAIT.pipelineMinutes, 'margin over a 55-minute pipeline').toBeGreaterThanOrEqual(55 + 15);
-    expect(SMOKE_WAIT.jobMinutes, 'pipeline wait, revision wait, setup and checks').toBeGreaterThanOrEqual(SMOKE_WAIT.pipelineMinutes + SMOKE_WAIT.revisionMinutes + 10);
-    const wf = read('.github/workflows/qa-review.yml').replace(/\r\n/g, '\n');
-    const start = wf.indexOf('\n  smoke:\n');
-    const smokeJob = wf.slice(start, start + 1 + wf.slice(start + 1).search(/\n  [a-z-]+:\n/));
-    expect(smokeJob.match(/timeout-minutes: (\d+)/)?.[1], 'qa-review.yml smoke job').toBe(String(SMOKE_WAIT.jobMinutes));
+    expect(SMOKE_WAIT.jobMinutes, 'revision wait, setup and checks').toBeGreaterThanOrEqual(SMOKE_WAIT.revisionMinutes + 5);
+    const smoke = read('.github/workflows/qa-smoke.yml').replace(/\r\n/g, '\n');
+    expect(smoke).toMatch(/on:\n  workflow_run:\n    workflows: \[Secure CI\/CD Pipeline\]\n    types: \[completed\]/);
+    expect(read('.github/workflows/deploy.yml')).toMatch(/^name: Secure CI\/CD Pipeline$/m);
+    expect(smoke.match(/timeout-minutes: (\d+)/)?.[1], 'qa-smoke.yml job').toBe(String(SMOKE_WAIT.jobMinutes));
     // The waits come from SMOKE_WAIT, not from a literal next to the call.
     const cli = read('scripts/qa/smoke.mjs');
     expect(cli).toContain("waitForRun('deploy.yml', sha, { timeoutMs: SMOKE_WAIT.pipelineMinutes * 60_000 })");
+    expect(cli).toContain('QA_PIPELINE_RUN');
     expect(cli).not.toMatch(/\d+ \* 60_000/);
     expect(read('scripts/qa/lib/smoke.mjs')).toContain('timeoutMs = SMOKE_WAIT.revisionMinutes * 60_000');
-    // The local loop waits at least as long as the job may run.
-    expect(read('scripts/qa/await.mjs')).toContain("`--timeout=${SMOKE_WAIT.jobMinutes + 10}`");
+    // The local loop waits for the pipeline and then the check.
+    expect(read('scripts/qa/await.mjs')).toContain("`--timeout=${SMOKE_WAIT.pipelineMinutes + SMOKE_WAIT.jobMinutes + 15}`");
+  });
+
+  test('qa-smoke.yml runs only for a push to dev in this repository, executes only the default branch\'s QA scripts, and seals its result', () => {
+    const smoke = read('.github/workflows/qa-smoke.yml').replace(/\r\n/g, '\n');
+    const yaml = smoke.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+    for (const cond of [
+      "vars.QA_REVIEW_ENABLED != 'false'",
+      "github.event.workflow_run.event == 'push'",
+      "github.event.workflow_run.head_branch == 'dev'",
+      'github.event.workflow_run.head_repository.full_name == github.repository',
+      "github.event.workflow_run.conclusion != 'cancelled'",
+    ]) expect(yaml, cond).toContain(cond);
+    // Read-only token, nothing from the triggering run checked out, no install, no npm.
+    const perms = yaml.slice(yaml.indexOf('permissions:'), yaml.indexOf('jobs:'));
+    expect(perms).toMatch(/contents: read/);
+    expect(perms).toMatch(/actions: read/);
+    expect(perms).not.toMatch(/write/);
+    const checkout = yaml.slice(yaml.indexOf('actions/checkout@'), yaml.indexOf('- name: Setup Node.js'));
+    expect(checkout).not.toMatch(/\bref:/);
+    expect(checkout).toContain('sparse-checkout: scripts/qa');
+    expect(checkout).toContain('persist-credentials: false');
+    expect(yaml).not.toMatch(/npm (ci|install)|npx |head_sha \}\}.*\brun:|git checkout/);
+    for (const uses of yaml.match(/uses: [^\s]+/g) || []) expect(uses).toMatch(/@[0-9a-f]{40}$/);
+    // Secrets and event data reach the script as environment, never as shell text; one secret only.
+    for (const line of yaml.split('\n').filter((l) => /\$\{\{\s*(secrets|github\.event)\./.test(l) && !/^\s*(run-name|name|if):/.test(l) && !/^\s+\$\{\{|^\s+github\.event/.test(l))) {
+      expect(line).toMatch(/^\s+[A-Z_]+: \$\{\{/);
+    }
+    expect([...yaml.matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1])).toEqual(['QA_REVIEW_KEY']);
+    // Named after the pushed commit, so await.mjs finds it; the sealed artifact keeps its name.
+    expect(smoke).toContain('run-name: QA smoke ${{ github.event.workflow_run.head_sha }}');
+    expect(yaml).toContain('QA_HEAD: ${{ github.event.workflow_run.head_sha }}');
+    expect(yaml).toContain('run: node scripts/qa/smoke.mjs');
+    expect(yaml).toMatch(/if-no-files-found: error/);
+  });
+
+  test('await.mjs finds the smoke check by its run name, and a superseded pipeline ends the wait', async () => {
+    const { smokeRunFor } = await lib('gh.mjs');
+    const sha = 'a'.repeat(40);
+    const runs = [
+      { databaseId: 1, displayTitle: `QA smoke ${'b'.repeat(40)}`, status: 'completed', conclusion: 'success', createdAt: '2026-12-13T10:00:00Z' },
+      { databaseId: 2, displayTitle: `QA smoke ${sha}`, status: 'completed', conclusion: 'success', createdAt: '2026-12-13T09:00:00Z' },
+      { databaseId: 3, displayTitle: `QA smoke ${sha}`, status: 'in_progress', conclusion: null, createdAt: '2026-12-13T11:00:00Z' },
+    ];
+    let asked: string[] = [];
+    const list = (args: string[]) => ((asked = args), runs);
+    // The newest run of this commit, by name — a re-run is newer.
+    expect(smokeRunFor('qa-smoke.yml', sha, null, { list, pipeline: () => null })?.databaseId).toBe(3);
+    expect(asked).toEqual(expect.arrayContaining(['--workflow', 'qa-smoke.yml', '--event', 'workflow_run']));
+    // None yet: keep waiting while the pipeline runs or has finished (the check is about to start)...
+    expect(smokeRunFor('qa-smoke.yml', 'c'.repeat(40), null, { list, pipeline: () => ({ status: 'in_progress' }) })).toBeNull();
+    expect(smokeRunFor('qa-smoke.yml', 'c'.repeat(40), null, { list, pipeline: () => ({ status: 'completed', conclusion: 'success' }) })).toBeNull();
+    // ...and stop as superseded when a newer push cancelled the pipeline: no check will come.
+    expect(smokeRunFor('qa-smoke.yml', 'c'.repeat(40), null, { list, pipeline: () => ({ status: 'completed', conclusion: 'cancelled' }) })).toMatchObject({ status: 'completed', conclusion: 'cancelled', pipelineSuperseded: true });
+    expect(smokeRunFor('qa-smoke.yml', 'not-a-sha', null, { list, pipeline: () => null })).toBeNull();
+    const src = read('scripts/qa/await.mjs');
+    expect(src).toContain("await waitForRun('qa-smoke.yml', sha, { timeoutMs: deadline - Date.now(), find: smokeRunFor })");
   });
 
   test('the rollback is named, exactly, and never run', async () => {
@@ -2308,5 +2369,21 @@ test.describe('what the reviewer reads: the lockfile as facts, scripts as code, 
     }
     // Other prose stays prose, and credential files stay unread whatever their extension.
     for (const p of ['docs/ROADMAP.md', 'docs/qa/notes.md', 'README.md', '.env.ps1', 'certs/x.pem']) expect(isReviewable(p), p).toBe(false);
+  });
+});
+
+test.describe('await.mjs keeps its exit-code contract (13.12.2026)', () => {
+  test('an unreadable kill switch is "no result" (2), as the header says, not "work to do" (3)', () => {
+    const { spawnSync } = require('child_process') as typeof import('child_process');
+    // No gh on PATH: the switch cannot be read. The script stops before it needs a key or a run.
+    const out = spawnSync(process.execPath, [path.resolve(ROOT, 'scripts/qa/await.mjs'), 'HEAD'], {
+      cwd: ROOT,
+      env: { PATH: path.dirname(process.execPath), SystemRoot: process.env.SystemRoot || '' },
+      encoding: 'utf8',
+    });
+    expect(out.stdout).toContain('QA_REVIEW_ENABLED could not be read');
+    expect(out.status).toBe(2);
+    const header = read('scripts/qa/await.mjs').split('*/')[0];
+    expect(header).toMatch(/2 {2}no result: .*switch could not be/s);
   });
 });

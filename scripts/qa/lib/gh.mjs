@@ -104,6 +104,24 @@ export function sliceRunFor(workflow, sha, branch = 'dev', { list = ghJson, name
   );
 }
 
+/**
+ * The smoke check of a dev push, or null while none exists (13.12.2026). It runs in qa-smoke.yml, started by the
+ * finished deploy pipeline (`workflow_run`), and such a run belongs to the default branch's head, not to the pushed
+ * commit — so it is found by its name, `QA smoke <sha>` (the workflow's run-name). While none exists, the deploy
+ * pipeline of the commit says why: still running (keep waiting), or cancelled because a newer push superseded it —
+ * then no smoke check will come, and the answer is a completed, cancelled stand-in so the caller stops waiting.
+ */
+export function smokeRunFor(workflow, sha, _branch = null, { list = ghJson, pipeline = (s) => runFor('deploy.yml', s, 'dev') } = {}) {
+  const head = String(sha).replace(/[^0-9a-f]/g, '');
+  if (head.length !== 40) return null;
+  const runs = list(['run', 'list', '--workflow', workflow, '--event', 'workflow_run', '--limit', '50', '--json', 'databaseId,displayTitle,status,conclusion,createdAt,event']) || [];
+  const run = runs.filter((r) => r.displayTitle === `QA smoke ${head}`).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+  if (run) return run;
+  const deploy = pipeline(head);
+  if (deploy?.status === 'completed' && (deploy.conclusion === 'cancelled' || deploy.conclusion === 'skipped')) return { databaseId: null, status: 'completed', conclusion: 'cancelled', pipelineSuperseded: true };
+  return null;
+}
+
 export function jobsOf(runId) {
   return (ghJson(['run', 'view', String(runId), '--json', 'jobs'])?.jobs || []).map((j) => ({ name: j.name, conclusion: j.conclusion || j.status }));
 }
