@@ -206,7 +206,10 @@ export default async function CatalogObjectPage({
             name: `Is ${name} released for ABAP Cloud?`,
             acceptedAnswer: {
               '@type': 'Answer',
-              text: noPath
+              // SAP's verdict and our curated mapping, said apart: the no-path flag is SAP's alone.
+              text: noPath && successor && curated
+                ? `SAP's data names no released successor path for ${name}. Clean-Core.io's curated mapping points to ${successor}; that is our mapping, not SAP's.`
+                : noPath
                 ? `${name} is not released and has no released successor path.`
                 : `Use the released successor ${successor} instead of ${name} for ABAP Cloud / Clean Core compliant development.`,
             },
