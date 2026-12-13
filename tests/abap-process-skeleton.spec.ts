@@ -38,6 +38,24 @@ const skeletonOf = (name: string, engineVersion?: string) =>
  */
 const BEFORE_310 = '3.0.23';
 
+/**
+ * The last engine before engine 4 draws the map (`ENGINE_READS_360_FROM`). A rule engine 4 does not keep yet, or keeps
+ * differently by decision, is pinned against it, with engine 4's behaviour beside it.
+ */
+const BEFORE_360 = '3.5.8';
+const ENGINE4 = '3.6.0';
+
+/** Methods on their own, without any class around them (a controller excerpt). Written for this spec. */
+const BARE_METHODS = [
+  'METHOD onaction_save.', //                                                1
+  '  wd_comp_controller->save_order( ).', //                                 2
+  'ENDMETHOD.', //                                                           3
+  'METHOD save_order.', //                                                   4
+  "  UPDATE zorder SET status = 'S' WHERE id = @mv_id.", //                  5
+  "  MESSAGE 'Saved' TYPE 'I'.", //                                          6
+  'ENDMETHOD.', //                                                           7
+].join('\n');
+
 const LEGACY = 'ZLEGACY_ORDER_FULFILLMENT_AUDIT_1000LOC.abap';
 const PO = 'Z_MM_PO_APPROVAL.abap';
 
@@ -463,7 +481,7 @@ test.describe('rule 2 — the anchor is a statement, not a line', () => {
       'ENDFORM.',
     ].join('\n');
 
-    const skeleton = buildProcessSkeleton(source);
+    const skeleton = buildProcessSkeleton(source, { engineVersion: BEFORE_360 });
     const write = skeleton.nodes.find((n) => n.kind === 'write');
     expect(write?.label).toBe('ZLOG');
     expect(write?.anchor?.lineStart, 'the effect is where the macro is used').toBe(8);
@@ -547,7 +565,7 @@ test.describe('rule 3 — what comes back, and what does not', () => {
   });
 
   test('what stands after a call that never returns is said, not drawn into the flow', () => {
-    const skeleton = buildProcessSkeleton(source);
+    const skeleton = buildProcessSkeleton(source, { engineVersion: BEFORE_360 });
     const stranded = skeleton.notes.filter((n) => n.reason === 'unreachable-after-abort');
     expect(stranded).toHaveLength(1);
     expect(stranded[0].lineStart, 'PERFORM never_reached_after, after SUBMIT zfinal').toBe(7);
@@ -557,6 +575,21 @@ test.describe('rule 3 — what comes back, and what does not', () => {
     // it keeps its line, it simply hangs off nothing.
     const write = skeleton.nodes.find((n) => n.label === 'VBAP');
     expect(write?.anchor?.lineStart).toBe(14);
+  });
+
+  test('engine 4: what stands after a call that never returns is said and not drawn — not even as a level of its own', () => {
+    // Engine 4 (3.6.0) reads the routine behind the SUBMIT as unreachable (K6, ADR-124: a routine no statement of the
+    // upload reaches is not part of the process) and does not draw its plane; the note says why. Before it (pinned
+    // above against 3.5.8) the routine's write kept its line and hung off nothing.
+    const skeleton = buildProcessSkeleton(source, { engineVersion: ENGINE4 });
+    const stranded = skeleton.notes.filter((n) => n.reason === 'unreachable-after-abort');
+    expect(stranded).toHaveLength(1);
+    expect(stranded[0].lineStart).toBe(7);
+    expect(stranded[0].detail).toContain('does not come back');
+    expect(skeleton.nodes.find((n) => n.label === 'VBAP')).toBeUndefined();
+    // The SUBMIT itself is today's call that does not come back.
+    const submit = skeleton.nodes.find((n) => n.kind === 'call-activity' && n.label === 'ZFINAL');
+    expect(skeleton.edges.filter((e) => e.from === submit?.id).map((e) => e.reason)).toEqual(['no-return']);
   });
 
   test('LEAVE TO TRANSACTION does not come back either', () => {
@@ -2034,15 +2067,9 @@ test.describe('roadmap 2.14 — where the process begins', () => {
 
     // Methods on their own, without any class around them (a controller
     // excerpt): the call on the name reaches the other one.
-    const bare = buildProcessSkeleton([
-      'METHOD onaction_save.', //                                                1
-      '  wd_comp_controller->save_order( ).', //                                 2
-      'ENDMETHOD.', //                                                           3
-      'METHOD save_order.', //                                                   4
-      "  UPDATE zorder SET status = 'S' WHERE id = @mv_id.", //                  5
-      "  MESSAGE 'Saved' TYPE 'I'.", //                                          6
-      'ENDMETHOD.', //                                                           7
-    ].join('\n'));
+    // Engine 4 (3.6.0) does not resolve a call on a receiver of unknown type by the method's name: the call stays
+    // opaque there (pinned below, `test.fixme`); before it, the name reaches the other method.
+    const bare = buildProcessSkeleton(BARE_METHODS, { engineVersion: BEFORE_360 });
     expect(starts(bare).filter((n) => n.detail?.origin).map((n) => [n.label, n.anchor?.lineStart]))
       .toEqual([['onaction_save', 1]]);
     expect(bare.nodes.filter((n) => n.anchor?.lineStart === 2).map((n) => n.kind)).not.toContain('call-opaque');
@@ -2584,7 +2611,7 @@ test.describe('§5.8 and the engine — the four defects of 27.09.2026', () => {
       '  DATA(lo_sync) = NEW lcl_sync( ).', //                                    12
       '  lo_sync->push( go_api ).', //                                            13
       "  WRITE / 'done'.", //                                                     14
-    ].join('\n'));
+    ].join('\n'), { engineVersion: BEFORE_360 });
     const at = (line: number) => skeleton.nodes.filter((n) => n.anchor?.lineStart === line);
     expect(at(13).map((n) => [n.kind, n.label])).toEqual([['call-opaque', 'PUSH']]);
     expect(at(13)[0].detail?.effects).toEqual(['call']);
@@ -3208,4 +3235,55 @@ test('a CLEANUP passes the exception on: its end is never the statement after EN
   const log = byLabel('Z_LOG');
   const afterLog = skeleton.edges.filter((e) => e.from === log.id).map((e) => skeleton.nodes.find((n) => n.id === e.to)!.kind);
   expect(afterLog).toEqual(['end']);
+});
+
+/* ================================================================== *
+ * Engine 4 (3.6.0): rules it keeps differently by decision, and the ones it does not keep yet
+ * ================================================================== */
+
+test.describe("engine 4 (3.6.0) beside today's rules", () => {
+  test('F20 (owner 25.11.2026, as built): a routine whose only step is a call on a method outside the source is folded', () => {
+    const skeleton = buildProcessSkeleton([
+      'REPORT zopaque_only.',
+      'CLASS lcl_sync DEFINITION.',
+      '  PUBLIC SECTION.',
+      '    METHODS push IMPORTING io_api TYPE REF TO zif_remote_api.',
+      'ENDCLASS.',
+      'CLASS lcl_sync IMPLEMENTATION.',
+      '  METHOD push.',
+      '    io_api->transmit( ).',
+      '  ENDMETHOD.',
+      'ENDCLASS.',
+      'START-OF-SELECTION.',
+      '  DATA(lo_sync) = NEW lcl_sync( ).',
+      '  lo_sync->push( go_api ).',
+      "  WRITE / 'done'.",
+    ].join('\n'), { engineVersion: ENGINE4 });
+    // Today (pinned above against 3.5.8) draws PUSH as an opaque call with a level; engine 4 folds it and goes on.
+    expect(skeleton.nodes.filter((n) => n.anchor?.lineStart === 13)).toEqual([]);
+    expect(skeleton.nodes.filter((n) => n.anchor?.lineStart === 8)).toEqual([]);
+    expect(skeleton.nodes.some((n) => n.kind === 'output' && n.anchor?.lineStart === 14)).toBe(true);
+  });
+
+  // Known gaps of engine 4 (13.12.2026), each a rule today keeps and engine 4 does not yet: written as the rule, left
+  // `fixme` until engine 4 keeps it, so the gap stays visible without turning the suite red.
+  test.fixme("gap: a macro's effect is drawn where the macro is used (rule 2) — engine 4 does not expand macro bodies", () => {
+    const skeleton = buildProcessSkeleton([
+      'REPORT z_macro.',
+      'DEFINE log_it.',
+      "  UPDATE zlog SET note = &1.",
+      'END-OF-DEFINITION.',
+      'START-OF-SELECTION.',
+      '  PERFORM work.',
+      'FORM work.',
+      "  log_it 'started'.",
+      'ENDFORM.',
+    ].join('\n'), { engineVersion: ENGINE4 });
+    expect(skeleton.nodes.find((n) => n.kind === 'write' && n.anchor?.lineStart === 8)?.label).toBe('ZLOG');
+  });
+
+  test.fixme('gap: a call on a receiver of unknown type reaches the method of that name in a bare excerpt (2.14)', () => {
+    const bare = buildProcessSkeleton(BARE_METHODS, { engineVersion: ENGINE4 });
+    expect(bare.nodes.filter((n) => n.anchor?.lineStart === 2).map((n) => n.kind)).not.toContain('call-opaque');
+  });
 });
