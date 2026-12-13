@@ -7,7 +7,7 @@
   },
   "ruleVersion": "levels fdabf2753d18 · latest@407843e4 · classifications-sap@70ea2bee",
   "catalogVersion": "2024.FPS02 + CR:latest@407843e4 (25467 entries, fetched 2026-10-01)",
-  "engineOutput": "041223493bccca03c359b7501837497b0e04a0cfc2b3f3ca6fd63f9ab1c5fa50",
+  "engineOutput": "f589264f600c24e63f1250fd80a71cdbc5d4866c6dc9e510a2b29e05b10949b1",
   "figures": {
     "findings": 27,
     "distinctFindings": 24,

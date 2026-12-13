@@ -47,6 +47,21 @@ Privacy policy 1.7 names the start mode's four storage entries in the lawyer's w
   keeps it at "Review only". A new test suite must name the generated package it was written for.
 - The analysis report's executive summary fits one A4 sheet again.
 
+### Fixed — QA full review of v3.5.8
+
+- Blocking a project's content (content hold) can no longer lose a write that lands during the move: each document is
+  deleted only in the version that was copied, and the project is re-read until nothing is left. Deleting held
+  content and extending its retention each check and claim the hold in one transaction.
+- The program decision and its findings are read per project and active run, so a new run is never shown with the
+  previous run's decision.
+- From engine 3.5.9 a declared deviation to the on-stack route no longer says no construct needs a decoupled runtime:
+  the side-by-side alternative is set aside by the deviation and names the route's drivers with their lines.
+- The BPMN layout has one routing budget per drawing: a large, branch-heavy program is drawn in seconds instead of
+  minutes; connections beyond the budget are drawn as plain elbows and counted.
+- Case answers handle model replies more strictly.
+- The ABAP Cloud track names classic list output in every branch; a path switch whose AND binds inside parentheses is
+  read operand by operand; storage-key dates must be real calendar days.
+
 ### Changed — privacy and release rule (lawyer's statement 26c)
 
 - Privacy policy 1.7: section 7 names `cc.analyze.opened.…` and `cc.analyze.guide.done` in local storage and
