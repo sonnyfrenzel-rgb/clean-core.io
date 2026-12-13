@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import {
+  FACTS_WAIT_MS,
   GUIDE_AFTER_KEY,
   GUIDE_DONE_KEY,
   GUIDE_ON_KEY,
@@ -213,6 +214,16 @@ test.describe('the replay: four phases, about five seconds (owner decision 1)', 
     expect(phaseAnnouncement(FACTS, 'process')).toBe('Process rebuilt: 25 elements, 7 decision points.');
   });
 
+  test('after a start the sign phase says the run is being signed, and "signed" only once it is', () => {
+    expect(phaseAnnouncement(FACTS, 'sign', false)).toBe('Signing the run.');
+    expect(phaseHeadline(FACTS, 'sign', false).sub).not.toMatch(/is signed/);
+    expect(phaseAnnouncement(FACTS, 'sign', true)).toBe('Run signed.');
+    expect(phaseHeadline(FACTS, 'sign', true).sub).toMatch(/The run is signed/);
+    const opening = read('components/analyze/AnalyzeOpening.tsx');
+    expect(opening).toMatch(/phaseHeadline\(facts, phase, isSigned\)/);
+    expect(opening).toMatch(/phaseAnnouncement\(facts, phase, isSigned\)/);
+  });
+
   test('the run’s fields: severity counts off the signed evidence report, the time as words', () => {
     expect(findingsBySeverity([{ severity: 'High' }, { severity: 'High' }, { severity: 'Critical' }, { severity: 'odd' }])).toEqual({ High: 2, Critical: 1 });
     expect(findingsBySeverity(undefined)).toBeNull();
@@ -377,6 +388,12 @@ test.describe('what the opening screen may say (source guards)', () => {
     expect(page).toMatch(/className=\{covered \? 'h-0 overflow-hidden' : 'contents'\}\s*inert=\{covered\}/);
   });
 
+  test('reduced motion: the three-second close waits for the facts, so the ready frame stands first', () => {
+    // At reduced motion a signed run puts the clock at the ready phase at once; the facts can still be reading.
+    expect(REDUCED_MOTION_AUTO_MS).toBeLessThan(FACTS_WAIT_MS);
+    expect(opening).toMatch(/if \(!reduced \|\| !isReady \|\| !ready\) return undefined;\s*const timer = window\.setTimeout\(\(\) => finish\('auto'\), REDUCED_MOTION_AUTO_MS\);[^]*?\}, \[reduced, isReady, ready\]\);/);
+  });
+
   test('the page decides once, from the address and the browser, and marks the project opened when it plays', () => {
     const page = read('app/(app)/project/[projectId]/analyze/page.tsx');
     expect(page).toMatch(/openingEntry\(\{ search: s, hash, opened: openedBefore\(localStore\(\), projectId\) \}\)/);
@@ -389,6 +406,12 @@ test.describe('what the opening screen may say (source guards)', () => {
     expect(help).toMatch(/Guide: the three views/);
     expect(help).toMatch(/Play the opening again/);
     expect(help).toMatch(/\/\^\\\/project\\\/\[\^\/\]\+\\\/analyze\\\/\?\$\//);
+  });
+
+  test('on a phone the two ways back stand at the foot of the Business view, after its content', () => {
+    const business = read('components/analyze/AnalyzeBusiness.tsx');
+    expect(business).toMatch(/<TargetReferenceLine project=\{project\} \/>\s*<\/div>\s*(\{\/\*[^]*?\*\/\}\s*)?<AnalyzeGuidePhoneEntry \/>\s*<\/StageFrame>/);
+    expect(business.match(/<AnalyzeGuidePhoneEntry \/>/g)).toHaveLength(1);
   });
 
   test('the staging is recorded: ADR-146 and DESIGN.md §1.7 and §5.4 name the third one', () => {

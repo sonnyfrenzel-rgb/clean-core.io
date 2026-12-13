@@ -191,11 +191,12 @@ export default function AnalyzeOpening({
   const shownT = Math.min(at, REPLAY.end);
   const phase: OpeningPhase = phaseAt(shownT);
   const isReady = phase === 'ready';
+  // Reduced motion: the three seconds count from the ready frame, which needs the facts; before them the facts wait applies.
   useEffect(() => {
-    if (!reduced || !isReady) return undefined;
+    if (!reduced || !isReady || !ready) return undefined;
     const timer = window.setTimeout(() => finish('auto'), REDUCED_MOTION_AUTO_MS);
     return () => window.clearTimeout(timer);
-  }, [reduced, isReady]);
+  }, [reduced, isReady, ready]);
 
   /* ---- focus, Esc, the page behind ---- */
   const skipRef = useRef<HTMLButtonElement>(null);
@@ -229,9 +230,9 @@ export default function AnalyzeOpening({
   }, [reduced, isReady, facts]);
 
   const counters = facts ? countersAt(facts, shownT, isSigned) : null;
-  const head = facts ? phaseHeadline(facts, phase) : { title: 'Reading your code', sub: '' };
+  const head = facts ? phaseHeadline(facts, phase, isSigned) : { title: 'Reading your code', sub: '' };
   // The one live line: the phase once the facts are read, and the reading itself before (the skeleton below is silent).
-  const live = facts ? phaseAnnouncement(facts, phase) : 'Reading the signed run';
+  const live = facts ? phaseAnnouncement(facts, phase, isSigned) : 'Reading the signed run';
   const name = processName || facts?.program || fileName;
   const program = facts?.program ?? null;
 

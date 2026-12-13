@@ -452,8 +452,6 @@ export default function AnalyzeBusiness({
       {/* The guide through the three views (ADR-146): one card between the title and the answer, covering nothing. */}
       <AnalyzeGuide projectId={projectId} view="business" facts={{ elements: mapElements }} />
       <AnalyzeGuideAfter projectId={projectId} onWalk={signed !== null ? walk : undefined} />
-      <AnalyzeGuidePhoneEntry />
-
       <div className="flex flex-col gap-4">
         {/* What this program does, and the one invitation (mockup state 3); it steps aside while the tour runs (AB-4). */}
         <WhatThisProgramDoes
@@ -560,6 +558,9 @@ export default function AnalyzeBusiness({
             workspace's Business view until 3.1.0. */}
         <TargetReferenceLine project={project} />
       </div>
+
+      {/* Below `sm`: the guide and the opening again, at the foot of the view. */}
+      <AnalyzeGuidePhoneEntry />
     </StageFrame>
   );
 }

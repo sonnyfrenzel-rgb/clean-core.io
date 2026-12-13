@@ -355,8 +355,11 @@ export function countersAt(facts: OpeningFacts, t: number, signed = true): Openi
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-/** The headline and the line under it, per phase — every number from the facts, a clause left out where one is missing. */
-export function phaseHeadline(facts: OpeningFacts, phase: OpeningPhase): { title: string; sub: string } {
+/**
+ * The headline and the line under it, per phase — every number from the facts, a clause left out where one is missing.
+ * `signed`: the run is signed; after a start the sign phase says it is being signed until it is.
+ */
+export function phaseHeadline(facts: OpeningFacts, phase: OpeningPhase, signed = true): { title: string; sub: string } {
   switch (phase) {
     case 'read':
       return {
@@ -379,14 +382,16 @@ export function phaseHeadline(facts: OpeningFacts, phase: OpeningPhase): { title
         sub: facts.rules !== null ? `${plural(facts.rules, 'rule', 'rules')} the code decides by — limits, values, conditions` : 'The values the code decides by',
       };
     case 'sign':
-      return { title: 'Signing what was found', sub: 'The run is signed. Every figure you see next comes from it.' };
+      return signed
+        ? { title: 'Signing what was found', sub: 'The run is signed. Every figure you see next comes from it.' }
+        : { title: 'Signing what was found', sub: 'The run is being signed. Every figure you see next comes from it.' };
     default:
       return { title: 'Your analysis is ready', sub: 'One signed reading, three ways to read it.' };
   }
 }
 
-/** The one live line per phase (§2.8): the phase and its result, nothing in between. */
-export function phaseAnnouncement(facts: OpeningFacts, phase: OpeningPhase): string {
+/** The one live line per phase (§2.8): the phase and its result, nothing in between; "signed" only once it is. */
+export function phaseAnnouncement(facts: OpeningFacts, phase: OpeningPhase, signed = true): string {
   switch (phase) {
     case 'read':
       return facts.lines !== null ? `Reading the code: ${plural(facts.lines, 'line', 'lines')}.` : 'Reading the code.';
@@ -397,7 +402,7 @@ export function phaseAnnouncement(facts: OpeningFacts, phase: OpeningPhase): str
     case 'rules':
       return facts.rules !== null ? `Rules in the code: ${facts.rules}.` : 'Rules in the code read.';
     case 'sign':
-      return 'Run signed.';
+      return signed ? 'Run signed.' : 'Signing the run.';
     default:
       return 'Analysis ready. Three views: Business, IT, Management.';
   }
