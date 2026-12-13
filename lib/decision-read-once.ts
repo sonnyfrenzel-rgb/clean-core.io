@@ -33,3 +33,14 @@ export function readDecisionOnce(
   READS.set(key, read);
   return read;
 }
+
+/** A decision read as the hook holds it: made for one project and one account (`uid`, `null` when none was signed in). */
+export type HeldDecisionRead = { projectId: string; uid: string | null; state: 'ready' | 'failed'; value: DecisionRead | null };
+
+/**
+ * The held read, only when it was made for this project and the account signed in now: a read of the previous project,
+ * or one made for another account in this tab (its `canDecide` is that account's), never names this one's step.
+ */
+export function ownDecisionRead(read: HeldDecisionRead | null, projectId: string, uid: string | null): HeldDecisionRead | null {
+  return read && read.projectId === projectId && read.uid === uid ? read : null;
+}

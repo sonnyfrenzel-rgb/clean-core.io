@@ -226,7 +226,9 @@ test('one source for the bar, the tool row and the pages: the header works it ou
   const hook = code('hooks/useJourneyNext.ts');
   expect(hook).toContain("if (!demo && hasRun && (!own || own.state === 'failed')) return null;");
   // The read is bound to the project and to the account it was made for (QA review of e00af4745556).
-  expect(hook).toContain('const own = read && read.projectId === projectId && read.uid === (getAuthIfStarted()?.currentUser?.uid ?? null) ? read : null;');
+  expect(hook).toContain('const own = ownDecisionRead(read, projectId, getAuthIfStarted()?.currentUser?.uid ?? null);');
+  // A switch of account in the tab (the profile changes) reads the decision again, for the new account.
+  expect(hook).toContain('}, [demo, projectId, loaded, hasRun, profile]);');
   expect(hook).toContain('own?.value?.canDecide === true');
   const row = code('components/workspace/ToolBar.tsx');
   expect(row).toContain('journeyNextKey === undefined ? shownNext : nextTagShown(tools, journeyNextKey, progress.laterToolOpened) ? journeyNextKey : null;');

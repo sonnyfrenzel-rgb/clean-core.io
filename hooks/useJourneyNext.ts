@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getAuthIfStarted } from '@/lib/firebase';
 import { decisionOfRead, journeyNext, type JourneyNext } from '@/lib/journey-next';
-import { readDecisionOnce } from '@/lib/decision-read-once';
-import type { DecisionRead } from '@/lib/management-overview';
+import { ownDecisionRead, readDecisionOnce, type HeldDecisionRead } from '@/lib/decision-read-once';
 import type { RedesignDecision } from '@/lib/redesign';
 import type { PhaseKey, RailStep } from '@/lib/workflow-steps';
 import { useUserProfile } from '@/hooks/useUserProfile';
@@ -39,7 +38,7 @@ export function useJourneyNext({
   const hasRun = Boolean(steps?.some((s) => s.key === 'analyze' && s.state !== 'empty'));
   // The read is bound to the project it was made for: a read of the previous project never drives this one's way on.
   // `failed` is not "no decision": no step that depends on the decision is named from it.
-  const [read, setRead] = useState<{ projectId: string; uid: string | null; state: 'ready' | 'failed'; value: DecisionRead | null } | null>(null);
+  const [read, setRead] = useState<HeldDecisionRead | null>(null);
   const { profile } = useUserProfile();
 
   useEffect(() => {
@@ -72,7 +71,7 @@ export function useJourneyNext({
     // The demo reads the way on as if its reading were signed, as its Decide page does (`DemoRedesign`).
     const ways = demo ? steps.map((s) => (s.key === 'analyze' ? { ...s, state: 'done' as const, done: true } : s)) : steps;
     // The read is the account's own too: `canDecide` of another account signed in before never names this one's step.
-    const own = read && read.projectId === projectId && read.uid === (getAuthIfStarted()?.currentUser?.uid ?? null) ? read : null;
+    const own = ownDecisionRead(read, projectId, getAuthIfStarted()?.currentUser?.uid ?? null);
     // Not read yet for this project, or the read failed: no step that depends on the decision is named.
     if (!demo && hasRun && (!own || own.state === 'failed')) return null;
     const decision: RedesignDecision = demo || !hasRun ? { stage: 'not-decided', option: null, indicated: null } : decisionOfRead(own?.value ?? null, false);

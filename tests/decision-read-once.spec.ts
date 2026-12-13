@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readDecisionOnce } from '../lib/decision-read-once';
+import { ownDecisionRead, readDecisionOnce } from '../lib/decision-read-once';
 
 /**
  * QA review of e00af4745556: the decision read under way was shared by project only, so an owner's pending read
@@ -40,4 +40,16 @@ test('the same account joins the read under way, and reads afresh once it settle
   await a;
   void readDecisionOnce('p2', 'u', 't', f.impl);
   expect(f.calls).toHaveLength(2);
+});
+
+test('a held read names the step only for its own project and the account signed in now', () => {
+  const held = { projectId: 'p1', uid: 'owner-uid', state: 'ready' as const, value: null };
+  expect(ownDecisionRead(held, 'p1', 'owner-uid')).toBe(held);
+  // The owner's read, after an invited reader signed in in the same tab: not used.
+  expect(ownDecisionRead(held, 'p1', 'reader-uid')).toBeNull();
+  // Signed out since.
+  expect(ownDecisionRead(held, 'p1', null)).toBeNull();
+  // A read of the previous project.
+  expect(ownDecisionRead(held, 'p2', 'owner-uid')).toBeNull();
+  expect(ownDecisionRead(null, 'p1', 'owner-uid')).toBeNull();
 });
