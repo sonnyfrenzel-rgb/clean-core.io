@@ -3,7 +3,9 @@
  * Weekly pipeline health (docs/QA-REVIEW-LOOP.md §9).
  *
  *   node scripts/qa/health.mjs            maintainer: print the state; exit 0 all green, 3 needs attention
- *   node scripts/qa/health.mjs --seal     CI (qa-weekly-health.yml): sealed record, public line says only that it ran
+ *   node scripts/qa/health.mjs --seal     CI (qa-weekly-health.yml): sealed record, public line says only that it ran;
+ *                                         exit 3 when the record needs attention, so the job is red and
+ *                                         scheduled-watch.yml mails the admin
  *   node scripts/qa/health.mjs --brief    SessionStart hook: silent when green, a short context note otherwise
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -25,7 +27,7 @@ const switchState = () => killSwitch('QA_REVIEW_ENABLED');
 
 async function main() {
   if (BRIEF && switchState() !== 'on') return 0;
-  const health = collect({ repo: repo() });
+  const health = await collect({ repo: repo() });
 
   if (SEAL) {
     const secret = process.env.QA_REVIEW_KEY;
@@ -35,6 +37,13 @@ async function main() {
     writeFileSync(join(out, 'qa-health.enc.json'), JSON.stringify(seal(health, secret)));
     console.log('QA pipeline health: completed, sealed');
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### QA pipeline health\n\nCompleted, sealed.\n');
+    // A red record fails the job, so scheduled-watch.yml mails the admin; until 13.12.2026 this returned 0 and the
+    // job ended green on a red record. The public line says only that something needs attention: which workflow
+    // or branch stays in the sealed record (every run's own colour is public anyway).
+    if (!health.ok) {
+      console.log('QA pipeline health: needs attention, details sealed');
+      return 3;
+    }
     return 0;
   }
 

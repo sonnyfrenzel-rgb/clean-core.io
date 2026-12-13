@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 
 /**
  * The GitHub CLI, read-only. The token it runs with in CI has `contents: read`
@@ -28,6 +28,26 @@ export function killSwitch(name, run = gh) {
 
 export function ghJson(args) {
   return JSON.parse(gh(args) || 'null');
+}
+
+/**
+ * `gh` without blocking the event loop, so independent reads can run side by side (the weekly health makes
+ * about sixty of them; one after the other they took ~67 s against the 45 s SessionStart hook). A failure
+ * rejects with the same `stderr`/`message` fields `execFileSync` throws, so `classifyGhError` reads both alike.
+ */
+export function ghAsync(args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    execFile('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
+      if (err) {
+        err.stderr = stderr;
+        reject(err);
+      } else resolve(String(stdout).trim());
+    });
+  });
+}
+
+export async function ghJsonAsync(args) {
+  return JSON.parse((await ghAsync(args)) || 'null');
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

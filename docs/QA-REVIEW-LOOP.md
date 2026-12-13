@@ -372,9 +372,9 @@ but was not allowed to create a pull request, and the red run reported to nobody
 
 | Component | Task |
 |---|---|
-| `.github/workflows/qa-weekly-health.yml` | Mondays 07:30 UTC, after the scheduled jobs at 06:00; read only; result sealed as `qa-health-<run>` |
-| `scripts/qa/lib/health.mjs` | per workflow the latest result (red, dormant, ok), on red the job, step and first error line (redacted); bot branches that are ahead of `main` |
-| `scripts/qa/health.mjs` | `--seal` in CI, `--brief` at session start, without a switch for the maintainer |
+| `.github/workflows/qa-weekly-health.yml` | Mondays 07:30 UTC, after the scheduled jobs at 06:00; read only; result sealed as `qa-health-<run>`. Since 13.12.2026 a record that needs attention fails the job (exit 3; the sealed record is still uploaded), and `scheduled-watch.yml` mails the admin about that red scheduled run — the health check has no mail path of its own. Before, `--seal` always exited 0 and the job ended green on a red record |
+| `scripts/qa/lib/health.mjs` | per workflow the latest result (red, dormant, ok), on red the job, step and first error line (redacted); bot branches that are ahead of `main`. It leaves its own workflow out (its last result only echoes the week before; counting it would keep it red for ever). The ~60 `gh` reads run at most six at a time (`HEALTH_CONCURRENCY`): one after the other they took ~67 s against the 45 s SessionStart hook, now ~15 s |
+| `scripts/qa/health.mjs` | `--seal` in CI (exit 3 on a red record), `--brief` at session start, without a switch for the maintainer |
 | `SessionStart` hook (local `.claude/settings.json`) | brings what is red and open into Claude's context, even if nobody has pushed |
 
 No model, no costs. Since 15.09. the catalog sync no longer creates a pull request,

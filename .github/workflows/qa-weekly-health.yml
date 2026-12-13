@@ -5,8 +5,9 @@ name: QA Weekly Pipeline Health
 # holding an update nobody brought in. No model, no tokens — only reads.
 #
 # Runs after the Monday scheduled jobs (catalog sync and Security CI at 06:00 UTC).
-# The record is sealed like every QA result; the maintainer's session sees the
-# same check at start-up through scripts/qa/health.mjs --brief.
+# The record is sealed like every QA result; a record that needs attention fails the job (exit 3), and
+# scheduled-watch.yml mails the admin about that red scheduled run — no mail path of its own.
+# The maintainer's session sees the same check at start-up through scripts/qa/health.mjs --brief.
 #
 # Revocation: the same variable as the QA review (QA_REVIEW_ENABLED=false).
 on:
@@ -43,6 +44,9 @@ jobs:
         run: node scripts/qa/health.mjs --seal
 
       - name: Upload sealed record
+        # Also after a red record: the check step exits 3 then (so the run is red and scheduled-watch.yml mails
+        # the admin), and the sealed record is what says why.
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: qa-health-${{ github.run_id }}
