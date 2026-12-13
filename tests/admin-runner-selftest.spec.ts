@@ -97,7 +97,7 @@ const NOT_HELD = {
 };
 
 async function signInAsAdmin(page: Page) {
-  await signInViaLanding(page, ADMIN_EMAIL, ADMIN_PASSWORD, { pauseMs: 3000, alsoGermanLabel: true });
+  await signInViaLanding(page, ADMIN_EMAIL, ADMIN_PASSWORD, { alsoGermanLabel: true });
   await page.evaluate(() => window.stop()).catch(() => {});
   try {
     await page.goto('/admin', { waitUntil: 'commit', timeout: 45000 });

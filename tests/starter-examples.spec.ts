@@ -58,7 +58,7 @@ test.describe('Dashboard — starter examples', () => {
     expect(asset.status()).toBe(200);
     expect(await asset.text()).toContain('REPORT z_material_stock_calc');
 
-    await signInViaLanding(page, EMAIL, PASSWORD, { pauseMs: 3000, alsoGermanLabel: true });
+    await signInViaLanding(page, EMAIL, PASSWORD, { alsoGermanLabel: true });
     await page.evaluate(() => window.stop());
 
     try {
@@ -118,7 +118,7 @@ test.describe('Dashboard — starter examples', () => {
     // 16.10.2026, lib/shipped-example-fingerprint.ts), so Start goes straight
     // through; a changed one is held by tests/shipped-example-fingerprint.spec.ts.
     test.setTimeout(120 * 1000);
-    await signInViaLanding(page, EMAIL, PASSWORD, { pauseMs: 3000, alsoGermanLabel: true });
+    await signInViaLanding(page, EMAIL, PASSWORD, { alsoGermanLabel: true });
     await page.evaluate(() => window.stop());
     // The gallery at the start of an analysis, which every account has (AB-14a:
     // a new account's /dashboard shows its first view instead).

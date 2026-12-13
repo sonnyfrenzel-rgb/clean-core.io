@@ -93,7 +93,7 @@ async function withholdAccessAnswer(page: Page) {
 
 /** The document stands in the IT view (ADR-130); the stage-off reason under the business questions, the default view. */
 async function openDesign(page: Page, projectId: string, email = EMAIL, view: 'business' | 'it' = 'business') {
-  await signInViaLanding(page, email, SIGN_IN, { pauseMs: 3500 });
+  await signInViaLanding(page, email, SIGN_IN);
   await page.goto(`/project/${projectId}/design?view=${view}`, { waitUntil: 'domcontentloaded' });
 }
 

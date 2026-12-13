@@ -98,7 +98,7 @@ test.beforeAll(async ({ request }) => {
 test('a run of the example, started on the Analyze page', async ({ page }) => {
   test.setTimeout(300 * 1000);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await signInViaLanding(page, EMAIL, EMULATOR_PASSWORD, { pauseMs: 3500 });
+  await signInViaLanding(page, EMAIL, EMULATOR_PASSWORD);
   await page.goto(`/project/${PROJECT_ID}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-stage-title]', { timeout: 60000 });
 
@@ -219,7 +219,7 @@ test('with a model narrative stored, the head says which part is the proposal', 
     analysis: JSON.stringify({ summary: 'The program approves emergency purchase requisitions and writes their status back to EBAN.' }),
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await signInViaLanding(page, EMAIL, EMULATOR_PASSWORD, { pauseMs: 3500 });
+  await signInViaLanding(page, EMAIL, EMULATOR_PASSWORD);
   await page.goto(`/project/${NARRATIVE_ID}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
   const head = page.locator('[data-analysis-answer]');
   await expect(head).toBeVisible({ timeout: 90000 });

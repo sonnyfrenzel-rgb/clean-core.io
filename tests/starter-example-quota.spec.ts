@@ -514,7 +514,7 @@ test.describe('the screen says what the click costs, before the click', () => {
     await clearProjects();
     await resetAccount({ starterExamplesUsed: { [EXAMPLE.name]: true } });
 
-    await signInViaLanding(page, EMAIL, SIGN_IN, { pauseMs: 3000, alsoGermanLabel: true });
+    await signInViaLanding(page, EMAIL, SIGN_IN, { alsoGermanLabel: true });
     await page.evaluate(() => window.stop()).catch(() => {});
     await page.goto('/dashboard', { waitUntil: 'commit', timeout: 45000 }).catch(async () => {
       await page.evaluate(() => window.stop()).catch(() => {});
@@ -573,7 +573,7 @@ test.describe('the screen says what the click costs, before the click', () => {
         /* storage refused: the tiles stand */
       }
     });
-    await signInViaLanding(page, EMAIL, SIGN_IN, { pauseMs: 3000, alsoGermanLabel: true });
+    await signInViaLanding(page, EMAIL, SIGN_IN, { alsoGermanLabel: true });
     await page.evaluate(() => window.stop()).catch(() => {});
     try {
       await page.goto('/dashboard', { waitUntil: 'commit', timeout: 45000 });

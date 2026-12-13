@@ -153,7 +153,7 @@ async function holdModel(page: Page) {
 test('the Transformation stage generates from it instead of saying the inputs are gone', async ({ page }) => {
   test.setTimeout(240 * 1000);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await signInViaLanding(page, EMAIL, EMULATOR_PASSWORD, { pauseMs: 3500 });
+  await signInViaLanding(page, EMAIL, EMULATOR_PASSWORD);
   await holdModel(page);
   const modelAsked = page.waitForRequest((r) => r.url().includes('/api/gemini'), { timeout: 120000 }).then(() => true, () => false);
   await page.goto(`/project/${PROJECT_ID}/transformation`, { waitUntil: 'domcontentloaded' });

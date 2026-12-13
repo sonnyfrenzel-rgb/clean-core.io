@@ -67,7 +67,7 @@ test.beforeAll(async () => {
 
 async function openEconomics(page: Page, email: string, project = PROJECT) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signInViaLanding(page, email, SIGN_IN, { pauseMs: 3500 });
+  await signInViaLanding(page, email, SIGN_IN);
   await page.goto(`/project/${project}/tco`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-economics-page]', { timeout: 60000 });
 }

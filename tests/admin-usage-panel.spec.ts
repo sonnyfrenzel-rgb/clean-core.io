@@ -108,7 +108,7 @@ test.describe('Admin Console — Usage & Quota panel', () => {
   });
 
   async function signInAsAdmin(page: import('@playwright/test').Page) {
-    await signInViaLanding(page, ADMIN_EMAIL, ADMIN_PASSWORD, { pauseMs: 3000, alsoGermanLabel: true });
+    await signInViaLanding(page, ADMIN_EMAIL, ADMIN_PASSWORD, { alsoGermanLabel: true });
     await page.evaluate(() => window.stop()).catch(() => {});
 
     try {
