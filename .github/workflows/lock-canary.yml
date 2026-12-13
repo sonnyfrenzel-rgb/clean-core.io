@@ -1,0 +1,46 @@
+name: Lock Canary
+
+# Every morning: does `npm ci` still accept the committed lock, with the npm CI uses (the one bundled with Node 22)
+# and the npm the Cloud Run buildpack uses (11)? On 06.12.2026 upstream published js-yaml 4.3.3; a range override in
+# package.json made the lock invalid without a commit, and every `npm ci` — CI, Security CI, the weekly SAP syncs —
+# failed for a week before anyone pushed. The overrides are exact since 13.12.2026 (tests/overrides-pinned-guard.spec.ts),
+# so this should stay green; when it does not, the run fails and `scheduled-watch.yml` mails the admin the same morning.
+#
+# Read-only: no install scripts, no secrets, nothing written.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    name: npm ci accepts the lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        npm: ['bundled', '11']
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: npm ci --dry-run (npm ${{ matrix.npm }})
+        env:
+          NPM_LINE: ${{ matrix.npm }}
+        run: |
+          if [ "$NPM_LINE" = "bundled" ]; then
+            npm --version
+            npm ci --dry-run --ignore-scripts --no-audit --no-fund
+          else
+            npx --yes "npm@$NPM_LINE" --version
+            npx --yes "npm@$NPM_LINE" ci --dry-run --ignore-scripts --no-audit --no-fund
+          fi

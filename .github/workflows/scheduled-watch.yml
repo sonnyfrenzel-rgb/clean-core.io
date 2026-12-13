@@ -1,0 +1,79 @@
+name: Scheduled Run Watch
+
+# Mails the admin the moment a scheduled run fails (13.12.2026). The weekly SAP syncs and Security CI were red from
+# 07.12.2026 for a week and nobody heard of it: the syncs have no alert at all, and Security CI's own alert job runs
+# `npm ci` first and died on the very lock error it was meant to report (run 47760777185).
+#
+# So this job depends on nothing that can share the failure it reports: no checkout, no npm, no repository code —
+# only Node's built-in fetch to Resend. It reads no log of the failed run either; the mail names the workflow and
+# links to the run. The repository is public: the job prints neither the recipient nor the mail.
+#
+# `workflow_run` runs this file as it stands on the default branch, with secrets; that is safe here because nothing
+# from the triggering run is checked out or executed, and only scheduled runs of `main` (or a manual test) count.
+
+on:
+  workflow_run:
+    workflows:
+      - Security CI
+      - Sync SAP Cloudification Repository
+      - Sync SAP Architecture Center
+      - Sync DSAG ABAP Guide
+      - Sync SAP Identifiers
+      - Sync SAP References
+      - Weekly Usage Report
+      - QA Weekly Pipeline Health
+      - Lock Canary
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Send a test mail to check the path'
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  mail:
+    name: Mail the admin about a red scheduled run
+    if: >-
+      ${{ (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'failure' &&
+           github.event.workflow_run.event == 'schedule' &&
+           github.event.workflow_run.head_branch == 'main') ||
+          (github.event_name == 'workflow_dispatch' && inputs.test_alert) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send the alert
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_RECIPIENT: ${{ secrets.REPORT_RECIPIENT }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name || 'Scheduled Run Watch (test)' }}
+          FAILED_RUN_URL: ${{ github.event.workflow_run.html_url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+          STARTED_AT: ${{ github.event.workflow_run.run_started_at || github.event.repository.updated_at }}
+          TEST_ALERT: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          node --input-type=module -e '
+            const { RESEND_API_KEY: key, REPORT_RECIPIENT: to, WORKFLOW_NAME: name, FAILED_RUN_URL: url, STARTED_AT: at, TEST_ALERT } = process.env;
+            if (!key || !to) throw new Error("RESEND_API_KEY or REPORT_RECIPIENT is not set");
+            const test = TEST_ALERT === "true";
+            const subject = (test ? "[Test] " : "") + "Scheduled run failed: " + name;
+            const text = [
+              test ? "This is a test of the alert path; nothing failed." : "A scheduled run on main failed.",
+              "",
+              "Workflow: " + name,
+              "Started:  " + (at || "unknown"),
+              "Run:      " + url,
+              "",
+              "Read the failing step with: gh run view <id> --log-failed",
+              "— Clean-Core.io scheduled-watch.yml",
+            ].join("\n");
+            const res = await fetch("https://api.resend.com/emails", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+              body: JSON.stringify({ from: "Clean-Core.io Pipeline <info@clean-core.io>", to: [to], subject, text }),
+            });
+            if (!res.ok) throw new Error("Resend rejected the alert: " + res.status);
+            console.log("alert sent for one failed run (recipient and body withheld: public log)");
+          '

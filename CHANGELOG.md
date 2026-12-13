@@ -30,6 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tool row and the Testing page read one testing state: a run the server has a receipt for counts as passed on
   both, verdicts set by hand read "Marked as passed" on both.
 
+### Added — a red scheduled run reaches the admin the same day
+
+- `scheduled-watch.yml` mails the admin the moment a scheduled run on `main` fails — the SAP syncs, Security CI, the
+  usage report, the weekly health check and the lock canary. It needs no checkout, no npm and no repository code, so
+  it cannot fail with the run it reports (Security CI's own alert job ran `npm ci` first and died on the lock error it
+  was meant to report). A guard keeps every scheduled workflow on its list.
+- `lock-canary.yml` checks every morning that `npm ci` accepts the lock on `main`, with the npm bundled with Node 22
+  (CI) and with npm 11 (the Cloud Run buildpack).
+
 ### Fixed
 
 - `npm ci` failed in CI and in the weekly SAP catalog sync since 07.12.2026: js-yaml 4.3.3 and 3.15.3 were published,
