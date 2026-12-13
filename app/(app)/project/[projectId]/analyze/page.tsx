@@ -320,7 +320,7 @@ function BehindOpening({
     <>
       {covered ? <AnalyzeOpening project={project} fresh={opening.fresh} onDone={onDone} /> : null}
       <div
-        data-analyze-behind-opening={covered ? 'covered' : undefined}
+        data-analyze-behind-opening={covered ? 'covered' : 'open'}
         className={covered ? 'h-0 overflow-hidden' : 'contents'}
         inert={covered}
         aria-hidden={covered || undefined}

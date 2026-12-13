@@ -6,7 +6,16 @@ import clsx from 'clsx';
 import CcButton from '@/components/cc/Button';
 import { useAnalyzeGuide } from '@/hooks/useAnalyzeGuide';
 import { switchStageView } from '@/lib/location-search';
-import { GUIDE_VIEWS, guideStop, nextGuideView, previousGuideView, type GuideFacts, type GuideView } from '@/lib/analyze-opening';
+import {
+  ANALYZE_GUIDE_ASK_EVENT,
+  ANALYZE_OPENING_ASK_EVENT,
+  GUIDE_VIEWS,
+  guideStop,
+  nextGuideView,
+  previousGuideView,
+  type GuideFacts,
+  type GuideView,
+} from '@/lib/analyze-opening';
 
 const VIEW_NAMES: Readonly<Record<GuideView, string>> = { business: 'Business', it: 'IT', management: 'Management' };
 
@@ -233,6 +242,24 @@ export function AnalyzeGuideAfter({ projectId, onWalk }: { projectId: string; on
           Close
         </CcButton>
       </span>
+    </div>
+  );
+}
+
+/**
+ * Below `sm` the shell's Help menu is not drawn, so the two entries it holds on Analyze — the guide and the opening —
+ * stand here as quiet buttons at the foot of the Business view (owner decision 13.12.2026). They send the same events
+ * the Help menu sends; nothing else changes.
+ */
+export function AnalyzeGuidePhoneEntry() {
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-cc-line pt-4 sm:hidden" data-analyze-guide-phone="">
+      <CcButton variant="ghost" icon={<UserRound size={16} aria-hidden={true} />} onClick={() => window.dispatchEvent(new Event(ANALYZE_GUIDE_ASK_EVENT))} data-analyze-guide-phone-guide="">
+        Guide: the three views
+      </CcButton>
+      <CcButton variant="ghost" icon={<Play size={16} aria-hidden={true} />} onClick={() => window.dispatchEvent(new Event(ANALYZE_OPENING_ASK_EVENT))} data-analyze-guide-phone-opening="">
+        Play the opening again
+      </CcButton>
     </div>
   );
 }

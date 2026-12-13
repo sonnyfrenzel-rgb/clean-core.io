@@ -56,9 +56,9 @@ export function handoverFileName(program: string, kind: 'docx' | 'md' | 'html' |
   const base = handoverBase(program);
   if (kind === 'auditpack') return `${base}_AuditPack.zip`;
   if (kind === 'xlsx') return `${base}-analysis-tables.xlsx`;
-  if (kind === 'zip') return `${base}-analysis-handover.zip`;
+  if (kind === 'zip') return `${base}-analysis-report.zip`;
   if (kind.startsWith('csv:')) return `${base}-${kind.slice(4)}.csv`;
-  return `${base}-analysis-handover.${kind}`;
+  return `${base}-analysis-report.${kind}`;
 }
 
 /* ------------------------------------------------------------------ the document formats */

@@ -13,7 +13,7 @@ import CcSkeleton from '@/components/cc/Skeleton';
 import ProjectNoAccess from '@/components/ProjectNoAccess';
 import AroundTheMap, { WhatThisProgramDoes } from '@/components/analyze/AroundTheMap';
 import AnalyzeEndings from '@/components/analyze/AnalyzeEndings';
-import AnalyzeGuide, { AnalyzeGuideAfter } from '@/components/analyze/AnalyzeGuide';
+import AnalyzeGuide, { AnalyzeGuideAfter, AnalyzeGuidePhoneEntry } from '@/components/analyze/AnalyzeGuide';
 import { useAnalyzeGuide } from '@/hooks/useAnalyzeGuide';
 import WhatNextCard from '@/components/analyze/WhatNextCard';
 import CommandSearch from '@/components/workspace/CommandSearch';
@@ -452,6 +452,7 @@ export default function AnalyzeBusiness({
       {/* The guide through the three views (ADR-146): one card between the title and the answer, covering nothing. */}
       <AnalyzeGuide projectId={projectId} view="business" facts={{ elements: mapElements }} />
       <AnalyzeGuideAfter projectId={projectId} onWalk={signed !== null ? walk : undefined} />
+      <AnalyzeGuidePhoneEntry />
 
       <div className="flex flex-col gap-4">
         {/* What this program does, and the one invitation (mockup state 3); it steps aside while the tour runs (AB-4). */}

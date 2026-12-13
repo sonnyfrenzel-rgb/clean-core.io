@@ -336,7 +336,7 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
     expect(handoverZipped(new Set<HandoverFormat>(['docx', 'pdf']))).toBe(false);
     expect(handoverZipped(new Set<HandoverFormat>(['csv', 'md']))).toBe(false);
     expect(handoverFileCount(new Set<HandoverFormat>(['csv']))).toBe(3);
-    expect(handoverFileName('Z MM/PO', 'zip')).toBe('Z_MM_PO-analysis-handover.zip');
+    expect(handoverFileName('Z MM/PO', 'zip')).toBe('Z_MM_PO-analysis-report.zip');
     expect(analysisHandoverHref('p 1')).toBe('/project/p%201/analyze/handover');
     expect(analysisHandoverHref('p 1', 'it')).toBe('/project/p%201/analyze/handover?view=it');
   });
