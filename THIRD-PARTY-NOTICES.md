@@ -128,6 +128,30 @@ validate generated object files. **Changes:** schemas copied unchanged into
 `lib/generated/aff-schemas/`, next to the upstream `LICENSE` with its copyright and
 permission notice; metadata and hashes synced weekly.
 
+## ABAP open-source namespaces (namespace, project, URL)
+
+The IT view names the open-source project behind an object in a namespace SAP has
+registered for open source. The list of those namespaces, with each project's
+description and URL, comes from **SAP/abap-open-source-namespaces**
+(https://github.com/SAP/abap-open-source-namespaces, `README.md` at commit
+`d6e56a9e`), © 2024 SAP SE or an SAP affiliate company and
+abap-open-source-namespaces contributors. It is licensed under the Apache License,
+Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). It is used in
+`lib/abap/open-source-namespaces.ts`. **Changes:** only the namespace, description
+and project URL columns are taken. The development and repair keys in the same
+table are left out.
+
+## BPMN MIWG test suite (test fixtures only)
+
+The import tests read three reference models as SAP Signavio Process Manager
+19.9.0 exported them. They come from the **BPMN Model Interchange Working Group
+test suite** (https://github.com/bpmn-miwg/bpmn-miwg-test-suite, commit
+`4d7d9ffd33387613bf865d791c84c0c67ced03a3`) and are licensed under the Creative
+Commons Attribution 3.0 Unported License
+(https://creativecommons.org/licenses/by/3.0/). They sit in
+`tests/fixtures/bpmn-miwg/`, unchanged, next to the upstream licence notice. They
+are never served or bundled.
+
 ## Trademarks
 
 SAP, S/4HANA, ABAP and other SAP product and service names are trademarks or
