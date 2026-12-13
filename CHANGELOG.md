@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.5.8] — 2026-12-13
+
+Level A–D the way SAP counts it, a first look that explains itself, and a report people want to read. Three
+releases in one (3.5.6, 3.5.7, 3.5.8): one next step, the same everywhere; an opening screen and a guide through the
+three views when a project is first opened; the Analysis report with a live A4 preview; the decided target wins over
+the engine's route; SAP's clean core skills, the partner classifications and the pinned 2025 FPS02 list taken in; and
+from engine 3.5.8 the levels follow SAP's own notes. Under the hood: exact dependency pins, Node 22 everywhere, a red
+scheduled run reaches the admin the same day, and main deploys wait for the owner's approval.
+
+### Changed — Level A–D the way SAP counts it (engine 3.5.8, owner decision 13.12.2026)
+
+- From engine 3.5.8 the levels follow SAP's clean core skills: a deprecated released object keeps its classification
+  (with a new information finding "deprecated, successor X" that costs no points); a notToBeReleased object is B where
+  SAP's classification file lists it as classic API and C on its own; D stays for objects without an API; code in
+  classic ABAP is at most level B, and the map's level overlay says so. Runs of earlier engines keep their levels and
+  findings, byte for byte.
+- Classes like CL_BCS become classic-API findings naming SAP's successor; the BAdI, batch-input and exit findings cite
+  Note 3578329 (a kernel-based BAdI is level A; batch input B or C; user exits and VOFM routines B or D).
+- The engine reads the partner classification files: a partner's noAPI or classic-API objects become findings worded
+  as the partner's statement, with file and commit — never as SAP's.
+- Level A–D stays orientation and never enters the signed audit pack.
+
+### Fixed — found through SAP's and the community's own GitHub material
+
+- Generated RAP classes name the length of one-character types in TYPES statements (`TYPE c LENGTH 1`), which ABAP
+  requires in classes (scaffold version 25).
+- The generated CAP package connects API_BUSINESS_PARTNER as OData V2, as SAP's CAP sample does; it was declared V4
+  next to a V2 path.
+- Inclusive, event-based and complex gateways in an imported BPMN file (e.g. from SAP Signavio) stay in the revision
+  comparison and the counts; tested against SAP Signavio's own BPMN MIWG exports.
+- The IT view names the open-source project behind objects in namespaces SAP registered for open source (/ABAPGIT/,
+  /APMG/, /Z2UI5/ and 14 more) instead of "namespace not determined".
+- The tool row no longer shows "Next: Economics" for a moment before the decision is read.
+- Under reduced motion the opening's "Open the analysis" takes the focus once it stands.
+
+### Changed — tests and CI
+
+- The CI shard plan is re-measured from a green main run; an unmeasured spec counts at the median of its class.
+  Dead waits removed (`networkidle` on signed-in pages, the fixed 4 s pause after every sign-in, fixed waits in the
+  third-party capture). A red e2e shard uploads its traces for 7 days. A rendered run-guard spec covers every tool
+  after Analyze. The seven `playwright.port*.config.ts` are gone.
+
 ### Changed — One next step, the same everywhere (3.5.6, UX audit of the next-step bar, owner 03.12.2026)
 
 - One rule table (`lib/next-step-rule.ts`) decides the next step for every project state, and the bar, the tool row,

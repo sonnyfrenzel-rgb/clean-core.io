@@ -3,7 +3,7 @@
     "path": "docs/korpus/referenzkorpus-v2.1.md",
     "sha256": "910c62dce72232a0f866b71ad22c4f2dc1e8c72e790b6ad06945f45ebda9fd6c"
   },
-  "written": "2026-11-22",
+  "written": "2026-12-13",
   "entries": [
     {
       "case": "CC-001",
@@ -475,8 +475,8 @@
     {
       "case": "CC-004",
       "class": "level",
-      "state": "disagree",
-      "verdict": "nicht-vergleichbar",
+      "state": "agree",
+      "verdict": null,
       "scope": {
         "compared": 1,
         "total": 1
@@ -490,7 +490,7 @@
           "note": "Vergleichbar nur, wenn der Fall ein einzelnes Level nennt und die Engine überhaupt ein Objekt gesehen hat."
         }
       ],
-      "reason": "Korpus B · Engine (schlechteste Katalognote über 1 Objekt(e)) D. Die Engine urteilt strenger, und der Fall stützt sein Level nicht auf einen katalogisierten Nachfolger. Der Korpus vergibt ein Level je Artefakt unter einem Regelvertrag, die Engine eine Katalognote je Objekt; ein Artefaktlevel gibt es in lib/abap/ nicht."
+      "reason": "Korpus B · Engine (schlechteste Katalognote über 1 Objekt(e)) B"
     },
     {
       "case": "CC-004",
@@ -8074,8 +8074,8 @@
     {
       "case": "CC-055",
       "class": "level",
-      "state": "disagree",
-      "verdict": "nicht-vergleichbar",
+      "state": "agree",
+      "verdict": null,
       "scope": {
         "compared": 1,
         "total": 1
@@ -8089,7 +8089,7 @@
           "note": "Vergleichbar nur, wenn der Fall ein einzelnes Level nennt und die Engine überhaupt ein Objekt gesehen hat."
         }
       ],
-      "reason": "Korpus C · Engine (schlechteste Katalognote über 2 Objekt(e)) D. Die Engine urteilt strenger, und der Fall stützt sein Level nicht auf einen katalogisierten Nachfolger. Der Korpus vergibt ein Level je Artefakt unter einem Regelvertrag, die Engine eine Katalognote je Objekt; ein Artefaktlevel gibt es in lib/abap/ nicht."
+      "reason": "Korpus C · Engine (schlechteste Katalognote über 2 Objekt(e)) C"
     },
     {
       "case": "CC-055",
