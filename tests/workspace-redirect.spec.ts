@@ -160,6 +160,9 @@ test.describe('the ways in land there without a hop', () => {
     const page = read('app/(app)/project/[projectId]/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect(page).toContain('workspaceRedirectHref');
     expect(page).toContain('router.replace');
+    // The fragment the old address carried (`#steering-one-pager`, …) goes into the table above, and on to the target.
+    expect(page).toMatch(/workspaceRedirectHref\(\{ projectId, search: window\.location\.search, hash: window\.location\.hash \}\)/);
+    expect(page).toMatch(/router\.replace\(target,[^)]*\);[^]*?window\.location\.replace\(target\)/);
     for (const gone of ['WorkspaceShell', 'loadProjectAndHydrate', 'getDb', 'updateDoc', 'layerRedirect']) {
       expect(page, gone).not.toContain(gone);
     }
