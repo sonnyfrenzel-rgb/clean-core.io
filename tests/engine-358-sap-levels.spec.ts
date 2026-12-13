@@ -354,14 +354,16 @@ test.describe('Level A–D stays orientation, outside every signed field', () =>
   });
 
   test('every display that looks up levels for a project names the engine of the run, so an older run keeps its levels', () => {
-    // QA review of dc103d19e0d3: the Analyze page asked without it, and the route then graded by the release's rule.
-    const callers = [
-      'app/(app)/project/[projectId]/analyze/page.tsx',
-      'hooks/useAnalysisHandover.ts',
-      'hooks/useFitByPlatform.ts',
-      'components/workspace/PublicCloudFitPanel.tsx',
-      'hooks/useProcessOverlays.ts',
-    ];
+    // Every caller of the lookup, found by scanning the source — a display added later cannot be forgotten here.
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(path.join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [path.join(dir, e.name)] : [],
+      );
+    const callers = ['app', 'components', 'hooks', 'lib']
+      .flatMap(walk)
+      .filter((f) => !f.endsWith(path.join('hooks', 'useAbcdCatalogLookup.ts')))
+      .filter((f) => /useAbcdCatalogLookup\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    expect(callers.length).toBeGreaterThanOrEqual(6);
     for (const file of callers) {
       const calls = fs.readFileSync(path.join(ROOT, file), 'utf8').match(/useAbcdCatalogLookup\([^;]*\);/g) ?? [];
       expect(calls.length, file).toBeGreaterThan(0);

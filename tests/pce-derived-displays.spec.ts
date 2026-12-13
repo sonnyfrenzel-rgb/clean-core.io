@@ -228,7 +228,7 @@ test.describe('a PCE project gets the same grade in the core result and each der
       ['components/workspace/PublicCloudFitPanel.tsx', /useAbcdCatalogLookup\(lookupObjects, project \? catalogLookupTargetOf\(project\) : null, engineVersionOfProject\(project\)\)/],
       // Since 3.5.8 the overlay also names the run's engine: the level rule is versioned with it.
       ['hooks/useProcessOverlays.ts', /useAbcdCatalogLookup\(objects, catalogTarget, engineVersion\)/],
-      ['components/analyze/UsageRiskMatrix.tsx', /useAbcdCatalogLookup\(lookupObjects, target\)/],
+      ['components/analyze/UsageRiskMatrix.tsx', /useAbcdCatalogLookup\(lookupObjects, target, engineVersion\)/],
       // Documentation draws no map since ADR-127 (Figure 1 is read-only, without levels): no lookup there.
       // The demo's map stands in its Analyze, Business since v3.1.0 (AB-2, O10).
       ['components/demo/DemoAnalyzeBusiness.tsx', /catalogTarget=\{catalogLookupTargetOf\(project\)\}/],

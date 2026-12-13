@@ -47,16 +47,19 @@ export function UsageRiskMatrixFor({
   findings,
   route,
   target,
+  engineVersion = null,
 }: {
   usageReport: UsageReport;
   findings: EvidenceFinding[];
   route: ExtensibilityRouteReport;
   /** The project's target profile (`catalogLookupTargetOf`) — the lookup is made under it. */
   target: CatalogLookupTarget | null;
+  /** The engine version of the project's run: a run of an earlier engine is graded by that engine's level rule. */
+  engineVersion?: string | null;
 }) {
   const objectNames = useMemo(() => usageJoinObjectNames(usageReport, { findings }), [usageReport, findings]);
   const lookupObjects = useMemo(() => objectNames.map((name) => ({ name })), [objectNames]);
-  const lookup = useAbcdCatalogLookup(lookupObjects, target);
+  const lookup = useAbcdCatalogLookup(lookupObjects, target, engineVersion);
 
   // Kept as a useMemo that runs unconditionally (rules of hooks), but only
   // actually joins once the path lookup is ready — see the header comment.

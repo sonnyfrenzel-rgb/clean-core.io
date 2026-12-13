@@ -1419,6 +1419,7 @@ function AnalyzeScorePage() {
               findings={evidenceFindings}
               route={routeReport}
               target={project ? catalogLookupTargetOf(project) : null}
+              engineVersion={engineVersionOfProject(project)}
             />
           </SectionBoundary>
         )}
