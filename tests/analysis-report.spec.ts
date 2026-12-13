@@ -318,6 +318,31 @@ test.describe('the pages', () => {
     expect(parts.every((t) => t.head.join() === 'A,B')).toBe(true);
     expect(parts.reduce((n, t) => n + t.rows.length, 0)).toBe(120);
   });
+
+  test('the executive summary of Z_MM_PO_APPROVAL is estimated to fit one sheet in every preset, the decision box with it', () => {
+    // 3.5.9: the process handover spilled the decision box alone onto a third sheet. The mockup (doc-2-summary) has
+    // the answer, the figures, the waterfall, levels and route, and the decision on one sheet.
+    const input = exampleInput();
+    for (const preset of HANDOVER_PRESETS) {
+      const pages = paginateReport(handoverDocument(input, opts(PRESET_CHAPTERS[preset]))).filter((p) => p.chapter === 'summary');
+      expect(pages.length, preset).toBe(1);
+      expect(pages[0].blocks.map((b) => b.k), preset).toContain('decision');
+      expect(pages[0].blocks.map((b) => b.k), preset).toContain('waterfall');
+    }
+  });
+
+  test('a block drawn as nothing takes no gap: the provenance mark under the chapter title costs no room', () => {
+    const doc = handoverDocument(exampleInput(), opts(PRESET_CHAPTERS.process));
+    const summary = doc.chapters[0];
+    const blocks = reportBlocks(summary);
+    expect(blocks.some((b) => b.k === 'mark')).toBe(true);
+    // A budget that holds exactly the drawn blocks and their gaps: with a gap charged for the mark it would not fit.
+    const heights = (b: ReportBlock) => (b.k === 'mark' ? 0 : 20);
+    const drawn = blocks.filter((b) => b.k !== 'mark').length;
+    const exact = drawn * 20 + (drawn - 1) * 10;
+    const pages = paginateReport({ ...doc, chapters: [summary] }, { heightOf: heights, budget: exact }).filter((p) => p.chapter === 'summary');
+    expect(pages.length).toBe(1);
+  });
 });
 
 test.describe('screened in every spelling', () => {

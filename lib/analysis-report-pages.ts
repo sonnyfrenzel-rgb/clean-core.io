@@ -104,14 +104,15 @@ function rowEstimate(cells: readonly string[], cols: number): number {
 export function estimateHeight(b: ReportBlock): BlockHeight {
   switch (b.k) {
     case 'h':
-      return b.level <= 2 ? 66 : 34;
+      return b.level <= 2 ? 50 : 34;
     case 'sub':
-      return 38;
+      // One line of 13 px with its chip, and the 8 px above it.
+      return 30;
     case 'mark':
     case 'pagebreak':
       return 0;
     case 'lead':
-      return textLines(b.text, 70) * 23 + 8;
+      return textLines(b.text, 74) * 23 + 8;
     case 'p':
       return b.strong ? textLines(b.text, 70) * 23 + 6 : textLines(b.text) * LINE + 6;
     case 'note':
@@ -136,15 +137,21 @@ export function estimateHeight(b: ReportBlock): BlockHeight {
     case 'links':
       return b.items.length * 22;
     case 'figures':
-      return 128;
+      return 110;
     case 'waterfall':
-      return 30 + (b.rows.length + 2) * 34 + textLines(b.note) * 17 + 8;
+      // A row is a label and its place over two short lines; the note is set small across the page.
+      return (b.rows.length + 2) * 28 + textLines(b.note, 110) * 15 + 6;
     case 'levels':
-      return 96 + textLines(b.sentence, 80) * 18;
+      // Drawn in a column of a pair: the bar, the legend over two lines, the sentence.
+      return 64 + textLines(b.sentence, 52) * 17;
     case 'route':
-      return 40 + textLines(b.sentence, 80) * 18;
-    case 'decision':
-      return 120 + b.blockers.reduce((n, x) => n + textLines(`${x.text} ${x.owner}`, 64) * 20 + 6, 0) + textLines(b.next, 40) * 22;
+      return 46 + textLines(b.sentence, 52) * 17;
+    case 'decision': {
+      // Two columns in a box: the question and its blockers beside the next step; the taller one sets the height.
+      const left = 28 + textLines(b.question, 48) * 20 + b.blockers.reduce((n, x) => n + textLines(`${x.text} ${x.owner}`, 58) * 17 + 4, 0) + (b.more ? 21 : 0);
+      const right = 20 + textLines(b.next, 30) * 17 + (b.nextDetail ? 4 + textLines(b.nextDetail, 36) * 14 : 0);
+      return Math.max(left, right) + 26;
+    }
     case 'steps':
       return { head: 34, rows: b.rows.map((r) => Math.max(textLines(r.name, 24), textLines(r.words, 34), Math.ceil(r.rules.length / 2)) * 19 + 16) };
     case 'cards':
@@ -188,26 +195,31 @@ export function paginateReport(doc: HandoverDocument, opts: PaginateOptions = {}
     const blocks = reportBlocks(c);
     let page: ReportPage = { chapter: c.key, first: true, title, blocks: [] };
     let used = 0;
+    // Whether the page holds a block that takes room: a block drawn as nothing (a provenance mark, a page break)
+    // stands in no gap on the sheet, so it is given none here either.
+    let drawn = false;
     const newPage = () => {
       pages.push(page);
       page = { chapter: c.key, first: false, title: `${title} (cont.)`, blocks: [] };
       used = 0;
+      drawn = false;
     };
+    const gapFor = (h: BlockHeight) => (drawn && sum(h) > 0 ? BLOCK_GAP : 0);
     for (let i = 0; i < blocks.length; i += 1) {
       const b = blocks[i];
       if (pairAt(blocks, i)) {
         // The pair is one unit: the taller of its two columns, never split.
         const column = (a: ReportBlock, z: ReportBlock) => sum(height(a)) + BLOCK_GAP + sum(height(z));
         const ph = Math.max(column(blocks[i], blocks[i + 1]), column(blocks[i + 2], blocks[i + 3]));
-        const gap = page.blocks.length ? BLOCK_GAP : 0;
-        if (used + gap + ph > budget && page.blocks.length) newPage();
-        used += (page.blocks.length ? BLOCK_GAP : 0) + ph;
+        if (used + gapFor(ph) + ph > budget && page.blocks.length) newPage();
+        used += gapFor(ph) + ph;
+        drawn = true;
         page.blocks.push(blocks[i], blocks[i + 1], blocks[i + 2], blocks[i + 3]);
         i += 3;
         continue;
       }
       const h = height(b);
-      const total = sum(h) + (page.blocks.length ? BLOCK_GAP : 0);
+      const total = sum(h) + gapFor(h);
       // A heading keeps with the first part of what follows it.
       if (isHeading(b) && page.blocks.length) {
         const next = blocks[i + 1];
@@ -217,7 +229,8 @@ export function paginateReport(doc: HandoverDocument, opts: PaginateOptions = {}
       }
       if (used + total <= budget || (!page.blocks.length && typeof h === 'number')) {
         page.blocks.push(b);
-        used += sum(h) + (page.blocks.length > 1 ? BLOCK_GAP : 0);
+        used += total;
+        drawn = drawn || sum(h) > 0;
         continue;
       }
       if (typeof h === 'number') {
@@ -225,13 +238,14 @@ export function paginateReport(doc: HandoverDocument, opts: PaginateOptions = {}
         newPage();
         page.blocks.push(b);
         used = h;
+        drawn = h > 0;
         continue;
       }
       // Split between rows; the head repeats on every page the block runs over.
       const rows = rowsOf(b) ?? [];
       let from = 0;
       while (from < rows.length) {
-        const room = budget - used - (page.blocks.length ? BLOCK_GAP : 0) - h.head;
+        const room = budget - used - (drawn ? BLOCK_GAP : 0) - h.head;
         let to = from;
         let taken = 0;
         while (to < rows.length && taken + h.rows[to] <= room) {
@@ -247,8 +261,9 @@ export function paginateReport(doc: HandoverDocument, opts: PaginateOptions = {}
           to = from + 1;
           taken = h.rows[from];
         }
+        used += h.head + taken + (drawn ? BLOCK_GAP : 0);
+        drawn = true;
         page.blocks.push(sliceRows(b, from, to));
-        used += h.head + taken + (page.blocks.length > 1 ? BLOCK_GAP : 0);
         from = to;
         if (from < rows.length) newPage();
       }
