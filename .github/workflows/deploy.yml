@@ -287,6 +287,31 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
 
+      - name: Upload Traces of Failed Tests
+        # A red shard keeps what Playwright recorded (Playwright review, 13.12.2026):
+        # the trace of each retried test (`trace: 'on-first-retry'`), its error
+        # context and the JSON report. Until now the log named the trace file and
+        # the runner threw it away, so a flake like the sign-off click of run
+        # 47145090449 could only be guessed at. Only on failure, kept 7 days.
+        # The repository is public and so are its artifacts: what a trace holds
+        # is the browser side of a test against the emulator build - seeded test
+        # accounts and projects, emulator ID tokens (unsigned, valid nowhere
+        # else) and the suite's visibly-test peppers and keys from
+        # playwright.config.ts. The one secret of this job, TEST_GEMINI_API_KEY,
+        # lives in the server's environment and never reaches a browser request.
+        # `continue-on-error`: a failed upload never changes the shard's result,
+        # which is red already when this runs.
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-traces-shard-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The gate: deploy-runner and deploy need `validate`, so this job is what
   # stands between a red build or a red shard and a deploy. It runs whenever the
   # run was not cancelled and fails unless the build and every shard succeeded

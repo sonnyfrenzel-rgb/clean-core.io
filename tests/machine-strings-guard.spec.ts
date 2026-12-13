@@ -1,11 +1,11 @@
-import { test, expect, type Page } from './helpers/test';
+import { test, expect } from './helpers/test';
 import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { seedStageProject, signInThroughForm } from './helpers/seed-project';
 import { adminMergeDoc } from './helpers/admin-seed';
-import { pageSettled, STAGES } from './helpers/design-rendered';
-import { machineStringsIn } from './helpers/machine-strings';
+import { STAGES } from './helpers/design-rendered';
+import { machineStringsIn, walkForMachineStrings, type WalkRoute } from './helpers/machine-strings';
 
 /**
  * No machine strings on a screen a person reads.
@@ -103,48 +103,13 @@ test.describe('machine strings — source', () => {
 
 // ── rendered ─────────────────────────────────────────────────────────────────
 
-/** Visible text outside code blocks, one entry per text node. Runs in the page. */
-function visibleProse(): string[] {
-  const skip = 'pre, code, kbd, samp, textarea, script, style, noscript, template, nextjs-portal';
-  const out: string[] = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const text = (n.nodeValue || '').trim();
-    if (!text) continue;
-    const el = n.parentElement;
-    if (!el || el.closest(skip)) continue;
-    if (!el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })) continue;
-    const box = el.getBoundingClientRect();
-    if (box.width <= 1 && box.height <= 1) continue;
-    out.push(text);
-  }
-  // Text split across sibling spans ("condition " + "contract:x") is read whole as well.
-  const blocks = Array.from(document.querySelectorAll<HTMLElement>('p, li, h1, h2, h3, h4, dd, td, th, button, a, label'))
-    .filter((el) => !el.closest(skip) && el.checkVisibility() && !el.querySelector('pre, code'))
-    .map((el) => el.innerText.trim())
-    .filter(Boolean);
-  return [...out, ...blocks];
-}
-
-async function open(page: Page, url: string, ready: string): Promise<void> {
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 240_000 });
-  // The workspace is gated on the profile; a profile read that loses a race with
-  // a compiling dev server renders the 404 once. One reload, then it must stand.
-  if (!(await page.locator(ready).first().waitFor({ timeout: 60_000 }).then(() => true, () => false))) {
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 120_000 });
-    await page.locator(ready).first().waitFor({ timeout: 90_000 });
-  }
-  await page.waitForFunction(pageSettled, 750, { polling: 150, timeout: 60_000 }).catch(() => undefined);
-}
-
-// The text around the map in its end state (3.2.0, AB-6), where the first insights' end state stood.
-const FIRST_LOOK_DONE = '[data-around-the-map="ready"]';
-
 test.describe('machine strings — rendered', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test('no app route a signed-in reader opens shows a machine string', async ({ page }) => {
-    test.setTimeout(20 * 60 * 1000);
+  // The demo's routes are walked by tests/machine-strings-demo.spec.ts (Playwright review, 13.12.2026): one walk of
+  // ~25 routes was 410 s in one file, which the shard plan cannot split; two files run on two shards.
+  test('no route of a signed-in reader\'s project shows a machine string', async ({ page }) => {
+    test.setTimeout(12 * 60 * 1000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const acct = await seedStageProject({ prefix: 'machine-strings', admin: true, acceptTerms: true, rich: true });
     // The example the demo and the mockups use: a real program with rules, decisions and a contract to reason about.
@@ -157,7 +122,7 @@ test.describe('machine strings — rendered', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInThroughForm(page, acct);
 
-    const routes: { url: string; ready: string }[] = [
+    const routes: WalkRoute[] = [
       { url: '/dashboard', ready: 'h1' },
       { url: '/settings', ready: 'h1' },
       // Analyze in its three views (the workspace page redirects there since 3.5.0, AB-11), and Re-design, the way on (ADR-143).
@@ -166,47 +131,9 @@ test.describe('machine strings — rendered', () => {
       { url: `/project/${acct.projectId}/analyze?view=management`, ready: '[data-analyze-management="ready"] [data-answer-card]' },
       { url: `/project/${acct.projectId}/redesign`, ready: '[data-redesign="ready"] [data-decide], [data-redesign="ready"] [data-decide-result]' },
       ...STAGES.map((s) => ({ url: `/project/${acct.projectId}/${s}`, ready: '[data-stage-title]' })),
-      // The demo opens like a project since v3.1.0 (O10): its Business view is `/demo/analyze`.
-      { url: '/demo/analyze', ready: '[data-analyze-business="ready"][data-demo-ready="true"] h1' },
-      ...(['it', 'management'] as const).map((v) => ({
-        url: `/demo/workspace?view=${v}`,
-        ready: '[data-demo-ready="true"] h1',
-      })),
-      ...STAGES.map((s) => ({ url: `/demo/${s}`, ready: 'h1' })),
     ];
 
-    const hits: string[] = [];
-    let read = 0;
-    for (const r of routes) {
-      await open(page, r.url, r.ready);
-      if (r.url.includes('?view=')) await page.locator(FIRST_LOOK_DONE).first().waitFor({ timeout: 60_000 }).catch(() => undefined);
-      // Management reads its decision from a route; the audit found the keys in exactly that answer.
-      if (r.url.includes('project/') && (r.url.endsWith('view=management') || r.url.endsWith('/redesign'))) {
-        await page.locator('[data-decision-card], [data-decision-status]').first().waitFor({ timeout: 60_000 }).catch(() => undefined);
-        await page.waitForFunction(pageSettled, 1500, { polling: 200, timeout: 60_000 }).catch(() => undefined);
-      }
-      // A stage's provenance line sits behind "Details" (owner 02.10.2026); open
-      // every one, so the collapsed line is read as well and nothing escapes the walk.
-      const closedMeta = page.locator('[data-stage-meta-toggle][aria-expanded="false"]');
-      for (let i = await closedMeta.count(); i > 0; i--) await closedMeta.first().click();
-      const texts = await page.evaluate(visibleProse);
-      read += texts.length;
-      const seen = new Set<string>();
-      for (const raw of texts) {
-        // The seeded account's own address and ids are test data, not product text.
-        const t = [acct.email, acct.projectId, acct.runId, acct.email.split('@')[0]].reduce((x, v) => x.split(v).join('·'), raw);
-        for (const h of machineStringsIn(t)) {
-          const key = `${h.id}:${h.match}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          hits.push(`${r.url.replace(acct.projectId, '{project}')}  [${h.id}] ${h.match}  ← ${t.replace(/\s+/g, ' ').slice(0, 140)}`);
-        }
-      }
-      // Route by route, so a long walk that stops half way still says what it saw.
-      if (process.env.MACHINE_STRINGS_OUT) {
-        fs.writeFileSync(process.env.MACHINE_STRINGS_OUT, `${hits.join('\n')}\n# read up to ${r.url.replace(acct.projectId, '{project}')}\n`);
-      }
-    }
+    const { hits, read } = await walkForMachineStrings(page, routes, [acct.email, acct.projectId, acct.runId, acct.email.split('@')[0]], acct.projectId);
     expect(read, 'the walk read text').toBeGreaterThan(500);
     expect(hits, `machine strings on screen:\n${hits.join('\n')}`).toEqual([]);
   });

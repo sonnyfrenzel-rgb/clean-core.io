@@ -199,7 +199,7 @@ test.describe('the stage, answer first (ADR-128)', () => {
   async function open(page: Page, width: number, height: number) {
     const project = await seedFresh();
     await page.setViewportSize({ width, height });
-    await signInViaLanding(page, EMAIL, SIGN_IN, { pauseMs: 3500 });
+    await signInViaLanding(page, EMAIL, SIGN_IN);
     await page.goto(`/project/${project}/tco`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-economics-page]', { timeout: 60000 });
   }

@@ -676,7 +676,7 @@ test.describe('the ⌘K dialog, opened by an administrator who turned the worksp
   test('a visible, labelled button opens it — no keyboard shortcut required', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     const trigger = page.locator('[data-command-search-trigger]');
@@ -696,7 +696,7 @@ test.describe('the ⌘K dialog, opened by an administrator who turned the worksp
   test('Ctrl+K opens it from anywhere on a page without the map step search', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     // Where the process map's step search is on the page, Ctrl+K belongs to it (process-navigation.spec.ts measures
@@ -709,7 +709,7 @@ test.describe('the ⌘K dialog, opened by an administrator who turned the worksp
   test('the focus is trapped, Escape closes it, and the opener gets the focus back', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     const trigger = page.locator('[data-command-search-trigger]');
@@ -734,7 +734,7 @@ test.describe('the ⌘K dialog, opened by an administrator who turned the worksp
   test('every result says what kind of thing it is', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     await page.locator('[data-command-search-trigger]').click();
@@ -759,7 +759,7 @@ test.describe('the ⌘K dialog, opened by an administrator who turned the worksp
   test('a finding links to the Analyze stage, where its findings list draws it', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     await page.locator('[data-command-search-trigger]').click();
@@ -781,7 +781,7 @@ test.describe('the ⌘K dialog, opened by an administrator who turned the worksp
     });
 
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     await page.locator('[data-command-search-trigger]').click();
@@ -877,7 +877,7 @@ test.describe('a Fachwort in the answer carries the glossary with it', () => {
     const acct = await seedStageProject({ prefix: 'glossary-it', admin: true, acceptTerms: true, rich: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInThroughForm(page, acct);
-    await page.goto(`/project/${acct.projectId}?view=it`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${acct.projectId}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
     const card = page.locator('#analyze-route');
     await expect(card).toBeVisible({ timeout: 90000 });
 
@@ -912,7 +912,7 @@ test.describe('a Fachwort in the answer carries the glossary with it', () => {
   test('a sourced term prints its citation instead of the blank', async ({ page }) => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
-    await page.goto(`/project/${PROJECT_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 }); // Analyze, Business since v3.1.0 (ADR-109)
 
     // Through ⌘K, the one surface that can reach any entry on demand.

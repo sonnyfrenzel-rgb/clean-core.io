@@ -82,7 +82,7 @@ async function signIn(page: Page, acct: SeededProject, phone = false): Promise<v
 
 /** The workspace's map, ready. */
 async function openWorkspaceMap(page: Page, acct: SeededProject, phone = false): Promise<Locator> {
-  await page.goto(`/project/${acct.projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/project/${acct.projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-workspace-process="ready"]')).toBeAttached({ timeout: 120_000 });
   if (phone) {
     const map = page.locator('[data-process-map]').first().getByRole('radio', { name: /Map/ }).first();

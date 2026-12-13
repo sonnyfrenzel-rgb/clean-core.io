@@ -447,9 +447,9 @@ test.describe('a view switch moves nothing (roadmap 6.1, §Phase 6 "Fertig, wenn
     await signInViaLanding(page, EMAIL_UI, PASSWORD_UI);
 
     // Since 3.5.0 the three views are Analyze's (AB-9, AB-10, AB-11), switched in its header: the walk starts in
-    // Management (the old workspace address opens it there), goes to IT, back to Management, and ends on Business.
+    // Management (Analyze's own address; the old workspace address redirects there, tests/workspace-redirect.spec.ts), goes to IT, back to Management, and ends on Business.
     // The project has no signed run, so IT and Management show Analyze's start path; the switch is what is measured.
-    await page.goto(`/project/${PROJECT_UI}?view=management`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_UI}/analyze?view=management`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-stage-view-switch]')).toHaveAttribute('data-stage-view-switch', 'management', { timeout: 60000 });
     await expect(page.locator('[data-stage-title]').first()).toBeVisible({ timeout: 60000 });
 

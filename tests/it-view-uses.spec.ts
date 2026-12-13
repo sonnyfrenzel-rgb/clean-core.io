@@ -177,7 +177,7 @@ test.describe('the IT view after a signed run of Z_SALES_ORDER_CREATOR', () => {
   // Since 3.5.0 (AB-9, ADR-140) the IT view is Analyze's IT page; the old workspace address lands there.
   async function openIt(page: Page): Promise<void> {
     await signInViaLanding(page, ADMIN, PASSWORD);
-    await page.goto(`/project/${PROJECT_ID}?view=it`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-analysis-answer] [data-answer-card]'), 'the IT answers never arrived').toBeVisible({ timeout: 90000 });
   }
 

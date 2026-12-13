@@ -61,9 +61,11 @@ npx playwright test tests/g4-chain-acceptance.spec.ts -c .release/playwright.acc
 
 `TEST_BASE_URL` matters for the other specs of the two rows (`tests/helpers/admin-seed.ts`
 seeds through it and falls back to port 3000); this spec reads its base URL from the config.
-For a local run on `next dev`, a throwaway config like `playwright.port4300.config.ts` with
-`workers: 1`, the model and mail keys blanked and an optional generated Ed25519 key does the
-same; keep it out of the commit.
+For a local run on `next dev`, a throwaway config that extends `playwright.config.ts` with
+its own port (`webServer.url`, `use.baseURL` and `TEST_BASE_URL` on that port), `workers: 1`,
+the model and mail keys blanked and an optional generated Ed25519 key does the same; keep it
+out of the commit. (The seven `playwright.port*.config.ts` that once sat in the repository root
+were removed on 13.12.2026: nothing referenced them.)
 
 ## The four paths
 

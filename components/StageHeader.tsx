@@ -231,7 +231,11 @@ export default function StageHeader({
   // group, which is where it is taken.
   const waiting = journey?.next && !journey.next.quiet ? journey.next : null;
   const wayKey = waiting?.key ?? null;
-  const journeyNextKey: PhaseKey | null | undefined = journey === null ? undefined : wayKey && wayKey !== 'decide' ? wayKey : null;
+  // While the way on is not known yet (`journey === null`: the project or the decision is still being read, or the read
+  // failed) no tool is tagged. `undefined` would hand the row the phase rule, which does not know the decision: on an
+  // analysed project with no decision it tagged Economics for the second the read took, and then took the tag away
+  // again for the "Decide ›" group (flaky workspace-toolbar.spec.ts:298 on run 47145090449, Playwright review 13.12.2026).
+  const journeyNextKey: PhaseKey | null = journey === null ? null : wayKey && wayKey !== 'decide' ? wayKey : null;
   const decideNext = wayKey === 'decide';
   // The slim head (M1): shown once the title has passed half under the shell bar. Read on every scroll of the document or
   // of a scrolling container, once per frame.

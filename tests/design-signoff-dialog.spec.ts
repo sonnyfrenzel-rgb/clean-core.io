@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/test';
 import { seedStageProject, signInThroughForm } from './helpers/seed-project';
 import { adminMergeDoc } from './helpers/admin-seed';
+import { openSignOff } from './helpers/design-signoff';
 import { SIDE_BY_SIDE_ROUTE } from '../lib/sap-naming';
 
 /**
@@ -61,8 +62,8 @@ test('a route on record: "Change target" opens the sign-off with its record and 
   await expect(change).toHaveText(/Change target/, { timeout: 120_000 });
   // Compact: the sign-off form is not in the page until asked for.
   await expect(page.locator('[data-architect-signoff]')).toHaveCount(0);
-  await change.click();
   const dialog = page.locator('[data-design-signoff-dialog]');
+  await openSignOff(page, change, dialog);
   await expect(dialog.locator('[data-architect-signoff="locked"]')).toBeVisible();
   await expect(dialog).toContainText('Change Decision');
   // Escape leaves without changing anything.

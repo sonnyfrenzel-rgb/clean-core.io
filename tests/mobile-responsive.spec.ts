@@ -405,9 +405,9 @@ test.describe('phone: no page wider than the screen', () => {
     const routes: { path: string; ready?: string }[] = [
       ...DEMO_ROUTES,
       { path: '/dashboard' },
-      { path: `/project/${pid}?view=business`, ready: '[data-workspace-process="ready"]' },
-      { path: `/project/${pid}?view=management` },
-      { path: `/project/${pid}?view=it` },
+      { path: `/project/${pid}/analyze?view=business`, ready: '[data-workspace-process="ready"]' },
+      { path: `/project/${pid}/analyze?view=management` },
+      { path: `/project/${pid}/analyze?view=it` },
       ...STAGES.map((s) => ({ path: `/project/${pid}/${s}`, ready: '[data-stage-title]' })),
       // Re-design, the way on from Analyze into the tools (ADR-143).
       { path: `/project/${pid}/redesign`, ready: '[data-stage-title]' },
@@ -489,7 +489,7 @@ test.describe('phone: every map moves under a finger', () => {
     const cdp = await (context as BrowserContext).newCDPSession(page);
     const broken: string[] = [];
 
-    await page.goto(`/project/${acct.projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${acct.projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-workspace-process="ready"]')).toBeAttached({ timeout: 90000 });
     await openMapView(page);
     broken.push(...(await exerciseTouch(page, cdp, bpmnProbe(page, 'project workspace map'))));
@@ -730,7 +730,7 @@ test.describe('the layer map: full screen in and out', () => {
       if (!acct) await seed();
       await signIn(page);
       if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/project/${acct.projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`/project/${acct.projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('[data-workspace-process="ready"]')).toBeAttached({ timeout: 90000 });
       if (phone) {
         const process = page.locator('[data-process-map]').first();

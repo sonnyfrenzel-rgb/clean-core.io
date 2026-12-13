@@ -67,10 +67,12 @@ Two properties of this mix are worth knowing before you add or move anything:
   outside this config. These helpers throw instead.
 - `tests/helpers/sign-in.ts` — `signInViaLanding(page, email, password, options)`,
   the sign-in through the real landing-page form. Browser specs used to carry their
-  own copy of this sequence; they call the helper now. It still ends in a **fixed
-  pause** after the submit (4000 ms by default; some specs pass 3500 or 3000), exactly
-  as the copies did. Replacing the pause with a wait for a real signal is the next
-  step of the test audit, and it happens in this one file.
+  own copy of this sequence; they call the helper now. Since 13.12.2026 it no longer
+  ends in a fixed pause (4000 ms in most copies, 167 calls): it waits for the dialog's
+  outcome — the address leaving the landing page (the dialog's push to `/dashboard`),
+  the second factor (`?auth=mfa`) or the dialog's error strip — and asserts nothing
+  itself. `tests/helpers/seed-project.ts` has `signInThroughForm`, which waits for
+  `/dashboard` and fails without it.
 
 ### Model calls
 

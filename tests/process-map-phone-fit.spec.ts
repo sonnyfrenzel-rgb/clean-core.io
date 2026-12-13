@@ -154,7 +154,7 @@ async function showMap(page: Page, scope: string): Promise<Locator> {
 }
 
 async function workspaceMap(page: Page, acct: SeededProject): Promise<Locator> {
-  await page.goto(`/project/${acct.projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/project/${acct.projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-workspace-process="ready"]')).toBeAttached({ timeout: 120_000 });
   return showMap(page, '[data-workspace-process]');
 }

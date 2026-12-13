@@ -78,7 +78,7 @@ async function withholdAccessAnswer(page: Page) {
 }
 
 async function openEconomics(page: Page, projectId: string) {
-  await signInViaLanding(page, EMAIL, SIGN_IN, { pauseMs: 3500 });
+  await signInViaLanding(page, EMAIL, SIGN_IN);
   await page.goto(`/project/${projectId}/tco`, { waitUntil: 'domcontentloaded' });
 }
 

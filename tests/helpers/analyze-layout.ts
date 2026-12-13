@@ -17,6 +17,7 @@ import { seedStageProject, signInThroughForm, type SeededProject } from './seed-
 import { examplePath } from './starter-example-files';
 import { layoutClean, layoutLine, measureLayout, type LayoutReport } from './overlap';
 import { countFirstScreen, type FirstScreenCount } from './first-screen-count';
+import { pageSettled } from './design-rendered';
 
 export const VIEWPORT_GROUPS = {
   wide: [
@@ -42,14 +43,19 @@ export const VIEWPORT_GROUPS = {
 export const LAYOUT_STATES = [
   { key: 'business', mockup: '03', path: (id: string) => `/project/${id}/analyze?view=business`, ready: '[data-analyze-business="ready"] [data-workspace-process="ready"]' },
   { key: 'code', mockup: '07', path: (id: string) => `/project/${id}/analyze?view=business#L42`, ready: '[data-analyze-code-panel]' },
-  { key: 'return', mockup: '17', path: (id: string) => `/project/${id}`, ready: '[data-analyze-business="ready"] [data-workspace-process="ready"]' },
+  // A return visit: no `?first=1`. The workspace address `/project/<id>` lands here through a client redirect
+  // (tests/workspace-redirect.spec.ts holds the mapping), which this guard does not measure.
+  { key: 'return', mockup: '17', path: (id: string) => `/project/${id}/analyze`, ready: '[data-analyze-business="ready"] [data-workspace-process="ready"]' },
   { key: 'analyze', mockup: '12', path: (id: string) => `/project/${id}/analyze?view=it`, ready: '[data-stage-title]' },
 ] as const;
 
 /**
  * States whose findings fail the guard, by mockup number: 3, 7 and 17 since
  * AB-2 (plan §4.1); AB-3 adds 1, 2 and 18. State 12 (IT) stays report-only
- * until AB-9 rebuilds it.
+ * until AB-9 rebuilds it. AB-9 shipped with 3.5.0; state 12 is still measured
+ * and attached (its line in `analyze-layout-*.txt`) so the step to enforce it
+ * is one entry here once a run shows that line clean (Playwright review,
+ * 13.12.2026: measured, not yet enforced, on purpose).
  */
 export const ENFORCED: readonly string[] = ['03', '07', '17'];
 
@@ -111,7 +117,11 @@ export async function measureStates(
       errors.length = 0;
       await page.goto(state.path(seeded.po), { waitUntil: 'domcontentloaded' });
       await expect(page.locator(state.ready).first()).toBeVisible({ timeout: 90_000 });
-      await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined);
+      // Laid out, not network-idle: a signed-in page holds Firestore's Listen channel open, so `networkidle` never
+      // came and every measurement waited out its 30 s timeout (12 per file, about 6 of its 6.4 minutes on run
+      // 47145090449). `pageSettled`: no skeleton, nothing busy, no finite animation running, and neither the text
+      // nor the element count changed for 750 ms — a condition, so a slow server still gets the time it needs.
+      await page.waitForFunction(pageSettled, 750, { polling: 150, timeout: 60_000 }).catch(() => undefined);
       await page.evaluate(() => window.scrollTo(0, 0));
       const report = await measureLayout(page);
       const count = await countFirstScreen(page);

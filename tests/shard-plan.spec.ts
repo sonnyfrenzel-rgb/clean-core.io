@@ -35,10 +35,10 @@ test('every spec file on disk is in exactly one shard, and every planned file st
 });
 
 test('the plan is what the generator makes of the stored durations, not a hand edit', async () => {
-  const { discoverSpecFiles, planShards, SHARD_COUNT } = await lib();
+  const { discoverSpecFiles, planShards, SHARD_COUNT, specClass } = await lib();
   const plan = readPlan();
   expect(plan.shardCount).toBe(SHARD_COUNT);
-  expect(plan.shards).toEqual(planShards(discoverSpecFiles(), plan.durations, plan.shardCount));
+  expect(plan.shards).toEqual(planShards(discoverSpecFiles(), plan.durations, plan.shardCount, specClass));
   // Balanced: no shard more than its heaviest file above the lightest one.
   const seconds = plan.shards.map((s) => s.seconds);
   const heaviest = Math.max(...Object.values(plan.durations));
@@ -76,6 +76,38 @@ test('longest first onto the lightest shard, with new files at the median and go
   expect(() => shardFiles(plan, onDisk, 3)).toThrow(/not one of 1\.\.2/);
 });
 
+test('a file without a measurement counts at the median of its class, rendered or server-free', async () => {
+  const { planShards, shardFiles, fallbackCost, specClass } = await lib();
+  // Playwright review, 13.12.2026: 241 files without a measurement were counted at the global median (0.6 s), three
+  // rendered specs of 6-7 minutes among them. A file that opens a page counts at the rendered median now.
+  const durations = { 'tests/r1.spec.ts': 20, 'tests/r2.spec.ts': 40, 'tests/s1.spec.ts': 1, 'tests/s2.spec.ts': 1, 'tests/s3.spec.ts': 1 };
+  const classes: Record<string, string> = { 'tests/r1.spec.ts': 'rendered', 'tests/r2.spec.ts': 'rendered', 'tests/new-rendered.spec.ts': 'rendered' };
+  const classify = (f: string) => classes[f] ?? 'serverFree';
+  const cost = fallbackCost(durations, classify);
+  expect(cost('tests/new-rendered.spec.ts')).toBe(30);
+  expect(cost('tests/new-source.spec.ts')).toBe(1);
+  // Without a classifier, the old behaviour: the median of the whole table.
+  expect(fallbackCost(durations)('tests/new-rendered.spec.ts')).toBe(1);
+  // A class nobody measured falls back to the whole table.
+  expect(fallbackCost({ 'tests/s1.spec.ts': 2 }, classify)('tests/new-rendered.spec.ts')).toBe(2);
+
+  // The planner and the run-time placement both charge the new rendered file its class's time.
+  const files = [...Object.keys(durations), 'tests/new-rendered.spec.ts'];
+  const shards = planShards(files, durations, 2, classify);
+  // r2 (40) → 1, the new rendered file (30) → 2, r1 (20) → 2, the three 1 s files → 1: 43 and 50.
+  expect(shards.map((s: { seconds: number }) => s.seconds)).toEqual([43, 50]);
+  // At the global median the same file cost 1 s and the plan looked balanced where it was not.
+  expect(planShards(files, durations, 2).map((s: { seconds: number }) => s.seconds)).toEqual([40, 24]);
+  const plan = { shardCount: 2, durations, shards: planShards(Object.keys(durations), durations, 2, classify) };
+  // r2 (40) on 1, r1 (20) on 2, the three 1 s files on 2: 40 against 23; the new rendered file (30) goes to 2.
+  expect(shardFiles(plan, files, 2, classify)).toContain('tests/new-rendered.spec.ts');
+
+  // The class is read from the source the way the test-helper guard reads it.
+  expect(specClass('tests/shard-plan.spec.ts')).toBe('serverFree');
+  expect(specClass('tests/public-no-third-party-requests.spec.ts')).toBe('rendered');
+  expect(specClass('tests/does-not-exist.spec.ts')).toBe('rendered');
+});
+
 test('durations come from a CI run log (begin to begin, last test to the summary) and from JSON reports', async () => {
   const { durationsFromRunLog, durationsFromJsonReport } = await lib();
   const line = (job: string, t: string, text: string) => `${job}\tUNKNOWN STEP\t2026-10-22T17:${t}Z ${text}`;
@@ -86,10 +118,13 @@ test('durations come from a CI run log (begin to begin, last test to the summary
     line('e2e (1)', '14:11.0000000', '[2/3] [chromium] › tests/a.spec.ts:9:5 › second (retry #1)'),
     line('e2e (2)', '14:02.0000000', '[1/1] [chromium] › tests/b.spec.ts:3:5 › only'),
     line('e2e (1)', '14:12.0000000', '[3/3] [chromium] › tests/c.spec.ts:3:5 › third'),
+    // A retry at the end of a shard is printed with "(retries)" before the project (Playwright's line reporter): its
+    // time is the retried file's, not that of the test printed before it.
+    line('e2e (1)', '14:15.0000000', '[4/3] (retries) [chromium] › tests/a.spec.ts:9:5 › second (retry #2)'),
     line('e2e (2)', '14:32.0000000', '  1 passed (30.0s)'),
-    line('e2e (1)', '14:15.0000000', '  3 passed (15.0s)'),
+    line('e2e (1)', '14:20.0000000', '  3 passed (20.0s)'),
   ].join('\n');
-  expect(durationsFromRunLog(log)).toEqual({ 'tests/a.spec.ts': 11, 'tests/b.spec.ts': 30, 'tests/c.spec.ts': 3 });
+  expect(durationsFromRunLog(log)).toEqual({ 'tests/a.spec.ts': 16, 'tests/b.spec.ts': 30, 'tests/c.spec.ts': 3 });
 
   const report = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/ci-test-summary/report.json'), 'utf8'));
   // Every attempt counts, the failed first try of a flaky test included.

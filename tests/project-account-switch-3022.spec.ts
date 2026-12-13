@@ -49,7 +49,7 @@ test.beforeAll(async () => {
 
 test('a sign-in as another account in a second tab leaves nothing of the first account\'s project on screen', async ({ page, context }) => {
   test.setTimeout(240 * 1000);
-  await signInViaLanding(page, EMAIL_A, SIGN_IN, { pauseMs: 3500 });
+  await signInViaLanding(page, EMAIL_A, SIGN_IN);
   await page.goto(`/project/${PROJECT}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('body')).toContainText(PROJECT_NAME, { timeout: 60000 });
 
@@ -67,7 +67,7 @@ test('a sign-in as another account in a second tab leaves nothing of the first a
   await expect(page.locator('body')).not.toContainText(PROJECT_NAME, { timeout: 30000 });
   await expect(page.locator('body')).not.toContainText(MARKER);
 
-  await signInViaLanding(second, EMAIL_B, SIGN_IN, { pauseMs: 3500 });
+  await signInViaLanding(second, EMAIL_B, SIGN_IN);
 
   // The first tab follows: A's project and source are gone, B is told it has no access.
   await expect(page.locator('[data-project-gate="no-access"], [data-project-gate="signed-out"]')).toBeVisible({ timeout: 60000 });

@@ -77,7 +77,7 @@ test.beforeAll(async () => {
 });
 
 async function openAnalyze(page: import('@playwright/test').Page) {
-  await signInViaLanding(page, EMAIL, SIGN_IN, { pauseMs: 3500 });
+  await signInViaLanding(page, EMAIL, SIGN_IN);
   await page.goto(`/project/${PROJECT_ID}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-stage-title]', { timeout: 30000 });
 }

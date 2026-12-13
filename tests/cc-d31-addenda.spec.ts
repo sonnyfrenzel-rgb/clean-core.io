@@ -267,7 +267,7 @@ test.describe('D.31 on paper', () => {
       runId: 'r1', projectId: id, userId: uid, createdAt: new Date().toISOString(), status: 'completed', cleanCoreScore: 62,
     });
 
-    await signInViaLanding(page as Page, email, password, { pauseMs: 3500 });
+    await signInViaLanding(page as Page, email, password);
     await page.goto(`/project/${id}/tco`, { waitUntil: 'domcontentloaded' });
     // The way back stands in the header and, since 3.5.0, once more in the tool's footer: neither prints.
     const back = page.locator('[data-stage-back]');

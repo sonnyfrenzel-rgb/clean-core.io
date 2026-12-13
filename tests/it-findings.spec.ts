@@ -432,10 +432,10 @@ test.describe('the IT view on a real project, in a browser', () => {
     test.setTimeout(240 * 1000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInThroughForm(page, acct);
-    await page.goto(`/project/${acct.projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${acct.projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible({ timeout: 90000 });
     await expect(page.locator('[data-analyze-it]')).toHaveCount(0);
-    await page.goto(`/project/${acct.projectId}?view=management`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${acct.projectId}/analyze?view=management`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-analyze-management="ready"]')).toBeVisible({ timeout: 90000 });
     await expect(page.locator('[data-analyze-it]')).toHaveCount(0);
   });

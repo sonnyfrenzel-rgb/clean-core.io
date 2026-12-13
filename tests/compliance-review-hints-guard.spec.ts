@@ -434,7 +434,7 @@ test.describe('the panel a reader actually meets', () => {
       await route.abort();
     });
 
-    await signInViaLanding(page, EMAIL, SIGN_IN, { pauseMs: 3500 });
+    await signInViaLanding(page, EMAIL, SIGN_IN);
     await page.goto(`/project/${PROJECT_ID}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-stage-title]', { timeout: 30000 });
     // One action deeper since the stage leads with its answer (§2.11): folded, not removed.

@@ -121,7 +121,7 @@ test.describe('the AI names swap in on the map', () => {
   }
 
   async function open(page: Page) {
-    await page.goto(`/project/${projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-workspace-process="ready"]')).toBeVisible({ timeout: 120_000 });
     await expect(page.locator('[data-map-node]').first()).toBeAttached({ timeout: 60_000 });
   }

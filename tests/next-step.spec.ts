@@ -319,7 +319,7 @@ test.describe('the "Next step" card, rendered', () => {
     test.setTimeout(180 * 1000);
     await signIn(page, ADMIN);
     // Analyze, Business has no "Next step" since 3.2.0 (plan AB-4): the two endings replaced it there.
-    await page.goto(`/project/${BLOCKED_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${BLOCKED_ID}/analyze`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-analyze-business="ready"]', { timeout: 60000 });
     await expect(page.locator('[data-next-step]')).toHaveCount(0);
     await decide(page, BLOCKED_ID);
