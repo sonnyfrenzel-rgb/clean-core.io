@@ -76,7 +76,7 @@ import { withDraftHeader, type AgainstDecision } from './decision-header';
 import { accessPointsOf, type AccessPoint } from './access-layer';
 import { programArchitecture } from './architecture';
 import { sliceFor } from './abap-slice';
-import { attributeCollisionReason, localObjectTypes, readRapContract, simpleTypeName, structureComponents, tableLineOf, typeDefinition, type RapContract, type RapParam } from './rap-contract';
+import { attributeCollisionReason, localObjectTypes, ooTypesPhrase, readRapContract, simpleTypeName, structureComponents, tableLineOf, typeDefinition, type RapContract, type RapParam } from './rap-contract';
 import type { AuthorityCheck } from '../abap/call-graph';
 import type { AbapStatement } from '../abap/statement-reader';
 import { rapShortName, rapTableName } from './rap-names';
@@ -637,7 +637,7 @@ export function buildRapScaffold(plan: UnitPlan, facts: EngineFacts, options: Ra
     // not set (part-exit.ts).
     const flag = stopFlagName(RAP_STOP_FLAG, [...(scope ? [...scope.locals.keys()] : []), ...(paramsOf.get(parent.id) ?? []).map((p) => p.name), ...attributeNames]);
     stopFlagOf.set(parent.id, flag);
-    localTypes.push(`TYPES BEGIN OF ${typeName}`, ...comps.map(([n, ph]) => `TYPES ${n} ${ph}`), `TYPES ${flag} TYPE abap_bool`, `TYPES END OF ${typeName}`);
+    localTypes.push(`TYPES BEGIN OF ${typeName}`, ...comps.map(([n, ph]) => `TYPES ${n} ${ooTypesPhrase(ph)}`), `TYPES ${flag} TYPE abap_bool`, `TYPES END OF ${typeName}`);
     for (const part of plan.units.filter((p) => p.part?.parent === parent.id)) {
       stopFlagOf.set(part.id, flag);
       if (comps.length > 0) localComponentsOf.set(part.id, comps.map(([n]) => n.toLowerCase()));
@@ -922,19 +922,19 @@ export function buildRapScaffold(plan: UnitPlan, facts: EngineFacts, options: Ra
     ...localTypes.map((t) => `    ${t}.`),
     "    \" The run's selection: the original's PARAMETERS and SELECT-OPTIONS under their names.",
     '    TYPES BEGIN OF ty_run_selection.',
-    ...(contract.selection.length > 0 ? contract.selection.flatMap((f) => [...notReleased(f.name, f.was), `    TYPES ${f.name} ${f.phrase}.`]) : ['    TYPES no_selection TYPE c LENGTH 1.']),
+    ...(contract.selection.length > 0 ? contract.selection.flatMap((f) => [...notReleased(f.name, f.was), `    TYPES ${f.name} ${ooTypesPhrase(f.phrase)}.`]) : ['    TYPES no_selection TYPE c LENGTH 1.']),
     '    TYPES END OF ty_run_selection.',
     ...(inputs.length > 0
       ? [
           `    " The run's input: what the original's demo-data routines (${fixtureNames.slice(0, 6).join(', ')}) fill - not carried; the caller hands it in.`,
           '    TYPES BEGIN OF ty_run_input.',
-          ...inputs.map((g) => `    TYPES ${g.name} ${g.phrase}.`),
+          ...inputs.map((g) => `    TYPES ${g.name} ${ooTypesPhrase(g.phrase)}.`),
           '    TYPES END OF ty_run_input.',
         ]
       : []),
     "    \" The run's result: every global of the original, and the messages it showed.",
     '    TYPES BEGIN OF ty_run_result.',
-    ...contract.globals.map((g) => `    TYPES ${g.name} ${g.phrase}.`),
+    ...contract.globals.map((g) => `    TYPES ${g.name} ${ooTypesPhrase(g.phrase)}.`),
     '    TYPES messages TYPE string_table.',
     "    \" The functions still stubs the run reached, by unit (U12): empty when every function it reached is filled.",
     '    TYPES not_filled TYPE string_table.',
@@ -1321,7 +1321,7 @@ export function buildRapScaffold(plan: UnitPlan, facts: EngineFacts, options: Ra
     // The row types of the SAP tables this unit's ABAP reads (scaffold version 11): ABAP Cloud has no type VBAK.
     const rows = contract.sapRows.filter((r) => r.rowType && !wantTypes.has(r.rowType) && mentions(text, r.table));
     const rowLines = rows.flatMap((r) =>
-      r.components.length > 0 ? [`TYPES BEGIN OF ${r.rowType}.`, ...r.components.map((c) => `TYPES ${c.name} ${c.phrase}.`), `TYPES END OF ${r.rowType}.`] : [`TYPES ${r.rowType} TYPE string.`],
+      r.components.length > 0 ? [`TYPES BEGIN OF ${r.rowType}.`, ...r.components.map((c) => `TYPES ${c.name} ${ooTypesPhrase(c.phrase)}.`), `TYPES END OF ${r.rowType}.`] : [`TYPES ${r.rowType} TYPE string.`],
     );
     const callees = u.callees.map((id) => signatures[id]).filter(Boolean);
     const preds = u.guards

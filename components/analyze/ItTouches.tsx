@@ -10,7 +10,7 @@ import FamilyChip from '@/components/family/FamilyChip';
 import ObjectSection from '@/components/analyze/ObjectSection';
 import ItDependencyGraph, { objectKindWord, objectUseWord } from '@/components/workspace/ItDependencyGraph';
 import { lineAnchorText } from '@/lib/analyze-it';
-import type { ItObjectRow, ItObjects } from '@/lib/it-objects';
+import { openSourceOwnerOf, type ItObjectRow, type ItObjects } from '@/lib/it-objects';
 
 /**
  * "What it touches in SAP" — Analyze, IT (AB-9, the family mock-up's `s-touch`): every object the code calls, reads or
@@ -34,6 +34,12 @@ const COLUMNS = [
 ] as const;
 
 const OWNER_WORDS: Record<ItObjectRow['owner'], string> = { own: 'own', sap: 'SAP', undetermined: 'namespace not determined' };
+
+/** The owner as the object line says it: a namespace SAP registered for an open-source project names that project. */
+function ownerWord(r: ItObjectRow): string {
+  const os = openSourceOwnerOf(r);
+  return os ? `open-source namespace ${os.namespace} (${os.project})` : OWNER_WORDS[r.owner];
+}
 
 /** The statement at a line, as one trimmed line of source; empty when the source is not on the page. */
 function statementAt(source: string | undefined, line: number | undefined): string {
@@ -138,7 +144,7 @@ export default function ItTouches({
                     <span className="block min-w-0" tabIndex={-1} data-it-object-focus="" data-it-object={r.object}>
                       <span className="font-cc-mono font-semibold text-cc-ink break-all">{r.object}</span>
                       <span className="block cc-text-meta font-medium text-cc-ink-muted">
-                        {objectKindWord(r.kind)} · {OWNER_WORDS[r.owner]}
+                        {objectKindWord(r.kind)} · {ownerWord(r)}
                         {r.remote ? ' · in another system' : ''}
                       </span>
                     </span>

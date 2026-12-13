@@ -5,6 +5,7 @@ import path from 'node:path';
 import { typeCheckCandidate } from '../lib/test-sandbox/type-check';
 import { cdsCompileCandidate } from '../lib/transformation/cds-compile';
 import { prepareEngineLed, type EngineLedPrepared } from '../lib/transformation/engine-led';
+import { odataKindOf } from '../lib/transformation/cap-shell';
 import { storedGenerationRecord } from '../lib/transformation/generation-record';
 import { SCAFFOLD_VERSION } from '../lib/transformation/types';
 import { readPackage, packageCapabilities } from '../lib/delivery-package';
@@ -60,7 +61,7 @@ test.describe('the CAP shell: cds compile and the type check, 0 errors', () => {
       const paths = p.scaffold.files.map((f) => f.path);
       for (const must of ['package.json', 'db/schema.cds', 'srv/service.cds', 'srv/service.ts', 'srv/service.js', 'mta.yaml', 'xs-security.json']) expect(paths, must).toContain(must);
       expect(p.scaffold.version).toBe(SCAFFOLD_VERSION);
-      expect(SCAFFOLD_VERSION).toBe(24);
+      expect(SCAFFOLD_VERSION).toBe(25);
 
       const cds = cdsCompileCandidate(p.scaffold.files);
       expect(cds.ran, cds.ran ? '' : cds.reason).toBe(true);
@@ -169,6 +170,29 @@ test.describe('handlers delegate; the access layer reaches SAP only through rele
     // The delivery readout: placeholders are not a verified connection.
     const reading = readPackage(p.scaffold.files, 'side-by-side');
     expect(reading.placeholderRemote).toContain('srv/external/API_PURCHASEREQUISITION_SRV.cds');
+  });
+});
+
+test('API_BUSINESS_PARTNER is OData V2 although its name has no _SRV: kind odata-v2, beside its V2 path', () => {
+  // SAP's own CAP sample connects it as odata-v2 at /sap/opu/odata/sap/API_BUSINESS_PARTNER (capire/xtravels
+  // package.json; capire/skills cap-add-remote-service). Read by the name alone it was declared odata (V4).
+  expect(odataKindOf('API_BUSINESS_PARTNER')).toBe('odata-v2');
+  expect(odataKindOf('API_SALES_ORDER_SRV')).toBe('odata-v2');
+  expect(odataKindOf('API_SOME_V4_SERVICE')).toBe('odata');
+  const source = [
+    'REPORT zkna1_read.',
+    "PARAMETERS p_kunnr TYPE c LENGTH 10 DEFAULT '0000001000'.",
+    'DATA lv_name TYPE c LENGTH 35.',
+    'START-OF-SELECTION.',
+    '  SELECT SINGLE name1 FROM kna1 INTO @lv_name WHERE kunnr = @p_kunnr.',
+    '  WRITE: / lv_name.',
+    '',
+  ].join('\n');
+  const pkg = JSON.parse(file(prep(source), 'package.json'));
+  expect(pkg.cds.requires.API_BUSINESS_PARTNER).toMatchObject({
+    kind: 'odata-v2',
+    model: 'srv/external/API_BUSINESS_PARTNER',
+    '[production]': { credentials: { destination: 'API_BUSINESS_PARTNER', path: '/sap/opu/odata/sap/API_BUSINESS_PARTNER' } },
   });
 });
 
