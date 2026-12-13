@@ -17,6 +17,7 @@ import {
   PRIVACY_14_DATE_ISO,
   PRIVACY_15_DATE_ISO,
   PRIVACY_16_DATE_ISO,
+  PRIVACY_17_DATE_ISO,
   PRIVACY_ARCHIVE_DIR,
   PRIVACY_POLICY_CURRENT,
   PRIVACY_POLICY_VERSIONS,
@@ -439,8 +440,6 @@ test.describe('B3: the privacy policy has its own version, an archive and a chan
     expect(v.dateIso).toBe(PRIVACY_16_DATE_ISO);
     expect(v.date).toEqual(privacyDateOf(PRIVACY_16_DATE_ISO));
     expect(v.dateIso > privacyVersion('1.5').dateIso, '1.6 takes effect after 1.5').toBe(true);
-    expect(PRIVACY_POLICY_CURRENT.id).toBe(LEGAL_TEXTS_NAMES_AUTOMATIC ? '1.6' : '1.1');
-    expect(privacyVersionFor(true).id).toBe('1.6');
     expect(renderedPolicy('en', '1.6')).toContain(`Version 1.6, as of ${v.date.en}.`);
     expect(renderedPolicy('de', '1.6')).toContain(`Fassung 1.6, Stand ${v.date.de}.`);
     // 1.5's two passages on the view (statement 20c E1/E2), each replaced as below: the layout clause stands alone.
@@ -488,6 +487,63 @@ test.describe('B3: the privacy policy has its own version, an archive and a chan
     }
   });
 
+  test('version 1.7: section 7 names the four start-mode entries in the lawyer\'s wording, with her change notice (statement 26c (1))', () => {
+    const v = privacyVersion('1.7');
+    expect(v.dateIso).toBe(PRIVACY_17_DATE_ISO);
+    expect(v.date).toEqual(privacyDateOf(PRIVACY_17_DATE_ISO));
+    expect(v.dateIso > privacyVersion('1.6').dateIso, '1.7 takes effect after 1.6').toBe(true);
+    expect(v.dateIso <= '2026-12-31', 'statement 26c (1): by 31.12.2026 at the latest').toBe(true);
+    expect(PRIVACY_POLICY_CURRENT.id).toBe(LEGAL_TEXTS_NAMES_AUTOMATIC ? '1.7' : '1.1');
+    expect(privacyVersionFor(true).id).toBe('1.7');
+    expect(renderedPolicy('en', '1.7')).toContain(`Version 1.7, as of ${v.date.en}.`);
+    expect(renderedPolicy('de', '1.7')).toContain(`Fassung 1.7, Stand ${v.date.de}.`);
+    // Her wording, verbatim (statement 26c (1)): the local passage closes with ";" and the session passage with ",",
+    // as in her text, so neither needed a change of punctuation where it stands.
+    const LOCAL = {
+      de: 'je Projekt, ob Ihnen der Einstieg in die Analyse in diesem Browser schon gezeigt wurde, damit er nicht bei jedem Öffnen erneut erscheint (cc.analyze.opened.…), und ob Ihnen die Führung durch die drei Ansichten in diesem Browser schon gegeben wurde, damit sie nicht erneut beginnt (cc.analyze.guide.done);',
+      en: 'per project, whether the introduction to the analysis has already been shown in this browser, so that it does not appear every time you open the project (cc.analyze.opened.…), and whether the guide through the three views has already been given in this browser, so that it does not start again (cc.analyze.guide.done);',
+    } as const;
+    const SESSION = {
+      de: 'für welches Projekt die Führung durch die drei Ansichten gerade läuft und für welches sie eben endete, damit sie beim Seitenwechsel weiterläuft und der Abschlusshinweis einmal erscheint (cc.analyze.guide.on, cc.analyze.guide.after),',
+      en: 'which project the guide through the three views is running for, and which one it has just finished for, so that it continues when you change pages and its closing hint appears once (cc.analyze.guide.on, cc.analyze.guide.after),',
+    } as const;
+    // Where each passage stands: the local one after the other per-project entries of the analysis, in the local
+    // list; the session one after the rules draft, in the session list.
+    const AFTER = {
+      de: ['(cc.analyze.toolOpened.…); ', '(cc:rules-draft:…), '],
+      en: ['(cc.analyze.toolOpened.…); ', '(cc:rules-draft:…), '],
+    } as const;
+    const NOTE = {
+      de: `Geändert am ${v.date.de}: Abschnitt 7 nennt vier weitere Einträge, mit denen sich Ihr Browser merkt, ob Ihnen der Einstieg und die Führung durch die drei Ansichten schon gezeigt wurden. Die vorige Fassung finden Sie unter clean-core.io/datenschutz/versions/1.6/de.`,
+      en: `Changed on ${v.date.en}: section 7 names four further entries with which your browser remembers whether the introduction and the guide through the three views have already been shown to you. The previous version is at clean-core.io/datenschutz/versions/1.6.`,
+    } as const;
+    for (const lang of ['de', 'en'] as const) {
+      const blocks = legalBlocks(privacyFor(lang, '1.7'), lang).map(blockText);
+      expect(blocks[2], 'the change note stands right after the version line').toBe(NOTE[lang]);
+      // The body is 1.6 with exactly the two passages added: nothing else changed.
+      const body = (id: PrivacyVersionId) => legalBlocks(privacyFor(lang, id), lang).map(blockText).slice(3).join('\n');
+      let expected = body('1.6');
+      for (const [i, passage] of [LOCAL[lang], SESSION[lang]].entries()) {
+        const anchor = AFTER[lang][i];
+        expect(expected.split(anchor).length - 1, `1.6 holds the anchor once: ${anchor}`).toBe(1);
+        expected = expected.replace(anchor, `${anchor}${passage} `);
+      }
+      expect(body('1.7')).toBe(expected);
+      // The four keys stand in section 7 only, in the list of their area.
+      const text = body('1.7');
+      const s7 = text.slice(text.indexOf(lang === 'de' ? 'Mit der Anmeldung kommen' : 'Signing in adds two things'));
+      const sessionAt = s7.indexOf(lang === 'de' ? 'In der Sitzungsspeicherung' : 'In session storage');
+      expect(sessionAt).toBeGreaterThan(0);
+      expect(s7.indexOf(LOCAL[lang])).toBeGreaterThan(-1);
+      expect(s7.indexOf(LOCAL[lang])).toBeLessThan(sessionAt);
+      expect(s7.indexOf(SESSION[lang])).toBeGreaterThan(sessionAt);
+    }
+    // No earlier version names the start mode (the archive files are held byte for byte below).
+    for (const id of ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6'] as const) {
+      for (const lang of ['de', 'en'] as const) expect(renderedPolicy(lang, id)).not.toContain('cc.analyze.guide');
+    }
+  });
+
   test('every version is archived: the file is the source rendered for it, and its digest is the one on record', () => {
     for (const v of PRIVACY_POLICY_VERSIONS) {
       for (const lang of ['de', 'en'] as const) {
@@ -517,7 +573,8 @@ test.describe('B3: the privacy policy has its own version, an archive and a chan
     expect(publishedPrivacyVersions(privacyVersion('1.3')).map((v) => v.id)).toEqual(['1.1', '1.2', '1.3']);
     expect(publishedPrivacyVersions(privacyVersion('1.4')).map((v) => v.id)).toEqual(['1.1', '1.2', '1.3', '1.4']);
     expect(publishedPrivacyVersions(privacyVersion('1.5')).map((v) => v.id)).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5']);
-    expect(publishedPrivacyVersions(privacyVersionFor(true)).map((v) => v.id)).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5', '1.6']);
+    expect(publishedPrivacyVersions(privacyVersion('1.6')).map((v) => v.id)).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5', '1.6']);
+    expect(publishedPrivacyVersions(privacyVersionFor(true)).map((v) => v.id)).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7']);
     const archive = read('components/legal/ArchivedPrivacyPage.tsx');
     expect(archive).toContain('if (!publishedPrivacyVersions().some((v) => v.id === id)) notFound();');
     expect(archive).toContain('robots: { index: false, follow: true }');
@@ -534,11 +591,11 @@ test.describe('B3: the privacy policy has its own version, an archive and a chan
     // Version, date and address come from the version record, so the provisional date of 1.4 has one place.
     expect(src).toContain('const PRIVACY_IN_FORCE = privacyVersionFor(true);');
     expect(src).not.toMatch(/Fassung 1\.\d, Stand|version 1\.\d, as of/);
-    expect(v.id).toBe('1.6');
-    expect(consentText(CONSENT_TEXTS.signup.privacyCheckbox, 'de') === de, 'the German box names version 1.6 exactly in the build that has it').toBe(
+    expect(v.id).toBe('1.7');
+    expect(consentText(CONSENT_TEXTS.signup.privacyCheckbox, 'de') === de, 'the German box names version 1.7 exactly in the build that has it').toBe(
       LEGAL_TEXTS_NAMES_AUTOMATIC,
     );
-    expect(consentText(CONSENT_TEXTS.signup.privacyCheckbox, 'en') === en, 'the English box names version 1.6 exactly in the build that has it').toBe(
+    expect(consentText(CONSENT_TEXTS.signup.privacyCheckbox, 'en') === en, 'the English box names version 1.7 exactly in the build that has it').toBe(
       LEGAL_TEXTS_NAMES_AUTOMATIC,
     );
   });
@@ -565,7 +622,8 @@ test.describe('B3: the privacy policy has its own version, an archive and a chan
     await recordConsent({ uid: 'u-privacy', email: null, source: 'spec', now: new Date('2026-11-21T10:00:00Z') }, deps);
     const event = writes.find((w) => w.path.startsWith('consent_events/'));
     expect(event?.data.privacyVersion).toBe(PRIVACY_POLICY_CURRENT.recordId);
-    expect(privacyVersionFor(true).recordId).toBe('1.6');
+    expect(privacyVersionFor(true).recordId).toBe('1.7');
+    expect(privacyVersion('1.6').recordId).toBe('1.6');
     expect(privacyVersion('1.5').recordId).toBe('1.5');
     expect(privacyVersion('1.4').recordId).toBe('1.4');
     expect(privacyVersion('1.3').recordId).toBe('1.3');
