@@ -1,0 +1,40 @@
+# Version updates as pull requests against `dev` (owner decision 13.12.2026): a new upstream version arrives as a
+# reviewed change that CI tests, never as a lock that silently stops matching (js-yaml, 06.12.2026). Grouped and
+# weekly so it is one review, not twenty. The overrides in package.json are exact (tests/overrides-pinned-guard.spec.ts):
+# a pull request that moves an overridden package must move its pin and the lock together, regenerated with the npm 11
+# toolchain named in CLAUDE.md.
+#
+# Security updates (on since 13.12.2026) are opened by GitHub against the default branch; they are taken in through
+# `dev` like any other step, never merged on `main` directly.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    groups:
+      actions:
+        patterns: ['*']
+    labels: [dependencies]
