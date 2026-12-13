@@ -96,7 +96,7 @@ function runSender(status: number, extraEnv: Record<string, string> = {}) {
         RUN_URL: 'https://github.com/o/r/actions/runs/42',
         TEST_ALERT: 'false',
         ...extraEnv,
-      },
+      } as unknown as NodeJS.ProcessEnv,
       encoding: 'utf8',
     },
   );

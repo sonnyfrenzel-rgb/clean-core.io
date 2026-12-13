@@ -2378,12 +2378,12 @@ test.describe('await.mjs keeps its exit-code contract (13.12.2026)', () => {
     // No gh on PATH: the switch cannot be read. The script stops before it needs a key or a run.
     const out = spawnSync(process.execPath, [path.resolve(ROOT, 'scripts/qa/await.mjs'), 'HEAD'], {
       cwd: ROOT,
-      env: { PATH: path.dirname(process.execPath), SystemRoot: process.env.SystemRoot || '' },
+      env: { PATH: path.dirname(process.execPath), SystemRoot: process.env.SystemRoot || '' } as unknown as NodeJS.ProcessEnv,
       encoding: 'utf8',
     });
     expect(out.stdout).toContain('QA_REVIEW_ENABLED could not be read');
     expect(out.status).toBe(2);
     const header = read('scripts/qa/await.mjs').split('*/')[0];
-    expect(header).toMatch(/2 {2}no result: .*switch could not be/s);
+    expect(header).toMatch(/2 {2}no result: [\s\S]*?switch could not be/);
   });
 });
