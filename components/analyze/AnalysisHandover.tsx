@@ -1,38 +1,36 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { BookOpenText, Check, ChevronLeft, Download, FileSpreadsheet, FileText, Printer, Shield, Table2, Workflow } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Download, Info, Maximize2, Minimize2, Shield } from 'lucide-react';
 import CcButton from '@/components/cc/Button';
 import CcCheckbox from '@/components/cc/Checkbox';
-import CcLinkButton from '@/components/cc/LinkButton';
+import CcDisclosure from '@/components/cc/Disclosure';
 import CcMessageStrip from '@/components/cc/MessageStrip';
 import CcToast from '@/components/cc/Toast';
-import FamilyChip from '@/components/family/FamilyChip';
 import { getAuth } from '@/lib/firebase';
-import { redesignHref } from '@/lib/redesign';
 import { TARGET_EDITION_NAMES } from '@/lib/sap-naming';
 import {
-  DEFAULT_HANDOVER_OPTIONS,
   HANDOVER_CHAPTER_SPECS,
-  PROVENANCE_CHIP,
+  HANDOVER_PRESETS,
+  PRESET_CHAPTERS,
+  PRESET_NAME,
   aiIncluded,
   chapterDescription,
   handoverBlocks,
   handoverDocument,
-  handoverFindings,
-  handoverObjects,
   handoverTables,
+  presetDescription,
+  presetOfChapters,
+  presetOfView,
   type HandoverChapterKey,
-  type HandoverDocument,
   type HandoverInput,
   type HandoverOptions,
-  type HandoverProvenance,
+  type HandoverPreset,
 } from '@/lib/analysis-handover';
 import {
-  DEFAULT_HANDOVER_FORMATS,
   handoverCsv,
   handoverDocx,
-  handoverFileCount,
+  handoverDocxFrame,
   handoverFileName,
   handoverHtml,
   handoverMarkdown,
@@ -40,87 +38,40 @@ import {
   handoverZip,
   handoverZipped,
   savedFormats,
-  sizeWords,
   type HandoverExcel,
   type HandoverFile,
   type HandoverFormat,
 } from '@/lib/analysis-handover-files';
-import type { DocBlock } from '@/lib/requirements-export';
+import { A4, paginateReport } from '@/lib/analysis-report-pages';
+import { REPORT_DEFAULT_FORMATS, downloadLabel } from '@/lib/analysis-report-formats';
+import { ReportSheet, useReportLayout } from '@/components/analyze/handover/ReportPages';
 import type { Project } from '@/lib/types';
 
 /**
- * The analysis handover's page (release 3.5.5; mockup `docs/roadmap/analysis-handover-mockup.html`, screens 2–4):
- * choose the chapters and the formats, look at the document, save the files. One page, three steps, no overlay
- * (ADR-107 (5)). Every file is made in the browser from what `useAnalysisHandover` read — only the optional signed audit pack is asked of the server, as in Delivery; nothing else is sent, nothing is
- * stored, the project does not change. The one primary action is the download.
+ * The analysis report's page (report v2, mockup `docs/roadmap/analysis-handover-v2-mockup.html`, owner 13.12.2026;
+ * successor of the 3.5.5 handover). One choice — who will read it — and the real A4 pages beside it, changing as the
+ * reader chooses; one download beside the preview; a toast says what happened. No separate preview step and no files
+ * step (ADR-107 (5): one page, no overlay).
+ *
+ * The preset follows the view the reader came from (`?view=`: Management → Steering brief, Business → Process handover,
+ * IT → Technical evidence); it is page state only — never stored, never written into a file. Every file is made in the
+ * browser from what `useAnalysisHandover` read; only the optional signed audit pack is asked of the server, as in
+ * Delivery; nothing else is sent, nothing is stored, the project does not change. The one primary action is the
+ * download.
  */
 
-const FORMAT_SPECS: ReadonlyArray<{ key: HandoverFormat; group: 'document' | 'tools' | 'proof'; label: string; ext: string; description: string; icon: React.ReactNode }> = [
-  { key: 'docx', group: 'document', label: 'Word', ext: '.docx', description: "Headings 1–3, real tables, Figure 1 as pictures, appendix on its own pages — your template's styles apply.", icon: <FileText size={16} aria-hidden={true} /> },
-  { key: 'pdf', group: 'document', label: 'PDF', ext: 'print', description: 'The preview, printed from your browser ("Save as PDF"). Fixed pages for a board or an archive.', icon: <Printer size={16} aria-hidden={true} /> },
-  { key: 'md', group: 'document', label: 'Markdown', ext: '.md', description: 'The same document as text, for a wiki or a repository.', icon: <FileText size={16} aria-hidden={true} /> },
-  { key: 'html', group: 'document', label: 'Confluence', ext: '.html', description: 'A page to paste or upload; tables stay tables.', icon: <BookOpenText size={16} aria-hidden={true} /> },
-  { key: 'bpmn', group: 'tools', label: 'BPMN 2.0', ext: '.bpmn', description: 'The process for SAP Signavio and other modellers; every element with its line range. Reconstructed, not confirmed. The import into SAP Signavio has not been verified yet.', icon: <Workflow size={16} aria-hidden={true} /> },
-  { key: 'xlsx', group: 'tools', label: 'Workbook', ext: '.xlsx', description: 'Three sheets: SAP objects (use, level, successor, lines), business rules, findings. For a backlog or the import of an issue tracker.', icon: <FileSpreadsheet size={16} aria-hidden={true} /> },
-  { key: 'csv', group: 'tools', label: 'CSV', ext: '.csv × 3', description: 'The same three tables as plain CSV, formula-safe.', icon: <Table2 size={16} aria-hidden={true} /> },
-  { key: 'auditpack', group: 'proof', label: 'Signed audit pack', ext: '.zip', description: 'Made and signed by our server from the run, as in Delivery. Anyone can check it at /verify-pack or offline. The levels A–D are not in it, by design.', icon: <Shield size={16} aria-hidden={true} /> },
+const EXTRAS: ReadonlyArray<{ key: HandoverFormat; label: string; hint: string; title: string }> = [
+  { key: 'bpmn', label: 'BPMN 2.0', hint: 'Signavio', title: 'The process for SAP Signavio and other modellers; every element with its line range. Reconstructed, not confirmed. The import into SAP Signavio has not been verified yet.' },
+  { key: 'xlsx', label: 'Workbook', hint: '.xlsx', title: 'Three sheets: SAP objects (use, level, successor, lines), business rules, findings. For a backlog or the import of an issue tracker.' },
+  { key: 'csv', label: 'CSV', hint: '× 3', title: 'The same three tables as plain CSV, formula-safe.' },
+  { key: 'md', label: 'Markdown', hint: '', title: 'The same report as text, for a wiki or a repository.' },
+  { key: 'html', label: 'Confluence', hint: '', title: 'A page to paste or upload; tables stay tables.' },
+  { key: 'auditpack', label: 'Signed audit pack', hint: '', title: 'Made and signed by our server from the run, as in Delivery. Anyone can check it at /verify-pack or offline. The levels A–D are not in it, by design.' },
 ];
 
-const GROUP_TITLE = { document: 'The document', tools: 'For your tools', proof: 'Proof' } as const;
-
-/** The list of saved files (mockup screen 4): a badge, what the file is, and the source mark of what it carries. */
-const FILE_BADGE: Readonly<Record<HandoverFormat, string>> = { docx: 'DOCX', pdf: 'PDF', md: 'MD', html: 'HTML', bpmn: 'BPMN', xlsx: 'XLSX', csv: 'CSV', auditpack: 'ZIP' };
-const FILE_WORDS: Readonly<Record<HandoverFormat, string>> = {
-  docx: "The document: the chapters you chose, Figure 1 as pictures, real tables. Opens in Word; your template's styles apply.",
-  pdf: "The same document as fixed pages, made by your browser's print dialog — save it there as PDF.",
-  md: 'The same document as text, for a wiki or a repository.',
-  html: 'The same document as a page to paste into Confluence or upload.',
-  bpmn: 'BPMN 2.0 XML with diagram; every element carries file and line range. For SAP Signavio and other modellers; the import into SAP Signavio has not been verified yet.',
-  xlsx: 'Sheets: SAP objects (use, level, successor, lines) · Business rules · Findings.',
-  csv: 'One of the three tables as CSV, formula-safe.',
-  auditpack: 'Signed by the server: the findings, the decision record, the route and the input fingerprint, with their hashes and the signature.',
-};
-const FILE_PROVENANCE: Readonly<Record<HandoverFormat, HandoverProvenance>> = {
-  docx: 'engine',
-  pdf: 'engine',
-  md: 'engine',
-  html: 'engine',
-  bpmn: 'reconstructed',
-  xlsx: 'orientation',
-  csv: 'orientation',
-  auditpack: 'signed',
-};
-
-function Chip({ p }: { p: HandoverProvenance }) {
-  const c = PROVENANCE_CHIP[p];
-  return <FamilyChip kind={c.kind} note={c.note} keep />;
-}
+const VIEW_NAME: Readonly<Record<string, string>> = { management: 'Management', business: 'Business', it: 'IT' };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** The count beside a chapter on the choice page — what the chapter holds, counted. */
-function chapterCount(key: HandoverChapterKey, input: HandoverInput): string | null {
-  switch (key) {
-    case 'process':
-      return input.process?.elements != null ? plural(input.process.elements, 'element') : null;
-    case 'rules':
-      return input.rules ? plural(input.rules.length, 'rule') : null;
-    case 'objects':
-      return plural(handoverObjects(input).length, 'object');
-    case 'score':
-      return plural(handoverFindings(input.findings).length, 'finding');
-    case 'limits': {
-      const n = input.coverage.gaps.reduce((s, g) => s + g.count, 0);
-      return plural(n, 'statement');
-    }
-    case 'questions':
-      return input.questions ? plural(input.questions.length, 'question') : null;
-    default:
-      return null;
-  }
-}
-
-type Step = 'choose' | 'preview' | 'files';
 
 export default function AnalysisHandover({
   projectId,
@@ -129,6 +80,7 @@ export default function AnalysisHandover({
   owner,
   bpmnXml,
   pending,
+  view,
 }: {
   projectId: string;
   project: Project;
@@ -136,26 +88,34 @@ export default function AnalysisHandover({
   owner: boolean;
   bpmnXml: string | null;
   pending: string[];
+  /** The view the reader came from (`?view=`), only to preselect the preset — never stored, never in a file. */
+  view?: string | null;
 }) {
-  const [chapters, setChapters] = useState<Set<HandoverChapterKey>>(() => new Set(DEFAULT_HANDOVER_OPTIONS.chapters));
+  const initial = presetOfView(view);
+  const [chapters, setChapters] = useState<Set<HandoverChapterKey>>(() => new Set(PRESET_CHAPTERS[initial]));
   const [excerpts, setExcerpts] = useState(false);
   const [ai, setAi] = useState(false);
-  const [formats, setFormats] = useState<Set<HandoverFormat>>(() => new Set(DEFAULT_HANDOVER_FORMATS));
-  const [step, setStepState] = useState<Step>('choose');
-  /** A new step opens at its top, as a new page would. */
-  const setStep = (next: Step) => {
-    setStepState(next);
-    window.scrollTo({ top: 0 });
-  };
+  const [formats, setFormats] = useState<Set<HandoverFormat>>(() => new Set(REPORT_DEFAULT_FORMATS));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ files: Array<{ name: string; size: number; format: HandoverFormat }>; zip: { name: string; size: number } | null; printed: boolean } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [fullSize, setFullSize] = useState(false);
+  const [current, setCurrent] = useState(0);
 
   const options: HandoverOptions = useMemo(() => ({ chapters, excerpts, ai }), [chapters, excerpts, ai]);
-  const doc = useMemo(() => handoverDocument(input, options), [input, options]);
-  const count = handoverFileCount(formats);
-  const formatNames = FORMAT_SPECS.filter((f) => formats.has(f.key)).map((f) => (f.key === 'auditpack' ? 'audit pack' : f.key === 'xlsx' ? 'workbook' : f.label));
+  const preset = presetOfChapters(chapters);
+  const layout = useReportLayout(input, options);
+  const { doc, pages, pageOf } = layout;
+  const total = pages.length;
+
+  /** Each preset's page count, from the same measured heights (an estimate for a block not laid out yet). */
+  const presetPages = useMemo(() => {
+    const out = {} as Record<HandoverPreset, number>;
+    for (const p of HANDOVER_PRESETS) {
+      out[p] = paginateReport(handoverDocument(input, { chapters: new Set(PRESET_CHAPTERS[p]), excerpts, ai }), { heightOf: layout.heightOf }).length;
+    }
+    return out;
+  }, [input, excerpts, ai, layout.heightOf]);
 
   const toggle = <T,>(set: Set<T>, value: T, on: boolean) => {
     const next = new Set(set);
@@ -164,18 +124,21 @@ export default function AnalysisHandover({
     return next;
   };
 
-  /** Every chosen file, made here in the browser. */
+  /** Every chosen file, made here in the browser — the document without page numbers: Word lays out its own pages. */
   const makeFiles = async (): Promise<Array<HandoverFile & { format: HandoverFormat }>> => {
-    const blocks = handoverBlocks(doc);
+    const fileDoc = handoverDocument(input, options);
+    const blocks = handoverBlocks(fileDoc);
     const statements = aiIncluded(input, options) && input.narrative ? [input.narrative.statement] : [];
     const out: Array<HandoverFile & { format: HandoverFormat }> = [];
     const program = input.program;
     for (const f of savedFormats(formats)) {
-      if (f === 'docx') out.push({ format: f, name: handoverFileName(program, 'docx'), blob: await handoverDocx(blocks, statements) });
-      else if (f === 'md') {
+      if (f === 'docx') {
+        const frame = handoverDocxFrame({ program: input.program, title: input.title, runId: input.run.id, createdOn: input.createdOn });
+        out.push({ format: f, name: handoverFileName(program, 'docx'), blob: await handoverDocx(blocks, statements, frame) });
+      } else if (f === 'md') {
         const name = handoverFileName(program, 'md');
         out.push({ format: f, name, blob: new Blob([handoverMarkdown(blocks, statements, name)], { type: 'text/markdown;charset=utf-8' }) });
-      } else if (f === 'html') out.push({ format: f, name: handoverFileName(program, 'html'), blob: new Blob([handoverHtml(blocks, statements, doc.name)], { type: 'text/html;charset=utf-8' }) });
+      } else if (f === 'html') out.push({ format: f, name: handoverFileName(program, 'html'), blob: new Blob([handoverHtml(blocks, statements, fileDoc.name)], { type: 'text/html;charset=utf-8' }) });
       else if (f === 'bpmn') {
         if (!bpmnXml) throw new Error('The process is still being drawn. Try again in a moment, or leave BPMN out.');
         const { bpmnFileName } = await import('@/lib/bpmn/export');
@@ -206,20 +169,16 @@ export default function AnalysisHandover({
       const files = await makeFiles();
       const fileSaver = await import('file-saver');
       const save = (fileSaver.saveAs || (fileSaver as unknown as { default?: { saveAs?: typeof fileSaver.saveAs } }).default?.saveAs) as (b: Blob, n: string) => void;
-      let zip: { name: string; size: number } | null = null;
+      let zip = false;
       if (handoverZipped(formats)) {
-        const blob = await handoverZip(files);
-        const name = handoverFileName(input.program, 'zip');
-        save(blob, name);
-        zip = { name, size: blob.size };
+        save(await handoverZip(files), handoverFileName(input.program, 'zip'));
+        zip = true;
       } else {
         for (const f of files) save(f.blob, f.name);
       }
       const printed = formats.has('pdf');
-      setSaved({ files: files.map((f) => ({ name: f.name, size: f.blob.size, format: f.format })), zip, printed });
-      setStep('files');
       setToast(
-        `Your browser was asked to save ${zip ? `one ZIP with ${plural(files.length, 'file')}` : plural(files.length, 'file')}${printed ? ' and to print the PDF' : ''}. ${files.length || printed ? (formats.has('auditpack') ? 'They go to your device only. The signed audit pack was made by our server from the stored run, as in Delivery; nothing else was sent and nothing was stored.' : 'They go to your device only; nothing was sent and nothing was stored.') : ''}`.trim(),
+        `Your browser was asked to save ${zip ? `one ZIP with ${plural(files.length, 'file')}` : plural(files.length, 'file')}${printed ? `${files.length ? ' and' : ''} to print the PDF` : ''} — ${PRESET_NAME[preset].toLowerCase()}, ${plural(total, 'page')}. ${formats.has('auditpack') ? 'They go to your device only. The signed audit pack was made by our server from the stored run, as in Delivery; nothing else was sent and nothing was stored.' : 'They go to your device only; no AI was called and nothing was stored.'}`,
       );
       if (printed) window.setTimeout(() => window.print(), 50);
     } catch (err) {
@@ -229,257 +188,313 @@ export default function AnalysisHandover({
     }
   };
 
-  const downloadLabel = `Download ${plural(count, 'file')}`;
-  const nothingChosen = count === 0;
+  const label = downloadLabel(formats);
+  const nothingChosen = formats.size === 0;
+  const adjustable = HANDOVER_CHAPTER_SPECS;
+  const chosenCount = adjustable.filter((c) => c.fixed || chapters.has(c.key)).length;
+
+  /* the preview: scaled A4 sheets, a thumbnail row, the page in view */
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [paneWidth, setPaneWidth] = useState(640);
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setPaneWidth(el.clientWidth));
+    ro.observe(el);
+    setPaneWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const scale = fullSize ? 1 : Math.max(0.3, Math.min(1, (paneWidth - 32) / A4.width));
+  const goTo = (i: number) => {
+    const pane = paneRef.current;
+    const slot = pane?.querySelector<HTMLElement>(`[data-handover-slot="${i}"]`);
+    if (!pane || !slot) return;
+    pane.scrollTo({ top: slot.offsetTop - 12, left: slot.offsetLeft - 12, behavior: 'smooth' });
+  };
+  const onScroll = () => {
+    const pane = paneRef.current;
+    if (!pane) return;
+    const slots = [...pane.querySelectorAll<HTMLElement>('[data-handover-slot]')];
+    let best = 0;
+    let bd = Infinity;
+    const horizontal = pane.scrollWidth > pane.clientWidth + 4 && pane.scrollHeight <= pane.clientHeight + 4;
+    slots.forEach((s, i) => {
+      const d = horizontal ? Math.abs(s.offsetLeft - pane.scrollLeft) : Math.abs(s.offsetTop - pane.scrollTop);
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    setCurrent(best);
+  };
+  const shownPage = Math.min(current, Math.max(0, total - 1));
 
   return (
     <>
-      <div className="cc-no-print flex flex-col gap-4" data-handover-step={step}>
-        {step === 'choose' ? (
-          <>
-            {pending.length ? (
-              <p data-handover-pending="" role="status" className="m-0 text-[13px] font-medium text-cc-ink-muted">
-                Still reading {pending.join(', ')} — the document shows what is in so far.
-              </p>
-            ) : null}
-            <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-              <section aria-labelledby="ho-chapters" data-handover-chapters="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
-                <h2 id="ho-chapters" className="m-0 text-[15px] font-bold text-cc-ink">
-                  What goes in
-                </h2>
-                <p className="m-0 mt-1 text-[12px] leading-snug text-cc-ink-muted">
-                  Every chapter is on by default. Leaving one out removes it from every format; the cover says what was left out.
-                </p>
-                <ol className="m-0 mt-2 list-none p-0">
-                  {HANDOVER_CHAPTER_SPECS.map((c) => {
-                    const n = chapterCount(c.key, input);
+      <div className="cc-no-print flex flex-col gap-4 pb-24 md:pb-0" data-handover-report="" data-handover-preset={preset}>
+        {pending.length ? (
+          <p data-handover-pending="" role="status" className="m-0 text-[13px] font-medium text-cc-ink-muted">
+            Still reading {pending.join(', ')} — the pages show what is in so far.
+          </p>
+        ) : null}
+        <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {/* 1 · who will read it */}
+            <section aria-labelledby="ho-readers" data-handover-chapters="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
+              <fieldset className="m-0 border-0 p-0">
+                <legend className="m-0 flex items-center gap-2 p-0 text-[16px] font-bold text-cc-ink" id="ho-readers">
+                  <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-full bg-cc-ink text-[12px] text-cc-on-dark">1</span>
+                  Who will read it?
+                </legend>
+                <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
+                  {HANDOVER_PRESETS.map((p) => {
+                    const on = preset === p;
                     return (
-                      <li key={c.key} data-handover-chapter={c.key} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-cc-line py-2 first:border-t-0">
-                        <div className="min-w-0 flex-1 basis-64">
+                      <label
+                        key={p}
+                        data-handover-preset-option={p}
+                        className={`flex cursor-pointer gap-2.5 rounded-cc-row border px-3 py-2.5 ${on ? 'border-cc-brand-strong bg-cc-brand-surface outline-1 outline-cc-brand-strong outline-solid' : 'border-cc-line bg-cc-surface hover:border-cc-field-border'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="ho-preset"
+                          value={p}
+                          checked={on}
+                          onChange={() => setChapters(new Set(PRESET_CHAPTERS[p]))}
+                          className="mt-1 size-4 shrink-0 accent-cc-brand-strong"
+                          data-handover-preset={p}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-[14px] font-bold text-cc-ink">{PRESET_NAME[p]}</span>
+                          <span className="block text-[12.5px] leading-snug text-cc-ink-muted">{presetDescription(p, input)}</span>
+                          <span className="mt-1 block font-cc-mono text-[11.5px] font-semibold text-cc-brand-strong" data-handover-preset-pages="">
+                            {plural(presetPages[p], 'page')}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <p className="m-0 mt-3 flex gap-1.5 text-[12px] leading-snug text-cc-ink-muted" data-handover-view-note="">
+                <Info size={14} aria-hidden={true} className="mt-0.5 shrink-0" />
+                <span>
+                  {view && VIEW_NAME[view.toLowerCase()] ? `Preselected from your view (${VIEW_NAME[view.toLowerCase()]}).` : `Preselected: ${PRESET_NAME[initial]}.`} Held on this page only — not stored, and never written into the file.
+                </span>
+              </p>
+              <div className="mt-3 border-t border-cc-line pt-2">
+                <CcDisclosure title="Adjust chapters" summary={`${chosenCount} of ${adjustable.length}${preset === 'custom' ? ' · your selection' : ''}`}>
+                  <ol className="m-0 list-none p-0" data-handover-chapter-list="">
+                    {adjustable.map((c) => (
+                      <li key={c.key} data-handover-chapter={c.key} className="border-t border-cc-line py-1.5 first:border-t-0">
+                        {c.fixed ? (
+                          <p className="m-0 flex items-start gap-2 text-[13px]">
+                            <Check size={16} aria-hidden={true} className="mt-0.5 shrink-0 text-cc-ink-muted" />
+                            <span className="min-w-0 flex-1">
+                              <span className="font-semibold">{/^\d$/.test(c.number) ? `${c.number} · ${c.label}` : c.label}</span>
+                              <span className="block text-[12px] text-cc-ink-muted">{chapterDescription(c.key, input)}</span>
+                            </span>
+                            <span className="text-[12px] text-cc-ink-muted">always</span>
+                          </p>
+                        ) : (
                           <CcCheckbox
-                            label={<span className="text-[14px] font-semibold">{c.number.length === 1 ? `${c.number} · ${c.label}` : c.label}</span>}
+                            label={<span className="text-[13px] font-semibold">{/^\d$/.test(c.number) ? `${c.number} · ${c.label}` : c.label}</span>}
                             help={chapterDescription(c.key, input)}
                             checked={chapters.has(c.key)}
                             onChange={(on) => setChapters((s) => toggle(s, c.key, on))}
                             data-handover-chapter-toggle={c.key}
                           />
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1 text-[12px] text-cc-ink-muted">
-                          <Chip p={c.provenance} />
-                          {n ? <span data-handover-chapter-count="">{n}</span> : null}
-                        </div>
+                        )}
                       </li>
-                    );
-                  })}
-                  <li data-handover-option="excerpts" className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-cc-line py-2">
-                    <div className="min-w-0 flex-1 basis-64">
+                    ))}
+                    <li data-handover-option="excerpts" className="border-t border-cc-line py-1.5">
                       <CcCheckbox
-                        label={<span className="text-[14px] font-semibold">Code excerpts in the appendix</span>}
-                        help="The lines at each finding, literals masked (e-mail, phone, IBAN). Off: line numbers only — safer when the file travels."
+                        label={<span className="text-[13px] font-semibold">Code excerpts in the evidence appendix</span>}
+                        help="Literals masked (e-mail, phone, IBAN). Off: line numbers only — safer when the file travels."
                         checked={excerpts}
+                        disabled={!chapters.has('appendix')}
                         onChange={setExcerpts}
                         data-handover-excerpts=""
                       />
-                    </div>
-                    <span className="shrink-0 text-[12px] text-cc-ink-muted">{excerpts ? 'on' : 'off'}</span>
-                  </li>
-                  <li data-handover-option="ai" className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-cc-line py-2">
-                    <div className="min-w-0 flex-1 basis-64">
-                      <CcCheckbox
-                        label={<span className="text-[14px] font-semibold">9 · AI-written parts</span>}
-                        help={
-                          input.narrative
-                            ? `The narrative stored with this run, marked with provider and model: ${input.narrative.statement}. Nothing is generated for the handover.`
-                            : 'This run has no stored narrative, so there is nothing to add. When one is stored, it can be added here, marked with provider and model. Nothing is generated for the handover.'
-                        }
-                        checked={ai && input.narrative !== null}
-                        disabled={input.narrative === null}
-                        onChange={setAi}
-                        data-handover-ai=""
-                      />
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1 text-[12px] text-cc-ink-muted">
-                      <Chip p="ai" />
-                      <span>{input.narrative ? (ai ? 'on' : 'off') : 'not stored'}</span>
-                    </div>
-                  </li>
-                </ol>
-              </section>
-
-              <section aria-labelledby="ho-formats" data-handover-formats="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
-                <h2 id="ho-formats" className="m-0 text-[15px] font-bold text-cc-ink">
-                  Formats
-                </h2>
-                <p className="m-0 mt-1 text-[12px] leading-snug text-cc-ink-muted">Pick any. Each document format carries the same chapters in the same order.</p>
-                {(['document', 'tools', 'proof'] as const).map((group) => (
-                  <div key={group}>
-                    <p className="m-0 mt-4 mb-1 cc-text-label text-cc-ink-muted">{GROUP_TITLE[group]}</p>
-                    <ol className="m-0 list-none p-0">
-                      {FORMAT_SPECS.filter((f) => f.group === group).map((f) => {
-                        const readerPack = f.key === 'auditpack' && !owner;
-                        return (
-                          <li key={f.key} data-handover-format={f.key} className="flex items-start gap-3 border-t border-cc-line py-2 first:border-t-0">
-                            <span aria-hidden="true" className="mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-cc-row border border-cc-line bg-cc-surface-muted text-cc-ink-muted">
-                              {f.icon}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <CcCheckbox
-                                label={
-                                  <span className="text-[14px] font-semibold">
-                                    {f.label} <span className="font-cc-mono text-[12px] font-medium text-cc-ink-muted">{f.ext}</span>
-                                  </span>
-                                }
-                                help={readerPack ? 'Only the owner can have the server sign the audit pack; it is offered to them here and in Delivery.' : f.description}
-                                checked={formats.has(f.key)}
-                                disabled={readerPack}
-                                onChange={(on) => setFormats((s) => toggle(s, f.key, on))}
-                                data-handover-format-toggle={f.key}
-                              />
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </div>
-                ))}
-              </section>
-            </div>
-
-            {error ? (
-              <CcMessageStrip state="error" headline="The files could not be made.">
-                {error}
-              </CcMessageStrip>
-            ) : null}
-            <div data-handover-footbar="" className="flex flex-wrap items-center gap-3 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-3 shadow-cc">
-              <p data-handover-summary="" className="m-0 min-w-[14rem] flex-1 text-[13px] leading-snug text-cc-ink-muted">
-                <span className="font-semibold text-cc-ink">{plural(count, 'file')}</span>
-                {count ? ` · ${formatNames.join(', ')}.` : ' — choose a format.'} Made in your browser; your browser saves them to this device
-                {handoverZipped(formats) ? ' as one ZIP' : ''}
-                {formats.has('pdf') ? ', the PDF through its print dialog' : ''}.{' '}
-                {formats.has('auditpack')
-                  ? 'The signed audit pack is made by our server from the stored run, as in Delivery — the request carries the project and your sign-in, no source code. Nothing is stored, the project does not change.'
-                  : 'Nothing is sent, nothing is stored, the project does not change.'}
-              </p>
-              <CcButton variant="ghost" onClick={() => setStep('preview')} data-handover-preview="">
-                Preview the document
-              </CcButton>
-              <CcButton variant="primary" density="cozy" icon={<Download size={16} aria-hidden={true} />} busy={busy} disabled={nothingChosen} onClick={() => void download()} data-handover-download="">
-                {downloadLabel}
-              </CcButton>
-            </div>
-          </>
-        ) : null}
-
-        {step === 'preview' ? (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <CcButton variant="ghost" icon={<ChevronLeft size={16} aria-hidden={true} />} onClick={() => setStep('choose')} data-handover-back-choice="">
-                Back to the choice
-              </CcButton>
-              <span className="flex-1" />
-              <CcButton variant="ghost" icon={<Printer size={16} aria-hidden={true} />} onClick={() => window.print()} data-handover-print-now="">
-                Print / PDF
-              </CcButton>
-              <CcButton variant="primary" icon={<Download size={16} aria-hidden={true} />} busy={busy} disabled={nothingChosen} onClick={() => void download()} data-handover-download="">
-                {downloadLabel}
-              </CcButton>
-            </div>
-            {error ? (
-              <CcMessageStrip state="error" headline="The files could not be made.">
-                {error}
-              </CcMessageStrip>
-            ) : null}
-            <div>
-              <p className="m-0 cc-text-label text-cc-ink-muted">Preview · what the Word and PDF files show</p>
-              <h2 className="m-0 mt-1 text-[15px] font-bold text-cc-ink">{doc.name}</h2>
-            </div>
-            <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[13.5rem_minmax(0,1fr)]">
-              <nav aria-label="Pages" data-handover-pages-nav="" className="sticky top-16 hidden rounded-cc-card border border-cc-line bg-cc-surface px-4 py-3 shadow-cc min-[1100px]:block">
-                <p className="m-0 mb-2 cc-text-label text-cc-ink-muted">Pages</p>
-                <ol className="m-0 flex list-none flex-col gap-1 p-0">
-                  {pageTitles(doc).map((t, i) => (
-                    <li key={t} className="flex gap-2 text-[13px]">
-                      <span className="w-5 shrink-0 font-cc-mono text-[12px] text-cc-ink-muted">{i + 1}</span>
-                      <a href={`#ho-page-${i + 1}`} className="min-w-0 text-cc-ink underline-offset-2 hover:underline">
-                        {t}
-                      </a>
                     </li>
-                  ))}
-                </ol>
-              </nav>
-              <HandoverPages doc={doc} runId={input.run.id} />
-            </div>
-          </>
-        ) : null}
-
-        {step === 'files' && saved ? (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <CcButton variant="ghost" icon={<ChevronLeft size={16} aria-hidden={true} />} onClick={() => setStep('choose')} data-handover-choose-again="">
-                Choose again
-              </CcButton>
-            </div>
-            <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              <section aria-labelledby="ho-files" data-handover-files="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
-                <h2 id="ho-files" className="m-0 text-[15px] font-bold text-cc-ink">
-                  Saved by your browser{saved.zip ? <span className="text-[12px] font-medium text-cc-ink-muted">{` · in ${saved.zip.name} (${sizeWords(saved.zip.size)})`}</span> : null}
-                </h2>
-                <ol className="m-0 mt-2 list-none p-0">
-                  {[
-                    ...saved.files.map((f) => ({ key: f.name, name: f.name, format: f.format, size: sizeWords(f.size) })),
-                    ...(saved.printed ? [{ key: 'pdf', name: handoverFileName(input.program, 'pdf'), format: 'pdf' as HandoverFormat, size: 'print' }] : []),
-                  ].map((f) => (
-                    <li key={f.key} data-handover-file={f.format} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-cc-line py-3 first:border-t-0 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto_auto]">
-                      <span aria-hidden="true" className="inline-flex size-9 items-center justify-center rounded-cc-row border border-cc-line bg-cc-surface-muted font-cc-mono text-[11px] font-extrabold text-cc-ink-muted">
-                        {FILE_BADGE[f.format]}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="m-0 font-cc-mono text-[13px] font-semibold text-cc-ink [overflow-wrap:anywhere]">{f.name}</p>
-                        <p className="m-0 mt-1 text-[12px] leading-snug text-cc-ink-muted">{FILE_WORDS[f.format]}</p>
-                      </div>
-                      <span className="font-cc-mono text-[12px] text-cc-ink-muted max-sm:col-start-2">{f.size}</span>
-                      <span className="max-sm:col-start-2">
-                        <Chip p={FILE_PROVENANCE[f.format]} />
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-              <section aria-labelledby="ho-what" data-handover-what="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
-                <h2 id="ho-what" className="m-0 text-[15px] font-bold text-cc-ink">
-                  What happened — and what did not
-                </h2>
-                <ul className="m-0 mt-2 list-none p-0">
-                  {[
-                    'The files were made in your browser from the run and the source already loaded — the same reading the page shows.',
-                    'No language model was called. No run was spent.',
-                    'The project did not change: no export is recorded, no stage moves on, Decide stays open.',
-                    'Program literals that look like personal data (e-mail, phone, IBAN) are masked in every file.',
-                  ].map((t) => (
-                    <li key={t} className="flex gap-2 border-t border-cc-line py-2 text-[13px] leading-snug first:border-t-0">
-                      <Check size={16} aria-hidden={true} className="mt-0.5 shrink-0 text-cc-success" />
-                      <span>{t}</span>
-                    </li>
-                  ))}
-                  <li className="flex flex-wrap items-center gap-2 border-t border-cc-line py-2 text-[13px] leading-snug">
-                    <Check size={16} aria-hidden={true} className="shrink-0 text-cc-success" />
-                    <span className="min-w-0 flex-1">Want to come back? The analysis stays in your workspace.</span>
-                    {owner ? (
-                      <CcLinkButton href={redesignHref(projectId)} variant="secondary" data-handover-open-decide="">
-                        Open Decide
-                      </CcLinkButton>
+                    {input.narrative ? (
+                      <li data-handover-option="ai" className="border-t border-cc-line py-1.5">
+                        <CcCheckbox
+                          label={<span className="text-[13px] font-semibold">8 · AI-written parts</span>}
+                          help={`The narrative stored with this run, marked with provider and model: ${input.narrative.statement}. Nothing is generated for the report.`}
+                          checked={ai}
+                          onChange={setAi}
+                          data-handover-ai=""
+                        />
+                      </li>
                     ) : null}
-                  </li>
-                </ul>
-              </section>
+                  </ol>
+                </CcDisclosure>
+              </div>
+            </section>
+
+            {/* 2 · formats */}
+            <section aria-labelledby="ho-formats" data-handover-formats="" className="min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
+              <h2 id="ho-formats" className="m-0 flex items-center gap-2 text-[16px] font-bold text-cc-ink">
+                <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-full bg-cc-ink text-[12px] text-cc-on-dark">2</span>
+                Formats
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { key: 'docx', label: 'Word', hint: '.docx', help: "Your template's styles apply." },
+                    { key: 'pdf', label: 'PDF', hint: 'print', help: 'These pages, fixed.' },
+                  ] as const
+                ).map((f) => (
+                  <label
+                    key={f.key}
+                    data-handover-format={f.key}
+                    className={`flex cursor-pointer items-start gap-2 rounded-cc-row border px-3 py-2.5 ${formats.has(f.key) ? 'border-cc-brand-strong bg-cc-brand-surface' : 'border-cc-line'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={formats.has(f.key)}
+                      onChange={(e) => setFormats((s) => toggle(s, f.key, e.target.checked))}
+                      className="mt-1 size-4 shrink-0 accent-cc-brand-strong"
+                      data-handover-format-toggle={f.key}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-bold">
+                        {f.label} <span className="font-cc-mono text-[11.5px] font-medium text-cc-ink-muted">{f.hint}</span>
+                      </span>
+                      <span className="block text-[12px] leading-snug text-cc-ink-muted">{f.help}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="m-0 mt-4 mb-2 cc-text-label text-cc-ink-muted">Also for your tools</p>
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                {EXTRAS.map((f) => {
+                  const readerPack = f.key === 'auditpack' && !owner;
+                  const on = formats.has(f.key);
+                  return (
+                    <li key={f.key} data-handover-format={f.key}>
+                      <label
+                        title={readerPack ? 'Only the owner can have the server sign the audit pack; it is offered to them here and in Delivery.' : f.title}
+                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold ${readerPack ? 'cursor-not-allowed border-cc-line text-cc-ink-muted' : on ? 'cursor-pointer border-cc-brand-strong bg-cc-brand-surface text-cc-ink' : 'cursor-pointer border-cc-line text-cc-ink hover:border-cc-field-border'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          disabled={readerPack}
+                          onChange={(e) => setFormats((s) => toggle(s, f.key, e.target.checked))}
+                          className="size-3.5 accent-cc-brand-strong"
+                          data-handover-format-toggle={f.key}
+                        />
+                        {f.key === 'auditpack' ? <Shield size={14} aria-hidden={true} /> : null}
+                        {f.label}
+                        {f.hint ? <span className="font-cc-mono text-[11px] font-medium text-cc-ink-muted">{f.hint}</span> : null}
+                      </label>
+                      {readerPack ? <span className="sr-only">Only the owner can have the server sign the audit pack; it is offered to them here and in Delivery.</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p data-handover-summary="" className="m-0 mt-4 flex gap-1.5 border-t border-cc-line pt-3 text-[12px] leading-snug text-cc-ink-muted">
+                <Check size={14} aria-hidden={true} className="mt-0.5 shrink-0 text-cc-success" />
+                <span>
+                  {formats.has('auditpack')
+                    ? 'The signed audit pack is made by our server from the stored run, as in Delivery — the request carries the project and your sign-in, no source code. Everything else is made in your browser; nothing is stored, the project does not change.'
+                    : 'Made in your browser. Nothing is sent or stored; the project does not change.'}
+                </span>
+              </p>
+            </section>
+          </div>
+
+          {/* the live preview */}
+          <section aria-label="Live preview" data-handover-preview-panel="" className="min-w-0 overflow-hidden rounded-cc-card border border-cc-line bg-cc-surface shadow-cc">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-cc-line px-4 py-3">
+              <p className="m-0 text-[14px] font-bold text-cc-ink">Live preview</p>
+              <p className="m-0 text-[13px] text-cc-ink-muted" data-handover-preview-meta="">
+                {PRESET_NAME[preset]} · {plural(total, 'page')} · A4
+              </p>
+              <span className="flex-1" />
+              <span className="hidden rounded-full border border-cc-success px-2 font-cc-mono text-[11.5px] font-semibold text-cc-success sm:inline-flex">Restates {input.run.id}</span>
+              <CcButton
+                variant="ghost"
+                icon={fullSize ? <Minimize2 size={16} aria-hidden={true} /> : <Maximize2 size={16} aria-hidden={true} />}
+                onClick={() => setFullSize((v) => !v)}
+                aria-pressed={fullSize}
+                data-handover-full-size=""
+              >
+                {fullSize ? 'Fit' : 'Full size'}
+              </CcButton>
+              <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:flex max-md:items-center max-md:gap-3 max-md:border-t max-md:border-cc-line max-md:bg-cc-surface max-md:px-4 max-md:py-3" data-handover-download-bar="">
+                <span className="hidden min-w-0 flex-1 text-[12px] text-cc-ink-muted max-md:block">{formats.has('auditpack') ? 'Audit pack signed by our server · rest in your browser' : 'Made in your browser · nothing sent · nothing stored'}</span>
+                <CcButton variant="primary" density="cozy" icon={<Download size={16} aria-hidden={true} />} busy={busy} disabled={nothingChosen} onClick={() => void download()} data-handover-download="">
+                  {label}
+                </CcButton>
+              </div>
             </div>
-          </>
-        ) : null}
+            {error ? (
+              <div className="px-4 pt-3">
+                <CcMessageStrip state="error" headline="The files could not be made.">
+                  {error}
+                </CcMessageStrip>
+              </div>
+            ) : null}
+            <nav aria-label="Pages" data-handover-pages-nav="" className="flex gap-2 overflow-x-auto border-b border-cc-line bg-cc-surface-muted px-3 py-2">
+              {pages.map((p, i) => (
+                <button
+                  key={`${p.chapter}-${i}`}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  aria-current={i === shownPage ? 'page' : undefined}
+                  aria-label={`Page ${i + 1}, ${p.title}`}
+                  className={`flex w-[5.25rem] shrink-0 flex-col gap-1 rounded-cc-row p-1 text-left ${i === shownPage ? 'outline-2 outline-cc-brand-strong outline-solid' : ''}`}
+                  data-handover-thumb={i + 1}
+                >
+                  <span aria-hidden="true" className="relative block h-[113px] w-[80px] overflow-hidden border border-cc-line bg-cc-surface">
+                    <span className="absolute top-0 left-0 block origin-top-left" style={{ transform: `scale(${80 / A4.width})` }} inert>
+                      <ReportSheet doc={doc} page={p} n={i + 1} total={total} pageOf={pageOf} />
+                    </span>
+                  </span>
+                  <span className="truncate text-[11px] text-cc-ink-muted">
+                    <b className="text-cc-ink">{i + 1}</b> {p.title}
+                  </span>
+                </button>
+              ))}
+            </nav>
+            <div
+              ref={paneRef}
+              onScroll={onScroll}
+              data-handover-viewer=""
+              className="flex max-h-[calc(100vh-14rem)] min-h-[28rem] gap-4 overflow-auto bg-cc-page p-3 max-md:snap-x max-md:snap-mandatory md:flex-col md:items-center"
+            >
+              {pages.map((p, i) => (
+                <div
+                  key={`${p.chapter}-${i}`}
+                  data-handover-slot={i}
+                  className="relative shrink-0 snap-start"
+                  style={{ width: A4.width * scale, height: A4.height * scale }}
+                >
+                  <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `scale(${scale})` }}>
+                    <ReportSheet doc={doc} page={p} n={i + 1} total={total} pageOf={pageOf} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="m-0 flex items-center justify-between gap-3 border-t border-cc-line px-4 py-2 text-[12px] text-cc-ink-muted">
+              <span>What you see is what Word and PDF carry — the same chapters, the same order.</span>
+              <span className="shrink-0" data-handover-page-of="">
+                Page {shownPage + 1} of {total}
+              </span>
+            </p>
+          </section>
+        </div>
       </div>
 
-      {/* What Print / PDF prints: the document alone (`[data-handover-print]` in app/globals.css). */}
+      {layout.galley}
+      {/* What Print / PDF prints: the pages alone (`[data-handover-print]` in app/globals.css). */}
       <div className="hidden print:block" data-handover-print="">
-        <HandoverPages doc={doc} runId={input.run.id} print />
+        {pages.map((p, i) => (
+          <ReportSheet key={`${p.chapter}-${i}`} doc={doc} page={p} n={i + 1} total={total} pageOf={pageOf} print />
+        ))}
       </div>
       <CcToast open={toast !== null} onDismiss={() => setToast(null)} durationMs={8000}>
         {toast}
@@ -488,203 +503,25 @@ export default function AnalysisHandover({
   );
 }
 
-/** "Made from" — the signed run, the source, the engine and the target the document restates (mockup screen 2). */
+/** "Made from" — the signed run, the engine and the target the report restates, beside the page's title (mockup v2). */
 export function HandoverMadeFrom({ input }: { input: HandoverInput }) {
   return (
-    <section data-handover-made-from="" aria-label="Made from" className="w-full min-w-0 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-3 shadow-cc md:max-w-[24rem]">
-      <p className="m-0 cc-text-label text-cc-ink-muted">Made from</p>
-      <dl className="m-0 mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px] leading-snug">
-        <dt className="text-cc-ink-muted">Analysis run</dt>
-        <dd className="m-0 font-medium [overflow-wrap:anywhere]">
-          <span className="font-cc-mono text-[12px] text-cc-ink-muted">{input.run.id}</span>
+    <dl data-handover-made-from="" aria-label="Made from" className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-cc-ink-muted">
+      <div className="flex gap-1">
+        <dt>Signed run</dt>
+        <dd className="m-0 font-semibold text-cc-ink [overflow-wrap:anywhere]">
+          <span className="font-cc-mono text-[12px]">{input.run.id}</span>
           {input.run.signedAt ? ` · ${input.run.signedAt.slice(0, 10)}` : ''}
         </dd>
-        <dt className="text-cc-ink-muted">Source</dt>
-        <dd className="m-0 font-medium [overflow-wrap:anywhere]">{`${input.source.fileName}${input.source.lines !== null ? ` · ${plural(input.source.lines, 'line')}` : ''}`}</dd>
-        <dt className="text-cc-ink-muted">Engine</dt>
-        <dd className="m-0 font-medium">{input.run.engineVersion ?? 'not stamped'}</dd>
-        <dt className="text-cc-ink-muted">Target</dt>
-        <dd className="m-0 font-medium">{input.run.target ? TARGET_EDITION_NAMES[input.run.target] : 'Not determined'}</dd>
-      </dl>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ the preview */
-
-function pageTitles(doc: HandoverDocument): string[] {
-  return ['Cover', 'Contents · how to read', ...doc.chapters.map((c) => (c.number.length === 1 ? `${c.number} ${c.title}` : c.title))];
-}
-
-/** The document as pages: the cover, the contents, one page per chapter — the blocks every file prints. */
-export function HandoverPages({ doc, runId, print = false }: { doc: HandoverDocument; runId: string; print?: boolean }) {
-  const blocks = useMemo(() => {
-    const screened = handoverBlocks(doc);
-    const cover = screened.slice(0, doc.cover.length);
-    const contents = screened.slice(doc.cover.length, doc.cover.length + doc.contents.length);
-    const starts = doc.chapters.map((_, i) => doc.cover.length + doc.contents.length + doc.chapters.slice(0, i).reduce((n, c) => n + c.blocks.length, 0));
-    const chapters = doc.chapters.map((c, i) => ({ c, blocks: screened.slice(starts[i], starts[i] + c.blocks.length) }));
-    return { cover, contents, chapters };
-  }, [doc]);
-  const titles = pageTitles(doc);
-  const pages: Array<{ title: string; provenance: HandoverProvenance | null; blocks: DocBlock[] }> = [
-    { title: titles[0], provenance: null, blocks: blocks.cover },
-    { title: titles[1], provenance: null, blocks: blocks.contents },
-    ...blocks.chapters.map((p, i) => ({ title: titles[i + 2], provenance: p.c.provenance, blocks: p.blocks })),
-  ];
-  return (
-    <div data-handover-viewer="" className={print ? 'flex flex-col' : 'flex min-w-0 flex-col items-center gap-4 rounded-cc-card bg-cc-surface-muted p-2 sm:p-4'}>
-      {pages.map((p, i) => (
-        <article
-          key={p.title}
-          id={print ? undefined : `ho-page-${i + 1}`}
-          aria-label={`Page ${i + 1}, ${p.title}`}
-          data-handover-page-sheet={i + 1}
-          className={
-            print
-              ? 'break-after-page'
-              : 'w-full max-w-[50rem] min-w-0 scroll-mt-20 overflow-hidden rounded-cc-row border border-cc-line bg-cc-surface px-4 pt-4 pb-4 text-[13px] leading-relaxed text-cc-ink shadow-cc sm:px-12 sm:pt-8'
-          }
-        >
-          <p className="m-0 flex justify-between gap-3 border-b border-cc-line pb-1 text-[11px] text-cc-ink-muted">
-            <span className="min-w-0 truncate">{doc.name}</span>
-            <span className="shrink-0 font-cc-mono">{runId}</span>
-          </p>
-          <div className="mt-3 flex flex-col gap-2">
-            {p.blocks.map((b, j) => (
-              <Block key={j} b={b} provenance={j === 0 ? p.provenance : null} />
-            ))}
-          </div>
-          <p className="m-0 mt-6 flex justify-between gap-3 border-t border-cc-line pt-1 text-[11px] text-cc-ink-muted">
-            <span className="min-w-0">{doc.footer}</span>
-            <span className="shrink-0">Page {i + 1}</span>
-          </p>
-        </article>
-      ))}
-    </div>
+      </div>
+      <div className="flex gap-1">
+        <dt>Engine</dt>
+        <dd className="m-0 font-semibold text-cc-ink">{input.run.engineVersion ?? 'not stamped'}</dd>
+      </div>
+      <div className="flex gap-1">
+        <dt>Target</dt>
+        <dd className="m-0 font-semibold text-cc-ink">{input.run.target ? TARGET_EDITION_NAMES[input.run.target] : 'Not determined'}</dd>
+      </div>
+    </dl>
   );
-}
-
-function Block({ b, provenance }: { b: DocBlock; provenance: HandoverProvenance | null }) {
-  switch (b.k) {
-    case 'h':
-      return b.level <= 2 ? (
-        <h3 className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[15px] font-extrabold text-cc-ink">
-          <span>{b.text}</span>
-          {provenance ? <Chip p={provenance} /> : null}
-        </h3>
-      ) : (
-        <h4 className="m-0 mt-3 text-[14px] font-bold text-cc-ink">{b.text}</h4>
-      );
-    case 'p':
-      return (
-        <p className={`m-0 ${b.strong ? 'font-bold' : ''} ${b.em ? 'text-[12px] text-cc-ink-muted' : ''}`} data-origin={b.ai ? 'ai' : undefined}>
-          {b.ai ? <span className="mr-1 inline-flex align-middle"><Chip p="ai" /></span> : null}
-          {b.text}
-        </p>
-      );
-    case 'note':
-      return <p className="m-0 border-l-2 border-cc-information-border bg-cc-information-bg px-3 py-2 text-[12px]">{b.text}</p>;
-    case 'table':
-      return (
-        <div className="min-w-0 overflow-x-auto">
-          <table className="doc-table w-full border-collapse text-[12px]">
-            {b.head.some((h) => h.trim()) ? (
-              <thead>
-                <tr>
-                  {b.head.map((h, i) => (
-                    <th key={i} scope="col" className="border border-cc-line bg-cc-surface-muted px-2 py-1 text-left font-bold">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-            ) : null}
-            <tbody>
-              {b.rows.map((r, ri) => (
-                <tr key={ri}>
-                  {r.map((c, ci) => (
-                    <td key={ci} data-label={b.head[ci] || undefined} className={`border border-cc-line px-2 py-1 align-top ${b.muted?.includes(ci) ? 'font-cc-mono text-[11px] text-cc-ink-muted' : ''}`}>
-                      {c}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-    case 'ul':
-    case 'ol': {
-      const List = b.k === 'ul' ? 'ul' : 'ol';
-      return (
-        <List className={`m-0 pl-5 ${b.k === 'ul' ? 'list-disc' : 'list-decimal'}`}>
-          {b.items.map((t, i) => (
-            <li key={i}>{t}</li>
-          ))}
-        </List>
-      );
-    }
-    case 'code':
-      return (
-        <pre className="m-0 overflow-x-auto rounded-cc-row border border-cc-line bg-cc-surface-muted p-2 font-cc-mono text-[11px]">
-          {b.items.map((a) => `${a.label}\n${a.quote}`).join('\n\n')}
-        </pre>
-      );
-    case 'titlepage':
-      return (
-        <div className="flex flex-col gap-3">
-          <p className="m-0 text-[13px] font-extrabold">
-            Clean-Core<span className="text-cc-brand">.io</span> <span className="font-cc-mono font-medium text-cc-ink-muted">· analysis handover</span>
-          </p>
-          <h3 className="m-0 mt-8 text-[22px] leading-tight font-extrabold text-cc-ink [overflow-wrap:anywhere]">
-            {b.title.split(' — ')[0]}
-            {b.title.includes(' — ') ? <span className="block text-[15px] font-semibold text-cc-ink-muted">{b.title.split(' — ').slice(1).join(' — ')}</span> : null}
-          </h3>
-          <p className="m-0 text-[14px] text-cc-ink-muted">{b.subtitle}</p>
-          <dl className="m-0 mt-4 grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-[11rem_minmax(0,1fr)]">
-            {b.rows.map(([k, v]) => (
-              <React.Fragment key={k}>
-                <dt className="text-cc-ink-muted max-sm:mt-2">{k}</dt>
-                <dd className="m-0 [overflow-wrap:anywhere]">{v}</dd>
-              </React.Fragment>
-            ))}
-          </dl>
-          <p data-handover-cover-statement="" className="m-0 mt-4 rounded-cc-row border border-cc-line px-4 py-3 text-[12px] leading-relaxed">
-            <span className="block font-bold">{b.note.slice(0, b.note.indexOf('. ') + 1)}</span>
-            {b.note.slice(b.note.indexOf('. ') + 2)}
-          </p>
-        </div>
-      );
-    case 'toc':
-      return (
-        <div>
-          <h3 className="m-0 text-[15px] font-extrabold text-cc-ink">Contents</h3>
-          <ol className="m-0 mt-2 list-none p-0">
-            {b.items.map((i) => (
-              <li key={i.text} className="border-b border-dotted border-cc-line py-1 text-[13px]">
-                {i.text}
-              </li>
-            ))}
-          </ol>
-        </div>
-      );
-    case 'figure':
-      return (
-        <figure className="m-0 flex flex-col gap-2">
-          {b.parts.map((p, i) => (
-            <div key={i} className="overflow-x-auto rounded-cc-row border border-cc-line bg-cc-surface p-2">
-              {/* Our own SVG (`lib/process-figure.ts`), drawn as a picture: no markup of it enters the page. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(p.svg)}`} alt={p.caption} className="h-auto max-w-full" />
-              <figcaption className="mt-1 text-[11px] text-cc-ink-muted">{p.caption}</figcaption>
-            </div>
-          ))}
-        </figure>
-      );
-    case 'pagebreak':
-      return null;
-    default:
-      return null;
-  }
 }

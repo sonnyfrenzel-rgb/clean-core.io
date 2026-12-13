@@ -25,6 +25,12 @@ import { sapNamesForDisplay } from '@/lib/sap-naming';
 import { programSummaryFactsOf } from '@/lib/program-summary-facts';
 import { businessInShort, programSummary } from '@/lib/program-summary-text';
 import { APP_VERSION } from '@/lib/version';
+import { getAuth } from '@/lib/firebase';
+import { ownDecisionRead, readDecisionOnce, type HeldDecisionRead } from '@/lib/decision-read-once';
+import { decisionOfRead } from '@/lib/journey-next';
+import { oneNextStep } from '@/lib/next-step-rule';
+import { workflowSteps } from '@/lib/workflow-steps';
+import { handoverDecisionOf, handoverNextStepOf } from '@/lib/analysis-report-decision';
 import type { HandoverInput } from '@/lib/analysis-handover';
 import type { ProcessMapModel } from '@/lib/process-map';
 import type { ProcessDocument } from '@/lib/process-document';
@@ -40,7 +46,10 @@ import type { AnalysisData, Project } from '@/lib/types';
  *   - the engine's reading of the signed source: the rules (`useAroundTheMap` with `model: false`), the process map
  *     drawn in the reading worker with the engine's names only — the stored business names of a model are not read —
  *     and the process description built from it (`buildProcessDocument`, `documentationPage`);
- *   - the open questions (`useOpenQuestions`).
+ *   - the open questions (`useOpenQuestions`);
+ *   - where the decision stands and the one next step (report v2): the decision route as every tool's next-step bar
+ *     reads it (`readDecisionOnce`, a GET shared with the header's read under way) and the one rule table
+ *     (`oneNextStep`). Read only; the report restates the state, it never takes a decision.
  *
  * No model is called and nothing is written: every read is a read, and the narrative of a model is only the one the
  * run already stored. The BPMN file is the plain reading drawn here — the file Documentation saves, without stored
@@ -122,6 +131,43 @@ export function useAnalysisHandover(projectId: string): AnalysisHandoverRead {
   // The rules and the text around the map, exactly as Analyze reads them — `model: false`: no rewording is asked for.
   const around = useAroundTheMap({ project, projectId, owner: false, model: false, source: signedSource?.source ?? null });
   const questions = useOpenQuestions(project, projectId);
+
+  /* ---- where the decision stands (report v2): the same GET the next-step bar makes, joined while under way ---- */
+  const [decisionRead, setDecisionRead] = useState<HeldDecisionRead | null>(null);
+  useEffect(() => {
+    if (!projectId || !hasRun) return undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const user = getAuth().currentUser;
+        const token = await user?.getIdToken();
+        if (!user || !token) {
+          if (!cancelled) setDecisionRead({ projectId, uid: null, state: 'failed', value: null });
+          return;
+        }
+        const answer = await readDecisionOnce(projectId, user.uid, token);
+        if (!cancelled) setDecisionRead({ projectId, uid: user.uid, state: answer.ok ? 'ready' : 'failed', value: answer.ok ? answer.value : null });
+      } catch {
+        if (!cancelled) setDecisionRead({ projectId, uid: null, state: 'failed', value: null });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, hasRun, uid]);
+  const decisionWays = useMemo(() => {
+    const own = ownDecisionRead(decisionRead, projectId, uid ?? null);
+    if (!project || !own || own.state !== 'ready' || !own.value) return { decision: null, nextStep: null };
+    const decision = decisionOfRead(own.value, false);
+    const step = oneNextStep({
+      steps: workflowSteps(project),
+      decision,
+      hasSource: true,
+      exportedAt: typeof project.auditMetadata?.auditPackExportedAt === 'string' ? project.auditMetadata.auditPackExportedAt : null,
+      canDecide: own.value.canDecide === true,
+    });
+    return { decision: handoverDecisionOf(decision), nextStep: handoverNextStepOf(step) };
+  }, [decisionRead, projectId, uid, project]);
 
   /* ---- the process: the map in the reading worker (engine names only), then the description built from it ---- */
   const [processRead, setProcessRead] = useState<{ key: string; value: ProcessRead } | null>(null);
@@ -295,13 +341,16 @@ export function useAnalysisHandover(projectId: string): AnalysisHandoverRead {
           }
         : null,
       narrative,
+      decision: decisionWays.decision,
+      nextStep: decisionWays.nextStep,
     };
-  }, [project, report, signedSource, evidence, levelLookup, around.reading, questions, proc, page, figure, inShort, engineVersion]);
+  }, [project, report, signedSource, evidence, levelLookup, around.reading, questions, proc, page, figure, inShort, engineVersion, decisionWays]);
 
   const pending = [
     proc.state === 'reading' || (proc.state === 'ready' && proc.document && !page) ? 'the process' : null,
     around.state === 'reading' ? 'the business rules' : null,
     levelLookup.status === 'loading' && levelObjects.length ? 'the levels A–D' : null,
+    hasRun && !ownDecisionRead(decisionRead, projectId, uid ?? null) ? 'where the decision stands' : null,
   ].filter((x): x is string => x !== null);
 
   const state: HandoverReadState =
