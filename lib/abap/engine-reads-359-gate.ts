@@ -22,6 +22,9 @@ import { engineVersionAtLeast } from '../score-rule';
  *      rationale and the finding recommendations still offered "keep it in classic ABAP behind a wrapper". From this
  *      version a Public Edition target is told to use a released API or to ask SAP for one; SAP Cloud ERP Private
  *      keeps the wrapper.
+ *   4. **The exported BPMN is exact under BPMN 2.0 semantics** (`buildBpmnExport`, `businessLevelOf`, option
+ *      `exactBranches`). A bypass around a folded run switch excludes the other ways out of the same step, and a
+ *      collapsed run of checks names every leaving condition with the way on as the default.
  *
  * A run of an older engine keeps what it signed: whatever rebuilds evidence, a route or the data coupling passes the
  * run's engine version (`buildAbapEvidence`, `routeExtensibility`, `extractDataCoupling`). The readings go live when
