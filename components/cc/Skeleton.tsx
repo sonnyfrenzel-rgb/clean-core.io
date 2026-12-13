@@ -37,6 +37,11 @@ export interface CcSkeletonProps {
   label: string;
   /** Rows of a table, cards of a grid, lines of text. */
   count?: number;
+  /**
+   * Whether the skeleton is its own live region (default). A host that already announces its state in one live line
+   * of its own passes `false`, so a screen reader hears one announcement, not two at once.
+   */
+  live?: boolean;
 }
 
 const BLOCK = 'block rounded-cc-row bg-cc-line';
@@ -101,18 +106,18 @@ function Shape({ shape, count }: { shape: CcSkeletonShape; count: number }) {
 
 const DEFAULT_COUNT: Record<CcSkeletonShape, number> = { header: 1, table: 5, cards: 2, text: 3 };
 
-export default function CcSkeleton({ shape, label, count }: CcSkeletonProps) {
+export default function CcSkeleton({ shape, label, count, live = true }: CcSkeletonProps) {
   const shown = useCcDelayedFlag(true, CC_SKELETON_DELAY_MS);
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      role={live ? 'status' : undefined}
+      aria-live={live ? 'polite' : undefined}
       data-cc-skeleton={shape}
       data-cc-skeleton-shown={shown ? 'true' : 'false'}
       className="w-full"
     >
-      <span className="sr-only">{shown ? `${t('state.loading')} ${label}` : null}</span>
+      {live ? <span className="sr-only">{shown ? `${t('state.loading')} ${label}` : null}</span> : null}
       {shown ? (
         <span aria-hidden={true} className="block w-full">
           <Shape shape={shape} count={count ?? DEFAULT_COUNT[shape]} />

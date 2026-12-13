@@ -217,7 +217,8 @@ export default function AnalyzeOpening({
 
   const counters = facts ? countersAt(facts, shownT, isSigned) : null;
   const head = facts ? phaseHeadline(facts, phase) : { title: 'Reading your code', sub: '' };
-  const live = facts ? phaseAnnouncement(facts, phase) : '';
+  // The one live line: the phase once the facts are read, and the reading itself before (the skeleton below is silent).
+  const live = facts ? phaseAnnouncement(facts, phase) : 'Reading the signed run';
   const name = processName || facts?.program || fileName;
   const program = facts?.program ?? null;
 
@@ -304,7 +305,7 @@ export default function AnalyzeOpening({
           </>
         ) : (
           <div className="mt-6">
-            <CcSkeleton shape="text" count={4} label="Reading the signed run" />
+            <CcSkeleton shape="text" count={4} label="Reading the signed run" live={false} />
           </div>
         )}
       </div>

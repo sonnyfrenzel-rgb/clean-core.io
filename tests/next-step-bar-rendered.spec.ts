@@ -274,6 +274,53 @@ test.describe('the next-step bar, rendered: a reader waits, a Retire is done, a 
     }
   });
 
+  test('an account switch in the same tab: the owner is offered the decision, the invited reader signed in after waits for it', async ({ page, request }) => {
+    test.setTimeout(600_000);
+    const { seeded } = await analysed(request, 'nextbar-switch');
+    const id = seeded.projectId;
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const readerEmail = `nextbar-switch-${stamp}@cleancore-test.io`;
+    const app = getApps().find((a) => a.name === '[DEFAULT]') ?? initializeApp(firebaseConfig);
+    const auth = connectAuthToEmulator(getAuth(app));
+    const reader = await createUserWithEmailAndPassword(auth, readerEmail, READER_PASSWORD);
+    await adminSetEmailVerified(reader.user.uid, true);
+    await adminSetDoc('users', reader.user.uid, {
+      firstName: 'Sam', lastName: 'Switch', email: readerEmail, tier: 'pilot', status: 'approved', activatedAt: new Date(),
+      termsVersionAccepted: TERMS_VERSION, mfaEnabled: false, transformationsUsed: 0, transformationsLimit: 5, createdAt: new Date(),
+    });
+    const invitationId = `Inv-${stamp}`;
+    await adminSetDoc(invitationCollectionPath(id), invitationId, {
+      id: invitationId, projectId: id, email: readerEmail.toLowerCase(),
+      invitedBy: { uid: seeded.uid, name: 'Ada Owner' }, invitedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      status: 'pending', acceptedBy: null, acceptedAt: null, revokedAt: null,
+    });
+
+    // The owner, signed in: the decision is the owner's action.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInThroughForm(page, seeded);
+    await openBar(page, id, 'design', 'decide');
+    await expect(bar(page)).not.toHaveAttribute('data-next-step-reader', '');
+    await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Decide: keep, rebuild, move or retire');
+
+    // In the same tab, the invitation link and "Use another account": the owner signs out, the reader signs in.
+    await page.goto(invitationLinkPath(id, invitationId), { waitUntil: 'domcontentloaded' });
+    await page.click('[data-invitation-switch]', { timeout: 60_000 });
+    await page.waitForSelector('input[type="email"]', { timeout: 60_000 });
+    await page.fill('input[type="email"]', readerEmail);
+    await page.fill('input[type="password"]', READER_PASSWORD);
+    await page.click('button[type="submit"]:has-text("Sign In")');
+    await page.click('[data-invitation-accept]', { timeout: 90_000 });
+    await page.waitForURL(`**/project/${id}**`, { timeout: 60_000 });
+
+    // The reader's own read names the step: waiting for the owner, never the owner's action held from before.
+    await openBar(page, id, 'design', 'decide');
+    await expect(bar(page)).toHaveAttribute('data-next-step-reader', '');
+    await expect(bar(page).locator('[data-next-step-line]')).toHaveText('Waiting for the owner’s decision');
+    await expect(bar(page).locator('[data-next-step-target]')).toHaveText('Read the decision');
+    await expect(bar(page)).not.toContainText('Decide: keep, rebuild, move or retire');
+  });
+
   test('a Keep chosen before 3.5.4 with a design built is recorded on every tool, Design included — never sent to Design', async ({ page }) => {
     test.setTimeout(300_000);
     const seeded = await seedStageProject({ prefix: 'nextbar-legacy-keep', acceptTerms: true });
