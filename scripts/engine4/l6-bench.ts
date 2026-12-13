@@ -252,7 +252,7 @@ export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> 
 ];
 
 /** Today's engine in the product comparison: the last engine before the switch. 3.5.1 is kept for the 26.11 numbers. */
-export const TODAY_ENGINE = '3.5.8';
+export const TODAY_ENGINE = '3.5.9';
 
 /** Steps found, arrows found and whole maps that agree, per side and per wave, as the go-live table counts them. */
 function productTable(cases: BenchCase[]): void {
@@ -362,7 +362,7 @@ export function readabilityOf(skeleton: ProcessSkeleton, source: string, engineV
 }
 
 const READ_SIDES: Array<{ name: string; engine: string; contracts?: Partial<Engine4Contracts> }> = [
-  { name: 'today (3.5.8)', engine: '3.5.8' },
+  { name: 'today (3.5.9)', engine: '3.5.9' },
   { name: 'engine 4, B1-B6', engine: '3.6.0', contracts: { readable: false, flagDecisions: false } },
   { name: 'engine 4, B1-B7', engine: '3.6.0', contracts: { flagDecisions: false } },
   { name: 'engine 4, B1-B8', engine: '3.6.0' },

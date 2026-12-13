@@ -21,7 +21,7 @@ import { DEMO_SOURCE_FILE } from '../lib/demo-marks';
  * Release 3.6.0, the switch rule's last part (`docs/design/engine4-go-live.md`, item 7): every consumer of the
  * process map runs on an engine 4 map without throwing and without drawing nothing — on every starter example the
  * site offers and on the demo (Z_MM_PO_APPROVAL). Built for engine 3.6.0 explicitly, so the sweep holds before the
- * version bump as after it, and beside it today's engine (3.5.8), whose map each consumer must read just as well.
+ * version bump as after it, and beside it today's engine (3.5.9), whose map each consumer must read just as well.
  *
  * The consumers: the Business view's map (`buildExportModel` over `businessLevelOf`), the BPMN files (plain and
  * technical, parsed by bpmn-moddle with zero warnings), the process map model, the rules, the business statements,
@@ -34,7 +34,7 @@ import { DEMO_SOURCE_FILE } from '../lib/demo-marks';
 const STARTERS = path.join(__dirname, '..', 'public', 'starter-examples');
 const starters = fs.readdirSync(STARTERS).filter((f) => /\.(abap|txt)$/.test(f)).sort();
 const read = (f: string) => fs.readFileSync(path.join(STARTERS, f), 'utf8').replace(/\r\n/g, '\n');
-const ENGINES = ['3.5.8', ENGINE_READS_360_FROM] as const;
+const ENGINES = ['3.5.9', ENGINE_READS_360_FROM] as const;
 
 interface ModdleElement { $type: string; $instanceOf(t: string): boolean; flowElements?: ModdleElement[]; [k: string]: unknown }
 interface Moddle { fromXML(xml: string): Promise<{ rootElement: ModdleElement; warnings: Array<{ message: string }> }> }
