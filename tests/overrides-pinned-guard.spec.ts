@@ -33,14 +33,25 @@ test('every override pins one exact version', () => {
   expect(mismatched, 'an overridden direct dependency names the same exact version in both places').toEqual([]);
 });
 
-test('the lock resolves every top-level override to its pinned version', () => {
+test('the lock resolves every override, nested ones too, to its pinned version', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { overrides: Record<string, unknown> };
   const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as { packages: Record<string, { version?: string }> };
   const off: string[] = [];
+  const keys = Object.keys(lock.packages);
   for (const [name, pin] of Object.entries(pkg.overrides)) {
-    if (typeof pin !== 'string') continue;
-    const hoisted = lock.packages[`node_modules/${name}`];
-    if (hoisted && hoisted.version !== pin) off.push(`${name}: lock ${hoisted.version}, pin ${pin}`);
+    if (typeof pin === 'string') {
+      const hoisted = lock.packages[`node_modules/${name}`];
+      if (hoisted && hoisted.version !== pin) off.push(`${name}: lock ${hoisted.version}, pin ${pin}`);
+      continue;
+    }
+    // A nested override ("firebase-tools": { "js-yaml": "3.15.3" }) holds for every copy below its parent; a copy
+    // hoisted to the root is the parent's too when the parent has none of its own, so that one is checked as well.
+    for (const [child, childPin] of Object.entries(pin as Record<string, string>)) {
+      const below = keys.filter((k) => k.startsWith(`node_modules/${name}/`) && k.endsWith(`/node_modules/${child}`));
+      const own = below.length > 0 ? below : [`node_modules/${child}`].filter((k) => lock.packages[k]);
+      expect(own.length, `${name} > ${child} is resolved in the lock`).toBeGreaterThan(0);
+      for (const k of own) if (lock.packages[k].version !== childPin) off.push(`${k}: lock ${lock.packages[k].version}, pin ${childPin}`);
+    }
   }
   expect(off).toEqual([]);
 });
