@@ -1640,7 +1640,7 @@ function AnalyzeScorePage() {
                   absence={narrativeAbsence}
                   why={narrativeAbsenceWhy}
                   stage="analyze"
-                  hint="Everything on this page was computed by the evidence engine and is covered by this run's signature. Re-run the analysis once a model is available to add the narrative."
+                  hint="The findings, the route and the score on this page come from the evidence engine and are covered by this run's signature. The Level A–D grades are orientation from SAP's published classification and are not signed. Re-run the analysis once a model is available to add the narrative."
                 />
               ),
             },

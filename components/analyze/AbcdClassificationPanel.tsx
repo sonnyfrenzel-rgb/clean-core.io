@@ -80,6 +80,13 @@ export default function AbcdClassificationPanel({
   const [lookupSnapshot, setLookupSnapshot] = useState<{ registryKey: string; sourceSha256: string } | null>(null);
   const [lookupCoverage, setLookupCoverage] = useState<{ state: string; sentence: string } | null>(null);
   const [lookupRefusal, setLookupRefusal] = useState<string | null>(null);
+  // A lookup that failed — an error status or a request that never completed.
+  // Said as a failure: the objects were not looked up, which is not "SAP has
+  // not classified them".
+  const [lookupFailed, setLookupFailed] = useState<string | null>(null);
+  // True once the route answered for this target: only then is an object it
+  // did not grade one SAP has not classified.
+  const [lookupAnswered, setLookupAnswered] = useState(false);
 
   const heuristicItems: { name: string; use: ObjectUse | null; sub: string; grade: CloudReadinessGrade }[] = [
     ...couplings.map((c) => ({
@@ -116,6 +123,8 @@ export default function AbcdClassificationPanel({
     setLookupSnapshot(null);
     setLookupCoverage(null);
     setLookupRefusal(null);
+    setLookupFailed(null);
+    setLookupAnswered(false);
   }
 
   useEffect(() => {
@@ -146,7 +155,10 @@ export default function AbcdClassificationPanel({
           if (!cancelled) setLookupRefusal(refused.error || 'No catalog lookup is made for this target.');
           return;
         }
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setLookupFailed(`The catalog lookup failed (HTTP ${res.status}).`);
+          return;
+        }
         const data = (await res.json()) as {
           grades?: Record<string, LookedUpGrade>;
           snapshot?: { registryKey: string; sourceSha256: string };
@@ -154,10 +166,12 @@ export default function AbcdClassificationPanel({
         };
         if (cancelled) return;
         if (data.grades) setSapGrades(data.grades);
+        setLookupAnswered(true);
         setLookupSnapshot(data.snapshot ?? null);
         setLookupCoverage(data.coverage ?? null);
       } catch {
-        // Leave the heuristic grades in place — a failed lookup must not blank the panel.
+        // Leave the heuristic grades in place — a failed lookup must not blank the panel — and say it failed.
+        if (!cancelled) setLookupFailed('The catalog lookup failed: the request did not complete.');
       }
     })();
 
@@ -213,6 +227,14 @@ export default function AbcdClassificationPanel({
           </CcMessageStrip>
         </div>
       )}
+      {lookupFailed && (
+        <div className="mb-4" data-abcd-lookup="failed">
+          <CcMessageStrip state="error" headline="The catalog lookup failed.">
+            {lookupFailed} No object was looked up in SAP&apos;s data, so the grades below are estimates only. Reload
+            the page to try again.
+          </CcMessageStrip>
+        </div>
+      )}
       {lookupSnapshot && (
         <div className="mb-4" data-abcd-lookup={lookupCoverage?.state ?? 'no-profile'}>
           <CcMessageStrip
@@ -245,11 +267,15 @@ export default function AbcdClassificationPanel({
             <> <b className="font-semibold">{ownObjects}</b> are your own tables, graded B as
             classic ABAP working on its own data.</>
           )}
-          {estimated > 0 && (
+          {estimated > 0 && (!lookupAnswered ? (
+            <> <b className="font-semibold">{estimated}</b> {lookupFailed ? 'were not looked up, because the lookup failed' : lookupRefusal ? 'were not looked up, because no lookup is made for this target' : 'are not looked up yet'};
+            whether SAP has classified them is not known. They are estimated from access type, risk and object type, and an estimate is at most B: level A
+            needs an object SAP lists as released.</>
+          ) : (
             <> <b className="font-semibold">{estimated}</b> could not be looked up — SAP has not
             classified them, so those are estimated from access type, risk and object type, and an
             estimate is at most B: level A needs an object SAP lists as released.</>
-          )}{' '}
+          ))}{' '}
           Not an authoritative SAP ATC classification and <strong>not part of the signed audit pack</strong>.
           Verify each grade with SAP ADT / ATC for your target release before relying on it.
         </CcMessageStrip>
