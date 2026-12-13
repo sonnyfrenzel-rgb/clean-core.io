@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.6.0] — 2026-12-15
+
+Engine 4 draws the process map. Engine 4 is the new reading of ABAP the engine has been built on since November: one
+pass over the source (tokens, statements, blocks, the upload's objects, a symbol table with ABAP's lookup rule, a call
+graph with dispatch, effects and the dialog flow) from which the process map is drawn. From this release a run's map
+comes from that reading. On the screen the map looks largely like today's — on purpose: the owner made today's map
+the reference for readability, and engine 4 draws what today draws on the same statements. The gain lies underneath:
+more of the flows the process benchmark expects are found, and calls are read more sturdily (a method on an object
+created in the statement, a function module the source also calls, a `CLEANUP` that passes its exception on, the
+native SQL call in an assignment). Runs of older engines keep the map they signed, byte for byte.
+
+### Changed — engine 3.6.0 (`ENGINE_READS_360_FROM`; runs of earlier engines keep what they signed)
+
+- The process map of a run of engine 3.6.0 is engine 4's reading put into today's map (`lib/abap/engine4-process.ts`):
+  the Business view, the BPMN files, the rules, the business statements, the documentation and the tests read it
+  without a change of their own.
+- Engine 4 is held to eight of today's map contracts, each measured on its own: B1/B5 only real beginnings, in the
+  order the program runs; B2 the technical return-code check folds into its step; B3 a `CATCH` hangs on the step it
+  guards; B4 a failed `CHECK` is a conditional flow; B6 today's lanes; B7 today's shape (levels, steps, arms and ends
+  as today draws them on the same statements); B8 a decision whose arms only set fields stays where today draws it.
+- Measured on the learn halves of the process benchmark (waves 1–3) against engine 3.5.9: steps found equal or more on
+  every wave (W1 1,423 = 1,423, W2 1,325 > 1,322, W3 1,600 = 1,600), arrows found more on every wave (880 > 869,
+  866 > 849, 975 > 967), whole maps equal (2, 4, 1); no source reads worse than today on any readability measure. The
+  reference corpus: one case more in agreement (CC-037), two cases lose one node each (CC-017, CC-018: a routine
+  whose only step is a call on a method outside the source is folded, as decided on 25.11.2026).
+- Not yet in engine 4 (today's engine keeps them, tests mark them open): a macro's effect at its call site, an AMDP
+  body as one read step, a call on a receiver of unknown type in an excerpt of bare methods.
+
+### Internal
+
+- The reference corpus ratchet keeps one baseline per engine (`tests/korpus/baseline-engine4.json` from 3.6.0).
+- `tests/engine4-consumer-sweep.spec.ts` runs every consumer of the map on every starter example and the demo for
+  engine 3.5.9 and 3.6.0.
+- `scripts/engine4/l6-bench.ts --product` prints the product map per wave and the full contract set without each
+  contract; `docs/design/engine4-go-live.md` records the numbers.
+
 ## [v3.5.9] — 2026-12-14
 
 False certainty out of the chain. An external review of 13.12.2026 was checked claim by claim against the code; what

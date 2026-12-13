@@ -7,8 +7,6 @@ import { ENGINE_READS_360_FROM, engineReads360Apply } from '../lib/abap/engine-r
 import { buildBpmnExportFromSource } from '../lib/bpmn/export';
 import { deriveBusinessRules } from '../lib/abap/business-rule-set';
 import { attachTo, buildBusinessStatements } from '../lib/abap/business-statement';
-import { APP_VERSION } from '../lib/version';
-import { engineVersionAtLeast } from '../lib/score-rule';
 
 /**
  * The switch of engine 3.6.0 (`lib/abap/engine-reads-360-gate.ts`, `lib/abap/engine4-process.ts`,
@@ -33,16 +31,6 @@ test('the gate opens at 3.6.0, never for a missing or older version', () => {
   expect(engineReads360Apply('3.5.0')).toBe(false);
   expect(engineReads360Apply(null)).toBe(false);
   expect(engineReads360Apply(undefined)).toBe(false);
-});
-
-test('this release does not draw with engine 4 yet: the switch waits for the version bump', () => {
-  // When APP_VERSION reaches 3.6.0 this test is deleted with the bump; until then the default build is today's.
-  test.skip(engineVersionAtLeast(APP_VERSION, FROM), 'APP_VERSION has reached the gate');
-  const src = read('Z_MM_PO_APPROVAL.abap');
-  // Today's builder for this release's own engine (3.5.x carries its own gated readings, e.g. the 3.5.2 QA fixes).
-  const below = buildProcessSkeleton(src, { engineVersion: APP_VERSION });
-  expect(JSON.stringify(buildProcessSkeleton(src))).toBe(JSON.stringify(below));
-  expect(JSON.stringify(below)).not.toBe(JSON.stringify(buildProcessSkeleton(src, { engineVersion: FROM })));
 });
 
 test.describe('engine 3.6.0 on every starter example', () => {
