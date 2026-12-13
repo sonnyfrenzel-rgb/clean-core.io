@@ -191,7 +191,10 @@ test.describe('the demo wording stays in the demo', () => {
     const seeded = await seedStageProject({ prefix: 'ddwording', acceptTerms: true, rich: true });
     await adminMergeDoc('projects', seeded.projectId, {
       solutionDesign: DESIGN_JSON,
-      targetArchitecture: 'rap',
+      // The rich seed's engine route is side-by-side: a CAP decision keeps to the contract. A RAP decision there is a
+    // declared deviation, outside the priced range, and Design then sends the owner back to Decide instead of offering
+    // "Change target" (`outsidePricedRange`) — the button used to show only until the design evidence landed.
+    targetArchitecture: 'cap',
       approvedByArchitect: true,
       architectJustifiedOverride: '',
       architectSignOffAt: new Date().toISOString(),
