@@ -662,7 +662,7 @@ test.describe('8.6 rendered — the one-pager in the Management view', () => {
     // The closed place is no button of its own (ADR-087): the page opens from the button beside Analyze's
     // Management page (ADR-143) or a link to `#steering-one-pager`. Without a signed run Management shows the start
     // path, and the place still stands, so the link opens the one-pager and it says in place that nothing is signed.
-    await page.goto(`/project/${PROJECT_ID}?view=management`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${PROJECT_ID}/analyze?view=management`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-steering-one-pager="closed"]')).toBeAttached({ timeout: 60000 });
     await expect(page.locator('[data-steering-one-pager="closed"] button')).toHaveCount(0);
     // A link with the anchor opens it on arrival (a full load: the fragment is

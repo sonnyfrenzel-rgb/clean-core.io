@@ -86,7 +86,7 @@ test.describe('Firestore channels on the emulator', () => {
     const before = [...channels];
     for (const channel of before) expect(await sessionStatus(channel), `${channel.kind} ${channel.sid} is live before`).toBe(200);
 
-    await page.goto(`/project/${seeded.projectId}?view=business`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${seeded.projectId}/analyze?view=business`, { waitUntil: 'domcontentloaded' });
 
     const left = await openSessions(before, 15000);
     expect(left, 'sessions the emulator still holds after the page went away').toEqual([]);

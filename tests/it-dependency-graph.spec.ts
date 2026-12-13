@@ -324,7 +324,7 @@ test.describe('the graph on the screen sends the reader to the table row', () =>
     test.setTimeout(240 * 1000);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInThroughForm(page, acct);
-    await page.goto(`/project/${acct.projectId}?view=it`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${acct.projectId}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
     // The IT page draws once the run's evidence has been read (Analyze keeps its loading state until then).
     await expect(page.locator('[data-analysis-answer] [data-answer-card]'), 'the IT answers never arrived').toBeVisible({ timeout: 90000 });
 
@@ -385,7 +385,7 @@ test.describe('the graph on the screen sends the reader to the table row', () =>
     test.setTimeout(240 * 1000);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInThroughForm(page, acct);
-    await page.goto(`/project/${acct.projectId}?view=it`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${acct.projectId}/analyze?view=it`, { waitUntil: 'domcontentloaded' });
     // The IT page draws once the run's evidence has been read (Analyze keeps its loading state until then).
     await expect(page.locator('[data-analysis-answer] [data-answer-card]'), 'the IT answers never arrived').toBeVisible({ timeout: 90000 });
     const graph = page.locator('[data-it-graph]');

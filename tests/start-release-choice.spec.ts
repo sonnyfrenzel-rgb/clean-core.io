@@ -214,7 +214,7 @@ test.describe('an example started for Private Edition 2023 FPS03', () => {
     expect(profile?.release).toBe('2023 FPS03');
     expect(profile?.catalogSnapshot?.registryKey).toBe('pce-2023-3');
 
-    await page.goto(`/project/${projectId}?view=it`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.goto(`/project/${projectId}/analyze?view=it`, { waitUntil: 'domcontentloaded', timeout: 90000 });
     const row = page.locator('[data-it-profile-release]');
     await expect(row).toHaveAttribute('data-it-profile-release', 'set', { timeout: 90000 });
     await expect(row).toHaveText('2023 FPS03');

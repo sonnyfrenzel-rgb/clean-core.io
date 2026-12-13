@@ -285,7 +285,7 @@ test.describe('the Business view on screen', () => {
    * IT view is Analyze's IT page since 3.5.0 (AB-9), and the old address lands there with the register open.
    */
   async function openRegister(page: Page, id: string) {
-    await page.goto(`/project/${id}?view=it#business-rules`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${id}/analyze?view=it#business-rules`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-analyze-it]')).toBeVisible({ timeout: 90_000 });
     await expect(page.locator('#business-rules[data-it-rules] [data-rules-editor="view"]')).toBeVisible({ timeout: 90_000 });
   }

@@ -272,7 +272,7 @@ test.describe('the toolbar, rendered', () => {
   // The workspace holds IT and Management since v3.1.0: Business is Analyze's page (plan AB-2, ADR-109),
   // whose seven tools are the stage header's bar (`tests/stage-frame.spec.ts`).
   async function open(page: Page, projectId: string, view: 'it' | 'management'): Promise<void> {
-    await page.goto(`/project/${projectId}?view=${view}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/project/${projectId}/analyze?view=${view}`, { waitUntil: 'domcontentloaded' });
     // The workspace page dissolved into Analyze in 3.5.0 (AB-11): the old address opens Analyze in the view, and the
     // tool row is the one in its header (the same `ToolBar`, `data-stage-tools`).
     await expect(page.locator('[data-stage-view-switch]')).toHaveAttribute('data-stage-view-switch', view, { timeout: 60000 });
