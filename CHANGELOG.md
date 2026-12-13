@@ -30,6 +30,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tool row and the Testing page read one testing state: a run the server has a receipt for counts as passed on
   both, verdicts set by hand read "Marked as passed" on both.
 
+### Added — Analyze start mode (mockup accepted 13.12.2026, ADR-146)
+
+- The first time a project is opened in a browser, and right after a start, an opening screen replays what the engine
+  did with the signed run — read the code, rebuild the process, find the rules, sign the run — in about five seconds,
+  then Analyze opens by itself. Skip or Esc at any time; reduced motion shows the still ready frame. Only facts of the
+  signed run, no AI on this screen; a fact the run lacks is left out.
+- A guide through the three views follows on the first project opened in a browser: one card per view between the
+  title and the answer — who the view is for, the question it answers, this program's answer — with numbered markers
+  on the page's own elements, ending in the existing walk-through. Help on Analyze, and on a phone the foot of the
+  Business view, play the opening and the guide again.
+- Remembered in this browser only; no account field, no usage log. DESIGN.md 1.8.21 allows the third staging.
+
+### Changed — the Analysis report (mockup accepted 13.12.2026)
+
+- The analysis handover is now the **Analysis report**. One choice of reader — Steering brief, Process handover,
+  Technical evidence, Complete report — preselected from the view you came from and never written into the file; the
+  real A4 pages beside it with thumbnails, page numbers and contents; Word + PDF by default, the other formats one tap
+  away; a toast instead of the files step. Files are named `*-analysis-report.*`.
+- The report leads with the answer: a cover with the score and one sentence, and an executive summary in every
+  edition — four figures, the distance from 100, the objects by Level A–D as orientation, the route, where the
+  decision stands and the next step. The process lists each step's rules and findings, linked by line ranges;
+  finding cards carry the engine's recommendation and SAP's successor; a "Ready to decide?" page; provenance said
+  once on "About this document". Still no model call, nothing stored, the document not signed, no project address in
+  the file.
+- Word: a running head after the cover, a foot "Restates signed run … · not signed · created …" with Page n of m, a
+  real contents field, the Clean-Core.io mark on the cover, named styles a company template restyles, header rows
+  that repeat on every page. The workbook: a styled, frozen header row, a filter on every sheet, column widths from
+  the content, counts as numbers.
+
+### Changed — the decided target wins over the engine's route (owner decision 13.12.2026)
+
+- A project decided as CAP whose analysis read ABAP Cloud is now tested, handed over and designed as side-by-side
+  (CAP/Node); a project decided as RAP is treated as ABAP Cloud. Without a decision the engine's route stands as
+  before; an outdated decision keeps its route until you decide again. `lib/build-route.ts` is the one answer, read by
+  Testing, Delivery, the ABAP Unit result import (from the server record), the phase contract, test generation,
+  Design's prompt and export, and Transformation's fallback wording.
+
+### Added — SAP sources
+
+- **SAP's clean core skills** (SAP/ai-skills-library, Apache-2.0) are the fifth SAP reference synced weekly; their
+  renditions of Notes 3578329, 3761018, 3758771 and 3690029 are cited row by row. The expected ATC line now names the
+  message code (`CLSSIC`, `INTRNL`) and answers a direct read (`SELECT`, priority 2), a direct write (`UPDATE`,
+  priority 1) and a deprecated object (priority 3) that were "not determined"; grades are unchanged.
+- **Partner classifications:** a call to a partner's classic API (the partner files SAP merges into its
+  Cloudification Repository, 30 namespaces, 1,409 objects) grades from that file — B for classicAPI, D for noAPI —
+  labelled "partner classification": the partner's statement, merged by SAP, not SAP's own. Orientation only.
+- **SAP's pinned 2025 FPS02 Private Edition list** is synced and selectable; a project naming 2025 FPS02 reads it
+  instead of the moving list.
+- The catalog sync fetches every file at one pinned upstream commit, and stops with a clear message when SAP no
+  longer serves a file or a partner file disappears; `sync:catalog:all` syncs exactly what the build ships.
+
+### Changed — build
+
+- Production and CI run on the same Node major: `engines.node` is `22.x` (the Cloud Run buildpack picks the newest
+  version a range allows, and `>=22.8` had built production on Node 26), `.nvmrc` holds `22`, every workflow reads it.
+- Security CI: the high tar advisories are allowlisted on their three development-tooling paths (Tailwind oxide,
+  firebase-tools, node-gyp under re2) with a review date of 31.01.2027; nothing ships tar, and tar 8 breaks node-gyp.
+
 ### Added — a red scheduled run reaches the admin the same day
 
 - `scheduled-watch.yml` mails the admin the moment a scheduled run on `main` fails — the SAP syncs, Security CI, the
