@@ -29,6 +29,7 @@ import {
   gradeFromSapStatesForUse,
   type CloudReadinessGrade,
   type GradeProvenance,
+  type LevelRuleOptions,
   type ObjectUse,
   type SapObjectStates,
 } from './abcd-classification';
@@ -96,9 +97,12 @@ export function enumerateLevelRule(
     releaseStates?: readonly string[];
     classificationStates?: readonly string[];
     grade?: LevelGrader;
+    /** The edition of the rule to enumerate (`LevelRuleOptions`); absent, the rule before engine 3.5.8. */
+    rule?: LevelRuleOptions;
   } = {},
 ): LevelRuleDecision[] {
-  const grade = options.grade ?? gradeFromSapStatesForUse;
+  const rule = options.rule ?? {};
+  const grade: LevelGrader = options.grade ?? ((states, use) => gradeFromSapStatesForUse(states, use, rule));
   const releaseStates = dedupe([
     ...RULE_RELEASE_STATES,
     RULE_UNMAPPED_STATE,

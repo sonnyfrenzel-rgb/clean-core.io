@@ -297,10 +297,11 @@ export interface GradedObject {
    * as. The grade merges them, and the merge rule is deliberate — but with only
    * the letter on screen, the reasoning is invisible.
    *
-   * The rule most easily misread is `notToBeReleased → D`: with only the letter
-   * on screen it looks as if the classic file's view had been ignored, when the
-   * release file simply decides first (see `gradeFromSapStates`). Surfacing the
-   * halves is how a reader checks the answer instead of guessing at it.
+   * The rule most easily misread was `notToBeReleased → D`: with only the letter
+   * on screen it looked as if the classic file's view had been ignored, when the
+   * release file simply decided first (see `gradeFromSapStates`; from engine
+   * 3.5.8 the classification file decides there, as SAP's check does). Surfacing
+   * the halves is how a reader checks the answer instead of guessing at it.
    *
    * Informational only: nothing derives a grade from these.
    */
@@ -374,6 +375,44 @@ export interface SapObjectStates {
 }
 
 /**
+ * Which edition of the level rule answers. The rule is versioned with the engine (`docs/ARCHITECTURE.md` §4.2):
+ * `rule358` is the rule of engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026), absent the rule
+ * before it. This module stays free of imports, so it does not read a version itself — the server's lookup
+ * (`levelRuleFor`, `lib/abap/catalog-service.ts`) turns a run's engine version, or `APP_VERSION`, into this option.
+ */
+export interface LevelRuleOptions {
+  rule358?: boolean;
+}
+
+/**
+ * The ABAP language version of the code a level is stated for. `cloud` is ABAP for Cloud Development (LV5),
+ * `key-user` ABAP for Key Users (LV2); `standard` classic ABAP; `unknown` not stated. The same values as
+ * `LANGUAGE_VERSIONS` in `lib/assessment-profile.ts`, written out so this module stays free of imports.
+ */
+export type CodeLanguageVersion = 'standard' | 'cloud' | 'key-user' | 'unknown';
+
+/**
+ * The level of a piece of code — a step, a program — from the grades of the SAP objects it uses.
+ *
+ * The worst grade, as `worstGrade` rolls it up. From engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decision
+ * 13.12.2026) one more rule: SAP decides level A by the ABAP language version, not by the objects used — "Is an ABAP
+ * classic object that only references released APIs considered Level A? No." (SAP's rendition of the level concept
+ * FAQ, QC3; Note 3761018: a Classic ABAP object is B, C or D by its worst finding). So code that is not stated to be
+ * ABAP for Cloud Development or ABAP for Key Users is at most B; its objects keep their own grades (a released object
+ * is still A), only the code's level says B. `capped` says when the cap moved the letter.
+ */
+// SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md — SAP's rendition of the level concept FAQ, QC1 and QC3: level A only by language version
+export function codeLevel(
+  grades: CloudReadinessGrade[],
+  options: LevelRuleOptions & { languageVersion?: CodeLanguageVersion | null } = {},
+): { grade: CloudReadinessGrade; capped: boolean } {
+  const worst = worstGrade(grades);
+  const cloud = options.languageVersion === 'cloud' || options.languageVersion === 'key-user';
+  if (options.rule358 && worst === 'A' && !cloud) return { grade: 'B', capped: true };
+  return { grade: worst, capped: false };
+}
+
+/**
  * Grade an object from SAP's published data.
  *
  * Precedence matters at the 180 objects that appear in BOTH files, and the order
@@ -390,10 +429,16 @@ export interface SapObjectStates {
  *      the wrong answer. Checking `classicAPI` first — as this did — published
  *      B for all 22.
  *
+ * That is the rule before engine 3.5.8. From 3.5.8 (`options.rule358`, owner
+ * decisions of 13.12.2026) SAP's clean core skills settle the 22: the
+ * classification file decides beside `notToBeReleased`, as SAP's check asks it
+ * first — classic API B, with the successor shown beside it — and a deprecated
+ * object keeps its classification (A); see the branch below.
+ *
  * Returns grade 'Unknown' with provenance 'heuristic' when no SAP data applies —
  * the caller then falls back to gradeFromCoupling / gradeFromInventory.
  */
-export function gradeFromSapStates(s: SapObjectStates): GradedObject {
+export function gradeFromSapStates(s: SapObjectStates, options: LevelRuleOptions = {}): GradedObject {
   const release = (s.releaseState || '').toLowerCase();
   const classification = (s.classificationState || '').toLowerCase();
 
@@ -413,6 +458,26 @@ export function gradeFromSapStates(s: SapObjectStates): GradedObject {
   const views = { cloudView, classicView };
 
   if (release === 'released') return { grade: 'A', provenance: 'catalog', state: 'released', ...views };
+  if (options.rule358) {
+    // From engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026, "follow SAP"):
+    //
+    //   - deprecated keeps the classification it had (SAP's level concept FAQ, QG3: a released object SAP marks
+    //     deprecated "remains fully available and supported" and "retains its original classification during the
+    //     deprecation phase") — level A, with or without a successor. The deprecation is said beside the letter:
+    //     `expectedAtcMessage` (information, priority 3) and the engine's `deprecated-api` finding.
+    //   - notToBeReleased is decided by the classification file, as SAP's check asks it first: classicAPI → B,
+    //     noAPI → D, and alone → C, "internal SAP objects not classified as classic API" (SAP's rendition of Note
+    //     3578329 v21). D is left for what SAP does not recommend.
+    // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/02-faq-level-concept.md — SAP's rendition of the level concept FAQ, QG3
+    // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/03-sap-note-3578329-framework-classification.md — SAP's rendition of Note 3578329 v21: internal objects not classified as classic API = C
+    if (release === 'deprecated') return { grade: 'A', provenance: 'catalog', state: 'deprecated', ...views };
+    if (release === 'nottobereleased') {
+      if (classification === 'classicapi') return { grade: 'B', provenance: 'catalog', state: 'classicAPI', ...views };
+      if (classification === 'noapi') return { grade: 'D', provenance: 'catalog', state: 'noAPI', ...views };
+      if (classification) return { grade: 'Unknown', provenance: 'heuristic', ...views };
+      return { grade: 'C', provenance: 'catalog', state: 'notToBeReleased', ...views };
+    }
+  }
   if (release === 'nottobereleased') return { grade: 'D', provenance: 'catalog', state: 'notToBeReleased', ...views };
   if (release === 'deprecated') {
     return { grade: s.hasSuccessor ? 'C' : 'D', provenance: 'catalog', state: 'deprecated', ...views };
@@ -472,8 +537,8 @@ export function gradeFromSapStates(s: SapObjectStates): GradedObject {
  * Without a use this is `gradeFromSapStates` unchanged, so the catalog pages and
  * the published census keep the answer for the name.
  */
-export function gradeFromSapStatesForUse(s: SapObjectStates, use: ObjectUse | null): GradedObject {
-  const object = gradeFromSapStates(s);
+export function gradeFromSapStatesForUse(s: SapObjectStates, use: ObjectUse | null, options: LevelRuleOptions = {}): GradedObject {
+  const object = gradeFromSapStates(s, options);
   if (!use) return object;
 
   const release = (s.releaseState || '').toLowerCase();
@@ -484,7 +549,8 @@ export function gradeFromSapStatesForUse(s: SapObjectStates, use: ObjectUse | nu
     return { ...object, grade: 'B', provenance: 'own-object', use, objectGrade: object.grade };
   }
   if (release === 'nottobereleased' && !classification && (use === 'read' || use === 'reference')) {
-    return { ...object, grade: 'C', use, objectGrade: object.grade };
+    // From 3.5.8 the object is C on its own already, so the use moves nothing and no object grade is kept beside it.
+    return object.grade === 'C' ? { ...object, use } : { ...object, grade: 'C', use, objectGrade: object.grade };
   }
   // Row 3: an SAP object written directly is D, whatever
   // the object is on its own. The object's grade answers "may this object be
@@ -533,9 +599,9 @@ export function gradeFromSapStatesForUse(s: SapObjectStates, use: ObjectUse | nu
  *     grade cannot tell a table from a view, so the line names both;
  *   - a deprecated object (no classification) is information (priority 3): SAP
  *     lists Note 3638292 "Set Finding Priority of Deprecated APIs to
- *     Information" among the prerequisites of the changelog note. The grade
- *     (C or D) is not moved by this — that is `docs/design/abcd-vs-atc.md`
- *     §6 decision 3, the owner's.
+ *     Information" among the prerequisites of the changelog note. From engine
+ *     3.5.8 the grade agrees (A: a deprecated object keeps its classification,
+ *     FAQ QG3); before, it said C or D.
  *
  * Informational only: no grade is derived from it, so the level rule's
  * fingerprint (`level-rule-version.ts`) does not move.
@@ -591,8 +657,8 @@ export function expectedAtcMessage(
   }
   // SAP clean core skills@e2f5d450 plugins/clean-core-skills/skills/clean-core-extensibility/knowledge/11-sap-note-3758771-changelog-api-usage.md — SAP's rendition of Note 3758771 v8, prerequisite Note 3638292
   // Deprecated, no classification: information, by the title of Note 3638292
-  // (SAP's rendition of Note 3758771 lists it). Not the grade's answer, which
-  // stays C or D until the owner decides (`docs/design/abcd-vs-atc.md` §6, 3).
+  // (SAP's rendition of Note 3758771 lists it). The grade agrees from engine
+  // 3.5.8 (A, the classification it keeps, FAQ QG3); before, it said C or D.
   if (g.cloudView === 'deprecated') return atcExpected(3, 'deprecated API');
   return ATC_NOT_DETERMINED;
 }

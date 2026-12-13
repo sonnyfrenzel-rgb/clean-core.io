@@ -27,18 +27,17 @@ import pce2025_2 from './generated/cloudification-repo.pce-2025-2.json';
 import pce2025_1 from './generated/cloudification-repo.pce-2025-1.json';
 import pce2025_0 from './generated/cloudification-repo.pce-2025-0.json';
 import pce2023_3 from './generated/cloudification-repo.pce-2023-3.json';
-// The partner classic-API files (src/partner/, owner decision 13.12.2026) —
-// server-only for the same reason, and read only by lookups that opt in.
-import partnerClassifications from './generated/cloudification-repo.classifications-partner.json';
+// The partner classic-API files (src/partner/, owner decision 13.12.2026),
+// read only by lookups that opt in — registered in one place (`partner-registration.ts`).
+import './partner-registration';
 import type { CloudificationArtifact } from './cloudification-repo';
-import { getCatalogSnapshotRef, hasCatalogSnapshot, registerCatalogSnapshot, registerPartnerClassifications } from './catalog-service';
+import { getCatalogSnapshotRef, hasCatalogSnapshot, registerCatalogSnapshot } from './catalog-service';
 import { EDITION_CATALOG_KEY, EDITIONS, expectedCatalogKey, type Edition } from '../assessment-profile';
 import { catalogLookupTargetOf } from '../assessment-target';
 
 for (const artifact of [pceLatest, pce2025_2, pce2025_1, pce2025_0, pce2023_3]) {
   registerCatalogSnapshot(artifact as unknown as CloudificationArtifact);
 }
-registerPartnerClassifications(partnerClassifications as unknown as CloudificationArtifact);
 
 /**
  * The snapshot a target reads: the pinned file for a named Private Edition
