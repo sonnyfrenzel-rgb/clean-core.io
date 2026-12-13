@@ -423,11 +423,14 @@ test.describe('the toolbar, rendered', () => {
 
     await open(page, ANALYZED, 'it');
     const bar = page.locator('[data-stage-tools="open"]');
-    await expect(bar.locator('a[data-workspace-tool-next]'), 'not exactly one tool is next').toHaveCount(1);
-    // The next tool is the phase contract's, in the tool order: Economics after Analyze (ADR-128 (5)).
+    // The phase contract alone would name Economics after Analyze (ADR-128 (5)) …
     expect(nextPhaseKey(steps)).toBe('tco');
-    await expect(bar.locator('a[data-workspace-tool-next]')).toHaveAttribute('data-workspace-tool', 'tco');
-    await expect(bar.locator('a[data-workspace-tool="tco"] [data-workspace-tool-next-tag]')).toBeVisible();
+    // … but the journey's next step knows the decision (release 3.5.6): this project has none, so the "Decide ›"
+    // group carries the tag and no tool does. Until 13.12.2026 this spec expected Economics and passed only when it
+    // read the row in the second before the decision was read, while the phase rule still stood in for it
+    // (components/StageHeader.tsx now tags nothing until the way on is known).
+    await expect(bar.locator('[data-stage-tools-group-next]'), 'the Decide group is not tagged next').toHaveCount(1, { timeout: 30_000 });
+    await expect(bar.locator('a[data-workspace-tool-next]'), 'a tool is tagged next while the decision is').toHaveCount(0);
   });
 
   test('a stale Analyze: no check, the amber dot, "out of date" in words; a started Design wears the half circle, not a check', async ({ page }) => {

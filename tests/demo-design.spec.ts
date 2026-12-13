@@ -12,6 +12,7 @@ import { catalogSnapshotKeyForProject } from '../lib/abap/catalog-snapshots';
 import { targetRouteOf, type TargetRoute } from '../lib/architecture-contract';
 import { seedStageProject, signInThroughForm } from './helpers/seed-project';
 import { adminMergeDoc } from './helpers/admin-seed';
+import { openSignOff } from './helpers/design-signoff';
 import { APP_VERSION } from '../lib/version';
 
 /**
@@ -203,8 +204,8 @@ test.describe('the demo wording stays in the demo', () => {
     await page.goto(`/project/${seeded.projectId}/design?view=management`, { waitUntil: 'domcontentloaded' });
     const change = page.locator('[data-design-confirm]');
     await expect(change).toHaveText(/Change target/, { timeout: 120_000 });
-    await change.click();
     const dialog = page.locator('[data-design-signoff-dialog]');
+    await openSignOff(page, change, dialog);
     await expect(dialog).toContainText(REAL_DIALOG_LEAD);
     await expect(dialog).not.toContainText('In the demo');
     await page.keyboard.press('Escape');
