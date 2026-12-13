@@ -244,6 +244,11 @@ export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> 
   { name: "+ B7 (today's shape)", contracts: { ...NONE, readable: true } },
   { name: 'full set B1-B7 (no B8)', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true, flagDecisions: false } },
   { name: 'full set B1-B8 (ENGINE4_CONTRACTS)', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true, flagDecisions: true } },
+  // Each contract taken out of the full set: what the owner's decision on it costs or buys (13.12.2026).
+  ...([['B1/B5', 'entries'], ['B2', 'technicalFold'], ['B3', 'catchOnStep'], ['B4', 'checkFlow'], ['B6', 'lanes'], ['B7', 'readable']] as const).map(([b, k]) => ({
+    name: `full set without ${b}`,
+    contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true, flagDecisions: true, [k]: false } as Engine4Contracts,
+  })),
 ];
 
 /** Today's engine in the product comparison: the last engine before the switch. 3.5.1 is kept for the 26.11 numbers. */

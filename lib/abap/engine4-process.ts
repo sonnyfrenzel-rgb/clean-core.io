@@ -264,6 +264,28 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
     // nothing to fill with.
     const level = n.detail?.helperCall === true ? (todayAt.get(at(n)) ?? []).find((x) => x.expandsTo && !NOT_A_STEP.has(x.kind) && x.kind !== 'loop') : undefined;
     if (level) { n.kind = level.kind; n.label = level.label; n.detail = { ...structuredClone(level.detail ?? {}), helperCall: true }; continue; }
+    // A helper call today does not draw that carries a CATCH boundary (B3 hung it on the protected part's last call):
+    // the boundary goes where today hangs it, so the call can leave the map as today's does.
+    if (n.detail?.helperCall === true && !(todayAt.get(at(n)) ?? []).length) {
+      for (const e of sk.edges.filter((x) => x.from === n.id && x.kind === 'boundary')) {
+        const b = sk.nodes.find((x) => x.id === e.to);
+        const tb = b?.anchor ? (todayAt.get(b.anchor.statementIndex) ?? []).find((x) => x.kind === 'error-boundary') : undefined;
+        const th = tb ? today.nodes.find((x) => x.id === tb.detail?.attachedTo) : undefined;
+        const host = th?.anchor ? sk.nodes.find((x) => x.kind === th.kind && x.anchor?.statementIndex === th.anchor!.statementIndex) : undefined;
+        if (b && tb && !th) {
+          // Today hangs it on what entered the TRY (CR-07: the protected part draws no step): so does engine 4.
+          const into = sk.edges.filter((x) => x.to === n.id).map((x) => x.from);
+          if (!into.length) continue;
+          sk.edges = sk.edges.filter((x) => x !== e);
+          for (const from of into) sk.edges.push({ ...e, from });
+          b.detail = { ...(b.detail ?? {}), attachedTo: '' };
+          continue;
+        }
+        if (!b || !host) continue;
+        e.from = host.id;
+        b.detail = { ...(b.detail ?? {}), attachedTo: host.id };
+      }
+    }
     const dialogMessage = n.kind === 'user-task' && /^MESSAGE\b/i.test(statements[at(n)]?.text ?? '');
     if (!STEP_KINDS_TODAY_DECIDES.has(n.kind) && !dialogMessage) continue;
     if ((todayAt.get(at(n)) ?? []).some((x) => x.kind === n.kind)) continue;
@@ -677,6 +699,9 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
       // arrow on the map (measured 13.12.2026, learn halves).
       const same = t.length === 1 && ours.get(k) === 1 ? t[0] : undefined;
       if (!same || same.kind === 'boundary') continue;
+      // An arm keeps its words: today's flow without words between the same two elements is another flow (today's
+      // decision there has another shape), and taking it would leave the decision with two arms that read the same.
+      if (e.condition && !same.condition) continue;
       e.kind = same.kind;
       e.condition = same.condition;
       if (same.reason) e.reason = same.reason;
