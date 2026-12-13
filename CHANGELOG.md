@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `npm ci` failed in CI and in the weekly SAP catalog sync since 07.12.2026: js-yaml 4.3.3 and 3.15.3 were published,
+  the range overrides resolve to them, and the lock still named 4.3.2/3.15.2. The lock now names the patched versions.
+- The next step's decision read under way is shared per account and project, no longer per project alone, so a read
+  started for the owner is never handed to an invited reader signed in since in the same tab (QA review of
+  e00af4745556).
 - The v3.5.5 notes said every object SAP added on 12.11./18.11.2026 grades Level B; 26 of the 377 are released in
   SAP's release file and grade A. Each added object is now pinned by its own test.
 

@@ -225,7 +225,8 @@ test('one source for the bar, the tool row and the pages: the header works it ou
   expect(shipped('components/NextStepBar.tsx')).not.toMatch(/Step \$\{|of 7/);
   const hook = code('hooks/useJourneyNext.ts');
   expect(hook).toContain("if (!demo && hasRun && (!own || own.state === 'failed')) return null;");
-  expect(hook).toContain('const own = read && read.projectId === projectId ? read : null;');
+  // The read is bound to the project and to the account it was made for (QA review of e00af4745556).
+  expect(hook).toContain('const own = read && read.projectId === projectId && read.uid === (getAuthIfStarted()?.currentUser?.uid ?? null) ? read : null;');
   expect(hook).toContain('own?.value?.canDecide === true');
   const row = code('components/workspace/ToolBar.tsx');
   expect(row).toContain('journeyNextKey === undefined ? shownNext : nextTagShown(tools, journeyNextKey, progress.laterToolOpened) ? journeyNextKey : null;');
