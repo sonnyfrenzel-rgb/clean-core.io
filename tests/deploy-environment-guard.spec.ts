@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { load } from 'js-yaml';
 
 /**
  * A deploy from `main` waits for the owner's approval (owner decision 13.12.2026). The approval itself is a setting of
@@ -9,27 +8,28 @@ import { load } from 'js-yaml';
  * in `dev` for every other branch, so no path to the production service skips the environment.
  */
 
-type Job = { environment?: string; permissions?: Record<string, string> };
+const SOURCE = readFileSync('.github/workflows/deploy.yml', 'utf8');
+const ROUTING = "environment: ${{ github.ref_name == 'main' && 'production' || 'dev' }}";
 
-const workflow = load(readFileSync('.github/workflows/deploy.yml', 'utf8')) as { jobs: Record<string, Job> };
-const ROUTING = "${{ github.ref_name == 'main' && 'production' || 'dev' }}";
-
-/** What the routing expression resolves to for a branch, the way GitHub evaluates `a && b || c`. */
-function environmentFor(branch: string): string {
-  return branch === 'main' ? 'production' : 'dev';
+/** The workflow's jobs, each with the text of its block (two-space job keys under `jobs:`). */
+function jobs(): Map<string, string> {
+  const body = SOURCE.slice(SOURCE.indexOf('\njobs:\n') + 7);
+  const out = new Map<string, string>();
+  const heads = [...body.matchAll(/^ {2}([a-z0-9-]+):\s*$/gm)];
+  heads.forEach((m, i) => out.set(m[1], body.slice(m.index!, i + 1 < heads.length ? heads[i + 1].index : undefined)));
+  return out;
 }
 
 test('both deploy jobs run in the environment their branch names', () => {
+  const all = jobs();
   for (const name of ['deploy', 'deploy-runner']) {
-    expect(workflow.jobs[name], `${name} exists`).toBeTruthy();
-    expect(workflow.jobs[name].environment, `${name} routes main to production`).toBe(ROUTING);
+    expect(all.get(name), `${name} exists`).toBeTruthy();
+    expect(all.get(name)!, `${name} routes main to production`).toContain(ROUTING);
   }
-  expect(environmentFor('main')).toBe('production');
-  expect(environmentFor('dev')).toBe('dev');
 });
 
 test('every job that can mint a Google Cloud token runs in an environment', () => {
-  const minting = Object.entries(workflow.jobs).filter(([, job]) => job.permissions?.['id-token'] === 'write');
+  const minting = [...jobs()].filter(([, block]) => /^\s+id-token:\s*write\s*$/m.test(block));
   expect(minting.length).toBeGreaterThan(0);
-  for (const [name, job] of minting) expect(job.environment, `${name} mints a token outside the environments`).toBe(ROUTING);
+  for (const [name, block] of minting) expect(block, `${name} mints a token outside the environments`).toContain(ROUTING);
 });
