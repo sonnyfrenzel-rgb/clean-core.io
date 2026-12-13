@@ -108,8 +108,16 @@ test('the deploy waits for the gate, and the gate for the build and every shard'
   // else, after the suite, so it can neither skip a test nor hide a red one.
   const e2eSteps = steps(job(wf, 'e2e'));
   const loose = e2eSteps.filter((s) => /\n\s+(if|continue-on-error):/.test(s.text));
-  expect(loose.map((s) => s.name), 'a step of the e2e job is conditional or may fail').toEqual(['Skipped and Flaky Tests']);
+  // And a second since 13.12.2026 (Playwright review): a red shard uploads its traces. It runs only on failure,
+  // after the suite and the summary, and only uploads: nothing in it can change a test's result.
+  expect(loose.map((s) => s.name), 'a step of the e2e job is conditional or may fail').toEqual(['Skipped and Flaky Tests', 'Upload Traces of Failed Tests']);
   const summary = loose[0];
+  const traces = loose[1];
+  expect(traces.text.split('\n').filter((l) => /^ {8}[a-z-]+:/.test(l)).map((l) => l.trim().split(':')[0])).toEqual(['if', 'continue-on-error', 'uses', 'with']);
+  expect(traces.text).toContain('\n        if: failure()\n        continue-on-error: true\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n');
+  expect(traces.text).toContain('retention-days: 7');
+  expect(traces.text).not.toMatch(/\n {8}run:/);
+  expect(e2eSteps.indexOf(traces), 'the traces are uploaded before the summary').toBeGreaterThan(e2eSteps.indexOf(summary));
   // Its keys exactly, and after them nothing but blank and comment lines up to the next job.
   expect(summary.text).toMatch(
     /\n {8}if: always\(\)\n {8}continue-on-error: true\n {8}run: node scripts\/test\/ci-test-summary\.mjs playwright-report\/e2e-results\.json --shard "\$SHARD"\n {8}env:\n {10}SHARD: \$\{\{ matrix\.shard \}\}\n(?: *(?:#[^\n]*)?\n)*$/,
