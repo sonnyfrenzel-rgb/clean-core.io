@@ -9,7 +9,8 @@ import { BUDGET, estimateCostUsd, PRICE_PER_MTOK } from './config.mjs';
  * a partial review that looks complete is worse than no review.
  */
 
-const RISK_ORDER = ['security', 'trust-chain', 'ci', 'engine', 'ui', 'tests'];
+/** `lib` (shared logic outside the engine, and hooks/) ranks above `ui` since 13.12.2026; untagged files come last. */
+export const RISK_ORDER = ['security', 'trust-chain', 'ci', 'engine', 'lib', 'ui', 'tests'];
 const rank = (f) => {
   const ranks = f.tags.map((t) => RISK_ORDER.indexOf(t)).filter((i) => i >= 0);
   return ranks.length ? Math.min(...ranks) : RISK_ORDER.length;
@@ -164,13 +165,15 @@ export const partLabel = (f) => (f.part ? `${f.part.index} of ${f.part.count}` :
  * @param baseChars characters every batch repeats (brief, triage, claims) — not the register, which travels with its files
  * @param options   the delta review's budget and price by default; the full review passes its own
  */
-export function packBatches(files, baseChars, { budget = BUDGET, price = PRICE_PER_MTOK } = {}) {
+export function packBatches(files, baseChars, { budget = BUDGET, price = PRICE_PER_MTOK, companions = null } = {}) {
   // Same input, same batches: risk first, then path, then part — never the order the entries arrived in.
   const sorted = [...files].sort((a, b) => rank(a) - rank(b) || byCodeUnits(a.path, b.path) || (a.part?.index ?? 0) - (b.part?.index ?? 0));
   const batches = [];
   const notReviewed = [];
+  const placed = new Set();
 
   for (const f of sorted) {
+    if (placed.has(f)) continue;
     const size = fileChars(f);
     const miss = (reason) => notReviewed.push({ path: f.path, ...(f.part ? { part: partLabel(f) } : {}), reason });
     if (baseChars + size > budget.maxBatchChars) {
@@ -181,14 +184,29 @@ export function packBatches(files, baseChars, { budget = BUDGET, price = PRICE_P
     // batch began as soon as one entry did not fit, and the room left behind went unused — about 63,000 characters
     // in the review of a19945e..c812085, while five files stayed unread. Entries are still placed riskiest first,
     // so a later, smaller entry can fill a gap but never take a place a riskier one needed.
-    const target = batches.find((b) => b.chars + size <= budget.maxBatchChars);
+    let target = batches.find((b) => b.chars + size <= budget.maxBatchChars);
     if (target) {
       target.files.push(f);
       target.chars += size;
     } else if (batches.length < budget.maxBatches) {
-      batches.push({ files: [f], chars: baseChars + size });
+      target = { files: [f], chars: baseChars + size };
+      batches.push(target);
     } else {
       miss(`outside the ${budget.maxBatches}-call budget`);
+      continue;
+    }
+    placed.add(f);
+    // The tests that import this file travel with it where they fit (13.12.2026): a batch that sees a changed module
+    // without the spec that changed with it judges "no test" and "behaviour unverified" for what another batch holds.
+    // Only into the same batch and only when they fit; otherwise they keep their own turn, so nothing riskier loses room.
+    for (const testPath of companions?.get(f.path) || []) {
+      for (const t of sorted.filter((e) => e.path === testPath && !placed.has(e))) {
+        const tSize = fileChars(t);
+        if (target.chars + tSize > budget.maxBatchChars) break;
+        target.files.push(t);
+        target.chars += tSize;
+        placed.add(t);
+      }
     }
   }
 
@@ -196,6 +214,51 @@ export function packBatches(files, baseChars, { budget = BUDGET, price = PRICE_P
   // actual spend (review.mjs), because the full output allowance is rarely used.
   const totalChars = batches.reduce((n, b) => n + b.chars, 0);
   return { batches, notReviewed, estimatedCostUsd: Number(estimateCostUsd(totalChars, batches.length, { price, maxOutputTokens: budget.maxOutputTokens }).toFixed(2)) };
+}
+
+/**
+ * Which changed test files belong to which changed source file: a test that imports the module (`@/lib/x`,
+ * `../lib/x`, with or without extension) or names its path in quotes (the guard specs read source as text).
+ * `readText(path)` gives the test file's content at the reviewed head; a test it cannot read pairs with nothing.
+ * Deterministic: tests in code-unit order. Returns Map sourcePath → [testPath].
+ */
+export function companionsOf(entries, readText) {
+  const unique = [...new Set(entries.map((e) => e.path))];
+  const tests = unique.filter((p) => /^tests\//.test(p) && entries.some((e) => e.path === p && e.status !== 'D')).sort(byCodeUnits);
+  const sources = unique.filter((p) => !/^tests\//.test(p));
+  const stem = (p) => p.replace(/\.(ts|tsx|js|mjs|cjs)$/, '').replace(/\/index$/, '');
+  const byStem = new Map(sources.map((p) => [stem(p), p]));
+  const out = new Map();
+  for (const t of tests) {
+    let text;
+    try {
+      text = String(readText(t) ?? '');
+    } catch {
+      continue;
+    }
+    const hits = new Set();
+    for (const m of text.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*|\brequire\(\s*)['"]([^'"]+)['"]/g)) {
+      const spec = m[1];
+      let target = null;
+      if (spec.startsWith('@/')) target = spec.slice(2);
+      else if (spec.startsWith('.')) target = normalizePath(`${t.slice(0, t.lastIndexOf('/'))}/${spec}`);
+      const hit = target && byStem.get(stem(target));
+      if (hit) hits.add(hit);
+    }
+    for (const s of sources) if (text.includes(`'${s}'`) || text.includes(`"${s}"`)) hits.add(s);
+    for (const s of hits) out.set(s, [...(out.get(s) || []), t]);
+  }
+  return out;
+}
+
+function normalizePath(p) {
+  const parts = [];
+  for (const seg of p.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join('/');
 }
 
 /**

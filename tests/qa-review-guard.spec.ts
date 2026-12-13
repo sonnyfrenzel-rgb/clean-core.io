@@ -828,7 +828,7 @@ test.describe('spend is capped and only the delta is reviewed', () => {
     const { batches, notReviewed } = packBatches([file], read('docs/qa/reviewer-brief.md').length + delta([], large).length);
     expect(notReviewed).toEqual([]);
     expect(batches.map((b: { files: unknown[] }) => b.files.length)).toEqual([1]);
-    for (const src of [read('scripts/qa/review.mjs'), read('scripts/qa/full-review.mjs')]) expect(src).toMatch(/for \(const f of files\) f\.carriedChars = carriedChars\(f, shared\);/);
+    for (const src of [read('scripts/qa/review.mjs'), read('scripts/qa/full-review.mjs')]) expect(src).toMatch(/for \(const f of files\) f\.carriedChars = carriedChars\(f, shared\)( \+ signalChars\(f, triage\))?;/);
   });
 
   // A diff above maxFileDiffChars, as git prints it: 48 hunks of 64 lines, about 152,000 characters.
@@ -892,7 +892,7 @@ test.describe('spend is capped and only the delta is reviewed', () => {
     expect(report.incomplete).toBe(false);
     // In the pipeline: the diff is no longer cut where it is read, and every file is packed as its parts.
     expect(read('scripts/qa/lib/git-delta.mjs')).not.toMatch(/slice\(0, BUDGET\.maxFileDiffChars\)/);
-    expect(read('scripts/qa/review.mjs')).toMatch(/const entries = files\.flatMap\(\(f\) => partsOf\(f, partBudgetFor\(f, baseChars\)\)\);\s+const \{ batches, notReviewed, estimatedCostUsd \} = packBatches\(entries, baseChars\);/);
+    expect(read('scripts/qa/review.mjs')).toMatch(/const entries = files\.flatMap\(\(f\) => partsOf\(f, partBudgetFor\(f, baseChars\)\)\);\s+(\s+\/\/[^\n]*\n\s+const companions = [^\n]+)?\s+const \{ batches, notReviewed, estimatedCostUsd \} = packBatches\(entries, baseChars(, \{ companions \})?\);/);
   });
 
   test('a large shared part cuts a diff smaller, so every part still fits a call (the 3.1.0 range, 14.11.2026)', async () => {
@@ -1255,7 +1255,8 @@ test.describe('the report a maintainer acts on', () => {
     const t = triage([{ path: 'tests/a.spec.ts', status: 'M' }], new Map([['tests/a.spec.ts', diff]]), claims);
     expect(t.signals.map((s: { signal: string }) => s.signal)).toEqual(['assertion removed']);
     expect(t.testChanges).toEqual(['owner decision 23.10.2026 R-3021-7']);
-    const message = buildUserMessage({ range: { base: 'b', head: 'h', baseReason: 'x', commits: [] }, batch: { files: [] }, batchIndex: 0, batchCount: 1, triage: t, claims: '', previousOpen: [], refuted: [] });
+    // The signal travels with its file (13.12.2026): the batch that holds tests/a.spec.ts is the one told about it.
+    const message = buildUserMessage({ range: { base: 'b', head: 'h', baseReason: 'x', commits: [] }, batch: { files: [{ path: 'tests/a.spec.ts', status: 'M', tags: ['tests'], diff, callers: [] }] }, batchIndex: 0, batchCount: 1, triage: t, claims: '', previousOpen: [], refuted: [] });
     expect(message).toContain('- tests/a.spec.ts: assertion removed — `-  expect(result.legacyField).toBe(true);`');
     expect(message).toContain('Test changes the commits attribute to an owner decision');
     expect(message).toContain('- owner decision 23.10.2026 R-3021-7');
@@ -2158,5 +2159,94 @@ test.describe('the kill switches of the agents', () => {
       expect(src, `${file} reads its switch some other way`).toContain(`killSwitch('${name}')`);
       expect(src, `${file} treats a failed read as "on"`).not.toMatch(/catch \{\s*return false;/);
     }
+  });
+});
+
+test.describe('a batch judges only what it can see (13.12.2026)', () => {
+  const triage = {
+    tags: ['tests'],
+    codeWithoutTests: false,
+    criteria: ['The report names every file it did not read.'],
+    testChanges: [],
+    signals: [
+      { file: 'tests/a.spec.ts', signal: 'assertion removed', weight: 'high', line: '-  expect(a).toBe(1);' },
+      { file: 'tests/b.spec.ts', signal: 'test skipped or focused', weight: 'high', line: '+  test.skip(' },
+    ],
+  };
+  const range = { base: 'b', head: 'h', baseReason: 'x', commits: [] };
+  const entry = (p: string, diff = 'x') => ({ path: p, status: 'M', tags: ['tests'], diff, callers: [] });
+
+  test('the test-weakening signals go only to the batch that holds their file, and count with that file', async () => {
+    const { buildUserMessage, signalChars, signalsFor } = await lib('prompt.mjs');
+    const msg = buildUserMessage({ range, batch: { files: [entry('tests/a.spec.ts')] }, batchIndex: 0, batchCount: 2, triage, claims: '', previousOpen: [], refuted: [] });
+    expect(msg).toContain('- tests/a.spec.ts: assertion removed');
+    expect(msg).not.toContain('tests/b.spec.ts');
+    expect(msg).toContain('(1 more test-weakening signal(s) concern files outside this batch — another batch judges them.)');
+    expect(signalsFor([entry('tests/b.spec.ts')], triage).own).toHaveLength(1);
+    expect(signalChars(entry('tests/a.spec.ts'), triage)).toBeGreaterThan(20);
+    expect(signalChars(entry('lib/x.ts'), triage)).toBe(0);
+    // Every criterion still reaches every batch, with the rule how to answer for files it does not hold.
+    expect(msg).toContain('- The report names every file it did not read.');
+    expect(msg).toContain('`not_verifiable_from_delta` when they neither meet nor break it');
+    // The review counts each file's signals into its size, as it does the register.
+    expect(read('scripts/qa/review.mjs')).toContain('f.carriedChars = carriedChars(f, shared) + signalChars(f, triage);');
+  });
+
+  test('acceptance is merged per criterion: not_met over met over not verifiable', async () => {
+    const { mergeAcceptance, buildReport } = await lib('report.mjs');
+    const nv = (c: string) => ({ criterion: c, status: 'not_verifiable_from_delta', reason: 'not in this batch' });
+    const merged = mergeAcceptance([
+      [nv('A criterion'), nv('Broken one'), nv('Nobody saw')],
+      [{ criterion: 'a  criterion', status: 'met', reason: 'route checks it' }, { criterion: 'Broken one', status: 'met', reason: 'looks fine' }],
+      [nv('A criterion'), { criterion: 'Broken one', status: 'not_met', reason: 'the guard was removed' }],
+    ]);
+    expect(merged).toEqual([
+      { criterion: 'a  criterion', status: 'met', reason: 'route checks it', batches: 3 },
+      { criterion: 'Broken one', status: 'not_met', reason: 'the guard was removed', batches: 3 },
+      { criterion: 'Nobody saw', status: 'not_verifiable_from_delta', reason: 'not in this batch', batches: 1 },
+    ]);
+    // A failure is never outvoted, whatever order the batches answered in.
+    const reversed = mergeAcceptance([[{ criterion: 'X', status: 'not_met', reason: 'r' }], [{ criterion: 'X', status: 'met', reason: 'm' }]]);
+    expect(reversed[0].status).toBe('not_met');
+    // buildReport uses the merge.
+    const result = (acceptance: unknown[]) => ({ review: { verdict: 'go', summary: '', findings: [], acceptance, test_gaps: [], previous_findings: [], coverage_notes: '' }, files: ['a.ts'], shown: [] });
+    const report = buildReport({ range: { base: 'b'.repeat(40), head: 'h'.repeat(40) }, results: [result([nv('A criterion')]), result([{ criterion: 'A criterion', status: 'met', reason: 'ok' }])], previous: null, refuted: [], notReviewed: [], triage: { tags: [], signals: [], codeWithoutTests: false }, meta: {} });
+    expect(report.acceptance).toEqual([{ criterion: 'A criterion', status: 'met', reason: 'ok', batches: 2 }]);
+  });
+
+  test('lib/ outside the engine and hooks/ rank above page styling', async () => {
+    const { riskTags } = await lib('triage.mjs');
+    const { RISK_ORDER, packBatches } = await lib('pack.mjs');
+    expect(riskTags('lib/workflow-model.ts')).toContain('lib');
+    expect(riskTags('hooks/useUserProfile.ts')).toEqual(['lib']);
+    expect(riskTags('lib/abap/evidence-model.ts')).toEqual(['engine']);
+    expect(RISK_ORDER.indexOf('lib')).toBeLessThan(RISK_ORDER.indexOf('ui'));
+    expect(RISK_ORDER.indexOf('lib')).toBeGreaterThan(RISK_ORDER.indexOf('engine'));
+    // With room for one call of one file, the hook is read and the page is named as not read — not the other way round.
+    const big = (p: string) => ({ path: p, status: 'M', tags: riskTags(p), diff: 'x'.repeat(150_000), callers: [] });
+    const { batches, notReviewed } = packBatches([big('app/page.tsx'), big('hooks/useX.ts')], 10_000, { budget: { maxBatchChars: 200_000, maxBatches: 1, maxOutputTokens: 1000 } });
+    expect(batches[0].files[0].path).toBe('hooks/useX.ts');
+    expect(notReviewed.map((n: { path: string }) => n.path)).toEqual(['app/page.tsx']);
+  });
+
+  test('a changed test travels with the module it imports or reads, where it fits', async () => {
+    const { companionsOf, packBatches } = await lib('pack.mjs');
+    const e = (p: string, size: number, tags: string[]) => ({ path: p, status: 'M', tags, diff: 'x'.repeat(size), callers: [] });
+    const entries = [e('lib/abap/a.ts', 120_000, ['engine']), e('lib/abap/b.ts', 120_000, ['engine']), e('tests/b.spec.ts', 30_000, ['tests']), e('tests/guard.spec.ts', 30_000, ['tests'])];
+    const texts: Record<string, string> = {
+      'tests/b.spec.ts': "import { x } from '@/lib/abap/b';\n",
+      'tests/guard.spec.ts': "const src = read('lib/abap/a.ts');\nimport y from '../lib/abap/nothing';\n",
+    };
+    const companions = companionsOf(entries, (p: string) => texts[p]);
+    expect(Object.fromEntries(companions)).toEqual({ 'lib/abap/a.ts': ['tests/guard.spec.ts'], 'lib/abap/b.ts': ['tests/b.spec.ts'] });
+    const budget = { maxBatchChars: 200_000, maxBatches: 10, maxOutputTokens: 1000 };
+    const layout = (opts: object) => packBatches(entries, 10_000, { budget, ...opts }).batches.map((b: { files: { path: string }[] }) => b.files.map((f) => f.path));
+    // Without pairing both tests fill the first batch's gap beside a.ts; with it each test sits beside its module.
+    expect(layout({})).toEqual([['lib/abap/a.ts', 'tests/b.spec.ts', 'tests/guard.spec.ts'], ['lib/abap/b.ts']]);
+    expect(layout({ companions })).toEqual([['lib/abap/a.ts', 'tests/guard.spec.ts'], ['lib/abap/b.ts', 'tests/b.spec.ts']]);
+    // A test that does not fit beside its module keeps its own turn; nothing is dropped.
+    const tight = packBatches([e('lib/abap/a.ts', 185_000, ['engine']), e('tests/guard.spec.ts', 30_000, ['tests'])], 10_000, { budget, companions: new Map([['lib/abap/a.ts', ['tests/guard.spec.ts']]]) });
+    expect(tight.batches.map((b: { files: { path: string }[] }) => b.files.map((f) => f.path))).toEqual([['lib/abap/a.ts'], ['tests/guard.spec.ts']]);
+    expect(read('scripts/qa/review.mjs')).toContain('packBatches(entries, baseChars, { companions })');
   });
 });

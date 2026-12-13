@@ -312,6 +312,12 @@ export const RISK_RULES = [
     test: (p) => /^\.github\/workflows\//.test(p) || /^(package\.json|next\.config\.mjs|playwright\.config\.ts|tsconfig\.json)$/.test(p),
   },
   { tag: 'engine', elevated: false, test: (p) => /^lib\/abap\//.test(p) },
+  /**
+   * Shared logic outside the engine, and the hooks every page reads through (13.12.2026). Until then `lib/` outside
+   * `lib/abap` and `hooks/` carried no tag at all, so the packing ranked them *below* page styling (`ui`) and they
+   * were the first code a full delta left unread. Ranked between `engine` and `ui` (pack.mjs RISK_ORDER).
+   */
+  { tag: 'lib', elevated: false, test: (p) => /^lib\/(?!abap\/)/.test(p) || /^hooks\//.test(p) },
   { tag: 'tests', elevated: false, test: (p) => /^tests\//.test(p) },
   { tag: 'ui', elevated: false, test: (p) => /^(app|components)\/.*\.tsx$/.test(p) },
 ];

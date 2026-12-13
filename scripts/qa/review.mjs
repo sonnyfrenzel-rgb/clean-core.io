@@ -17,8 +17,8 @@ import { seal } from './lib/crypto.mjs';
 import { advanceCheckpoint, advanceNote } from './lib/checkpoint.mjs';
 import { addedLines, callersOf, changedFiles, chooseBase, commitIdOrNull, commitMessages, fileDiff, git, isAncestor, isClaimSource, isReviewable, mergeBaseWithMain, resolveRange, touchedSymbols } from './lib/git-delta.mjs';
 import { callReviewer, modelsOf } from './lib/openrouter.mjs';
-import { isCutOff, packBatches, partBudgetFor, partLabel, partsOf, splitBatch } from './lib/pack.mjs';
-import { buildUserMessage, carriedChars, carriedFor, loadBrief, REVIEW_SCHEMA } from './lib/prompt.mjs';
+import { companionsOf, isCutOff, packBatches, partBudgetFor, partLabel, partsOf, splitBatch } from './lib/pack.mjs';
+import { buildUserMessage, carriedChars, carriedFor, loadBrief, REVIEW_SCHEMA, signalChars } from './lib/prompt.mjs';
 import { redactSecrets } from './lib/redact.mjs';
 import { actualCost, buildReport, isSuppressed, publicSummary, renderText } from './lib/report.mjs';
 import { LOCAL_DIR, loadDotEnv, loadRefuted, sealedReports } from './lib/store.mjs';
@@ -108,12 +108,15 @@ async function main() {
   const shared = { range, triage, claims: claimText, previousOpen, refuted };
   // The register goes only to the batch that holds its file (prompt.mjs carriedFor), so it is counted with that
   // file: the part every batch repeats no longer grows with the number of open findings and refutations.
-  for (const f of files) f.carriedChars = carriedChars(f, shared);
+  // The test signals travel with their file too (prompt.mjs signalsFor), and are counted with it.
+  for (const f of files) f.carriedChars = carriedChars(f, shared) + signalChars(f, triage);
   const baseChars = system.length + buildUserMessage({ ...shared, batch: { files: [] }, batchIndex: 0, batchCount: 1 }).length;
   // A diff is packed as consecutive parts small enough to fit one call beside the shared part (partBudgetFor, at most
   // maxFileDiffChars); a file counts as read only when all of them were.
   const entries = files.flatMap((f) => partsOf(f, partBudgetFor(f, baseChars)));
-  const { batches, notReviewed, estimatedCostUsd } = packBatches(entries, baseChars);
+  // A changed test goes into the batch of the changed module it imports or reads, where it fits (pack.mjs companionsOf).
+  const companions = companionsOf(entries, (path) => git(['show', `${range.head}:${path}`]));
+  const { batches, notReviewed, estimatedCostUsd } = packBatches(entries, baseChars, { companions });
   const effort = triage.elevated ? EFFORT.elevated : EFFORT.normal;
 
   if (DRY) {

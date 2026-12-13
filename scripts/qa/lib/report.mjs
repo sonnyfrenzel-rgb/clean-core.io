@@ -58,6 +58,31 @@ export function coverageOf(results, notReviewed) {
   return { reviewed: [...new Set(results.flatMap((r) => r.files || []))].filter((p) => !unread.has(p)), notReviewed };
 }
 
+/**
+ * One verdict per acceptance criterion across the batches (13.12.2026). Every batch is given every criterion but sees
+ * only its own files, so most batches answer `not_verifiable_from_delta` for a criterion another batch can judge;
+ * joined as a flat list, 49 % of all verdicts were "not verifiable" and a `met` sat beside them unmerged. Now the
+ * strongest judgement wins: `not_met` over `met` over `not_verifiable_from_delta` — a failure is never outvoted, and
+ * a criterion no batch could verify stays not verifiable. Criteria match case- and whitespace-insensitively; the
+ * winner keeps its own reason, and `batches` says how many batches answered.
+ */
+const ACCEPTANCE_RANK = { not_met: 2, met: 1, not_verifiable_from_delta: 0 };
+export function mergeAcceptance(lists) {
+  const key = (c) => String(c || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const merged = new Map();
+  for (const a of lists.flat()) {
+    if (!a || !a.criterion) continue;
+    const k = key(a.criterion);
+    const seen = merged.get(k);
+    if (!seen) merged.set(k, { ...a, batches: 1 });
+    else {
+      const stronger = (ACCEPTANCE_RANK[a.status] ?? 0) > (ACCEPTANCE_RANK[seen.status] ?? 0);
+      merged.set(k, { ...(stronger ? a : seen), batches: seen.batches + 1 });
+    }
+  }
+  return [...merged.values()];
+}
+
 export function buildReport({ range, results, previous, refuted, notReviewed, triage, meta }) {
   const refutedSet = new Set(refuted.map((r) => r.fingerprint));
   const createdAt = new Date().toISOString();
@@ -129,7 +154,7 @@ export function buildReport({ range, results, previous, refuted, notReviewed, tr
     summary: results.map((r) => r.review.summary).filter(Boolean).join('\n\n'),
     findings,
     resolved,
-    acceptance: results.flatMap((r) => r.review.acceptance || []),
+    acceptance: mergeAcceptance(results.map((r) => r.review.acceptance || [])),
     testGaps: results.flatMap((r) => r.review.test_gaps || []),
     coverage: {
       ...coverageOf(results, notReviewed),
