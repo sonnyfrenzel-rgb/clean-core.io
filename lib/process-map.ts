@@ -209,6 +209,12 @@ const FLOW_TAGS = new Set([
   'endEvent',
   'exclusiveGateway',
   'parallelGateway',
+  // The reconstruction never draws these three; a file from SAP Signavio or another tool does (SAP Signavio Process
+  // Manager's own BPMN MIWG exports B.2.0 and C.1.0, tests/fixtures/bpmn-miwg/). Left out, an imported revision lost
+  // them from every comparison and count while the editor still drew them.
+  'inclusiveGateway',
+  'eventBasedGateway',
+  'complexGateway',
   'task',
   'serviceTask',
   'sendTask',
@@ -334,6 +340,9 @@ const KIND_WORDS: Record<string, string> = {
   endEvent: 'End',
   exclusiveGateway: 'Decision point',
   parallelGateway: 'Parallel split',
+  inclusiveGateway: 'Decision point',
+  eventBasedGateway: 'Decision point',
+  complexGateway: 'Decision point',
   task: 'Step',
   serviceTask: 'Service step',
   sendTask: 'Message step',
@@ -377,7 +386,7 @@ export function isEventTag(tag: string): boolean {
   return EVENT_TAGS.has(tag);
 }
 
-const DECISION_TAGS = new Set(['exclusiveGateway', 'parallelGateway']);
+const DECISION_TAGS = new Set(['exclusiveGateway', 'parallelGateway', 'inclusiveGateway', 'eventBasedGateway', 'complexGateway']);
 
 /** True for a decision point — the elements `processCounts` counts as decisions. */
 export function isDecisionTag(tag: string): boolean {
