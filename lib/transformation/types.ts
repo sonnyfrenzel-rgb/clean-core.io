@@ -260,8 +260,15 @@ export const PLAN_VERSION = 2;
  * three of four abaplint errors): RAP — a declaration the engine writes that refers to one of the original's own
  * classes or interfaces refers to the logic class instead, which carries their methods; a local exception class
  * becomes its nearest global ancestor (`localObjectTypes`, rap-contract.ts). Nothing signed changes (§12.3).
+ * 25 (13.12.2026, the GitHub-sources review: abaplint 2.120.145 reads the 1,000-line starter example's
+ * `TYPES gv_batch_mode TYPE c.` in `ty_run_result` as a syntax error, abaplint/abaplint#2405): RAP — a TYPES statement
+ * the engine writes into a class or interface names the standard length of `c`, `n` and `x` (`TYPE c LENGTH 1`,
+ * `ooTypesPhrase`, rap-contract.ts); the meaning is unchanged, METHODS parameters and DATA stay as they were.
+ * Also in 25: CAP — API_BUSINESS_PARTNER, an OData V2 service without the `_SRV` suffix, is required as `odata-v2`
+ * beside its V2 path, as SAP's CAP sample connects it (`odataKindOf`, cap-shell.ts; capire/xtravels).
+ * Nothing signed changes (§12.3).
  */
-export const SCAFFOLD_VERSION = 24;
+export const SCAFFOLD_VERSION = 25;
 
 /* -------------------------------------------------------------- budgets */
 

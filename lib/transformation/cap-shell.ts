@@ -353,6 +353,20 @@ interface Remote {
   entities: Map<string, { fields: string[]; row: Record<string, string> }>;
 }
 
+/**
+ * Released OData APIs that are OData V2 without the `_SRV` suffix. API_BUSINESS_PARTNER is one: SAP's own CAP sample
+ * connects it as `odata-v2` at `/sap/opu/odata/sap/API_BUSINESS_PARTNER` (capire/xtravels `package.json`, and the
+ * `cds.requires` example of capire/skills `cap-add-remote-service`, both Apache-2.0, read on 13.12.2026).
+ * Read by the name alone, it was declared `odata` (V4) while its production path is the V2 one, and
+ * CAP would have spoken V4 to a V2 service.
+ */
+const ODATA_V2_WITHOUT_SUFFIX: ReadonlySet<string> = new Set(['API_BUSINESS_PARTNER']);
+
+/** The `cds.requires` kind of a released OData API the curated catalog names. */
+export function odataKindOf(api: string): Remote['kind'] {
+  return /_SRV$/i.test(api) || ODATA_V2_WITHOUT_SUFFIX.has(api.toUpperCase()) ? 'odata-v2' : 'odata';
+}
+
 const identifier = (s: string) => /^[a-z_]\w*$/i.test(s);
 
 /** The fields one SELECT names for a table, and the values its WHERE compares them with. */
@@ -401,7 +415,7 @@ function accessPlanOf(input: CapShellInput): AccessPlan {
     const entry = SAP_API_CATALOG[point.object];
     if (point.kind === 'read' && entry?.type === 'OData API') {
       const api = entry.view;
-      const r = remotes.get(api) ?? { api, kind: /_SRV$/i.test(api) ? 'odata-v2' : 'odata', entities: new Map() };
+      const r = remotes.get(api) ?? { api, kind: odataKindOf(api), entities: new Map() };
       const e = r.entities.get(point.object) ?? { fields: [], row: {} };
       for (const st of statements) {
         const got = selectFields(st, point.object, defaults);

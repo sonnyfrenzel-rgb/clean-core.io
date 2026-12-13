@@ -294,6 +294,19 @@ export function normalisePhrase(tail: string, length: string | null): string {
   return t;
 }
 
+/**
+ * The phrase of a TYPES statement in a class or interface: `TYPE c`, `TYPE n` and `TYPE x` without a length get
+ * their standard length 1 written out. Outside classes ABAP takes the omitted length as 1; in a class or an interface
+ * a TYPES statement must name it (abaplint 2.120.x "Specify LENGTH in OO context for types c, n, x and p",
+ * abaplint/abaplint#2405 — the 1,000-line starter example's `gv_batch_mode TYPE c` in `ty_run_result`). The meaning
+ * is unchanged; `p` already gets its length and DECIMALS in `normalisePhrase`. Only TYPES: a METHODS parameter
+ * `TYPE c` is generic and stays as it is, and DATA may omit the length.
+ */
+export function ooTypesPhrase(phrase: string): string {
+  const m = /^TYPE\s+([cnx])$/i.exec(phrase.trim());
+  return m ? `TYPE ${m[1].toLowerCase()} LENGTH 1` : phrase;
+}
+
 /** The type name of a simple phrase (`TYPE ty_x` → `ty_x`), else null. */
 export function simpleTypeName(phrase: string): string | null {
   const m = /^TYPE\s+([\w/]+(?:-[\w/]+)*)$/i.exec(phrase.trim());
@@ -601,7 +614,7 @@ export function readRapContract(
   /** A TYPES statement for `types`, with a note where the original's type is not permitted. */
   const typesStatement = (name: string, phrase: string): string => {
     const c = cloud(phrase);
-    const statement = `TYPES ${name} ${c.phrase}`;
+    const statement = `TYPES ${name} ${ooTypesPhrase(c.phrase)}`;
     if (c.was) {
       typeNotes.set(statement, c.was);
       if (rowTypeOf.has(c.was) && firstRowUse === null) firstRowUse = types.length;
