@@ -11,6 +11,116 @@ production. Each item says what it is, why it blocks, the effort, and who does i
 > (`ENGINE_READS_360_FROM`). The product-level numbers below are the basis for the 3.6.0 decisions: both holdouts
 > measured the raw L6 reading, not the map a user sees.
 
+## 13.12.2026: brought to 3.5.8 and held to today's map — ready for the switch
+
+*Night of 13./14.12.2026 (owner, 13.12.: "engine 4 muss dann funktionieren"), branch `feat/360-engine4`. The gate
+stays at 3.6.0 (`ENGINE_READS_360_FROM`); a 3.5.9 release (`engine-reads-359-gate.ts`) comes before it.*
+
+**Merge.** `build/engine4-live` (26.11.) merged into 3.5.8. One real conflict: `lib/engine4/calls.ts` takes the
+branch's split into `dispatch.ts` and `symbols.ts`, which already carry dev's two QA fixes of 27.11. (cycle-safe FINAL
+check; an inherited attribute types a receiver — under L4's lookup rule an unrelated class's attribute no longer types
+it, `engine4-calls.spec.ts` says so). The frozen digests of every earlier engine stay byte-identical with `APP_VERSION`
+at 3.5.8 and at 3.6.0.
+
+**What the 3.6.0 map now keeps of today's map** (all in `lib/abap/engine4-process.ts`; where L6 had nothing to draw,
+`L6Options` lets it draw for the product only — the raw reading both holdouts measured is unchanged):
+
+| Rule | Before tonight | Now |
+|---|---|---|
+| Item 15, the flag step of 3.1.0 | built in L6 on 26.11. | proved on the map and in the Business view's names (`engine4-owner-2511.spec.ts`) |
+| A change to an internal table is a step (3.0.7 (j)); `APPEND`/`COLLECT` | not drawn | where today draws it (`todaysSteps`) |
+| A folded helper's call where it is all an arm does (3.1.0); a routine that only builds a table | not drawn | where today draws it |
+| `RAISE EVENT` with no handler of the source: an opaque call | not drawn | drawn |
+| Early `RETURN`/`EXIT`/`STOP` (ADR-054): reasons on the flow, a `RETURN` with nothing after it is the normal end | reasons lost | today's |
+| Run order of report events: `EXIT` ends the run, `STOP` goes on with END-OF-SELECTION | engine 4's | today's (B5) |
+| `SUBMIT` without `AND RETURN`, `LEAVE TO TRANSACTION`: a call that does not come back (rule 3) | an end event | today's call and `no-return` flow |
+| `LEAVE TO SCREEN` ends the dialog step | kept | kept, in today's order |
+| `CLEANUP` passes the exception on | not walked | boundary, its steps, an error end that propagates |
+| ADBC call in an assignment, the read of a `WITH` (CTE) | not drawn | drawn, the `CATCH` hangs on the call |
+| `NEW cls( … )->m( )` | opaque call | resolved to `cls` (L5) |
+| A function module the source also calls (D1), an unclosed FORM's end (rule 1), no start in a level today draws as one step, containers, ranges, second ranges, collapsed levels, element order, edge kinds and reasons, entry trigger notes, list steps (`NEW-PAGE`, `ULINE`, chain parts), an `ENDSELECT` loop as today's iterating read | engine 4's | today's |
+| `ON END OF TASK` FORM as an entry | (met already) | met |
+
+**B8 (new, on — for the owner's decision).** A decision whose arms only set fields stays on the map where today draws
+it (as a decision, or as the boundary its return-code check folds into). Item 10 (25.11.) took such decisions out of
+L6; B7's own rule says a decision today draws stays. Without B8 the decision table of 3.0.7 (e), the place of 9 of 49
+rules on the map (31 → 22 over the shipped programs), the PO example's fallback approver ("without a hit, PURCH_LEAD")
+and its failed purchase order ("ME21N reports an error") and the 1,000-line example's risk rules are gone. Off, item 10
+holds as decided.
+
+**Known gaps of engine 4 (rules today keeps, engine 4 not yet; each written as `test.fixme`):** a macro's effect at its
+call site (engine 4 does not expand macro bodies), an AMDP body as one read step, a call on a receiver of unknown type
+in a bare method excerpt. **Different by decision:** a routine whose only step is a call on a method outside the
+source is folded (F20, as built; CC-017/CC-018 of the reference corpus lose one node each); the routine behind a call
+that never returns is noted, not drawn (K6).
+
+### The switch rule, measured (learn halves of waves 1–3, v1 case book, `l6-bench.ts --product`)
+
+| Side | Wave | Steps found | Arrows found | Whole maps agree |
+|---|---|---|---|---|
+| Today (3.5.8) | W1 | 82.9 % (1,423 / 1,717) | 68.7 % (869 / 1,265) | 2 |
+| Today (3.5.8) | W2 | 80.4 % (1,322 / 1,644) | 71.1 % (849 / 1,194) | 4 |
+| Today (3.5.8) | W3 | 72.9 % (1,600 / 2,196) | 74.4 % (967 / 1,300) | 1 |
+| Today (3.5.8) | all | 78.2 % (4,345 / 5,557) | 71.4 % (2,685 / 3,759) | 7 |
+| **Engine 4, B1–B8** | W1 | 82.9 % (1,423) | 69.6 % (880 / 1,265) | 2 |
+| **Engine 4, B1–B8** | W2 | 80.6 % (1,325) | 72.5 % (866 / 1,194) | 4 |
+| **Engine 4, B1–B8** | W3 | 72.9 % (1,600) | 75.0 % (975 / 1,300) | 1 |
+| **Engine 4, B1–B8** | all | 78.2 % (4,348) | 72.4 % (2,721 / 3,759) | 7 |
+| Engine 4, B1–B7 (no B8) | all | 77.8 % (4,325) | 72.2 % (2,676 / 3,706) | 6 — below today on W1/W2/W3 steps and W3 maps |
+
+Engine 4 with B1–B8 is at least as good as today on every wave and every measure. Readability
+(`--readability --examples`): over the 387 learn sources **no source reads worse than today** (same-label arms 0
+against today's 5; code steps 9 = 9; empty levels, depth, "…or else?", switch arms, self-loops equal); the seven
+shipped examples draw today's gateways, technical gateways, steps and levels on every measure. The wave-4 learn half
+is not in this checkout (`bench/wave4`) and was not measured.
+
+### Each contract taken out of the full set (same measure, all waves)
+
+| Without | Steps | Arrows | Whole maps | Readability and contracts |
+|---|---|---|---|---|
+| — (B1–B8) | 78.2 % | 72.4 % | 7 | 0 sources worse than today |
+| B1/B5 (entries, order) | 81.3 % | 72.1 % | 6 | unperformed FORMs and private methods become starts |
+| B2 (technical fold) | 82.8 % | 76.1 % | 13 | the "did the call work" diamonds return: 8 → 32 technical gateways over the shipped programs (today 8) |
+| B3 (CATCH on its step) | 78.3 % | 72.4 % | 7 | a raise in a TRY flows into its handler from an end event |
+| B4 (CHECK as conditional flow) | 78.2 % | 72.4 % | 7 | the leaving arm loses `NOT ( … )` and its reason |
+| B6 (lanes) | 78.2 % | 72.4 % | 7 | no lanes (not scored) |
+| B7 (today's shape) | 81.0 % | 76.7 % | 11 | 160 sources read worse (message codes, object names, self-loops, deeper levels) |
+| B8 (field-only decisions) | 77.8 % | 72.2 % | 6 | below today on three wave measures; 9 rules lose their place on the map |
+
+### Map specs and the bump, 13.12.2026
+
+`APP_VERSION` set to v3.6.0 in this checkout, the whole server-free suite run (the specs that read benchmark cases
+beyond the learn halves left out), then set back: **green in both states** apart from the five release-mechanics specs
+that only a real bump satisfies (`version-drift-guard` ×2, `version-dates-guard`, `demo-release-guard`,
+`demo-showcase-record`) and one spec that fails on 3.5.8 as well (`workspace-row-flow`, unrelated). On 25.11. the same
+simulation failed 294 tests in 59 files, on 26.11. 69 of the 392 map tests; tonight 121 failures at the first try after
+the merge, 0 map failures after the work above. The pre-3.6.0 expectations were not rewritten: where engine 4 keeps a
+rule differently they are pinned against 3.5.8 with engine 4's behaviour beside them (`abap-process-skeleton`,
+`process-skeleton-residuals`, `engine4-owner-2511`, `korpus-mutation` S1).
+
+The reference corpus keeps a baseline per engine: `tests/korpus/baseline.json` (3.5.x, unchanged) and
+`tests/korpus/baseline-engine4.json` (from 3.6.0; 139 agree against 138). `korpus-comparison.ts` picks it by the engine
+read.
+
+**Bump-day steps** (on the owner's go, after 3.5.9 is on main and merged in):
+
+1. `lib/version.ts` → `v3.6.0` and the three dates; `package.json` and the lock with the npm 11 toolchain
+   (the version by hand, then `npx --yes --package=node@22 --package=npm@11 -- npm install --package-lock-only` and
+   `npm ci --dry-run` with the same prefix); CHANGELOG `[v3.6.0]`; the
+   preservation register and the PDFs as every release.
+2. `npm run demo:regenerate` → `lib/demo-release.json`: only `regeneratedWith` and `engineOutput` move; every figure
+   stays (the demo map keeps 45 activities, 18 gateways, 41 events, 104 flows — the video's "hundred and four" holds).
+3. `npx tsx scripts/regenerate-demo-showcase.ts` → `lib/demo-showcase-planes.json` (12 levels, node ids of two
+   shared statements swap their slot).
+4. Optional: delete the test "this release does not draw with engine 4 yet" in `tests/engine4-switch.spec.ts` (it
+   skips itself from 3.6.0).
+5. Nothing for the reference corpus (the engine 4 baseline is written) and nothing for the frozen digests: the
+   release capture workflow writes `tests/fixtures/engine-v3.6.0-frozen.json` and `lib/engine-releases.json` after
+   the push to `main`.
+6. `node scripts/test/shard-plan.mjs refresh` if a spec was added; the rendered core list
+   (`node scripts/test/affected-rendered.mjs`) with a production build; `tests/capture-screens.spec.ts` for the UX
+   pictures.
+
 ## How the switch works
 
 The process map of a run is built by `buildProcessSkeleton(source, { engineVersion })`. Every caller passes the run's
