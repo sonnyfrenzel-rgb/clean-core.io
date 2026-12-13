@@ -1488,3 +1488,40 @@ html:has([data-stage-head-slim][data-shown='true']):has([data-page-anchors]) {
   ) {
   display: none;
 }
+
+/* -------------------------------------------------------------
+ * The guide's numbered markers (Analyze start mode, ADR-146). `components/analyze/AnalyzeGuide.tsx` sets
+ * `data-guide-mark="1"` (2, 3) on the page's own elements while a stop of the guide stands; this draws an outline and
+ * the number at the element's top-left corner. Nothing is laid over the content (plan §0: nothing covers anything),
+ * and the element keeps its own place, size and click.
+ * ------------------------------------------------------------- */
+[data-guide-mark] {
+  position: relative;
+  outline: 2px solid var(--cc-information);
+  outline-offset: 4px;
+}
+[data-guide-mark]::before {
+  content: attr(data-guide-mark);
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--cc-information);
+  color: var(--cc-on-dark);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  pointer-events: none;
+}
+@media print {
+  [data-guide-mark] {
+    outline: none;
+  }
+  [data-guide-mark]::before {
+    content: none;
+  }
+}

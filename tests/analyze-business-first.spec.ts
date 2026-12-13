@@ -65,7 +65,10 @@ test.describe('the entry: where /project/<id> goes, and what a line address open
 test.describe('the source: Business on Analyze is the map, not the score', () => {
   test('the route renders Business by default and today\'s score page for IT and Management', () => {
     expect(ROUTE).toContain("if (view === 'business' && !working && typeof projectId === 'string') {");
-    expect(ROUTE).toContain('<AnalyzeBusiness key={projectId} projectId={projectId} first={first} draftHolder={processDraft} fallback={<AnalyzeScorePage />} />');
+    // Since ADR-146 it also tells the opening screen the project it read (`onProject`); the rest is unchanged.
+    expect(ROUTE).toMatch(
+      /<AnalyzeBusiness\s+key=\{projectId\}\s+projectId=\{projectId\}\s+first=\{first\}\s+draftHolder=\{processDraft\}\s+fallback=\{<AnalyzeScorePage \/>\}\s+onProject=\{setOpeningProject\}\s*\/>/,
+    );
     expect(ROUTE).toContain('function AnalyzeScorePage() {');
     // A working address of today's page keeps opening it.
     expect(ROUTE).toContain("params.has('reason') || params.has('add')");

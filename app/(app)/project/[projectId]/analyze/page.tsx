@@ -152,6 +152,10 @@ import { redesignHref } from '@/lib/redesign';
 import { analysisHandoverHref } from '@/lib/analysis-handover-href';
 import { createDraftHolder } from '@/lib/process-map-draft';
 import { stageViewOf, useLocationSearch } from '@/lib/location-search';
+import AnalyzeOpening from '@/components/analyze/AnalyzeOpening';
+import AnalyzeGuide from '@/components/analyze/AnalyzeGuide';
+import { beginAnalyzeGuide, localStore, useAnalyzeGuide } from '@/hooks/useAnalyzeGuide';
+import { ANALYZE_OPENING_ASK_EVENT, guideFollowsOpening, isFreshStart, markOpened, openedBefore, openingEntry } from '@/lib/analyze-opening';
 
 /**
  * Analyze — one route, three views (`?view=`; plan
@@ -191,6 +195,63 @@ export default function AnalyzePage() {
   const [processDraft] = useState(createDraftHolder);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  /*
+   * The opening screen (ADR-146): on the first open of a project in this browser — not on a deep link, not on a
+   * later open — and right after a start (`?first=1`), over Analyze, Business; Help plays it again from any view.
+   * Recorded as shown when it starts, so a reload does not play it twice. Decided once per project and page load.
+   */
+  const [opening, setOpening] = useState<{ fresh: boolean } | null>(null);
+  const [openingProject, setOpeningProject] = useState<Project | null>(null);
+  useEffect(() => {
+    if (typeof projectId !== 'string' || !projectId) return;
+    const { search: s, hash } = window.location;
+    if (openingEntry({ search: s, hash, opened: openedBefore(localStore(), projectId) }) !== 'play') return;
+    markOpened(localStore(), projectId);
+    setOpening({ fresh: isFreshStart(s) });
+  }, [projectId]);
+  useEffect(() => {
+    const ask = () => setOpening({ fresh: false });
+    window.addEventListener(ANALYZE_OPENING_ASK_EVENT, ask);
+    return () => window.removeEventListener(ANALYZE_OPENING_ASK_EVENT, ask);
+  }, []);
+  // Asked for from Help in IT or Management, the opening reads the project itself: Business is not there to tell it.
+  useEffect(() => {
+    if (!opening || openingProject || typeof projectId !== 'string') return undefined;
+    if (stageViewOf(window.location.search) === 'business') return undefined;
+    let cancelled = false;
+    loadProjectAndHydrate(projectId).then(
+      (loaded) => {
+        if (!cancelled) setOpeningProject(loaded);
+      },
+      () => {
+        if (!cancelled) setOpening(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [opening, openingProject, projectId]);
+  // However it ended — Skip, Esc, "Open the analysis" or by itself — it lands on the same page.
+  const onOpeningDone = useCallback(
+    () => {
+      setOpening(null);
+      if (typeof projectId !== 'string') return;
+      // The guide follows on the first project opened in this browser; Help brings it back later.
+      if (!guideFollowsOpening(localStore())) return;
+      beginAnalyzeGuide(projectId);
+      // The focus goes to the guide's first stop once it is drawn (a few frames: the view comes back first).
+      let frames = 0;
+      const land = () => {
+        const title = document.querySelector<HTMLElement>('[data-analyze-guide-title]');
+        if (title) title.focus({ preventScroll: true });
+        else if ((frames += 1) < 60) window.requestAnimationFrame(land);
+      };
+      window.requestAnimationFrame(land);
+    },
+    [projectId],
+  );
+
   if (!mounted) {
     return (
       <div className="h-[60vh] flex flex-col items-center justify-center" role="status">
@@ -206,13 +267,68 @@ export default function AnalyzePage() {
   if (view === 'business' && !working && typeof projectId === 'string') {
     const first = params.get('first') === '1';
     return (
-      <AnalyzeBusiness key={projectId} projectId={projectId} first={first} draftHolder={processDraft} fallback={<AnalyzeScorePage />} />
+      <BehindOpening opening={opening} project={openingProject} onDone={onOpeningDone}>
+        <AnalyzeBusiness
+          key={projectId}
+          projectId={projectId}
+          first={first}
+          draftHolder={processDraft}
+          fallback={<AnalyzeScorePage />}
+          onProject={setOpeningProject}
+        />
+      </BehindOpening>
     );
   }
   if (view === 'management' && !working && typeof projectId === 'string') {
-    return <AnalyzeManagement key={projectId} projectId={projectId} fallback={<AnalyzeScorePage />} />;
+    return (
+      <BehindOpening opening={opening} project={openingProject} onDone={onOpeningDone}>
+        <AnalyzeManagement key={projectId} projectId={projectId} fallback={<AnalyzeScorePage />} />
+      </BehindOpening>
+    );
   }
-  return <AnalyzeScorePage />;
+  return (
+    <BehindOpening opening={opening} project={openingProject} onDone={onOpeningDone}>
+      <AnalyzeScorePage />
+    </BehindOpening>
+  );
+}
+
+/** A project the opening can play: it has source to read. Without it Analyze shows the upload path, and no opening. */
+function hasSource(project: Project): boolean {
+  return typeof project.legacyCode === 'string' && project.legacyCode.trim().length > 0;
+}
+
+/**
+ * The view, and the opening screen in its place while it plays (ADR-146). The view stays mounted and laid out at the
+ * page's width the whole time — the start run it signs goes on, the map is fitted — but takes no room, is inert and
+ * hidden from assistive technology; the opening stands in the page's flow, under the shell bar, covering nothing.
+ * When it ends the view is simply there, exactly as Skip promises.
+ */
+function BehindOpening({
+  opening,
+  project,
+  onDone,
+  children,
+}: {
+  opening: { fresh: boolean } | null;
+  project: Project | null;
+  onDone: () => void;
+  children: React.ReactNode;
+}) {
+  const covered = opening !== null && (project === null || hasSource(project));
+  return (
+    <>
+      {covered ? <AnalyzeOpening project={project} fresh={opening.fresh} onDone={onDone} /> : null}
+      <div
+        data-analyze-behind-opening={covered ? 'covered' : undefined}
+        className={covered ? 'h-0 overflow-hidden' : 'contents'}
+        inert={covered}
+        aria-hidden={covered || undefined}
+      >
+        {children}
+      </div>
+    </>
+  );
 }
 
 /**
@@ -223,6 +339,8 @@ export default function AnalyzePage() {
 function AnalyzeScorePage() {
   const { projectId } = useParams();
   const searchParams = useSearchParams();
+  // The guide's second stop (ADR-146) stands on the signed report, between the title and the answer.
+  const guide = useAnalyzeGuide(typeof projectId === 'string' ? projectId : null);
   const [project, setProject] = useState<Project | null>(null);
   const [legacyCode, setLegacyCode] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1687,6 +1805,7 @@ function AnalyzeScorePage() {
         stage="analyze"
         // Analyze is the project's entry in every view (ADR-109; AB-11): its way back is My workspace, never itself.
         backToMyWorkspace
+        viewHints={guide.on && hasResults && !!project?.activeRunId}
         actions={
           // The family has no header actions (ADR-140 A11): *Add evidence* and *Export* stand in the answer card. A
           // project without a signed run has no answer card — one analysed before runs existed, or one whose code is
@@ -1703,6 +1822,10 @@ function AnalyzeScorePage() {
           ? 'How far this code is from clean core, why, and where in the code.'
           : 'Extracting business intelligence and technical dependencies from your legacy assets.'}
       </StageHeader>
+
+      {hasResults && project?.activeRunId && typeof projectId === 'string' ? (
+        <AnalyzeGuide projectId={projectId} view="it" facts={{ score: signedCleanCoreScore, findings: evidenceReport ? evidenceFindings.length : null }} />
+      ) : null}
 
       {error && (
         <div className="mb-8">

@@ -38,6 +38,8 @@ import { countSourceLines } from '@/lib/source-lines';
 import { openSteeringOnePager } from '@/lib/steering-open';
 import SteeringOnePager from '@/components/workspace/SteeringOnePager';
 import { FlowItem, LevelMix, NumberedItem, Section } from '@/components/analyze/ManagementParts';
+import AnalyzeGuide from '@/components/analyze/AnalyzeGuide';
+import { useAnalyzeGuide } from '@/hooks/useAnalyzeGuide';
 import { managementRisks, managementLevelMix, MANAGEMENT_PAGE_IDS } from '@/lib/analyze-management';
 import type { Project } from '@/lib/types';
 
@@ -85,6 +87,7 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
   }, [projectId]);
 
   const router = useRouter();
+  const guide = useAnalyzeGuide(projectId);
   const program = useProgramDecision(project, projectId);
   const steps = useMemo(() => workflowSteps(project), [project]);
   const questions = useOpenQuestions(project, projectId);
@@ -245,9 +248,12 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
 
   return (
     <StageFrame stage="analyze" data-analyze-management="ready">
-      <StageHeader tools={{ steps, current: 'analyze' }} project={project} stage="analyze">
+      <StageHeader tools={{ steps, current: 'analyze' }} project={project} stage="analyze" viewHints={guide.on}>
         What this program is for, what it risks, and what needs deciding.
       </StageHeader>
+
+      {/* The guide's third stop (ADR-146): between the title and the answer. */}
+      <AnalyzeGuide projectId={projectId} view="management" />
 
       <AnswerCard
         id="management-answer"

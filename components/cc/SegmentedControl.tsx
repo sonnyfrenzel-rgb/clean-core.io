@@ -39,6 +39,8 @@ export interface CcSegment<T extends string> {
   value: T;
   label: string;
   icon?: React.ReactNode;
+  /** A second, quieter line under the label — drawn only, never part of the segment's name. */
+  hint?: string;
 }
 
 export interface CcSegmentedControlProps<T extends string> {
@@ -106,7 +108,16 @@ export default function CcSegmentedControl<T extends string>({
             className={cn(ccSegmentClass(selected), stretch && 'max-[600px]:flex-1 max-[600px]:justify-center')}
           >
             {segment.icon}
-            {segment.label}
+            {segment.hint ? (
+              <span className="flex flex-col items-start text-left leading-tight max-[600px]:items-center max-[600px]:text-center">
+                <span>{segment.label}</span>
+                <span aria-hidden={true} data-cc-segment-hint="" className="text-[11px] font-medium opacity-80">
+                  {segment.hint}
+                </span>
+              </span>
+            ) : (
+              segment.label
+            )}
           </button>
         );
       })}

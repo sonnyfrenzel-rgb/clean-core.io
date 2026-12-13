@@ -36,7 +36,8 @@ test.describe('the view switch of a tool', () => {
   test('the shared header draws it beside the way back, on the tools whose views differ (ADR-126, ADR-140)', () => {
     const header = read('components/StageHeader.tsx');
     // The switch on Analyze and Design; the note "One page for every reader" on the others (lib/family-frame.ts).
-    expect(header).toContain("{mode === 'switch' ? <StageViewSwitch search={search} /> : null}");
+    // `hints`: what each view answers, while Analyze's guide runs (ADR-146).
+    expect(header).toContain("{mode === 'switch' ? <StageViewSwitch search={search} hints={viewHints} /> : null}");
     expect(header).toContain("{mode === 'one-page' ? (");
     // In the row of the way back, which only a project or the demo has.
     const row = header.slice(header.indexOf('data-stage-head-row'), header.indexOf('<StageViewSwitch'));

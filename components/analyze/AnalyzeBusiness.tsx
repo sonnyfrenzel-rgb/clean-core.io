@@ -13,6 +13,8 @@ import CcSkeleton from '@/components/cc/Skeleton';
 import ProjectNoAccess from '@/components/ProjectNoAccess';
 import AroundTheMap, { WhatThisProgramDoes } from '@/components/analyze/AroundTheMap';
 import AnalyzeEndings from '@/components/analyze/AnalyzeEndings';
+import AnalyzeGuide, { AnalyzeGuideAfter } from '@/components/analyze/AnalyzeGuide';
+import { useAnalyzeGuide } from '@/hooks/useAnalyzeGuide';
 import WhatNextCard from '@/components/analyze/WhatNextCard';
 import CommandSearch from '@/components/workspace/CommandSearch';
 import type { WalkState } from '@/components/workspace/WorkspaceProcess';
@@ -100,6 +102,7 @@ export default function AnalyzeBusiness({
   first,
   draftHolder,
   fallback,
+  onProject,
 }: {
   projectId: string;
   /** `?first=1`: arrived from a code import or an example — the start run signs at once on the first visit. */
@@ -108,6 +111,11 @@ export default function AnalyzeBusiness({
   draftHolder: DraftHolder;
   /** What stands when the project has no source: today's upload and start path (P4). */
   fallback: React.ReactNode;
+  /**
+   * Told the project each time it is read — on the first read and again once the start's run is signed — so the
+   * opening screen over this page (ADR-146) plays the run Analyze holds and reads it no second time.
+   */
+  onProject?: (project: Project | null) => void;
 }) {
   const [project, setProject] = useState<Project | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
@@ -131,6 +139,14 @@ export default function AnalyzeBusiness({
       cancelled = true;
     };
   }, [projectId]);
+
+  useEffect(() => {
+    if (state !== 'loading') onProject?.(project);
+  }, [project, state, onProject]);
+
+  /* ---- the guide through the three views (ADR-146) ---- */
+  const guide = useAnalyzeGuide(projectId);
+  const [mapElements, setMapElements] = useState<number | null>(null);
 
   const router = useRouter();
   /** Read again once the start run is signed, so the map draws from the run (ADR-072). */
@@ -162,6 +178,21 @@ export default function AnalyzeBusiness({
   const startRun = useStartRun({ project, projectId, auto: state === 'ready' && autoStart === true, onSigned: reload });
 
   const signed = useMemo(() => signedSourceOf(project), [project]);
+  // The guide's stop names the map's own count (`processSummaryOf`, the count the map's line says), read off the page's
+  // thread and only while the guide runs.
+  useEffect(() => {
+    if (!guide.on || !signed) return undefined;
+    let cancelled = false;
+    import('@/lib/bpmn/reading-exports-client')
+      .then(({ processSummaryOffThread }) => processSummaryOffThread(signed.source, signed.fileName, project?.name || signed.fileName, project))
+      .then((summary) => {
+        if (!cancelled) setMapElements(summary ? summary.shapes : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [guide.on, signed, project]);
   const owner = useIsOwner(project);
   const stand = useWorkspaceRevision(projectId);
   const open = useMemo(() => notDetermined(project), [project]);
@@ -409,6 +440,7 @@ export default function AnalyzeBusiness({
         backToMyWorkspace
         toolsNote={softGateShown(progress) ? wt('abiz.softGate') : null}
         toolsCompact
+        viewHints={guide.on}
         onTool={onTool}
         toolsAfter={gateNote}
         // The Stand the map is drawn from, and the notice when another tab has moved it (CR-15).
@@ -416,6 +448,10 @@ export default function AnalyzeBusiness({
       >
         {wt('abiz.lead')}
       </StageHeader>
+
+      {/* The guide through the three views (ADR-146): one card between the title and the answer, covering nothing. */}
+      <AnalyzeGuide projectId={projectId} view="business" facts={{ elements: mapElements }} />
+      <AnalyzeGuideAfter projectId={projectId} onWalk={signed !== null ? walk : undefined} />
 
       <div className="flex flex-col gap-4">
         {/* What this program does, and the one invitation (mockup state 3); it steps aside while the tour runs (AB-4). */}
