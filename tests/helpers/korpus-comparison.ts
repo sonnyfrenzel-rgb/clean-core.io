@@ -44,6 +44,7 @@ import {
   type ObjectUse,
 } from '../../lib/abap/abcd-classification';
 import { APP_VERSION } from '../../lib/version';
+import { engineReads360Apply } from '../../lib/abap/engine-reads-360-gate';
 
 /**
  * The bundle. `KORPUS_ROOT` can be overridden so the same comparison can run
@@ -2317,8 +2318,13 @@ export interface Baseline {
   entries: BaselineEntry[];
 }
 
+/**
+ * The ratchet's baseline for the engine read (`KORPUS_ENGINE_VERSION`, else this release): from engine 3.6.0 engine 4
+ * draws the process map (`engine-reads-360-gate.ts`), and its states are recorded beside today's — the release that
+ * switches does not rewrite the record of the engine before it, and both stay checkable.
+ */
 export function baselinePath(): string {
-  return join(KORPUS_ROOT, 'baseline.json');
+  return join(KORPUS_ROOT, engineReads360Apply(ENGINE_VERSION ?? APP_VERSION) ? 'baseline-engine4.json' : 'baseline.json');
 }
 
 export function readBaseline(): Baseline {

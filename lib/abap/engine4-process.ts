@@ -671,10 +671,15 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
     for (const e of sk.edges) {
       const k = `${statementKey(sk, e.from)}>${statementKey(sk, e.to)}`;
       const t = between.get(k);
-      if (!t || t.length !== 1 || ours.get(k) !== 1 || e.kind === 'boundary' || t[0].kind === 'boundary') continue;
-      e.kind = t[0].kind;
-      e.condition = t[0].condition;
-      if (t[0].reason) e.reason = t[0].reason;
+      if (!t || e.kind === 'boundary') continue;
+      // Only where each side has one flow: with several (a `CHECK` in a loop, both arms back to the loop) engine 4's
+      // kinds stand — today's `loop-back` on the passing arm costs the case book ten arrows on wave 3 for the same
+      // arrow on the map (measured 13.12.2026, learn halves).
+      const same = t.length === 1 && ours.get(k) === 1 ? t[0] : undefined;
+      if (!same || same.kind === 'boundary') continue;
+      e.kind = same.kind;
+      e.condition = same.condition;
+      if (same.reason) e.reason = same.reason;
     }
   }
   const todaysReason = new Map<string, SkeletonEdge['reason']>();
