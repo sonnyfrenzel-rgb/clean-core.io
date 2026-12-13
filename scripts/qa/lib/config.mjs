@@ -76,8 +76,12 @@ const DELTA_BUDGET = {
   /**
    * $6.50 from 01.10.2026 with the Auto Router; $1 since 06.10.2026, back on the pinned Luna. Ten worst-case
    * batches at $0.10/$0.50 with the 96,000-token output allowance come to about $0.54, under 80 % of the cap.
+   *
+   * $1.40 since 13.12.2026 (owner decision), with `maxBatches` at 20: twenty worst-case batches come to about
+   * $1.07, under 80 % of $1.40 (tests/qa-review-guard.spec.ts) — the least cap at which the budget still cannot be
+   * what leaves a review incomplete. Actual spend was about $0.04 a review.
    */
-  maxCostUsd: 1,
+  maxCostUsd: 1.4,
   /** Delta context per model call, in characters. */
   maxBatchChars: 200_000,
   /**
@@ -96,8 +100,12 @@ const DELTA_BUDGET = {
    * this number now costs review coverage nothing and money almost nothing — which is a reason to leave it
    * at ten deliberately rather than by inertia: a review that reads more than ten batches is reading a
    * backlog, and the answer to a backlog is a push, not a bigger budget.
+   *
+   * Raised to 20 on 13.12.2026 (owner decision, "this costs quality and money"): 28 % of the push reviews were
+   * incomplete at ten batches — each one keeps the checkpoint and re-reads its delta on the next push — while a
+   * review cost about $0.04. The cap moved with it, just enough (maxCostUsd).
    */
-  maxBatches: 10,
+  maxBatches: 20,
   /**
    * Includes reasoning tokens. The first live run (15.09.2026) spent a 12,000
    * allowance entirely on reasoning at effort `high` and returned no review.

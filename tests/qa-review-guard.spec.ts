@@ -505,7 +505,8 @@ test.describe('spend is capped and only the delta is reviewed', () => {
     // estimates at about $0.30, so $0.50 would have read one or two batches a push. The caps are upper bounds; what
     // counts against them is the cost OpenRouter reports (usage.cost).
     // $6.50 and $10 while the Auto Router chose (01.–06.10.2026); $1 and $3 since, on the pinned Luna models.
-    expect(BUDGET.maxCostUsd).toBeLessThanOrEqual(1);
+    // The delta cap is $1.40 since 13.12.2026, with twenty batches (owner decision).
+    expect(BUDGET.maxCostUsd).toBeLessThanOrEqual(1.4);
     expect(BUDGET.maxOutputTokens).toBe(96_000);
     expect(FULL_BUDGET.maxCostUsd).toBeLessThanOrEqual(3);
     // And the first call of a full batch always fits, or the cap would stop every review before it started.
@@ -520,9 +521,16 @@ test.describe('spend is capped and only the delta is reviewed', () => {
     // unread delta comes back with every later push (config.mjs, maxBatches) — a cap that stopped reviews would
     // turn into that deadlock. Checked from the budget itself, so a price or batch change cannot slip past it.
     const { BUDGET, MODELS, estimateCostUsd } = await lib('config.mjs');
-    expect(BUDGET.maxBatches).toBe(10);
+    // Twenty since 13.12.2026 (owner decision): 28 % of the reviews were incomplete at ten.
+    expect(BUDGET.maxBatches).toBe(20);
     const worstCase = estimateCostUsd(BUDGET.maxBatches * BUDGET.maxBatchChars, BUDGET.maxBatches, { price: MODELS.delta.price, maxOutputTokens: BUDGET.maxOutputTokens });
-    expect(worstCase, 'ten worst-case delta batches no longer fit under 80 % of the cap').toBeLessThan(BUDGET.maxCostUsd * 0.8);
+    expect(worstCase, 'twenty worst-case delta batches no longer fit under 80 % of the cap').toBeLessThan(BUDGET.maxCostUsd * 0.8);
+    // And the cap was raised just enough: a tenth of a dollar less would break the rule above.
+    expect(worstCase).toBeGreaterThan((BUDGET.maxCostUsd - 0.1) * 0.8);
+    // The backlog slice keeps its own, larger budget, and the same rule holds there.
+    const { BACKLOG_BUDGET } = await lib('config.mjs');
+    expect(BACKLOG_BUDGET.maxBatches).toBeGreaterThan(BUDGET.maxBatches);
+    expect(estimateCostUsd(BACKLOG_BUDGET.maxBatches * BACKLOG_BUDGET.maxBatchChars, BACKLOG_BUDGET.maxBatches, { price: MODELS.delta.price, maxOutputTokens: BACKLOG_BUDGET.maxOutputTokens })).toBeLessThan(BACKLOG_BUDGET.maxCostUsd * 0.8);
   });
 
   test('an unreported cost is unknown, never zero', async () => {

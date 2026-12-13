@@ -4,7 +4,9 @@
 
 > **Changed on 06.10.2026 (owner decision) — this block wins over anything below that contradicts it.**
 > - Pinned models again, no Auto Router: delta review `openai/gpt-6-luna`, full review `openai/gpt-6-luna-pro`,
->   both $0.10/$0.50 per M tokens (`MODELS` in `scripts/qa/lib/config.mjs`). Caps: $1 per push, $3 per full review.
+>   both $0.10/$0.50 per M tokens (`MODELS` in `scripts/qa/lib/config.mjs`). Caps: $1 per push, $3 per full review;
+>   since 13.12.2026 (owner decision) **$1.40 and 20 calls per push** (28 % of the reviews were incomplete at ten
+>   calls while a review cost about $0.04; twenty worst-case calls estimate at $1.07, under 80 % of $1.40).
 > - The request carries only parameters the model's endpoints support; with `require_parameters` one
 >   unsupported parameter (`temperature`) left no endpoint (HTTP 404).
 > - A release on `main` gets a full review only for a larger change (job `full-scope`, `scripts/qa/full-scope.mjs`,
@@ -91,7 +93,7 @@ only asked for once the loop is clean.
 | Delta | `scripts/qa/lib/git-delta.mjs` | range, changed files, hunks with 12 lines of context, callers of changed symbols outside the delta |
 | Pre-check | `scripts/qa/lib/triage.mjs` | risk tags, test-weakening signals, cited acceptance criteria, "code without test" |
 | Redaction | `scripts/qa/lib/redact.mjs` | replace key patterns before sending, report hits as a critical finding |
-| Packing | `scripts/qa/lib/pack.mjs` | riskiest files first (since 13.12.2026 `lib/` outside `lib/abap` and `hooks/` carry the tag `lib`, ranked above `ui`), a changed test beside the changed module it imports or reads where it fits (`companionsOf`), at most 10 calls (full review: 28), earlier calls are filled up before a new one starts; a diff over 60,000 characters goes in parts at hunk boundaries and only counts as read once all parts are read; the rest named as "not reviewed", per part; the cost budget applies before every call |
+| Packing | `scripts/qa/lib/pack.mjs` | riskiest files first (since 13.12.2026 `lib/` outside `lib/abap` and `hooks/` carry the tag `lib`, ranked above `ui`), a changed test beside the changed module it imports or reads where it fits (`companionsOf`), at most 20 calls since 13.12.2026, 10 before (full review: 28), earlier calls are filled up before a new one starts; a diff over 60,000 characters goes in parts at hunk boundaries and only counts as read once all parts are read; the rest named as "not reviewed", per part; the cost budget applies before every call |
 | Full review | `scripts/qa/full-review.mjs`, `lib/full.mjs` | all reviewable files of the release commit with line numbers and a file overview; a failed batch does not cost the others (§10) |
 | Prompt | `scripts/qa/lib/prompt.mjs` + `docs/qa/reviewer-brief.md` | answer schema; role, checklist and project rules as a readable document; carried-over findings, refutations and (since 13.12.2026) test-weakening signals only for the files of the respective batch; every acceptance criterion goes to every batch and the answers are merged per criterion in `report.mjs` (`mergeAcceptance`: not_met over met over not verifiable) — before, 49 % of the verdicts were "not verifiable from delta" from batches that did not hold the code |
 | Model call | `scripts/qa/lib/openrouter.mjs` | one endpoint, no tools, no fallback models, `data_collection: deny`, retry only on 429 — what might already have been generated is never paid for a second time |
@@ -341,7 +343,7 @@ node scripts/qa/await.mjs <head> --slice                    # fetch the result o
 node scripts/qa/refute.mjs <fingerprint> "<reason>"         # file a refuted finding
 gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha>   # re-run the review of a range (full ids;
                                                             # its artifact is qa-review-<head>-<attempt>)
-gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha> -f backlog=true  # one range too large for ten batches:
+gh workflow run qa-review.yml --ref dev -f base=<sha> -f head=<sha> -f backlog=true  # one range too large for twenty batches:
                                                             # up to 45 batches under $4 (owner decision 14.11.2026), job limit 120 min; await with --timeout=150
 ```
 
