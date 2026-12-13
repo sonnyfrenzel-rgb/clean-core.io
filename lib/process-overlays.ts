@@ -1,4 +1,6 @@
-import { worstGrade, type CloudReadinessGrade, type GradedObject, type ObjectUse } from '@/lib/abap/abcd-classification';
+import { codeLevel, type CloudReadinessGrade, type CodeLanguageVersion, type GradedObject, type ObjectUse } from '@/lib/abap/abcd-classification';
+import { engineReads358Apply } from '@/lib/abap/engine-reads-358-gate';
+import { APP_VERSION } from '@/lib/version';
 import type { CallGraphReport } from '@/lib/abap/call-graph';
 import type { EvidenceFinding } from '@/lib/abap/evidence-model';
 import type { TableDependencyReport } from '@/lib/abap/table-dependencies';
@@ -232,6 +234,16 @@ export const LEVEL_OVERLAY_NOTE =
   + 'the named release where SAP publishes one — for an SAP Cloud ERP Private project, and the Public Edition list '
   + 'when the project names no edition.';
 
+/**
+ * The note from engine 3.5.8 (`ENGINE_READS_358_FROM`, owner decision 13.12.2026): what the letter grades, and that
+ * SAP counts classic ABAP at most B — SAP's rendition of Note 3761018 v3 and of the level concept FAQ (QC1, QC3).
+ */
+export const LEVEL_OVERLAY_NOTE_358 =
+  'The letter grades the SAP objects a step uses, and SAP counts code written in classic ABAP at most level B: '
+  + 'level A is decided by the ABAP language version — ABAP for Cloud Development or ABAP for Key Users — not by the '
+  + 'objects alone (SAP Note 3761018). A step whose objects are all released therefore reads B, with the released '
+  + 'object named. ' + LEVEL_OVERLAY_NOTE;
+
 /** `NAME` or `NAME@use`, the shape `/api/abcd-classify` answers with. */
 function keyOf(site: ObjectSite): string {
   return site.use ? `${site.name}@${site.use}` : site.name;
@@ -254,8 +266,15 @@ export function buildLevelOverlay(
   byElement: ReadonlyMap<string, readonly ObjectSite[]>,
   grades: Readonly<Record<string, GradedObject>>,
   nav: ProcessNavigation,
+  /**
+   * `engineVersion`: the engine of the project's signed run; absent or null, the release's own (`APP_VERSION`).
+   * From 3.5.8 (`ENGINE_READS_358_FROM`) a step of code that is not stated to be ABAP for Cloud Development or ABAP
+   * for Key Users (`languageVersion`) reads at most B (`codeLevel`). The objects keep their grades.
+   */
+  options: { engineVersion?: string | null; languageVersion?: CodeLanguageVersion | null } = {},
 ): OverlayDefinition | null {
   if (Object.keys(grades).length === 0) return null;
+  const rule358 = engineReads358Apply(options.engineVersion ?? APP_VERSION);
 
   const marks = new Map<string, string>();
   const ids: string[] = [];
@@ -272,9 +291,11 @@ export function buildLevelOverlay(
     if (graded.length === 0) continue;
 
     const letters = graded.map((entry) => entry.grade);
-    // `worstGrade` is the rollup rule of `abcd-classification.ts` (F-05) and is
-    // not restated here; the object named is the first one that carries it.
-    const worst = worstGrade(letters);
+    // `codeLevel` is the rollup rule of `abcd-classification.ts` (F-05, `worstGrade`) and is
+    // not restated here; the object named is the first one that carries the worst grade.
+    // From 3.5.8 the letter of classic code is at most B; the object named still carries its own A.
+    const level = codeLevel(letters, { rule358, languageVersion: options.languageVersion ?? null });
+    const worst = level.capped ? 'A' : level.grade;
     const worstFor = (graded.find((entry) => entry.grade === worst) ?? graded[0]).site;
     const use = worstFor.use ? ` (${USE_WORD[worstFor.use]})` : '';
     // The rollup leaves Unknown out of the letter, as SAP's does. The mark
@@ -286,12 +307,12 @@ export function buildLevelOverlay(
     const rest = letters.length - 1 - undetermined;
     marks.set(
       id,
-      `${worst} · ${worstFor.name}${use}${rest > 0 ? ` +${rest}` : ''}${undetermined > 0 ? ` · ${undetermined} not determined` : ''}`,
+      `${level.grade} · ${worstFor.name}${use}${rest > 0 ? ` +${rest}` : ''}${undetermined > 0 ? ` · ${undetermined} not determined` : ''}${level.capped ? ' · classic ABAP, at most B' : ''}`,
     );
     ids.push(id);
   }
 
-  return { key: 'level', label: 'Level A–D', ids, marks, note: LEVEL_OVERLAY_NOTE };
+  return { key: 'level', label: 'Level A–D', ids, marks, note: rule358 ? LEVEL_OVERLAY_NOTE_358 : LEVEL_OVERLAY_NOTE };
 }
 
 /* ------------------------------------------------------------------ *

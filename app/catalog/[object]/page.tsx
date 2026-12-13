@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { DESCRIPTION_MAX, TITLE_MAX, firstThatFits, withTwitterCard } from '@/lib/page-metadata';
 import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
-import { resolveApi, primarySuccessor, hasNoReleasedApiPath, gradeSapObject, gradeSapObjectUses, getObjectDimensions } from '@/lib/abap/catalog-service';
+import { levelRuleFor, resolveApi, primarySuccessor, hasNoReleasedApiPath, gradeSapObject, gradeSapObjectUses, getObjectDimensions } from '@/lib/abap/catalog-service';
 import { ABCD_META, CLOUD_VIEW_META, CLASSIC_VIEW_META, expectedAtcMessage } from '@/lib/abap/abcd-classification';
 import { SAP_API_CATALOG_REVIEWED, SAP_API_CATALOG_VERSION } from '@/lib/abap/sap-api-catalog-stamp';
 import { CcCleanCoreLevel } from '@/components/cc/Identifier';
@@ -404,10 +404,31 @@ export default async function CatalogObjectPage({
             (graded.cloudView === 'not-usable' || graded.cloudView === 'deprecated') && (
               <div className="bg-cc-warning-bg border-t border-cc-warning-border p-4">
                 <p className="text-xs text-cc-ink leading-relaxed">
-                  <span className="font-bold">The two files disagree here, and the release state decides.</span>{' '}
-                  Level B means &ldquo;acceptable where no level A path exists&rdquo;. SAP names a
-                  successor for this object, so a level A path does exist and B would be the wrong
-                  answer — which is why the level is {graded.grade} and not B.{' '}
+                  {levelRuleFor().rule358 ? (
+                    // From 3.5.8 (`ENGINE_READS_358_FROM`, owner decisions of 13.12.2026): SAP's clean core skills.
+                    graded.cloudView === 'deprecated' ? (
+                      <>
+                        <span className="font-bold">The two files disagree here.</span>{' '}
+                        A deprecated object keeps its classification while it is deprecated (SAP&rsquo;s level
+                        concept FAQ), so the level is {graded.grade}; the deprecation and the successor are shown
+                        beside it.{' '}
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold">The two files disagree here, and the classification decides.</span>{' '}
+                        SAP&rsquo;s clean core check asks the classification file first and reports a classic API as
+                        information, so the level is {graded.grade}; that SAP will not release it for ABAP Cloud, and the
+                        successor it names, are shown beside the letter.{' '}
+                      </>
+                    )
+                  ) : (
+                    <>
+                      <span className="font-bold">The two files disagree here, and the release state decides.</span>{' '}
+                      Level B means &ldquo;acceptable where no level A path exists&rdquo;. SAP names a
+                      successor for this object, so a level A path does exist and B would be the wrong
+                      answer — which is why the level is {graded.grade} and not B.{' '}
+                    </>
+                  )}
                   <Link href="/method/levels" className="font-bold underline underline-offset-2 hover:text-cc-ink-muted">
                     The full rule, and the objects it applies to
                   </Link>

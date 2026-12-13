@@ -116,15 +116,16 @@ export function useProcessOverlays(
     return lookupObjects(placed).slice(0, MAX_GRADED);
   }, [byElement]);
 
-  const lookup = useAbcdCatalogLookup(objects, catalogTarget);
+  // The run's engine decides the level rule as well (3.5.8, `ENGINE_READS_358_FROM`).
+  const lookup = useAbcdCatalogLookup(objects, catalogTarget, engineVersion);
 
   return useMemo(() => {
     const out: OverlayDefinition[] = [];
-    const level = lookup.status === 'ready' ? buildLevelOverlay(byElement, lookup.grades, nav) : null;
+    const level = lookup.status === 'ready' ? buildLevelOverlay(byElement, lookup.grades, nav, { engineVersion }) : null;
     if (level) out.push(level);
     if (derived.findings.length > 0) out.push(buildFindingsOverlay(model, nav, derived.findings, derived.calls));
     const usageOverlay = buildUsageOverlay(byElement, nav, usage);
     if (usageOverlay) out.push(usageOverlay);
     return out;
-  }, [byElement, derived.calls, derived.findings, lookup.grades, lookup.status, model, nav, usage]);
+  }, [byElement, derived.calls, derived.findings, engineVersion, lookup.grades, lookup.status, model, nav, usage]);
 }
