@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { BUDGET, CLAIM_SOURCES, IGNORED_PATHS, REVIEWABLE } from './config.mjs';
+import { AGENT_PROMPTS, BUDGET, CLAIM_SOURCES, IGNORED_PATHS, REVIEWABLE } from './config.mjs';
 
 /**
  * The delta, and only the delta. A review of the whole repository on every push
@@ -167,7 +167,8 @@ export function isIgnored(path) {
 }
 
 export function isReviewable(path) {
-  return !isIgnored(path) && REVIEWABLE.test(path);
+  // The agents' own prompts are read although they are Markdown under docs/ or .claude/ (config.mjs AGENT_PROMPTS).
+  return AGENT_PROMPTS.some((re) => re.test(path)) || (!isIgnored(path) && REVIEWABLE.test(path));
 }
 
 export function isClaimSource(path) {

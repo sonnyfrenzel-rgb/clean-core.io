@@ -163,9 +163,19 @@ export function signalsFor(files, triage) {
   return { own, other: (triage?.signals || []).length - own.length };
 }
 
-/** Characters one file's signals add to whichever batch it lands in. */
+/** The dependency-manifest facts (triage.mjs manifestFacts) of these files, rendered; '' when none. */
+export function manifestText(files, triage) {
+  const paths = new Set(files.map((f) => f.path));
+  return (triage?.manifests || [])
+    .filter((m) => paths.has(m.file))
+    .map((m) => `${m.file}:\n${m.lines.map((l) => `- ${l}`).join('\n')}`)
+    .join('\n');
+}
+
+/** Characters one file's signals and manifest facts add to whichever batch it lands in. */
 export function signalChars(file, triage) {
-  return signalsFor([file], triage).own.reduce((n, s) => n + renderSignal(s).length + 1, 0);
+  const facts = manifestText([file], triage);
+  return signalsFor([file], triage).own.reduce((n, s) => n + renderSignal(s).length + 1, 0) + (facts ? facts.length + 200 : 0);
 }
 
 /**
@@ -184,6 +194,8 @@ export function buildUserMessage({ range, batch, batchIndex, batchCount, triage,
       ? `Test-weakening signals in the files of this batch (confirm or clear each; "lower weight" = the same hunk adds an assertion on the same subject, check that it is no weaker):\n${signals.own.map(renderSignal).join('\n')}`
       : 'Test-weakening signals in the files of this batch: none',
     ...(signals.other ? [`(${signals.other} more test-weakening signal(s) concern files outside this batch — another batch judges them.)`] : []),
+    // package-lock.json never reaches the model; these facts are read from it and from package.json at base and head.
+    ...(manifestText(batch.files, triage) ? [`Dependency manifest facts (read deterministically from package.json and package-lock.json at the base and the head; no npm run — check a claim about the lockfile against these lines, not against its absence from the delta):\n${manifestText(batch.files, triage)}`] : []),
     // Commit trailers `Test-Change: owner decision <date> <id>`: the stated reason, to check against the diff.
     // A removed assertion stays a signal; the trailer only says which decision the change claims to follow.
     triage.testChanges?.length

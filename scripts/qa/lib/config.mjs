@@ -290,8 +290,20 @@ export const IGNORED_PATHS = [
   /(service-account|firebase-adminsdk|credentials)[^/]*\.json$/i,
 ];
 
-/** What a reviewer reads as code. Markdown is prose and goes through the claims channel instead. */
-export const REVIEWABLE = /(\.(ts|tsx|js|mjs|cjs|json|ya?ml|css)$)|(^firestore\.rules$)|(^Dockerfile$)/;
+/**
+ * What a reviewer reads as code. Markdown is prose and goes through the claims channel instead. Python, shell and
+ * PowerShell scripts since 13.12.2026: the benchmark's validators, the runner's entrypoints and the owner's
+ * maintenance scripts ran unreviewed until then.
+ */
+export const REVIEWABLE = /(\.(ts|tsx|js|mjs|cjs|json|ya?ml|css|py|sh|ps1)$)|(^firestore\.rules$)|(^Dockerfile$)/;
+
+/**
+ * The agents' own prompts (13.12.2026): the reviewer brief, the CISO's and the UX agent's briefs, and the skills
+ * that tell Claude Code how to act on their reports. Prose, but prose that steers an agent — a changed brief changes
+ * what every later review finds — so it is read like code despite `docs/` and `.md`, and judged as agent
+ * infrastructure (AGENT_INFRASTRUCTURE: a `medium` there does not hold a release).
+ */
+export const AGENT_PROMPTS = [/^docs\/(qa\/reviewer|security\/ciso|ux\/ux)-brief\.md$/, /^\.claude\/skills\/[^/]+\/SKILL\.md$/];
 
 /** Prose whose added lines are claims the code has to back (CHANGELOG entries quote acceptance criteria). */
 export const CLAIM_SOURCES = [/^CHANGELOG\.md$/, /^README\.md$/, /^SECURITY\.md$/];

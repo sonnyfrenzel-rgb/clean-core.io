@@ -22,7 +22,7 @@ import { buildUserMessage, carriedChars, carriedFor, loadBrief, REVIEW_SCHEMA, s
 import { redactSecrets } from './lib/redact.mjs';
 import { actualCost, buildReport, isSuppressed, publicSummary, renderText } from './lib/report.mjs';
 import { LOCAL_DIR, loadDotEnv, loadRefuted, sealedReports } from './lib/store.mjs';
-import { triage as runTriage } from './lib/triage.mjs';
+import { manifestFacts, triage as runTriage } from './lib/triage.mjs';
 
 const LOCAL = process.argv.includes('--local') || process.argv.includes('--dry');
 const DRY = process.argv.includes('--dry');
@@ -97,6 +97,15 @@ async function main() {
     });
 
   const triage = runTriage(files, diffs, claimText);
+  // The lockfile is never sent; what it says about a changed package.json is (triage.mjs manifestFacts).
+  const readAt = (rev, path) => {
+    try {
+      return git(['show', `${rev}:${path}`]);
+    } catch {
+      return null;
+    }
+  };
+  triage.manifests = manifestFacts({ changedPaths, read: readAt, base: range.base, head: range.head }).map((m) => ({ ...m, lines: m.lines.map((l) => clean(m.file, l)) }));
   const tags = new Map(triage.files.map((f) => [f.path, f.tags]));
   for (const f of files) {
     f.tags = tags.get(f.path) || [];

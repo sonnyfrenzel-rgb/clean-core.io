@@ -2258,3 +2258,55 @@ test.describe('a batch judges only what it can see (13.12.2026)', () => {
     expect(read('scripts/qa/review.mjs')).toContain('packBatches(entries, baseChars, { companions })');
   });
 });
+
+test.describe('what the reviewer reads: the lockfile as facts, scripts as code, the agents\' prompts (13.12.2026)', () => {
+  test('a changed package.json comes with what the lock says, so "the lock does not match" is checked, not guessed', async () => {
+    const { manifestFacts } = await lib('triage.mjs');
+    const files: Record<string, string> = {
+      'base:package.json': JSON.stringify({ dependencies: { next: '15.1.0' }, overrides: { 'js-yaml': '4.1.0' } }),
+      'head:package.json': JSON.stringify({ dependencies: { next: '15.1.2' }, overrides: { 'js-yaml': '4.1.1', '@apidevtools/json-schema-ref-parser': { 'js-yaml': '4.1.1' } } }),
+      'head:package-lock.json': JSON.stringify({ packages: { '': { dependencies: { next: '15.1.2' } }, 'node_modules/next': { version: '15.1.2' }, 'node_modules/js-yaml': { version: '4.1.1' }, 'node_modules/@apidevtools/json-schema-ref-parser/node_modules/js-yaml': { version: '4.1.1' } } }),
+    };
+    const at = (rev: string, p: string) => files[`${rev}:${p}`] ?? null;
+    const facts = manifestFacts({ changedPaths: ['package.json', 'package-lock.json'], read: at, base: 'base', head: 'head' });
+    expect(facts).toHaveLength(1);
+    const text = facts[0].lines.join('\n');
+    expect(facts[0].file).toBe('package.json');
+    expect(text).toContain('dependencies.next 15.1.0 → 15.1.2');
+    expect(text).toContain('overrides.js-yaml 4.1.0 → 4.1.1');
+    expect(text).toContain('overrides.@apidevtools/json-schema-ref-parser > js-yaml (absent) → 4.1.1');
+    expect(text).toContain('package-lock.json changed in this delta: YES');
+    expect(text).toContain('lock at the head resolves js-yaml: 4.1.1 (node_modules/js-yaml), 4.1.1 (node_modules/@apidevtools/json-schema-ref-parser/node_modules/js-yaml)');
+    expect(text).toContain('its root entry declares dependencies.next = "15.1.2"');
+    // The same manifest change without the lock in the delta says so.
+    const alone = manifestFacts({ changedPaths: ['package.json'], read: at, base: 'base', head: 'head' });
+    expect(alone[0].lines.join('\n')).toContain('package-lock.json changed in this delta: NO');
+    // A package.json change that touches no dependency field (a script, the version) has no facts to report.
+    const scriptsOnly = { 'b:package.json': JSON.stringify({ scripts: { a: '1' } }), 'h:package.json': JSON.stringify({ scripts: { a: '2' } }) };
+    expect(manifestFacts({ changedPaths: ['package.json'], read: (rev: string, p: string) => (scriptsOnly as Record<string, string>)[`${rev}:${p}`] ?? null, base: 'b', head: 'h' })).toEqual([]);
+
+    // The facts reach only the batch that holds package.json, and count with it.
+    const { buildUserMessage, signalChars } = await lib('prompt.mjs');
+    const triage = { tags: ['ci'], codeWithoutTests: false, criteria: [], testChanges: [], signals: [], manifests: facts };
+    const msg = (p: string) => buildUserMessage({ range: { base: 'b', head: 'h', baseReason: 'x', commits: [] }, batch: { files: [{ path: p, status: 'M', tags: [], diff: 'x', callers: [] }] }, batchIndex: 0, batchCount: 2, triage, claims: '', previousOpen: [], refuted: [] });
+    expect(msg('package.json')).toContain('Dependency manifest facts');
+    expect(msg('package.json')).toContain('package-lock.json changed in this delta: YES');
+    expect(msg('lib/x.ts')).not.toContain('Dependency manifest facts');
+    expect(signalChars({ path: 'package.json' }, triage)).toBeGreaterThan(200);
+    expect(read('scripts/qa/review.mjs')).toContain('triage.manifests = manifestFacts({ changedPaths, read: readAt, base: range.base, head: range.head })');
+    // Still no npm in the review.
+    expect(read('scripts/qa/review.mjs')).not.toMatch(/['"]npm['"]|npm (ci|install|ls)/);
+  });
+
+  test('Python, shell and PowerShell are code; the agents\' briefs and skills are read as agent infrastructure', async () => {
+    const { isReviewable } = await lib('git-delta.mjs');
+    const { isAgentInfrastructure } = await lib('config.mjs');
+    for (const p of ['scripts/tool.py', 'runner/entrypoint.sh', 'scripts/setup.ps1']) expect(isReviewable(p), p).toBe(true);
+    for (const p of ['docs/qa/reviewer-brief.md', 'docs/security/ciso-brief.md', 'docs/ux/ux-brief.md', '.claude/skills/qa-review-loop/SKILL.md']) {
+      expect(isReviewable(p), p).toBe(true);
+      expect(isAgentInfrastructure(p), p).toBe(true);
+    }
+    // Other prose stays prose, and credential files stay unread whatever their extension.
+    for (const p of ['docs/ROADMAP.md', 'docs/qa/notes.md', 'README.md', '.env.ps1', 'certs/x.pem']) expect(isReviewable(p), p).toBe(false);
+  });
+});
