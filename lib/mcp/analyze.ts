@@ -25,6 +25,7 @@ import { deriveBusinessRules } from '../abap/business-rule-set';
 import { readNoResultStates } from '../abap/no-result-states';
 import { getLevelRuleVersion, gradeSapObjectUse } from '../abap/catalog-service';
 import { catalogSnapshotRefFor } from '../abap/catalog-snapshots';
+import { partnerClassificationSentence } from '../abap/partner-classification';
 import type { ObjectUse } from '../abap/abcd-classification';
 import { buildBpmnExport, READING_WRAP } from '../bpmn/export';
 import { neutralise, neutraliseDeep, quoteSource, stripComments, stripLineComment } from './sanitize';
@@ -186,14 +187,25 @@ export function analyzeAbap(args: AnalyzeArgs) {
     result.findings = kept.map((f) => {
       let object: Record<string, unknown> | undefined;
       if (f.objectName) {
-        const graded = gradeSapObjectUse(f.objectName, useOf(f), snapshot.registryKey);
+        const graded = gradeSapObjectUse(f.objectName, useOf(f), snapshot.registryKey, { partner: true });
         if (graded.grade === 'Unknown') levelsUnknown.add(f.objectName.toUpperCase());
         object = {
           name: f.objectName,
           ...(f.objectType ? { type: f.objectType } : {}),
           level: graded.grade,
           level_basis: graded.provenance,
-          ...(graded.state ? { sap_state: graded.state } : {}),
+          // A partner file decided (owner decision 13.12.2026): the partner's state, never presented as SAP's.
+          ...(graded.state && !graded.partnerClassification ? { sap_state: graded.state } : {}),
+          ...(graded.partnerClassification
+            ? {
+                partner_classification: {
+                  state: graded.state,
+                  namespace: `/${graded.partnerClassification.namespace}/`,
+                  file: graded.partnerClassification.file,
+                  note: partnerClassificationSentence(graded.partnerClassification, graded.state),
+                },
+              }
+            : {}),
           ...(graded.use ? { use: graded.use } : {}),
           ...(graded.objectGrade ? { level_of_object_alone: graded.objectGrade } : {}),
         };

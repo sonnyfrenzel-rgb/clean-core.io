@@ -7,6 +7,7 @@
 import { APP_VERSION } from '../version';
 import { getLevelRuleVersion, gradeSapObjectUse, hasNoReleasedApiPath, primarySuccessor } from '../abap/catalog-service';
 import { catalogSnapshotKeyFor, catalogSnapshotRefFor } from '../abap/catalog-snapshots';
+import { partnerClassificationSentence } from '../abap/partner-classification';
 import type { ObjectUse } from '../abap/abcd-classification';
 import { objectToSlug } from '../abap/catalog-slug';
 import { DEFAULT_EDITION, SCHEMA_VERSION, ToolInputError, type Edition } from './analyze';
@@ -39,19 +40,30 @@ export function lookupSapObjectLevel(args: LookupArgs) {
     const name = raw.trim().toUpperCase();
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const graded = gradeSapObjectUse(name, use, key);
+    const graded = gradeSapObjectUse(name, use, key, { partner: true });
     const successor = primarySuccessor(name);
     objects.push({
       name,
       level: graded.grade,
       level_basis: graded.provenance,
-      ...(graded.state ? { sap_state: graded.state } : {}),
+      // A partner file decided (owner decision 13.12.2026): the state is the partner's, never presented as SAP's.
+      ...(graded.state && !graded.partnerClassification ? { sap_state: graded.state } : {}),
+      ...(graded.partnerClassification
+        ? {
+            partner_classification: {
+              state: graded.state,
+              namespace: `/${graded.partnerClassification.namespace}/`,
+              file: graded.partnerClassification.file,
+              note: partnerClassificationSentence(graded.partnerClassification, graded.state),
+            },
+          }
+        : {}),
       ...(graded.use ? { use: graded.use } : {}),
       ...(graded.objectGrade ? { level_of_object_alone: graded.objectGrade } : {}),
       no_released_path: hasNoReleasedApiPath(name, key),
       // Who names the successor travels with it: SAP's release file, or Clean-Core.io's curated mapping.
       ...(successor ? { successor: { name: successor.name, named_by: successor.source === 'sap' ? 'SAP release file' : 'Clean-Core.io curated mapping' } } : {}),
-      ...(graded.provenance === 'catalog'
+      ...(graded.provenance === 'catalog' && !graded.partnerClassification
         ? { catalog_url: `https://clean-core.io/catalog/${encodeURIComponent(objectToSlug(name))}` }
         : {}),
     });

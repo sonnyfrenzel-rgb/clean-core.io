@@ -18,6 +18,14 @@ import {
   gradeKey, couplingUse,
   type CloudReadinessGrade, type GradedObject, type ObjectUse, type GradeProvenance,
 } from '@/lib/abap/abcd-classification';
+import {
+  PARTNER_CLASSIFICATION_NOTE,
+  partnerClassificationSentence,
+  type PartnerClassificationRef,
+} from '@/lib/abap/partner-classification';
+
+/** A looked-up grade; `partnerClassification` names the partner file that decided it (owner decision 13.12.2026). */
+type LookedUpGrade = GradedObject & { partnerClassification?: PartnerClassificationRef };
 
 /**
  * Cloud Readiness Classification (A–D) — SAP's clean core level concept, which
@@ -27,7 +35,10 @@ import {
  * state for an object, the grade follows by a versioned rule from the Cloudification
  * Repository and SAP's classicAPI/noAPI file — for a table, for the access the
  * code makes: reading KNA1 is C, writing to it is D. Your own Z/Y tables are
- * graded as your own data (B). Everything else SAP has not classified falls
+ * graded as your own data (B). A partner's object (its own /NAMESPACE/) that
+ * the partner classified in the file SAP merged into its repository is graded
+ * from that file and labelled as the partner's classification, never as SAP's.
+ * Everything else SAP has not classified falls
  * back to the heuristic over access type, risk and object type, and says so.
  * An estimate is never A: level A is released (C1) objects only, and only
  * SAP's release file can say that (C4, DSAG ABAP guideline review 13.10.2026).
@@ -65,7 +76,7 @@ export default function AbcdClassificationPanel({
   const inventory = (Array.isArray(codeInventory) ? codeInventory : []).filter(
     (o): o is CodeInventoryItem => typeof o === 'object' && o !== null && typeof o.objectName === 'string' && o.objectName.trim() !== '',
   );
-  const [sapGrades, setSapGrades] = useState<Record<string, GradedObject>>({});
+  const [sapGrades, setSapGrades] = useState<Record<string, LookedUpGrade>>({});
   const [lookupSnapshot, setLookupSnapshot] = useState<{ registryKey: string; sourceSha256: string } | null>(null);
   const [lookupCoverage, setLookupCoverage] = useState<{ state: string; sentence: string } | null>(null);
   const [lookupRefusal, setLookupRefusal] = useState<string | null>(null);
@@ -137,7 +148,7 @@ export default function AbcdClassificationPanel({
         }
         if (!res.ok) return;
         const data = (await res.json()) as {
-          grades?: Record<string, GradedObject>;
+          grades?: Record<string, LookedUpGrade>;
           snapshot?: { registryKey: string; sourceSha256: string };
           coverage?: { state: string; sentence: string };
         };
@@ -166,6 +177,7 @@ export default function AbcdClassificationPanel({
       provenance: useCatalog ? looked.provenance : ('heuristic' as const),
       sapState: useCatalog ? looked.state : undefined,
       objectGrade: useCatalog ? looked.objectGrade : undefined,
+      partnerClassification: useCatalog ? looked.partnerClassification : undefined,
       // What SAP's own ATC check is expected to report, said apart from the
       // grade (roadmap 3.0.13): an estimate has no SAP state to read it from.
       atc: expectedAtcMessage(useCatalog ? looked : null),
@@ -177,7 +189,8 @@ export default function AbcdClassificationPanel({
   const dist = gradeDistribution(items.map((i) => i.grade));
   const total = items.length;
   const cleanPct = Math.round(((dist.A + dist.B) / total) * 100);
-  const fromSap = items.filter((i) => i.provenance === 'catalog' || i.provenance === 'catalog-residual').length;
+  const fromPartner = items.filter((i) => i.provenance === 'catalog' && i.partnerClassification).length;
+  const fromSap = items.filter((i) => (i.provenance === 'catalog' && !i.partnerClassification) || i.provenance === 'catalog-residual').length;
   const ownObjects = items.filter((i) => i.provenance === 'own-object').length;
   const estimated = items.filter((i) => i.provenance === 'heuristic').length;
 
@@ -189,7 +202,7 @@ export default function AbcdClassificationPanel({
       title="Cloud Readiness Classification (A–D)"
       badge={`A ${dist.A} · B ${dist.B} · C ${dist.C} · D ${dist.D}`}
       badgeSeverity={dist.D > 0 ? 'error' : dist.C > 0 ? 'warning' : 'neutral'}
-      tooltip="SAP's clean core level concept (A = released, B = classic SAP API, C = internal/conditional, D = not recommended), one grade per object. Objects SAP has published a state for are looked up in the Cloudification Repository and SAP's classicAPI/noAPI file, and a table is graded for the access your code makes: reading a table SAP will not release is C, writing to it is D. Your own Z/Y tables are graded B as classic ABAP working on its own data; other objects SAP has not classified fall back to a heuristic, are marked as estimated and are never A — level A needs an object SAP lists as released. Not an authoritative SAP ATC classification and not part of the signed audit pack — verify with SAP ADT/ATC."
+      tooltip="SAP's clean core level concept (A = released, B = classic SAP API, C = internal/conditional, D = not recommended), one grade per object. Objects SAP has published a state for are looked up in the Cloudification Repository and SAP's classicAPI/noAPI file, and a table is graded for the access your code makes: reading a table SAP will not release is C, writing to it is D. Your own Z/Y tables are graded B as classic ABAP working on its own data; a partner's object listed in the partner's own classification file, which SAP merged into its repository, is graded from that file and marked as the partner's classification, not SAP's; other objects SAP has not classified fall back to a heuristic, are marked as estimated and are never A — level A needs an object SAP lists as released. Not an authoritative SAP ATC classification and not part of the signed audit pack — verify with SAP ADT/ATC."
     >
       {/* Roadmap 7.10 - which snapshot answered, and whether it is the one this
           target's verdicts come from. A refused target shows no catalog grade. */}
@@ -223,6 +236,11 @@ export default function AbcdClassificationPanel({
           {couplings.length > 0
             ? '; a table is graded for the access your code makes, so reading a table SAP will not release is C and writing to it is D.'
             : '.'}
+          {fromPartner > 0 && (
+            <> <b className="font-semibold" data-abcd-partner={fromPartner}>{fromPartner}</b> come from a partner
+            classification: the partner that owns the namespace classified its own object in a file SAP merged into
+            its Cloudification Repository. That is the partner&apos;s statement, not SAP&apos;s classification.</>
+          )}
           {ownObjects > 0 && (
             <> <b className="font-semibold">{ownObjects}</b> are your own tables, graded B as
             classic ABAP working on its own data.</>
@@ -268,7 +286,7 @@ export default function AbcdClassificationPanel({
           <CcWhyPopover
             subject={`Level distribution, ${cleanPct}% A–B`}
             provenance={whyProvenance}
-            basis={`${fromSap} of ${total} grades from SAP's published object data, ${ownObjects} own objects graded B, ${estimated} estimated from access type, risk and object type. One grade per object, counted by row.`}
+            basis={`${fromSap} of ${total} grades from SAP's published object data, ${fromPartner > 0 ? `${fromPartner} from a partner's own classification (merged by SAP, not SAP's), ` : ''}${ownObjects} own objects graded B, ${estimated} estimated from access type, risk and object type. One grade per object, counted by row.`}
             evidence="The per-object table below, each row with where its letter comes from."
           />
         </div>
@@ -311,7 +329,10 @@ export default function AbcdClassificationPanel({
                 <CcCleanCoreLevelExplained value={it.grade} />
                 <span className="cc-text-meta text-cc-ink">{ABCD_META[it.grade].short}</span>
                 <span title={gradeOrigin(it)}>
-                  <CcProvenanceChip value={PROVENANCE_CHIP[it.provenance].value} note={PROVENANCE_CHIP[it.provenance].note} />
+                  <CcProvenanceChip
+                    value={PROVENANCE_CHIP[it.provenance].value}
+                    note={it.partnerClassification ? PARTNER_CLASSIFICATION_NOTE : PROVENANCE_CHIP[it.provenance].note}
+                  />
                 </span>
                 <span className="cc-text-meta text-cc-ink-muted" data-atc-expected={it.atc.priority ?? 'not-determined'}>
                   {it.atc.text}
@@ -350,7 +371,12 @@ function gradeOrigin(it: {
   provenance: GradeProvenance;
   sapState?: string;
   objectGrade?: CloudReadinessGrade;
+  partnerClassification?: PartnerClassificationRef;
 }): string {
+  // A partner file decided: the partner's statement about its own object, said as such.
+  if (it.provenance === 'catalog' && it.partnerClassification) {
+    return partnerClassificationSentence(it.partnerClassification, it.sapState);
+  }
   const access = it.use === 'read' ? 'read' : it.use === 'write' ? 'written' : null;
   // A direct write moves an SAP object to D whatever its own grade, and the
   // sentence has to say both, or a residual C on the catalog page and a D here
