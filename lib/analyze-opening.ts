@@ -485,10 +485,10 @@ export function guideStop(view: GuideView, facts: GuideFacts = {}): GuideStop {
     return {
       view,
       who: 'For developers and architects',
-      title: 'IT: how is it built, and how far from clean core?',
+      title: 'IT: how is it built, and what is in its way?',
       body: 'The engine’s Clean Core Score with every deduction, and the findings beside their code. Fixed rules, no model, the same on every run.',
       points: [
-        { target: '[data-analyze-it-scorebox]', title: 'The score', text: n(facts.score) ? `${facts.score} of 100, and why` : 'how far from clean core, and why' },
+        { target: '[data-analyze-it-scorebox]', title: 'The score', text: n(facts.score) ? `${facts.score} of 100, and why` : 'the clean core score, and why' },
         { target: '[data-analyze-moves]', title: 'What moves the score', text: 'every deduction, the largest first, with its line' },
         {
           target: '#analyze-focus',

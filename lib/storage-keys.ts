@@ -126,6 +126,48 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = Object.freeze([
   // The "Figures" switch of My workspace (3.2.0, AB-14b) stores nothing: owner decision 15.11.2026, so
   // `cc.workspace.figures` is gone and privacy policy 1.3 need not name it.
   // Analyze, Business (3.2.0, AB-4, ADR-118; `lib/analyze-progress.ts`): section 7 names these since privacy policy 1.3.
+  // Analyze start mode (3.5.8, ADR-146; `lib/analyze-opening.ts`): not yet named in section 7 — the next privacy
+  // policy version adds them (lawyer's review pending, 13.12.2026).
+  {
+    key: 'cc.analyze.opened.',
+    match: 'prefix',
+    area: 'local',
+    holds: '"1": that the opening screen was shown for this project in this browser, never when',
+    purpose: 'the opening screen plays once per project and browser, not on every open',
+    lifetime: 'until cleared site data',
+    writtenFor: 'signed-in',
+    namedInPolicy: false,
+  },
+  {
+    key: 'cc.analyze.guide.done',
+    match: 'exact',
+    area: 'local',
+    holds: '"1": that the guide through the three views was given once in this browser',
+    purpose: 'the guide is offered on the first project opened in a browser only',
+    lifetime: 'until cleared site data',
+    writtenFor: 'signed-in',
+    namedInPolicy: false,
+  },
+  {
+    key: 'cc.analyze.guide.on',
+    match: 'exact',
+    area: 'session',
+    holds: 'the id of the project whose guide is running in this tab',
+    purpose: 'the guide keeps its place across the view switch within the tab',
+    lifetime: 'until the tab is closed',
+    writtenFor: 'signed-in',
+    namedInPolicy: false,
+  },
+  {
+    key: 'cc.analyze.guide.after',
+    match: 'exact',
+    area: 'session',
+    holds: 'the id of the project whose guide just ended in this tab',
+    purpose: 'the one line "You have seen the three views" shows once after the guide',
+    lifetime: 'until the tab is closed',
+    writtenFor: 'signed-in',
+    namedInPolicy: false,
+  },
   {
     key: 'cc.analyze.walked.',
     match: 'prefix',

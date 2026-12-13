@@ -13,7 +13,7 @@
     "verifiedAgainstCommit": "9edb37f366525a104598be8c0d7168ffe119df44",
     "verifiedAgainstBranch": "origin/dev",
     "verifiedOn": "2026-09-16",
-    "appVersion": "v3.5.5",
+    "appVersion": "v3.5.8",
     "phaseContract": "lib/workflow-steps.ts",
     "hydration": "lib/project-loader.ts",
     "runGuard": "lib/run-guard.ts",
@@ -963,7 +963,8 @@
           {
             "field": "extensibilityRoute",
             "from": "project",
-            "why": "chooses the RAP or the CAP prompt"
+            "why": "chooses the RAP or the CAP prompt, read through lib/build-route.ts since 3.5.8: the decided target wins over the engine route",
+            "via": "buildRouteString"
           },
           {
             "field": "generatedCode",
@@ -1251,7 +1252,8 @@
           {
             "field": "extensibilityRoute",
             "from": "project",
-            "why": "ABAP Unit stubs vs node:test suite"
+            "why": "ABAP Unit stubs vs node:test suite — read through lib/test-runnability.ts, which takes the build route (the decided target wins, 3.5.8)",
+            "via": "isAbapUnitRoute"
           },
           {
             "field": "testCases",
@@ -1447,7 +1449,8 @@
           {
             "field": "extensibilityRoute",
             "from": "project",
-            "why": "abapGit layout vs CAP layout"
+            "why": "abapGit layout vs CAP layout — read through lib/test-runnability.ts, which takes the build route (the decided target wins, 3.5.8)",
+            "via": "isAbapUnitRoute"
           },
           {
             "field": "legacyCode",

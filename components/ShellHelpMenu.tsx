@@ -375,8 +375,25 @@ export default function ShellHelpMenu({
             </span>
           </button>
           <hr className={SHELL_MENU_SEPARATOR} />
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            data-help-shortcuts-open=""
+            onClick={() => openShortcuts(triggerRef.current)}
+          >
+            <Keyboard size={16} aria-hidden={true} /> Keyboard shortcuts
+            <kbd className="ml-auto rounded-[4px] border border-cc-line bg-cc-surface-muted px-1 font-cc-mono text-[11px] font-medium text-cc-ink-muted" aria-hidden={true}>
+              ?
+            </kbd>
+          </button>
+          <Link href="/how-it-works" role="menuitem" tabIndex={-1} onClick={() => closeMenu(false)}>
+            <BookOpen size={16} aria-hidden={true} /> How it works
+          </Link>
+          {/* Analyze's own entries (3.5.8) stand after the shell's: the shortcuts stay the entry after the assistant (§5.9 item 12). */}
           {onAnalyze ? (
             <>
+              <hr className={SHELL_MENU_SEPARATOR} />
               <button
                 type="button"
                 role="menuitem"
@@ -409,24 +426,8 @@ export default function ShellHelpMenu({
                   <span className="text-[12px] leading-snug font-medium text-cc-ink-muted">What the engine did with this program</span>
                 </span>
               </button>
-              <hr className={SHELL_MENU_SEPARATOR} />
             </>
           ) : null}
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            data-help-shortcuts-open=""
-            onClick={() => openShortcuts(triggerRef.current)}
-          >
-            <Keyboard size={16} aria-hidden={true} /> Keyboard shortcuts
-            <kbd className="ml-auto rounded-[4px] border border-cc-line bg-cc-surface-muted px-1 font-cc-mono text-[11px] font-medium text-cc-ink-muted" aria-hidden={true}>
-              ?
-            </kbd>
-          </button>
-          <Link href="/how-it-works" role="menuitem" tabIndex={-1} onClick={() => closeMenu(false)}>
-            <BookOpen size={16} aria-hidden={true} /> How it works
-          </Link>
         </div>
       )}
 

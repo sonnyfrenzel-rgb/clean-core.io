@@ -508,7 +508,7 @@ export function HandoverMadeFrom({ input }: { input: HandoverInput }) {
   return (
     <dl data-handover-made-from="" aria-label="Made from" className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-cc-ink-muted">
       <div className="flex gap-1">
-        <dt>Signed run</dt>
+        <dt>Run</dt>
         <dd className="m-0 font-semibold text-cc-ink [overflow-wrap:anywhere]">
           <span className="font-cc-mono text-[12px]">{input.run.id}</span>
           {input.run.signedAt ? ` · ${input.run.signedAt.slice(0, 10)}` : ''}

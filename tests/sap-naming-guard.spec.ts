@@ -56,6 +56,9 @@ import { FEATURE_SLUGS } from '../lib/features-content';
  * `lib/generated/sap-architecture-center.json` is not read for the same reason:
  * the titles of SAP's reference architectures, synced as SAP writes them
  * (scripts/sync-sap-architecture-center.ts, roadmap 3.0.9).
+ * `lib/generated/sap-references/clean-core-skills.json` is not read either: the section
+ * headings of SAP's own clean core skills, synced as SAP writes them
+ * (scripts/sync-sap-references.ts, 13.12.2026); a reader is shown them as SAP's words.
  * Comments are not read — they are not shown.
  */
 
@@ -64,6 +67,7 @@ const SOURCE_DIRS = ['app', 'components', 'lib', 'hooks'];
 const HELPER = path.join('lib', 'sap-naming.ts');
 const SAP_CATALOG_DATA = path.join('lib', 'abap', 'generated') + path.sep;
 const SAP_ARCHITECTURE_DATA = path.join('lib', 'generated', 'sap-architecture-center.json');
+const SAP_SKILLS_DATA = path.join('lib', 'generated', 'sap-references', 'clean-core-skills.json');
 const TEXT_EXT = /\.(html?|txt|vtt|md|json|xml|svg|csv)$/i;
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -137,7 +141,7 @@ test.describe('SAP naming (roadmap 3.0.15) — source', () => {
     for (const dir of SOURCE_DIRS) {
       for (const full of walk(path.join(ROOT, dir))) {
         const rel = path.relative(ROOT, full);
-        if (rel === HELPER || rel.startsWith(SAP_CATALOG_DATA) || rel === SAP_ARCHITECTURE_DATA) continue;
+        if (rel === HELPER || rel.startsWith(SAP_CATALOG_DATA) || rel === SAP_ARCHITECTURE_DATA || rel === SAP_SKILLS_DATA) continue;
         if (/\.(tsx?|mjs|js)$/.test(rel)) {
           files++;
           for (const { line, text } of textsOf(full)) {
@@ -326,7 +330,7 @@ test.describe('SAP Cloud ERP naming (owner decision 13.10.2026) — source', () 
     for (const dir of SOURCE_DIRS) {
       for (const full of walk(path.join(ROOT, dir))) {
         const rel = path.relative(ROOT, full);
-        if (rel === HELPER || rel.startsWith(SAP_CATALOG_DATA) || rel === SAP_ARCHITECTURE_DATA || rel === DSAG_GUIDE_DATA) continue;
+        if (rel === HELPER || rel.startsWith(SAP_CATALOG_DATA) || rel === SAP_ARCHITECTURE_DATA || rel === DSAG_GUIDE_DATA || rel === SAP_SKILLS_DATA) continue;
         const kept = KEPT_EDITION_WORDING.filter((k) => path.normalize(k.file) === rel);
         const strip = (text: string) => {
           let out = text.replace(/\s+/g, ' ');

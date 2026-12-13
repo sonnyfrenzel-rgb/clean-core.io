@@ -526,7 +526,7 @@ function ViewCards({ score }: { score: number | null }) {
       key: 'it',
       mark: 'IT',
       name: 'IT',
-      q: 'How is it built, how far from clean core?',
+      q: 'How is it built, and what is in its way?',
       a: `${score !== null ? `Score ${score} of 100, every` : 'Every'} deduction and finding beside its code.`,
     },
     { key: 'management', mark: 'M', name: 'Management', q: 'What needs deciding?', a: 'Purpose, risk, an indication and the four options.' },

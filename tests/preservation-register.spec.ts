@@ -853,7 +853,8 @@ test.describe('the register matches the code', () => {
     // for them on a page that never had them (CI of the 3.1.0 push: extensibilityRoute "not on the screen").
     for (const stage of register.stages) {
       const page = src(stage.page);
-      const businessPage = /view === 'business'[\s\S]{0,400}?return \(\s*<(\w+)/.exec(page)?.[1];
+      // The start mode (3.5.8, ADR-146) wraps every view in `BehindOpening`; the Business page is the component inside it.
+      const businessPage = /view === 'business'[\s\S]{0,400}?return \(\s*(?:<BehindOpening[^>]*>\s*)?<(\w+)/.exec(page)?.[1];
       if (!businessPage || stage.rendered.shows.length === 0) continue;
       const businessModule = new RegExp(`import ${businessPage} from '@/([^']+)'`).exec(page)?.[1];
       expect(businessModule, `${stage.key}: where ${businessPage} comes from`).toBeTruthy();
