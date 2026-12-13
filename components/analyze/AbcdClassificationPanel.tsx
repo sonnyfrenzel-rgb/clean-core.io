@@ -230,8 +230,8 @@ export default function AbcdClassificationPanel({
       {lookupFailed && (
         <div className="mb-4" data-abcd-lookup="failed">
           <CcMessageStrip state="error" headline="The catalog lookup failed.">
-            {lookupFailed} No object was looked up in SAP&apos;s data, so the grades below are estimates only. Reload
-            the page to try again.
+            {lookupFailed} No grade from SAP&apos;s data reached this page, so the grades below are estimates only.
+            Reload the page to try again.
           </CcMessageStrip>
         </div>
       )}
@@ -268,7 +268,7 @@ export default function AbcdClassificationPanel({
             classic ABAP working on its own data.</>
           )}
           {estimated > 0 && (!lookupAnswered ? (
-            <> <b className="font-semibold">{estimated}</b> {lookupFailed ? 'were not looked up, because the lookup failed' : lookupRefusal ? 'were not looked up, because no lookup is made for this target' : 'are not looked up yet'};
+            <> <b className="font-semibold">{estimated}</b> {lookupFailed ? 'have no looked-up grade, because the lookup failed' : lookupRefusal ? 'were not looked up, because no lookup is made for this target' : 'are not looked up yet'};
             whether SAP has classified them is not known. They are estimated from access type, risk and object type, and an estimate is at most B: level A
             needs an object SAP lists as released.</>
           ) : (

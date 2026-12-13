@@ -99,6 +99,37 @@ test('a reading with an unread include is never "Highly Compatible" from 3.5.9; 
   }
 });
 
+test('classic list output is named on the ABAP Cloud track beside a BTP trigger, a standard write and on-stack rework, under 3.5.9 only', () => {
+  // QA review of ecb34036be57 (f0dace940b55): the notice stood only in the "nothing found" branch.
+  const nl = String.fromCharCode(10);
+  const shapes: Record<string, string[]> = {
+    'BTP trigger': ['REPORT zcc_359_q.', "CALL FUNCTION 'Z_REMOTE' DESTINATION 'EXT_SYS'.", 'WRITE 1.', ''],
+    'standard write': ['REPORT zcc_359_q.', 'DATA lv TYPE i.', "UPDATE mara SET brgew = 1 WHERE matnr = 'X'.", 'WRITE lv.', ''],
+    'on-stack rework': ['REPORT zcc_359_q.', 'DATA lv TYPE string.', 'OPEN DATASET lv FOR OUTPUT IN TEXT MODE ENCODING DEFAULT.', 'CLOSE DATASET lv.', 'WRITE lv.', ''],
+  };
+  for (const [shape, lines] of Object.entries(shapes)) {
+    const code = lines.join(nl);
+    const gate = (version: string) => {
+      const ev = buildAbapEvidence(code, 'zcc_359_q.abap', 'private', undefined, version);
+      expect(ev.coverage?.gaps.map((g) => g.gap), shape).toEqual(['classic-list-output']);
+      const r = routeExtensibility(ev, 'private', version);
+      const checkpoint = r.checkpoints.find((c) => c.question.includes('strict ABAP Cloud'))!.evaluation;
+      return { fit: r.comparativeAnalysis.inAppABAPCloud.fitDetails, checkpoint, feasibility: r.comparativeAnalysis.inAppABAPCloud.technicalFeasibility };
+    };
+    const after = gate(FROM);
+    expect(after.feasibility, shape).toBe('Partially Compatible');
+    expect(after.fit, shape).not.toContain('Excellent fit');
+    for (const said of [after.fit, after.checkpoint]) {
+      expect(said, shape).toContain('Not assessed: 1 × classic list output');
+      expect(said, shape).toContain('ABAP Cloud has no list processing');
+    }
+    // 3.5.8 keeps its words.
+    const before = gate(BEFORE);
+    expect(before.fit, shape).not.toContain('classic list output');
+    expect(before.checkpoint, shape).not.toContain('classic list output');
+  }
+});
+
 test('a fully read program with nothing found stays "Highly Compatible" under 3.5.9', () => {
   const code = ['REPORT zcc_359_clean.', 'DATA lv TYPE i.', 'lv = 1.', ''].join('\n');
   const ev = buildAbapEvidence(code, 'zcc_359_clean.abap', 'private', undefined, FROM);
@@ -228,6 +259,11 @@ test('the classification panel says a failed lookup failed, and only an answered
   expect(panel).not.toMatch(/if \(!res\.ok\) return;/);
   expect(panel).toContain('setLookupFailed(`The catalog lookup failed (HTTP ${res.status}).`)');
   expect(panel).toContain('data-abcd-lookup="failed"');
+  // A failed request may have reached the server and the catalog: the page knows only that no answer came back
+  // (QA review of ecb34036be57, 12b2b1d5db3a), so it never says that no object was looked up.
+  expect(panel).toContain("No grade from SAP&apos;s data reached this page, so the grades below are estimates only.");
+  expect(panel).toContain("lookupFailed ? 'have no looked-up grade, because the lookup failed'");
+  expect(panel).not.toMatch(/No object was looked up|were not looked up, because the lookup failed/);
   // "SAP has not classified them" stands in the branch of an answered lookup only.
   const said = panel.indexOf('SAP has not\n            classified them');
   const branch = panel.lastIndexOf('!lookupAnswered ?', said);

@@ -57,7 +57,13 @@ function todayIso(): string {
  */
 function releaseRuleViolations(entries: readonly StorageKeyEntry[], today: string): string[] {
   const out: string[] = [];
-  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  // A calendar day, not only its shape: `2026-02-30` or `9999-99-99` would compare as a future deadline (QA review of
+  // ecb34036be57, 557b7529179b).
+  const isIsoDay = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const day = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+  };
   for (const e of entries) {
     const name = policyName(e);
     if (e.namedInPolicy) {
@@ -69,7 +75,7 @@ function releaseRuleViolations(entries: readonly StorageKeyEntry[], today: strin
       out.push(`${name}: not named in section 7 and no owner exception recorded`);
       continue;
     }
-    const bad = (['approved', 'submitted', 'deadline'] as const).filter((f) => !iso.test(x[f] ?? ''));
+    const bad = (['approved', 'submitted', 'deadline'] as const).filter((f) => !isIsoDay(x[f] ?? ''));
     if (bad.length > 0) {
       for (const f of bad) out.push(`${name}: exception.${f} is not an ISO day: ${x[f]}`);
       continue;
@@ -246,6 +252,9 @@ test.describe('the register', () => {
       'fx.key: the exception\'s deadline 2026-12-09 has passed',
     ]);
     expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '31.12.2026' } })).toEqual(['fx.key: exception.deadline is not an ISO day: 31.12.2026']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '9999-99-99' } })).toEqual(['fx.key: exception.deadline is not an ISO day: 9999-99-99']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '2027-02-30' } })).toEqual(['fx.key: exception.deadline is not an ISO day: 2027-02-30']);
+    expect(check({ namedInPolicy: false, exception: { ...exception, deadline: '2028-02-29' } })).toEqual([]);
     expect(check({ exception })).toEqual(['fx.key: named in section 7 and still carries an exception — remove it']);
   });
 

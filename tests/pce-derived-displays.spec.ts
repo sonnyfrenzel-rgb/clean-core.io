@@ -238,8 +238,11 @@ test.describe('a PCE project gets the same grade in the core result and each der
     for (const [file, pattern] of callers) expect(read(file), file).toMatch(pattern);
 
     // The hook sends the target as the route's `profile`, and the route reads it.
+    // The body is built in lib/abcd-classify-request.ts since the QA review of ecb34036be57; the hook sends exactly it.
     const hook = read('hooks/useAbcdCatalogLookup.ts');
-    expect(hook).toContain('profile: { edition, release }');
+    expect(hook).toContain('const body = abcdClassifyRequestBody(objectsKey, edition, release, engine);');
+    expect(hook).toContain('body: JSON.stringify(body),');
+    expect(read('lib/abcd-classify-request.ts')).toContain('profile: { edition, release }');
     expect(read('app/api/abcd-classify/route.ts')).toContain('readKey = catalogSnapshotKeyFor(edition, release);');
   });
 });
