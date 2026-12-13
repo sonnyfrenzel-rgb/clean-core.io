@@ -102,11 +102,28 @@ export function implementers(m: ClassModel, intf: string, name: string): string[
 }
 
 export interface MethodCallAt {
-  /** `ME`, `SUPER`, `=>CLS`, a variable, or '' for a bare call. */
+  /** `ME`, `SUPER`, `=>CLS`, `NEW CLS` (an object created in the statement), a variable, or '' for a bare call. */
   receiver: string;
   name: string;
   /** Token index of the method name in the statement. */
   token: number;
+}
+
+/**
+ * The class of `NEW cls( … )` when the `)` at `close` ends one, else null; `NEW #( … )` names no class of its own.
+ */
+function newClassAt(t: Statement['tokens'], close: number): string | null {
+  let depth = 0;
+  for (let k = close; k >= 0; k--) {
+    if (t[k].text === ')') depth += 1;
+    else if (t[k].text === '(' && --depth === 0) {
+      const cls = t[k - 1];
+      const kw = t[k - 2];
+      if (!cls || t[k].spaceBefore || cls.kind !== 'word' || !kw || kw.text.toUpperCase() !== 'NEW') return null;
+      return cls.text.toUpperCase();
+    }
+  }
+  return null;
 }
 
 /** The method calls of one statement. */
@@ -137,6 +154,9 @@ export function methodCalls(s: Statement): MethodCallAt[] {
         receiver = `${t[k - 1].text.toUpperCase()}-${receiver}`;
       }
       out.push({ receiver: prev.text === '=>' ? `=>${receiver}` : receiver, name: t[i].text.toUpperCase(), token: i });
+    } else if (prev && prev.text === '->' && !prev.spaceBefore && !t[i].spaceBefore && recv && recv.text === ')' && newClassAt(t, i - 2)) {
+      // `NEW lcl( … )->m( )`: the object is created right there, so its class is the one written after `NEW`.
+      out.push({ receiver: `NEW ${newClassAt(t, i - 2)}`, name: t[i].text.toUpperCase(), token: i });
     } else if (!prev || !['->', '=>', '~', '-'].includes(prev.text) || prev.spaceBefore || t[i].spaceBefore) {
       // A bare `m( )`; the caller keeps it only where the own class has a method `m`.
       out.push({ receiver: '', name: t[i].text.toUpperCase(), token: i });
@@ -170,6 +190,8 @@ export function resolveMethodCall(m: ClassModel, table: SymbolTable, call: Metho
   if (recv === 'ME') cls = own || undefined;
   else if (recv === 'SUPER') { cls = m.superOf.get(own); fixed = true; }
   else if (recv.startsWith('=>')) { cls = recv.slice(2); fixed = true; }
+  // The object is created in the statement: exactly this class runs the method (its own or an inherited one).
+  else if (recv.startsWith('NEW ')) { cls = recv.slice(4); fixed = true; }
   else {
     const t = typeOfPath(table, recv, at);
     cls = t?.kind === 'ref' && t.name ? t.name : undefined;

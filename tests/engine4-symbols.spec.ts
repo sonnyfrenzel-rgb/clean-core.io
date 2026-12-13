@@ -155,7 +155,9 @@ test.describe('engine4 values: method parameters over their call sites', () => {
 test('engine4 symbols: shadow floors on the learn corpus', () => {
   const r = runSymbolShadow(shadowCorpus());
   expect(r.files).toBe(394);
-  expect(r.receivers).toBe(255);
+  // 255 -> 261 (13.12.2026): `NEW cls( … )->m( )` is now a method call the call graph resolves (its class is the one
+  // after `NEW`); the shadow counts its receiver, which neither symbol reading types, as both-untyped (101 -> 107).
+  expect(r.receivers).toBe(261);
   expect(r.categories.agree).toBe(138);
   expect(Object.keys(r.categories).filter((k) => k.includes('unexplained'))).toEqual([]);
 });

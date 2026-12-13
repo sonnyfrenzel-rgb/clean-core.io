@@ -201,13 +201,18 @@ class ProcessBuilder {
   private readonly keyOfBlock: Map<number, string>;
   private readonly callees = new Map<string, string[]>();
   private readonly visible: Set<string>;
+  /** `L6Options.todaysSteps` / `flagDecisions`: also draw what only today's map shows, for the product to keep where today does. */
+  private readonly todaysSteps: boolean;
+  private readonly flagDecisions: boolean;
 
   constructor(
     private readonly list: readonly Statement[],
     private readonly tree: BlockTree,
-    options: { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string> },
+    options: L6Options,
   ) {
     this.prefix = options.prefix ?? '';
+    this.todaysSteps = options.todaysSteps ?? false;
+    this.flagDecisions = options.flagDecisions ?? false;
     this.graph = options.graph ?? callGraph(list, tree);
     this.elsewhere = options.elsewhere ?? new Set<string>();
     const table = references(list, tree);
@@ -673,6 +678,9 @@ class ProcessBuilder {
           cur = this.callRoutine(ctx, cur, s, e.to) ?? cur;
           if (!cur.length) break;
         }
+        // No handler of the source is registered: who handles it is decided at run time. Today draws an opaque call on
+        // the event (§5.8); for today's steps (`todaysSteps`) so does L6.
+        if (!seen.size && this.todaysSteps) return this.seq(this.emit(ctx, incoming, 'call-opaque', s, (u[2] ?? 'EVENT').toUpperCase()));
         return cur;
       }
       case 'MacroCall':
@@ -741,6 +749,9 @@ class ProcessBuilder {
       case 'Delete':
       case 'ModifyEntities': {
         const w = refs.find((r) => r.kind === 'table' && r.use === 'write');
+        // A change to an internal table (roadmap 3.0.7): no node in L6's reading; for today's shape (`forToday`) a plain
+        // task (`todaysSteps`), which B7 keeps only where today's map draws one on the statement (today's label and detail).
+        if (!w && this.todaysSteps && s.kind !== 'Update' && s.kind !== 'ModifyEntities') return this.seq(this.emit(ctx, incoming, 'task', s, u[1] ?? s.kind, { detail: { operation: u[0], internalTable: true } }));
         if (!w && s.kind !== 'ModifyEntities') return incoming;
         return this.seq(this.emit(ctx, incoming, 'write', s, w?.name ?? 'ENTITIES'));
       }
@@ -953,7 +964,8 @@ class ProcessBuilder {
       const flag = untouched ? this.flagStep(ctx, arm, br.children, b) : null;
       if (flag) out = this.seq(flag);
       // An arm that only sets flags no later decision reads decides nothing on the map (owner 25.11.2026).
-      const flagsOnly = untouched && !flag && this.onlyFlags(br.children);
+      // With `flagDecisions` (the product's B8) the decision is drawn; B7 keeps it only where today's map draws it.
+      const flagsOnly = untouched && !flag && !this.flagDecisions && this.onlyFlags(br.children);
       if ((this.hasExecutable(br.children) && !flagsOnly) || this.nodes.length > before.nodes || moved || out.length !== 1 || out[0] !== arm[0]) transfers = true;
       outs.push(...out);
     }
@@ -1275,11 +1287,21 @@ class ProcessBuilder {
   }
 }
 
-/** The process skeleton of a read source or object. `prefix` keeps node ids apart across objects. */
+/**
+ * Options of the L6 reading. `prefix` keeps node ids apart across objects; `graph` and `elsewhere` are the upload's.
+ * Two switches for the product map (`lib/abap/engine4-process.ts`; the benchmark's raw reading sets neither) draw what L6
+ * itself leaves out but today's map shows, so that B7 (`todaysShape`) can keep each one exactly where today's map draws
+ * it and take the rest out: `todaysSteps` (B7) a change to an internal table (roadmap 3.0.7) and a `RAISE EVENT` no
+ * handler of the source takes (an opaque call, §5.8), `flagDecisions` (B8) a
+ * decision whose arms only set fields (owner 25.11.2026: not drawn in L6's reading).
+ */
+export interface L6Options { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string>; todaysSteps?: boolean; flagDecisions?: boolean }
+
+/** The process skeleton of a read source or object. */
 export function processSkeleton(
   list: readonly Statement[],
   tree: BlockTree,
-  options: { prefix?: string; graph?: CallGraph; elsewhere?: ReadonlySet<string> } = {},
+  options: L6Options = {},
 ): L6Skeleton {
   return new ProcessBuilder(list, tree, options).build();
 }
@@ -1290,13 +1312,13 @@ export function processSkeleton(
  * report calling a function module of an uploaded group) linked as a flat reading does inside one object: the call
  * flows into the callee's start, and every end the callee returns from flows on where the call does.
  */
-export function processUpload(objects: ReadonlyArray<{ object: string; statements: Statement[]; tree: BlockTree }>): { skeletons: Array<{ object: string; skeleton: L6Skeleton }>; edges: L6Edge[] } {
+export function processUpload(objects: ReadonlyArray<{ object: string; statements: Statement[]; tree: BlockTree }>, options: Pick<L6Options, 'todaysSteps' | 'flagDecisions'> = {}): { skeletons: Array<{ object: string; skeleton: L6Skeleton }>; edges: L6Edge[] } {
   const graphs = objects.map((o) => callGraph(o.statements, o.tree));
   const owner = new Map<string, number>();
   graphs.forEach((g, i) => { for (const r of g.routines) if (r.kind !== 'program' && r.kind !== 'event' && !owner.has(r.key)) owner.set(r.key, i); });
   const skeletons = objects.map((o, i) => {
     const elsewhere = new Set([...owner].filter(([, j]) => j !== i).map(([k]) => k));
-    return { object: o.object, skeleton: processSkeleton(o.statements, o.tree, { prefix: `${o.object}:`, graph: graphs[i], elsewhere }) };
+    return { object: o.object, skeleton: processSkeleton(o.statements, o.tree, { prefix: `${o.object}:`, graph: graphs[i], elsewhere, todaysSteps: options.todaysSteps, flagDecisions: options.flagDecisions }) };
   });
   const regionOf = new Map<string, L6Region>();
   for (const { skeleton } of skeletons) for (const r of skeleton.regions) if (!regionOf.has(r.routine)) regionOf.set(r.routine, r);

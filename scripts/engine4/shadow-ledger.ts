@@ -68,7 +68,8 @@ export function runLedgerShadow(corpus: CorpusFile[]): LedgerShadow {
       complete = ev.coverage.complete;
       for (const f of ev.findings) for (let l = f.lineStart; l <= (f.lineEnd ?? f.lineStart); l++) if (l < judged.length) judged[l] = 1;
       for (const u of ev.coverage.unassessed) if (u.line < judged.length) judged[u.line] = 1;
-      const sk = buildProcessSkeleton(file.source);
+      // Today's skeleton: the last builder before engine 4 draws the map (3.6.0), whatever this release is.
+      const sk = buildProcessSkeleton(file.source, { engineVersion: '3.5.8' });
       for (const n of sk.nodes) {
         const a = n.anchor as { lineStart?: number; lineEnd?: number } | null;
         if (a?.lineStart) for (let l = a.lineStart; l <= (a.lineEnd ?? a.lineStart); l++) if (l < judged.length) judged[l] = 1;

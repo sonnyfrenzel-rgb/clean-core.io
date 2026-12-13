@@ -149,7 +149,7 @@ export function runEffectShadow(corpus: CorpusFile[]): EffectShadow {
 
     // 3. Technical helpers the skeleton folds.
     try {
-      const sk = buildProcessSkeleton(file.source);
+      const sk = buildProcessSkeleton(file.source, { engineVersion: '3.5.8' }); // today's builder, the last before engine 4
       for (const h of sk.notDrawn.technicalHelpers) {
         r.helpers.total += 1;
         const key = h.name.includes('=>') ? `METHOD ${h.name}` : `FORM ${h.name}`;

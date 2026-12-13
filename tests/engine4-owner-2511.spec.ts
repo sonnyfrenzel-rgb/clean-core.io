@@ -3,6 +3,8 @@ import { readSource } from '../lib/engine4/index';
 import { parseSource } from '../lib/engine4/parsed-source';
 import { buildProcessSkeleton } from '../lib/abap/process-skeleton';
 import { buildBpmnExportFromSource } from '../lib/bpmn/export';
+import { readObjects } from '../lib/engine4/objects';
+import { processSkeleton } from '../lib/engine4/process';
 
 /**
  * The owner decisions of 25.11.2026 on engine 4, made after the wave-3 holdout and before the wave-4 holdout
@@ -102,7 +104,7 @@ test.describe('the flag step of engine 3.1.0, carried into engine 4', () => {
     expect(flag('lv_other')).toBeUndefined();
   });
 
-  test('a decision whose arms only set flags no later decision reads is not drawn on engine 4', () => {
+  test('a decision whose arms only set flags no later decision reads: not in L6, on the map only where today draws it (B8)', () => {
     const src = [
       'REPORT zf.',
       'START-OF-SELECTION.',
@@ -113,6 +115,15 @@ test.describe('the flag step of engine 3.1.0, carried into engine 4', () => {
       '  ENDIF.',
       "  CALL FUNCTION 'Z_GO'.",
     ].join('\n');
-    expect(buildProcessSkeleton(src, { engineVersion: '3.6.0' }).nodes.some((n) => n.kind === 'gateway')).toBe(false);
+    // Owner 25.11.2026 (item 10): L6's own reading does not draw it.
+    const objects = readObjects([{ name: 'SOURCE', source: src }]).objects;
+    expect(processSkeleton(objects[0].statements, objects[0].tree).nodes.some((n) => n.kind === 'gateway')).toBe(false);
+    // Without B8 the product map follows item 10 as well.
+    expect(buildProcessSkeleton(src, { engineVersion: '3.6.0', engine4Contracts: { flagDecisions: false } }).nodes.some((n) => n.kind === 'gateway')).toBe(false);
+    // With B8 (ENGINE4_CONTRACTS, for the owner's decision of 14.12.2026) the decision stays where today's map draws it
+    // — today draws this one — and goes where today does not.
+    const today = buildProcessSkeleton(src, { engineVersion: '3.5.8' }).nodes.filter((n) => n.kind === 'gateway').map((n) => n.anchor?.lineStart);
+    expect(today).toEqual([3]);
+    expect(buildProcessSkeleton(src, { engineVersion: '3.6.0' }).nodes.filter((n) => n.kind === 'gateway').map((n) => n.anchor?.lineStart)).toEqual(today);
   });
 });

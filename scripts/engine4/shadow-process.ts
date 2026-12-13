@@ -55,7 +55,7 @@ export function runProcessShadow(corpus: CorpusFile[]): ProcessShadow {
     for (const f of files) {
       const t0 = performance.now();
       try {
-        const sk = buildProcessSkeleton(f.source);
+        const sk = buildProcessSkeleton(f.source, { engineVersion: '3.5.8' }); // today's builder, the last before engine 4
         for (const n of sk.nodes) r.kindsOld[n.kind] = (r.kindsOld[n.kind] ?? 0) + 1;
         r.collapsedOld += sk.nodes.filter((n) => n.collapsed).length;
         for (const n of sk.nodes) if (n.kind === 'business-rule-task') ruleToday.add(n.label.toUpperCase());

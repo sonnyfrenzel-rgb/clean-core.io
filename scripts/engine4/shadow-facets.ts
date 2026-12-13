@@ -101,13 +101,13 @@ export function runFacetShadow(corpus: CorpusFile[]): FacetShadow {
     r.uploads += 1;
     try {
       const old: Item[] = [];
-      for (const f of files) old.push(...todayItems(f.name, buildProcessSkeleton(f.source)));
+      for (const f of files) old.push(...todayItems(f.name, buildProcessSkeleton(f.source, { engineVersion: '3.5.8' })));
       const { objects } = readObjects(files.map((f) => ({ name: f.name, source: f.source })));
       const up = processUpload(objects);
       const now: Item[] = [];
       const rowsOld = new Set<string>();
       const rowsNew = new Set<string>();
-      for (const f of files) for (const n of buildProcessSkeleton(f.source).nodes) if (n.anchor) rowsOld.add(`${f.name}:${n.anchor.lineStart}`);
+      for (const f of files) for (const n of buildProcessSkeleton(f.source, { engineVersion: '3.5.8' }).nodes) if (n.anchor) rowsOld.add(`${f.name}:${n.anchor.lineStart}`);
       for (const { object, skeleton } of up.skeletons) {
         const o = objects.find((x) => x.object === object)!;
         now.push(...l6Items(o, skeleton, processFacets(o.statements, o.tree, skeleton, o.parts)));

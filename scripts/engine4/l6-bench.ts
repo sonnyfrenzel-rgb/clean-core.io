@@ -228,7 +228,7 @@ export function productSide(sources: Array<{ name: string; code: string }>, cont
   return { files, edges };
 }
 
-const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false, readable: false };
+const NONE: Engine4Contracts = { entries: false, technicalFold: false, catchOnStep: false, checkFlow: false, lanes: false, readable: false, flagDecisions: false };
 
 /** The contract sets of the go-live table: the adapter alone, each contract alone, and all of them. */
 export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> = [
@@ -239,39 +239,48 @@ export const PRODUCT_SETS: Array<{ name: string; contracts: Engine4Contracts }> 
   { name: '+ B2 (technical fold)', contracts: { ...NONE, technicalFold: true } },
   { name: '+ B3 + B4', contracts: { ...NONE, catchOnStep: true, checkFlow: true } },
   { name: '+ B3 + B4 + B6', contracts: { ...NONE, catchOnStep: true, checkFlow: true, lanes: true } },
-  { name: '+ B1/B5 + B3 + B4 + B6 (no fold)', contracts: { entries: true, technicalFold: false, catchOnStep: true, checkFlow: true, lanes: true, readable: false } },
-  { name: 'full set B1-B6', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: false } },
+  { name: '+ B1/B5 + B3 + B4 + B6 (no fold)', contracts: { ...NONE, entries: true, catchOnStep: true, checkFlow: true, lanes: true } },
+  { name: 'full set B1-B6', contracts: { ...NONE, entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true } },
   { name: "+ B7 (today's shape)", contracts: { ...NONE, readable: true } },
-  { name: 'full set B1-B7', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true } },
+  { name: 'full set B1-B7 (no B8)', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true, flagDecisions: false } },
+  { name: 'full set B1-B8 (ENGINE4_CONTRACTS)', contracts: { entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true, flagDecisions: true } },
 ];
 
-/** Steps found, arrows found and whole maps that agree, per side, as the go-live table counts them. */
+/** Today's engine in the product comparison: the last engine before the switch. 3.5.1 is kept for the 26.11 numbers. */
+export const TODAY_ENGINE = '3.5.8';
+
+/** Steps found, arrows found and whole maps that agree, per side and per wave, as the go-live table counts them. */
 function productTable(cases: BenchCase[]): void {
   const sides: Array<{ name: string; build: (c: BenchCase) => Side }> = [
+    { name: `today's engine (${TODAY_ENGINE})`, build: (c) => todaySide(c.sources, TODAY_ENGINE) },
     { name: "today's engine (3.5.1)", build: (c) => todaySide(c.sources, '3.5.1') },
     { name: 'raw L6', build: (c) => l6Side(c.sources).side },
     ...PRODUCT_SETS.map((s) => ({ name: `product map, ${s.name}`, build: (c: BenchCase) => productSide(c.sources, s.contracts) })),
   ];
   const only = process.argv.indexOf('--only');
   const pick = only > 0 ? new Set(process.argv[only + 1].split(',').map(Number)) : null;
-  console.log('| Side | Steps found | Arrows found | Whole maps agree |\n|---|---|---|---|');
+  const waves: Array<{ name: string; of: (c: BenchCase) => boolean }> = [
+    { name: 'W1', of: (c) => c.wave === 1 }, { name: 'W2', of: (c) => c.wave === 2 }, { name: 'W3', of: (c) => c.wave === 3 }, { name: 'all', of: () => true },
+  ];
+  console.log('| Side | Wave | Steps found | Arrows found | Whole maps agree |\n|---|---|---|---|---|');
   sides.forEach((side, k) => {
     if (pick && !pick.has(k)) return;
-    let expected = 0; let hit = 0; let comp = 0; let eHit = 0; let eComp = 0; let agree = 0;
-    for (const c of cases) {
-      const r = score(c.expected, c.sources, side.build(c));
-      const outs = [...r.nodes.values()].map((x) => x.outcome);
-      const compar = (o: Outcome) => o === 'hit' || o === 'missed' || o === 'wrong-kind';
-      const cc = outs.filter(compar).length;
-      expected += outs.length;
-      comp += cc;
-      hit += outs.filter((o) => o === 'hit').length;
-      eHit += r.hit;
-      eComp += r.comparable;
-      if (cc > 0 && cc * 2 >= outs.length && outs.every((o) => !compar(o) || o === 'hit') && r.hit === r.comparable) agree += 1;
+    const scored = cases.map((c) => ({ c, r: score(c.expected, c.sources, side.build(c)) }));
+    for (const wave of waves) {
+      let hit = 0; let comp = 0; let eHit = 0; let eComp = 0; let agree = 0;
+      for (const { r } of scored.filter((x) => wave.of(x.c))) {
+        const outs = [...r.nodes.values()].map((x) => x.outcome);
+        const compar = (o: Outcome) => o === 'hit' || o === 'missed' || o === 'wrong-kind';
+        const cc = outs.filter(compar).length;
+        comp += cc;
+        hit += outs.filter((o) => o === 'hit').length;
+        eHit += r.hit;
+        eComp += r.comparable;
+        if (cc > 0 && cc * 2 >= outs.length && outs.every((o) => !compar(o) || o === 'hit') && r.hit === r.comparable) agree += 1;
+      }
+      const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)} %` : '—');
+      console.log(`| ${side.name} | ${wave.name} | ${pct(hit, comp)} (${hit} / ${comp}) | ${pct(eHit, eComp)} (${eHit} / ${eComp}) | ${agree} |`);
     }
-    const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)} %` : '—');
-    console.log(`| ${side.name} | ${pct(hit, comp)} (${hit} / ${comp}) | ${pct(eHit, eComp)} (${eHit} / ${eComp}) | ${agree} |`);
   });
 }
 
@@ -348,9 +357,10 @@ export function readabilityOf(skeleton: ProcessSkeleton, source: string, engineV
 }
 
 const READ_SIDES: Array<{ name: string; engine: string; contracts?: Partial<Engine4Contracts> }> = [
-  { name: 'today (3.5.1)', engine: '3.5.1' },
-  { name: 'engine 4, B1-B6', engine: '3.6.0', contracts: { readable: false } },
-  { name: 'engine 4, B1-B7', engine: '3.6.0' },
+  { name: 'today (3.5.8)', engine: '3.5.8' },
+  { name: 'engine 4, B1-B6', engine: '3.6.0', contracts: { readable: false, flagDecisions: false } },
+  { name: 'engine 4, B1-B7', engine: '3.6.0', contracts: { flagDecisions: false } },
+  { name: 'engine 4, B1-B8', engine: '3.6.0' },
 ];
 const READ_KEYS: Array<keyof Readability> = ['gateways', 'technical', 'sameArms', 'codeSteps', 'emptyLevels', 'depth', 'elseNames', 'switchArms', 'selfLoops', 'activities', 'levels'];
 /** The measures where more is harder to read. */

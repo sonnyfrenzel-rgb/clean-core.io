@@ -56,11 +56,20 @@ export interface Engine4Contracts {
    * switch is a condition on its step and not an extra arm, a level with no step is not opened.
    */
   readable: boolean;
+  /**
+   * B8 (13.12.2026, for the owner's decision; only with B7): a decision whose arms only set fields stays on the map where
+   * today's map draws it — as a decision, or as the boundary its return-code check folds into (2.15). Owner 25.11.2026
+   * (item 10) took such decisions out of L6's reading; B7's own rule says a decision today draws stays ("the risk rules
+   * of the 1,000-line example are such decisions, and a reader looks for them"), and only B8 lets it: without it the
+   * decision table of 3.0.7 (e), nine rules' place on the map, the fallback approver and the failed purchase order of the
+   * PO example are gone. Off, item 10 holds as decided.
+   */
+  flagDecisions: boolean;
 }
 
 /** The contracts engine 3.6.0 draws with. */
 export const ENGINE4_CONTRACTS: Readonly<Engine4Contracts> = {
-  entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true,
+  entries: true, technicalFold: true, catchOnStep: true, checkFlow: true, lanes: true, readable: true, flagDecisions: true,
 };
 
 /**
@@ -72,9 +81,12 @@ export function engine4ProcessSkeleton(source: string, today: readonly AbapState
   const c: Engine4Contracts = { ...ENGINE4_CONTRACTS, ...(contracts ?? {}) };
   const objects = drawnObjects(readObjects([{ name: 'SOURCE', source }]).objects);
   if (!objects.length) return emptySkeleton();
+  // B7 and B8 ask L6 to draw also what only today's map shows (a change to an internal table; a decision whose arms only
+  // set fields); `todaysShape` keeps each where today draws it and takes the rest out (`L6Options`).
+  const asToday = { todaysSteps: c.readable, flagDecisions: c.readable && c.flagDecisions };
   const drawn = objects.length === 1
-    ? [{ o: objects[0], sk: processSkeleton(objects[0].statements, objects[0].tree) }]
-    : processUpload(objects).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
+    ? [{ o: objects[0], sk: processSkeleton(objects[0].statements, objects[0].tree, asToday) }]
+    : processUpload(objects, asToday).skeletons.map(({ object, skeleton }) => ({ o: objects.find((x) => x.object === object)!, sk: skeleton }));
   const parts = drawn.map(({ o, sk }) => {
     let mapped = toProcessSkeleton(o.statements, o.tree, sk, processFacets(o.statements, o.tree, sk, o.parts));
     if (c.catchOnStep) mapped = catchOnStep(mapped, o.statements, o.tree);
@@ -187,6 +199,8 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
       n.detail = { ...structuredClone(twin.detail ?? {}), ...(n.detail ?? {}) };
       n.kind = twin.kind;
       n.label = twin.label;
+      // Today's second range (the routine's definition behind a helper call) goes with today's kind.
+      if (twin.anchor?.secondary && n.anchor && !n.anchor.secondary) n.anchor.secondary = { ...twin.anchor.secondary };
       delete n.expandsTo;
       if (n.detail) delete n.detail.subProcess;
       continue;
@@ -262,7 +276,8 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
   //    either is no decision for a reader (owner 25.11.2026: arms that only set fields). Taken out of the flow. One
   //    today draws stays: the risk rules of the 1,000-line example are such decisions, and a reader looks for them.
   for (const g of [...sk.nodes]) {
-    if (g.kind !== 'gateway' || !g.anchor || (todayAt.get(g.anchor.statementIndex) ?? []).some((t) => t.kind === 'gateway')) continue;
+    // Today draws it as a decision, or as the boundary its technical check folded into (2.15): it stays, and B2 folds it.
+    if (g.kind !== 'gateway' || !g.anchor || (todayAt.get(g.anchor.statementIndex) ?? []).some((t) => t.kind === 'gateway' || (t.kind === 'error-boundary' && !!t.detail?.foldedGateway))) continue;
     const outs = sk.edges.filter((e) => e.from === g.id);
     if (outs.length < 2 || new Set(outs.map((e) => e.to)).size !== 1 || outs[0].to === g.id) continue;
     // The return-code check behind a boundary (5) is B2's to fold, as today does.
@@ -315,6 +330,32 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
     if (!normal) continue;
     for (const e of sk.edges) if (e.to === n.id) e.to = normal.id;
     sk.nodes = sk.nodes.filter((x) => x.id !== n.id);
+  }
+  // 8. What does not come back, as today (rule 3): a `SUBMIT` without `AND RETURN` or a `LEAVE TO TRANSACTION` is a call
+  //    of another program that never returns — today a call activity whose one flow leads to the plane's end, marked
+  //    `no-return`. Engine 4 ends the path there (an end event, or a call with no way out): today's call, today's flow.
+  for (const t of today.nodes) {
+    if (!t.anchor || !today.edges.some((e) => e.from === t.id && e.reason === 'no-return')) continue;
+    const n = sk.nodes.find((x) => x.anchor?.statementIndex === t.anchor!.statementIndex && (x.kind === t.kind || x.kind === 'end'));
+    if (!n || sk.edges.some((e) => e.from === n.id && e.reason !== 'no-return' && e.kind !== 'boundary')) continue;
+    const g = sk.regions.find((x) => x.key === n.region);
+    if (n.kind === 'end') {
+      if (g?.endNodeId === n.id) continue;
+      n.kind = t.kind;
+      n.label = t.label;
+      n.detail = { ...structuredClone(t.detail ?? {}) };
+    }
+    let end = g ? sk.nodes.find((x) => x.id === g.endNodeId && x.kind === 'end') : undefined;
+    if (!end && g) {
+      // The call was the plane's only way out: the plane gets today's normal end.
+      const te = today.nodes.find((x) => x.id === today.regions.find((r) => r.key.toUpperCase() === g.key.toUpperCase())?.endNodeId);
+      if (te?.anchor) {
+        end = { id: freeId(sk, te.anchor.statementIndex), kind: 'end', label: te.label, anchor: { ...te.anchor }, region: g.key, container: n.container, ...(te.detail ? { detail: structuredClone(te.detail) } : {}) };
+        sk.nodes.push(end);
+        g.endNodeId = end.id;
+      }
+    }
+    if (end && !sk.edges.some((e) => e.from === n.id && e.to === end.id)) sk.edges.push({ from: n.id, to: end.id, kind: 'sequence', condition: '', reason: 'no-return' });
   }
   const seen = new Set<string>();
   sk.edges = sk.edges.filter((e) => {
@@ -510,7 +551,70 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
   // What is not drawn, notes, lanes and LUW: today's.
   sk.notDrawn = structuredClone(today.notDrawn);
   const todaysReasons = new Set(today.notes.map((n) => n.reason));
-  sk.notes = [...structuredClone(today.notes), ...sk.notes.filter((n) => !todaysReasons.has(n.reason))];
+  // Rule 1: a routine nothing closes (no `ENDFORM`) has no statement to end on. Today draws its end without an anchor,
+  // saying why; engine 4 anchors it on the routine's last statement, which reads as if the code said so.
+  for (const g of sk.regions) {
+    const t = todayRegion.get(norm(g.key));
+    const te = t ? today.nodes.find((x) => x.id === t.endNodeId) : undefined;
+    const end = sk.nodes.find((x) => x.id === g.endNodeId);
+    if (!te || te.anchor || !end || end.kind !== 'end' || sk.nodes.some((x) => x.id === te.id)) continue;
+    renameNode(sk, end.id, te.id);
+    end.anchor = null;
+    end.label = te.label;
+    if (te.unanchoredReason) end.unanchoredReason = te.unanchoredReason;
+  }
+  // ADR-054 / K5: a level begins at a start event where today's does. Today draws a routine that is one step (its call
+  // carries the step, `collapsedFrom`) with a level but no start; engine 4 opens every level with one.
+  for (const g of sk.regions) {
+    const t = todayRegion.get(norm(g.key));
+    if (!t || g.kind === 'entry' || today.nodes.some((x) => x.region === t.key && x.kind === 'start')) continue;
+    for (const s of sk.nodes.filter((x) => x.region === g.key && x.kind === 'start')) bypass(sk, s.id);
+  }
+  // A level's container is the routine as today writes it (`on_end`, not `ON_END`): the BPMN names its pool after it.
+  const todaysContainer = new Map<string, string>();
+  for (const n of today.nodes) if (n.container && !todaysContainer.has(norm(n.region))) todaysContainer.set(norm(n.region), n.container);
+  for (const n of sk.nodes) {
+    const k = todaysContainer.get(norm(n.region));
+    if (k !== undefined && n.container && k.toUpperCase() === n.container.toUpperCase()) n.container = k;
+  }
+  // Under B1 the entries are today's, and so is what is said about their triggers: a callback, a user exit or a handler
+  // whose trigger today reads from the source is not "not determined" because engine 4 does not read it.
+  const entryNote = (reason: string) => c.entries && reason === 'entry-trigger-not-determined';
+  sk.notes = [...structuredClone(today.notes), ...sk.notes.filter((n) => !todaysReasons.has(n.reason) && !entryNote(n.reason))];
+  // Why a flow runs (`reason`: an early `RETURN`, a `STOP`, a `LEAVE TO SCREEN`, the run order of the event blocks) is
+  // today's where the flow joins the same two elements today's does — consumers read it (the Business view's labels,
+  // Ask this case, the walk guide).
+  const keysOf = (m: ProcessSkeleton) => new Map(m.nodes.map((n) => [n.id, n.anchor ? `${n.kind}@${n.anchor.statementIndex}` : `#${n.id}`]));
+  const keys = new Map<ProcessSkeleton, Map<string, string>>([[today, keysOf(today)], [sk, keysOf(sk)]]);
+  const statementKey = (m: ProcessSkeleton, id: string) => keys.get(m)!.get(id) ?? `#${id}`;
+  // B5: the hand-over from one reporting event block to the next (`runtime-order`, a `STOP` into END-OF-SELECTION) is
+  // the language's run order, which today's `chainReportEvents` writes: an `EXIT` or `RETURN` in START-OF-SELECTION
+  // ends the run, a `STOP` goes on with END-OF-SELECTION. Today's hand-overs, between the elements both draw.
+  if (c.entries) {
+    const chain = (m: ProcessSkeleton, e: SkeletonEdge) => e.reason === 'runtime-order'
+      || (e.reason === 'stop' && m.nodes.find((n) => n.id === e.from)?.region !== m.nodes.find((n) => n.id === e.to)?.region);
+    const edgeKey = (m: ProcessSkeleton, e: SkeletonEdge) => `${statementKey(m, e.from)}>${statementKey(m, e.to)}`;
+    const todays = today.edges.filter((e) => chain(today, e));
+    const wanted = new Set(todays.map((e) => edgeKey(today, e)));
+    sk.edges = sk.edges.filter((e) => !chain(sk, e) || wanted.has(edgeKey(sk, e)));
+    const idAt = new Map<string, string>();
+    for (const [id, k] of keys.get(sk)!) if (!k.startsWith('#') && !idAt.has(k)) idAt.set(k, id);
+    const have = new Set(sk.edges.filter((e) => chain(sk, e)).map((e) => edgeKey(sk, e)));
+    for (const e of todays) {
+      const from = idAt.get(statementKey(today, e.from));
+      const to = idAt.get(statementKey(today, e.to));
+      if (!from || !to || have.has(edgeKey(today, e))) continue;
+      sk.edges.push({ ...structuredClone(e), from, to });
+      have.add(edgeKey(today, e));
+    }
+  }
+  const todaysReason = new Map<string, SkeletonEdge['reason']>();
+  for (const e of today.edges) if (e.reason) todaysReason.set(`${statementKey(today, e.from)}>${statementKey(today, e.to)}>${e.condition}`, e.reason);
+  for (const e of sk.edges) {
+    if (e.reason) continue;
+    const r = todaysReason.get(`${statementKey(sk, e.from)}>${statementKey(sk, e.to)}>${e.condition}`);
+    if (r) e.reason = r;
+  }
   const byStatement = new Map<string, string>();
   for (const n of sk.nodes) if (n.anchor) byStatement.set(`${n.kind}@${n.anchor.statementIndex}`, n.id);
   const twinOf = new Map<string, string>();
@@ -524,6 +628,23 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
   }
   sk.luw = structuredClone(today.luw);
   for (const r of sk.luw.registrations) r.nodeId = r.nodeId ? twinOf.get(r.nodeId) ?? null : null;
+  // Today's order: an element both draw stands where today's stands, one only engine 4 draws right after the element
+  // before it. The order carries no meaning, but the BPMN file, the walk and every list a reader sees follow it.
+  const inTodaysOrder = <T>(xs: T[], todayIndex: (x: T) => number | undefined): T[] => {
+    let last = -1;
+    const keyed = xs.map((x, i) => {
+      const t = todayIndex(x);
+      if (t !== undefined) last = t;
+      return { x, k: t ?? last + 0.5, i };
+    });
+    return keyed.sort((a, b) => a.k - b.k || a.i - b.i).map((y) => y.x);
+  };
+  const nodeIndex = new Map<string, number>();
+  today.nodes.forEach((n, i) => { const id = twinOf.get(n.id); if (id && !nodeIndex.has(id)) nodeIndex.set(id, i); });
+  sk.nodes = inTodaysOrder(sk.nodes, (n) => nodeIndex.get(n.id));
+  const edgeIndex = new Map<string, number>();
+  today.edges.forEach((e, i) => { const k = `${statementKey(today, e.from)}>${statementKey(today, e.to)}>${e.condition}`; if (!edgeIndex.has(k)) edgeIndex.set(k, i); });
+  sk.edges = inTodaysOrder(sk.edges, (e) => edgeIndex.get(`${statementKey(sk, e.from)}>${statementKey(sk, e.to)}>${e.condition}`));
   sk.anchoredNodes = sk.nodes.filter((n) => n.anchor).length;
   sk.unanchoredNodes = sk.nodes.length - sk.anchoredNodes;
   return sk;
@@ -588,6 +709,9 @@ function relabel(sk: ProcessSkeleton, today: ProcessSkeleton, statements: readon
     if (t.detail) n.detail = { ...t.detail, ...(n.detail ?? {}) };
     if (t.anchor && n.anchor) {
       n.anchor.tokenOffset = t.anchor.tokenOffset;
+      // The range of a step today draws over several statements (a list run, a file step with its `CLOSE DATASET`,
+      // ADR-066) is today's: the step stands on the same statement and covers what today's covers.
+      if (t.anchor.lineStart === n.anchor.lineStart && t.anchor.lineEnd > n.anchor.lineEnd) n.anchor.lineEnd = t.anchor.lineEnd;
       if (t.anchor.secondary && !n.anchor.secondary) n.anchor.secondary = { ...t.anchor.secondary };
     }
   }
