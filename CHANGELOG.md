@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — One next step, the same everywhere (3.5.6, UX audit of the next-step bar, owner 03.12.2026)
+
+- One rule table (`lib/next-step-rule.ts`) decides the next step for every project state, and the bar, the tool row,
+  the Decide result, Analyze in the Management view, Transformation, Testing, Economics and the My workspace tiles
+  all read it. Each state has one action with a verb: Upload the code, Run the analysis (again), Decide…, Record the
+  decision, Decide again, Write/Confirm the design, Generate/Regenerate the code, Write the documentation,
+  Prepare/Run the tests, Review the failed run, Hand over the package.
+- The bar never points to the page it stands on. "Step n of 7" is gone (owner decision): the tool row shows where
+  the reader stands, and tags the Decide group when the decision is next.
+- After Keep, Move to SAP standard or Retire a quiet "Done: … builds nothing" line with the way to the decision
+  replaces the missing bar; Design says the option builds nothing and links to Economics plainly instead of asking
+  for a price. When code, documentation and tests are ready, the next step is handing over the package.
+- An outdated decision says "Decide again". A need that was "not determined" when the decision was recorded (process
+  not reconstructed, or no business answer confirmed) no longer makes the decision out of date once it is filled in;
+  a change to anything the record did bind still does.
+- Readers see "Waiting for the owner's decision" or "Open …" instead of owner actions; in Analyze Management, quiet
+  states (nothing waiting, handed over, waiting for the owner) make the way to the decision secondary.
+- A Keep chosen before 3.5.4 with a design built ahead no longer sends every tool to Design; the legacy skip of
+  Decide holds for a Rebuild only. The Decide page asks for the route of a Rebuild whose run and analysis name none,
+  and refuses to record without one.
+- The tool row and the Testing page read one testing state: a run the server has a receipt for counts as passed on
+  both, verdicts set by hand read "Marked as passed" on both.
+
+### Fixed
+
+- The v3.5.5 notes said every object SAP added on 12.11./18.11.2026 grades Level B; 26 of the 377 are released in
+  SAP's release file and grade A. Each added object is now pinned by its own test.
+
 ## [v3.5.5] — 2026-12-03
 
 Take the analysis to your own tools, and what the site says made true. Everyone who moves on after Analyze gets
