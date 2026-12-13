@@ -32,6 +32,8 @@
 import { readStatements, type AbapStatement } from './abap/statement-reader';
 import { sandboxFilesFromStoredCode } from './test-sandbox/files';
 import { outsideReading } from './sap-test-results';
+import { isAbapUnitRoute } from './test-runnability';
+import type { BuildRouteSubject } from './build-route';
 import { goldenMasterComparedWords, goldenMasterStates, notCarriedWords, type GoldenMasterSapResult } from './transformation/golden-master';
 
 export const ABAP_NAME_MAX = 30;
@@ -932,8 +934,9 @@ export function abapTestEvidence(files: ReadonlyArray<{ path: string; content: s
 }
 
 /** The evidence of a project on the ABAP route, from its stored package and test suite; null on another route or without ABAP classes. */
-export function abapTestEvidenceOfProject(project: { extensibilityRoute?: unknown; generatedCode?: unknown; testSuite?: unknown } | null | undefined): AbapTestEvidence | null {
-  if (!project || !String(project.extensibilityRoute ?? '').includes('ABAP Cloud') || typeof project.generatedCode !== 'string') return null;
+export function abapTestEvidenceOfProject(project: (BuildRouteSubject & { generatedCode?: unknown; testSuite?: unknown }) | null | undefined): AbapTestEvidence | null {
+  // The route the project builds on (`lib/build-route.ts`): the decided target when one is on record.
+  if (!project || !isAbapUnitRoute(project) || typeof project.generatedCode !== 'string') return null;
   const suite = (project.testSuite as { code?: unknown } | undefined)?.code;
   return abapTestEvidence(sandboxFilesFromStoredCode(project.generatedCode), typeof suite === 'string' ? suite : null);
 }

@@ -16,6 +16,7 @@ import { useSapNameLists } from '@/components/SapIdentifierCheck';
 import { useRouter } from 'next/navigation';
 import { collection, query, where, onSnapshot, orderBy, serverTimestamp, getDocs, limit } from 'firebase/firestore';
 import { createWithinCeiling } from '@/lib/write-ceiling';
+import { isAbapUnitRoute } from '@/lib/test-runnability';
 import { Plus, Trash2, ArrowRight, ChevronRight, ChevronDown, FileText, FileCode2, Download, Copy, Eye, BookOpen, ShieldAlert, Clock, HelpCircle, UserPlus, Play } from 'lucide-react';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import ContentBlockNotice from '@/components/ContentBlockNotice';
@@ -881,7 +882,7 @@ function ProjectDeliverables({
   onView: (title: string, content: string, type: ViewType) => void;
   onDownload: (content: string, filename: string, type?: string) => Promise<void>;
 }) {
-  const isAbapCloud = (project.extensibilityRoute || '').includes('ABAP Cloud');
+  const isAbapCloud = isAbapUnitRoute(project);
 
   // The test report is a count of verdicts and nothing else.
   //
