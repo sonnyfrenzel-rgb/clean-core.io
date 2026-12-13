@@ -328,7 +328,7 @@ export default function AnalyzeBusiness({
   const ruleCount = around.reading ? around.reading.ruleSet.rules.length : null;
   const redesignHref = redesignPageHref(projectId);
   const endings = (variant: 'compact' | 'full', children?: React.ReactNode) => (
-    <AnalyzeEndings variant={variant} owner={!!owner} rules={ruleCount} designHref={redesignHref} handoverHref={analysisHandoverHref(projectId)} anotherHref={myWorkspaceHref()}>
+    <AnalyzeEndings variant={variant} owner={!!owner} rules={ruleCount} designHref={redesignHref} handoverHref={analysisHandoverHref(projectId, 'business')} anotherHref={myWorkspaceHref()}>
       {children}
     </AnalyzeEndings>
   );

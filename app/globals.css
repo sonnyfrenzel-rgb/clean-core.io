@@ -715,6 +715,22 @@ html:has([data-page-anchors]) {
   }
 }
 
+/* The analysis report v2 (13.12.2026): the preview's A4 sheets print as they are drawn — 794 px is 210 mm at 96 dpi —
+   on a named page without margin, so Chrome adds no date, title or address and every sheet is one sheet of paper. */
+@page analysis-report {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  [data-handover-print] > [data-handover-page-sheet] {
+    page: analysis-report;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 @media print {
   [data-doc-figure-print='landscape'] {
     page: cc-figure-landscape;

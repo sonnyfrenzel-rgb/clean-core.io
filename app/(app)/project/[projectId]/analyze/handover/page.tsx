@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import StageFrame from '@/components/StageFrame';
 import StageHeader from '@/components/StageHeader';
 import CcSkeleton from '@/components/cc/Skeleton';
@@ -14,8 +14,8 @@ import { useAnalysisHandover } from '@/hooks/useAnalysisHandover';
 import { workflowSteps } from '@/lib/workflow-steps';
 
 /**
- * "Take the analysis to your own tools" — a sub-page of Analyze (release 3.5.5; mockup
- * `docs/roadmap/analysis-handover-mockup.html`, screens 2–4; ROADMAP 3.5.5). It opens from the third ending of
+ * "Take the analysis to your own tools" — a sub-page of Analyze (release 3.5.5; the analysis report v2 since
+ * 13.12.2026, mockup `docs/roadmap/analysis-handover-v2-mockup.html`). `?view=` preselects who the report is for. It opens from the third ending of
  * Analyze in the Business view and from the Export menu beside Confluence; its way back is Analyze.
  *
  * The page reads what Analyze reads (`hooks/useAnalysisHandover.ts`) and makes the files in the browser
@@ -25,6 +25,8 @@ import { workflowSteps } from '@/lib/workflow-steps';
  */
 export default function AnalysisHandoverPage() {
   const { projectId } = useParams();
+  // The view the reader came from only preselects who the report is for; it is never stored or written into a file.
+  const view = useSearchParams().get('view');
   const id = projectId as string;
   const read = useAnalysisHandover(id);
   const project = read.project;
@@ -45,12 +47,12 @@ export default function AnalysisHandoverPage() {
         actions={read.input ? <HandoverMadeFrom input={read.input} /> : null}
         eyebrow={project?.name ? <span className="font-cc-mono text-[12px] font-medium text-cc-ink-muted">{project.name}</span> : null}
       >
-        One document with everything the analysis found, plus the process and the tables in formats SAP Signavio, Word, Excel and Confluence read. Made in your browser from the signed analysis run — no AI is called, and nothing is sent unless you ask our server for the signed audit pack.
+        A report to file or forward, made in your browser from the signed analysis run. No AI is called, and nothing is sent unless you ask our server for the signed audit pack.
       </StageHeader>
 
       {read.state === 'loading' ? (
         <div className="rounded-cc-card border border-cc-line bg-cc-surface p-4 shadow-cc sm:p-8" data-handover-loading="">
-          <CcSkeleton shape="text" label="the analysis handover" count={6} />
+          <CcSkeleton shape="text" label="the analysis report" count={6} />
         </div>
       ) : read.state === 'failed' ? (
         <CcMessageStrip state="error" headline="The analysis could not be read.">
@@ -69,7 +71,7 @@ export default function AnalysisHandoverPage() {
           <span data-handover-refused={read.refusal?.reason ?? ''}>{read.refusal?.sentence}</span> The handover restates only the signed analysis run of the source it read.
         </CcMessageStrip>
       ) : read.input && project ? (
-        <AnalysisHandover projectId={id} project={project} input={read.input} owner={read.owner} bpmnXml={read.bpmnXml} pending={read.pending} />
+        <AnalysisHandover projectId={id} project={project} input={read.input} owner={read.owner} bpmnXml={read.bpmnXml} pending={read.pending} view={view} />
       ) : null}
     </StageFrame>
   );

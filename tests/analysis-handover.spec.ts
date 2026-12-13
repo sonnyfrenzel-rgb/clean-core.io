@@ -123,19 +123,21 @@ function textOf(blocks: readonly DocBlock[]): string {
 /* ------------------------------------------------------------ the document model */
 
 test.describe('the document model (pure)', () => {
-  test('every chapter is on by default, in the mockup order, each with its source mark', () => {
+  test('every chapter is on by default, in the mockup order, each with its mark — once, beside the heading, no repeated source sentence', () => {
     const doc = handoverDocument(exampleInput());
     expect(doc.chapters.map((c) => c.key)).toEqual([...HANDOVER_CHAPTERS]);
-    expect(doc.chapters.map((c) => c.provenance)).toEqual(['engine', 'reconstructed', 'engine', 'orientation', 'signed', 'not-determined', 'not-determined', 'signed', 'signed']);
+    expect(doc.chapters.map((c) => c.provenance)).toEqual(['engine', 'reconstructed', 'engine', 'signed', 'orientation', 'not-determined', 'engine', 'engine', 'signed']);
     const text = textOf(handoverBlocks(doc));
-    for (const word of ['Source: From the engine.', 'Source: Reconstructed.', 'Source: Orientation · not signed.', 'Source: Signed run.', 'Source: Not determined.']) expect(text).toContain(word);
+    for (const word of ['Mark: From the engine', 'Mark: Reconstructed', 'Mark: Orientation · not signed', 'Mark: Signed run', 'Mark: Not determined']) expect(text).toContain(word);
+    // Report v2 (mockup, finding 5): the legal sentence is said once, on the closing page — never per chapter.
+    expect(text).not.toContain('Source: ');
     expect(DEFAULT_HANDOVER_OPTIONS.excerpts).toBe(false);
     expect(DEFAULT_HANDOVER_OPTIONS.ai).toBe(false);
   });
 
   test('the cover says what the file is: a restatement of the signed run, not signed itself; levels never signed; no model text', () => {
     const statement = coverStatement(exampleInput(), opts());
-    expect(statement).toContain('restate the analysis run named above');
+    expect(statement).toContain('restate the analysis run named on the cover');
     expect(statement).toContain('this document itself is not signed and can be edited');
     expect(statement).toContain('never part of a signature');
     expect(statement).toContain('Nothing here was written by a language model.');
@@ -143,7 +145,13 @@ test.describe('the document model (pure)', () => {
     // Nothing claims the document — or the levels — is signed.
     expect(text).not.toMatch(/(this|the) (document|file|handover) (itself )?is signed/i);
     expect(text).not.toMatch(/levels?[^.]{0,40}\bare signed/i);
-    expect(text).toContain('No AI-written text in this document.');
+    expect(text).toContain('No AI-written text.');
+    // The cover keeps one line of it; the full statement is "About this document", in every edition.
+    expect(text).toContain('This document restates the signed run and is not signed itself.');
+    expect(text).toContain('this document itself is not signed and can be edited');
+    const brief = textOf(handoverBlocks(handoverDocument(exampleInput(), opts({ chapters: new Set<HandoverChapterKey>(['summary']) }))));
+    expect(brief).toContain('this document itself is not signed and can be edited');
+    expect(brief).toContain('How to verify the signed values');
   });
 
   test('a chapter left out is gone from the document and named on the cover', () => {
@@ -153,11 +161,12 @@ test.describe('the document model (pure)', () => {
     const doc = handoverDocument(exampleInput(), opts({ chapters }));
     expect(doc.chapters.map((c) => c.key)).not.toContain('objects');
     const text = textOf(handoverBlocks(doc));
-    expect(text).toContain('Chapters left out: 4 What it touches in SAP; A–C Appendix · evidence and verification.');
+    expect(text).toContain('Chapters 1, 2, 3, 4, 6, 7 of the complete report.');
     expect(text).not.toContain('Appendix A · Evidence list');
     // A reference to a chapter that is not there is not written.
-    expect(text).not.toContain('(appendix C)');
-    expect(text).not.toContain('in chapter 4');
+    expect(text).not.toContain('appendix A');
+    expect(text).not.toContain('in chapter 5');
+    expect(text).not.toContain('— chapter 5');
   });
 
   test('the figures are the engine\'s: the signed score, the findings and places, the rules, the deductions adding up', () => {
@@ -168,9 +177,9 @@ test.describe('the document model (pure)', () => {
     expect(text).toContain(`Clean core score |  | ${input.signedScore}`);
     expect(text).toContain(`at ${input.findings.length} places`);
     expect(text).toContain(`${input.rules!.length} rules are fixed in the code`);
-    expect(text).toContain(`${input.route!.route} · ${input.route!.artefact}, confidence ${input.route!.confidence} %`);
+    expect(text).toContain(`${input.route!.route} · ${input.route!.artefact}. Confidence ${input.route!.confidence} %`);
     // The decision is not the document's.
-    expect(text).toContain('Not determined in this document.');
+    expect(text).toContain('This report records no decision.');
   });
 
   test('level A–D is orientation, never signed — in the chapter and in the table header', () => {
@@ -200,7 +209,7 @@ test.describe('the document model (pure)', () => {
     }
   });
 
-  test('a stored narrative is off by default and, switched on, is chapter 9 — marked with provider and model, money masked', () => {
+  test('a stored narrative is off by default and, switched on, is chapter 8 — marked with provider and model, money masked', () => {
     // No narrative stored: nothing to switch on.
     expect(handoverDocument(exampleInput(), opts({ ai: true })).chapters.map((c) => c.key)).not.toContain('ai');
     const input = withNarrative();
@@ -210,13 +219,13 @@ test.describe('the document model (pure)', () => {
     const on = handoverDocument(input, opts({ ai: true }));
     const ai = on.chapters.find((c) => c.key === 'ai');
     expect(ai?.provenance).toBe('ai');
-    expect(ai?.number).toBe('9');
+    expect(ai?.number).toBe('8');
     const marked = ai!.blocks.filter((b) => b.k === 'p' && b.ai);
     expect(marked.length).toBe(1);
     expect(marked[0].k === 'p' && marked[0].ai).toEqual({ provider: 'Google', modelId: 'gemini-test' });
     const text = textOf(handoverBlocks(on));
     expect(text).toContain('Generated with AI assistance (Google gemini-test)');
-    expect(text).toContain('Chapter 9 was written by a language model');
+    expect(text).toContain('Chapter 8 was written by a language model');
     expect(text).not.toMatch(/50,000|12\.000|EUR 50|€ 12/);
   });
 
@@ -236,8 +245,8 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
     const parts = handoverDocxParts(blocks(), []);
     const xml = parts['word/document.xml'];
     expect(xml).toContain('<w:pStyle w:val="Title"/>');
-    expect(xml).toContain('1 · At a glance');
-    expect(xml).toContain('8 · Route proposal — not a decision');
+    expect(xml).toContain('1 · Executive summary');
+    expect(xml).toContain('7 · Ready to decide? The next step');
     expect(xml).toContain('<w:tbl>');
     expect(xml).toContain('this document itself is not signed');
     expect(parts['docProps/core.xml']).toBeUndefined();
@@ -251,8 +260,8 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
   test('Markdown: the same chapters as text; the AI statement as a header comment only when the narrative is in', () => {
     const md = handoverMarkdown(blocks(), [], 'x.md');
     expect(md).toMatch(/^# Emergency purchase approval — Z_MM_PO_APPROVAL/m);
-    expect(md).toContain('## 3 · Business rules and decision points');
-    expect(md).toContain('| Rule | What the code decides | Value in code | Lines |');
+    expect(md).toContain('## 3 · Business rules fixed in the code');
+    expect(md).toContain('| Rule | What the code decides | Value in code | Step | Lines |');
     expect(md).not.toContain('<!-- cc:origin');
     const input = withNarrative();
     const marked = handoverMarkdown(handoverBlocks(handoverDocument(input, opts({ ai: true }))), [input.narrative!.statement], 'x.md');
@@ -296,7 +305,7 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
       'Z_MM_PO_APPROVAL-findings.csv',
     ]);
     const rules = handoverCsv(tables[1]);
-    expect(rules.split('\r\n')[0]).toBe('"Rule","What the code decides","Value in code","Lines","Signed run restated","Source SHA-256","This file"');
+    expect(rules.split('\r\n')[0]).toBe('"Rule","What the code decides","Value in code","Lines","Step","Signed run restated","Source SHA-256","This file"');
     // QA 2dc879a2c170 (319da6cdcccb): a CSV travels alone — every row names the run it restates, the source digest,
     // and that the file is not signed.
     for (const t of tables) {
@@ -329,6 +338,7 @@ test.describe('the formats, each spelled from the same blocks (server-free)', ()
     expect(handoverFileCount(new Set<HandoverFormat>(['csv']))).toBe(3);
     expect(handoverFileName('Z MM/PO', 'zip')).toBe('Z_MM_PO-analysis-handover.zip');
     expect(analysisHandoverHref('p 1')).toBe('/project/p%201/analyze/handover');
+    expect(analysisHandoverHref('p 1', 'it')).toBe('/project/p%201/analyze/handover?view=it');
   });
 });
 
@@ -377,6 +387,12 @@ test.describe('the source is bound to the active signed run, or nothing is resta
 const FEATURE = [
   'lib/analysis-handover.ts',
   'lib/analysis-handover-files.ts',
+  'lib/analysis-report-links.ts',
+  'lib/analysis-report-pages.ts',
+  'lib/analysis-report-decision.ts',
+  'lib/analysis-report-formats.ts',
+  'components/analyze/handover/ReportBlocks.tsx',
+  'components/analyze/handover/ReportPages.tsx',
   'hooks/useAnalysisHandover.ts',
   'components/analyze/AnalysisHandover.tsx',
   'app/(app)/project/[projectId]/analyze/handover/page.tsx',
@@ -401,7 +417,7 @@ test.describe('no model call, nothing written (source guards)', () => {
   });
 
   test('the model and the files are pure: no fetch, no Firebase, no React', () => {
-    for (const rel of ['lib/analysis-handover.ts', 'lib/analysis-handover-files.ts']) {
+    for (const rel of ['lib/analysis-handover.ts', 'lib/analysis-handover-files.ts', 'lib/analysis-report-links.ts', 'lib/analysis-report-pages.ts', 'lib/analysis-report-decision.ts', 'lib/analysis-report-formats.ts']) {
       const src = read(rel);
       expect(src, rel).not.toMatch(/fetch\(|firebase|from 'react'|localStorage/);
     }
@@ -418,9 +434,9 @@ test.describe('no model call, nothing written (source guards)', () => {
   });
 
   test('the third ending and the Export entry lead to the same sub-page', () => {
-    expect(read('components/analyze/AnalyzeBusiness.tsx')).toContain('handoverHref={analysisHandoverHref(projectId)}');
+    expect(read('components/analyze/AnalyzeBusiness.tsx')).toContain("handoverHref={analysisHandoverHref(projectId, 'business')}");
     const analyze = read('app/(app)/project/[projectId]/analyze/page.tsx');
     expect(analyze).toContain("'data-analyze-export-handover': ''");
-    expect(analyze).toContain('router.push(analysisHandoverHref(projectId as string))');
+    expect(analyze).toContain("router.push(analysisHandoverHref(projectId as string, 'it'))");
   });
 });

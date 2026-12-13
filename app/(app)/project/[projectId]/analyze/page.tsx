@@ -1400,15 +1400,15 @@ function AnalyzeScorePage() {
           ? [
               {
                 kind: 'handover' as const,
-                label: 'Analysis handover…',
-                hint: 'the whole analysis for your own tools — Word, PDF, BPMN, tables',
+                label: 'Analysis report…',
+                hint: 'a report to file or forward — Word, PDF, BPMN, tables',
                 icon: <FileText size={16} aria-hidden={true} />,
-                attrs: { 'data-analyze-export-handover': '', 'aria-label': 'Analysis handover' },
+                attrs: { 'data-analyze-export-handover': '', 'aria-label': 'Analysis report' },
               },
             ]
           : []),
       ]}
-      onExport={(kind) => (kind === 'handover' ? router.push(analysisHandoverHref(projectId as string)) : void exportToConfluence())}
+      onExport={(kind) => (kind === 'handover' ? router.push(analysisHandoverHref(projectId as string, 'it')) : void exportToConfluence())}
     />
   ) : null;
 
