@@ -116,7 +116,7 @@ test.describe('Management: the decision first, prominent and plain', () => {
       if (id === 'management-answer') continue;
       expect((await section.boundingBox())!.y, `#${id} stands above the decision`).toBeGreaterThan(top.y);
     }
-    await expect(page.locator('[data-analyze-management-redesign]')).toHaveAttribute('href', `/project/${ID}/redesign`);
+    await expect(page.locator('[data-analyze-management-redesign]')).toHaveAttribute('href', `/project/${ID}/redesign#decide`);
     await expect(page.locator('[data-analyze-management-redesign]')).toContainText('Decide what happens to it');
     await expect(page.locator('[data-decision-card]')).toHaveCount(0);
   });
