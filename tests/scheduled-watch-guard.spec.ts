@@ -66,9 +66,9 @@ function runAlert(status: number) {
   const preload = join(dir, 'mock.mjs');
   writeFileSync(
     preload,
-    `import { writeFileSync } from 'node:fs';
+    `import { appendFileSync } from 'node:fs';
      globalThis.fetch = async (url, init) => {
-       writeFileSync(${JSON.stringify(record)}, JSON.stringify({ url, init }));
+       appendFileSync(${JSON.stringify(record)}, JSON.stringify({ url, init }) + '\\n');
        return { ok: ${status} < 300, status: ${status}, json: async () => ({ id: 'x' }), text: async () => '' };
      };`,
   );
@@ -86,18 +86,20 @@ function runAlert(status: number) {
     },
     encoding: 'utf8',
   });
-  let request: { url: string; init: { method: string; headers: Record<string, string>; body: string } } | null = null;
+  type Request = { url: string; init: { method: string; headers: Record<string, string>; body: string } };
+  let requests: Request[] = [];
   try {
-    request = JSON.parse(readFileSync(record, 'utf8'));
+    requests = readFileSync(record, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Request);
   } catch {
-    request = null;
+    requests = [];
   }
-  return { status: out.status, stdout: out.stdout, stderr: out.stderr, request };
+  return { status: out.status, stdout: out.stdout, stderr: out.stderr, requests, request: requests[0] ?? null };
 }
 
 test('a failed scheduled run sends one mail to the recipient, naming the workflow and the run, and prints neither', () => {
   const r = runAlert(200);
   expect(r.status, r.stderr).toBe(0);
+  expect(r.requests, 'exactly one mail per failed run').toHaveLength(1);
   expect(r.request?.url).toBe('https://api.resend.com/emails');
   expect(r.request?.init.method).toBe('POST');
   expect(r.request?.init.headers.Authorization).toBe('Bearer re_test');
