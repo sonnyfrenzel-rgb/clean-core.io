@@ -101,6 +101,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `lock-canary.yml` checks every morning that `npm ci` accepts the lock on `main`, with the npm bundled with Node 22
   (CI) and with npm 11 (the Cloud Run buildpack).
 
+### Changed — the review agents (owner-approved 13.12.2026, incl. their guardrails)
+
+- QA health: a red weekly record fails the job, so the scheduled-run watch mails it; the session-start check runs its
+  GitHub reads six at a time (about 15 s instead of about 67 s) and leaves its own workflow out.
+- Security CI: the admin alert runs without npm (plain Node, built-in fetch), so a broken lockfile can no longer
+  silence it.
+- Security agent: every successful audit is a base for the next release, and what it did not read joins the next
+  delta; the delta mode, dead since 25.11.2026, comes back after one manual restart. The audit waits for the QA full
+  review of its release (not at all when there is none), not 30 minutes of the whole QA run.
+- QA review: signals go only to the batch that holds their file; acceptance is merged per criterion; `lib/` and
+  `hooks/` rank above UI files; changed tests are packed with the module they test; up to 20 batches under a $1.40
+  cap per push (was 10 and $1). A changed `package.json` comes with facts read from the lockfile (no npm run);
+  `.py`, `.sh` and `.ps1` are reviewed, and so are the agents' own briefs and skills.
+- QA loop: the dev smoke check runs in `qa-smoke.yml` once the deploy pipeline has finished, instead of a polling job
+  the next push cancelled; `await.mjs` exits 2 when the kill switch cannot be read.
+- `SECURITY.md` and the agent skills describe the pinned models and the current caps.
+
 ### Fixed
 
 - `npm ci` failed in CI and in the weekly SAP catalog sync since 07.12.2026: js-yaml 4.3.3 and 3.15.3 were published,

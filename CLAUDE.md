@@ -110,8 +110,9 @@ There is **no** Firebase Hosting deploy; `firebase.json` is only rules + emulato
 of the router cost $82.81, failed on rate limits and output limits, and hid the security cost. Requests must
 carry only parameters the model's endpoints support (`require_parameters`): `temperature` gave HTTP 404.
 
-Every push to `dev` triggers `.github/workflows/qa-review.yml`: a sealed delta review (cap $1) plus a sealed
-smoke check of the deployed revision. A release on `main` gets a sealed review of the whole code base (cap $3)
+Every push to `dev` triggers `.github/workflows/qa-review.yml` (and, after the deploy pipeline, `qa-smoke.yml`): a sealed delta review (cap $1.40, up to 20 batches)
+plus a sealed smoke check of the deployed revision, which runs in `qa-smoke.yml` once the deploy pipeline has
+finished (since 13.12.2026). A release on `main` gets a sealed review of the whole code base (cap $3)
 **only for a larger change**, which the agent decides itself (`scripts/qa/full-scope.mjs`: no earlier full review,
 a new minor/major version, 30 days, or ≥150 files / ≥15,000 lines since the last full review); otherwise
 `node scripts/qa/await.mjs <sha> --full` says no full review was needed. It gates nothing — verify its findings
@@ -129,10 +130,10 @@ Revoke: `gh variable set QA_REVIEW_ENABLED --body false`.
 ## Security agent — delta audit of every release on `main` (since 2026-09-15; delta since 2026-10-06)
 
 `.github/workflows/security-audit.yml`: a CISO and five consultants (`openai/gpt-6-luna-pro`, a pipeline of
-model calls without tools, budget 6 USD) audit **what changed since the last release whose audit succeeded**
+model calls without tools, budget 6 USD) audit **what changed since the last successful audit, plus the paths that audit left unread** (its base record)
 (`scripts/security/scope.mjs`; the whole inventory only without a usable base; no model call when nothing in
-scope changed). It waits up to 30 minutes for the QA run of the same release, so the agents do not hit the
-key at once. The German report is mailed to Sonny, sealed with `docs/security/audit-public-key.pem`. After a
+scope changed). It waits for the QA full review of the same release (not at all when the release gets none; at most
+160 minutes), so the agents do not hit the key at once. The German report is mailed to Sonny, sealed with `docs/security/audit-public-key.pem`. After a
 push to `main`, or when the session start reports untriaged findings, use the
 `security-audit-intake` skill: `node scripts/security/inbox.mjs <sha>`, verify each finding,
 decide with `scripts/security/register.mjs` (sealed register), schedule confirmed ones into
@@ -227,7 +228,7 @@ The `h1` overrides inside the markdown renderers (`{...props}`) are for generate
 
 ## Gotchas
 
-- **Node version:** package.json requires `>=22.8`; the local machine runs **v20.12.2** (checked 02.10.2026). `npm run dev`/`build` may warn or fail on engine checks — bump Node to 22 LTS for parity with CI/Cloud Run.
+- **Node version:** Node 22 LTS everywhere since 13.12.2026: `engines.node` is `22.x`, `.nvmrc` is `22`, and every `actions/setup-node` reads `.nvmrc` (`tests/node-pin-guard.spec.ts`). The Cloud Run buildpack resolves `engines.node` as a range to the newest match (`>=22.8` built production on Node 26.13), so never write an open range there. The local machine runs Node 24; use `npx --yes --package=node@22 -- …` for parity. Production installs with the npm bundled with Node 22 (npm 10): the lock must pass `npm ci --dry-run` with npm 10 and 11 — `lock-canary.yml` checks both daily, and every override is exact (`tests/overrides-pinned-guard.spec.ts`).
 - **Never regenerate `package-lock.json` on local Node 20.** npm 10.5 resolves the `overrides` block differently from the npm 11 in the Cloud Run buildpack: it silently drops nested entries (e.g. `@apidevtools/json-schema-ref-parser/node_modules/js-yaml`), CI's `npm ci` still passes, and the deploy then dies in Cloud Build with `npm ci can only install packages when your package.json and package-lock.json are in sync`. Use the matching toolchain — `npx --yes --package=node@22 --package=npm@11 -- npm install --package-lock-only` — and validate with the same prefix plus `npm ci --dry-run` before pushing.
 - **A test that waits for a window will be green here and red in CI.** The local
   dev server compiles as it goes; CI runs `npm start` on a production build and is
