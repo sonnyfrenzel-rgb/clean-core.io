@@ -556,39 +556,58 @@ test.describe('the palette, as BPMN', () => {
    * The way past a run switch — `model.ts` decision 7
    * ---------------------------------------------------------------- */
 
-  test(`${LEGACY} — every folded run switch has a flow that goes around it`, async () => {
-    const parsed = await (await moddle()).fromXML(buildBpmnExportFromSource(read(LEGACY), OPTIONS(LEGACY)).xml);
-    const { elements } = countOf(parsed.rootElement);
-    const bypasses = elements.filter((e) => e.$type === 'bpmn:SequenceFlow' && traceOf(e)?.reason === 'guard-bypass');
-
-    // Four routines of the example open with a `CHECK` on a selection-screen
-    // switch. `SEND_SUMMARY_MAIL` gets two ways past it, because the step before
-    // it is guarded too and a reader coming round that one has to be able to
-    // skip this one as well.
-    expect(bypasses.map((f) => [
-      (f.sourceRef as ModdleElement).id,
-      (f.targetRef as ModdleElement).id,
-      (f.conditionExpression as { body: string }).body,
-      traceOf(f)?.bypasses,
-    ])).toEqual([
+  // From engine 3.5.9 (`ExportModelOptions.exactBranches`, external review A4-1) a bypass out of a step that also
+  // leads into a guarded step writes, as its expression, the negation of every switch it went past as well: BPMN takes
+  // every flow whose condition holds out of an activity. The map's name stays the switch it drew before.
+  const BYPASSES: Record<string, string[][]> = {
+    '3.5.8': [
       ['nd-157-0', 'nd-159-0', 'NOT ( p_rfc = abap_true )', 'nd-158-0'],
       ['nd-161-0', 'nd-163-1', 'p_mail = abap_true', 'nd-162-0'],
       ['nd-162-0', 'nd-163-0', 'NOT ( p_mail = abap_true )', 'nd-163-1'],
       ['nd-161-0', 'nd-163-0', 'NOT ( p_mail = abap_true )', 'nd-163-1'],
       ['nd-164-0', 'nd-167-0', 'NOT ( p_alv = abap_true )', 'nd-166-0'],
-    ]);
+    ],
+    '3.5.9': [
+      ['nd-157-0', 'nd-159-0', 'NOT ( p_rfc = abap_true )', 'nd-158-0'],
+      ['nd-161-0', 'nd-163-1', 'NOT ( p_down = abap_true ) AND p_mail = abap_true', 'nd-162-0'],
+      ['nd-162-0', 'nd-163-0', 'NOT ( p_mail = abap_true )', 'nd-163-1'],
+      ['nd-161-0', 'nd-163-0', 'NOT ( p_down = abap_true ) AND NOT ( p_mail = abap_true )', 'nd-163-1'],
+      ['nd-164-0', 'nd-167-0', 'NOT ( p_alv = abap_true )', 'nd-166-0'],
+    ],
+  };
 
-    // Every one of them starts where the guarded flow starts and ends where the
-    // guarded step leads: a way round the step, not a way out of the process.
-    for (const flow of bypasses) {
-      const around = elements.find((e) => e.id === traceOf(flow)?.bypasses) as ModdleElement;
-      const source = (flow.sourceRef as ModdleElement).id;
-      expect(list<ModdleElement>(around.incoming).map((f) => (f.sourceRef as ModdleElement).id)).toContain(source);
-      expect(list<ModdleElement>(around.outgoing).map((f) => (f.targetRef as ModdleElement).id))
-        .toContain((flow.targetRef as ModdleElement).id);
-      expect(flow.name).toBe((flow.conditionExpression as { body: string }).body);
-    }
-  });
+  for (const engine of Object.keys(BYPASSES)) {
+    test(`${LEGACY} — every folded run switch has a flow that goes around it (engine ${engine})`, async () => {
+      const parsed = await (await moddle()).fromXML(buildBpmnExportFromSource(read(LEGACY), { ...OPTIONS(LEGACY), exporterVersion: engine }).xml);
+      const { elements } = countOf(parsed.rootElement);
+      const bypasses = elements.filter((e) => e.$type === 'bpmn:SequenceFlow' && traceOf(e)?.reason === 'guard-bypass');
+
+      // Four routines of the example open with a `CHECK` on a selection-screen
+      // switch. `SEND_SUMMARY_MAIL` gets two ways past it, because the step before
+      // it is guarded too and a reader coming round that one has to be able to
+      // skip this one as well.
+      expect(bypasses.map((f) => [
+        (f.sourceRef as ModdleElement).id,
+        (f.targetRef as ModdleElement).id,
+        (f.conditionExpression as { body: string }).body,
+        traceOf(f)?.bypasses,
+      ])).toEqual(BYPASSES[engine]);
+
+      // Every one of them starts where the guarded flow starts and ends where the
+      // guarded step leads: a way round the step, not a way out of the process.
+      for (const flow of bypasses) {
+        const around = elements.find((e) => e.id === traceOf(flow)?.bypasses) as ModdleElement;
+        const source = (flow.sourceRef as ModdleElement).id;
+        expect(list<ModdleElement>(around.incoming).map((f) => (f.sourceRef as ModdleElement).id)).toContain(source);
+        expect(list<ModdleElement>(around.outgoing).map((f) => (f.targetRef as ModdleElement).id))
+          .toContain((flow.targetRef as ModdleElement).id);
+        // The name is the switch the map draws; the expression ends with it.
+        const body = (flow.conditionExpression as { body: string }).body;
+        if (engine === '3.5.8') expect(flow.name).toBe(body);
+        else expect(body.endsWith(flow.name as string), `${body} ends with ${flow.name}`).toBe(true);
+      }
+    });
+  }
 
   test(`${LEGACY} — with a switch off the file still leads to the end, and skips exactly one step`, async () => {
     const parsed = await (await moddle()).fromXML(buildBpmnExportFromSource(read(LEGACY), OPTIONS(LEGACY)).xml);
@@ -610,11 +629,16 @@ test.describe('the palette, as BPMN', () => {
     const reached = (off: string[]): Set<string> => {
       const asserts = (body: string, name: string) =>
         new RegExp(`(^|[^\\w/])${name}\\s*=\\s*abap_true`, 'i').test(body);
+      // A conjunction (engine 3.5.9 writes `NOT ( p_down = abap_true ) AND p_mail = abap_true`) is taken only when
+      // every operand may be: each one is read by the same rule.
+      const passable = (body: string) => body.split(/\s+AND\s+(?![^(]*\))/i).every((operand) => {
+        const negated = /^NOT\s*\(/i.test(operand.trim());
+        return off.every((name) => !asserts(operand, name) || negated);
+      });
       const onward = new Map<string, ModdleElement[]>();
       for (const flow of flows) {
         const body = (flow.conditionExpression as { body?: string } | undefined)?.body ?? '';
-        const negated = /^NOT\s*\(/i.test(body.trim());
-        if (body && !off.every((name) => !asserts(body, name) || negated)) continue;
+        if (body && !passable(body)) continue;
         const from = (flow.sourceRef as ModdleElement).id as string;
         onward.set(from, [...(onward.get(from) ?? []), flow]);
       }

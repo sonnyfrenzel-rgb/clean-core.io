@@ -773,6 +773,28 @@ function unwrapNot(condition: string): string | null {
   return null;
 }
 
+/** The operands of the `AND`s outside every parenthesis and literal; one element when there is none. */
+function topLevelAnd(condition: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < condition.length; i += 1) {
+    const ch = condition[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === "'" || ch === '`') quote = ch;
+    else if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    else if (depth === 0 && /^AND\b/i.test(condition.slice(i)) && (i === 0 || /\s/.test(condition[i - 1]))) {
+      out.push(condition.slice(from, i).trim());
+      from = i + 3;
+    }
+  }
+  out.push(condition.slice(from).trim());
+  return out.filter(Boolean);
+}
+
 /**
  * True when the condition can only hold with this switch in this position.
  *
@@ -793,6 +815,11 @@ function conditionNeeds(condition: string, name: string, on: boolean): boolean {
   const inner = unwrapNot(condition);
   if (inner !== null) return conditionNeeds(inner, name, !on);
   if (/\bOR\b/i.test(condition)) return false;
+  // A conjunction holds only when every operand does. Read operand by operand, or the switch inside
+  // `NOT ( p_down = abap_true ) AND p_mail = abap_true` — the bypass `bpmn/model.ts` writes from engine 3.5.9 on —
+  // would be read as demanded on.
+  const operands = topLevelAnd(condition);
+  if (operands.length > 1) return operands.some((operand) => conditionNeeds(operand, name, on));
   const literals = [...TRUE_FORMS, ...FALSE_FORMS].map(escapeRegExp).join('|');
   const positive = new RegExp(`(^|[^\\w/])${escapeRegExp(name)}\\s*=\\s*(${literals})`, 'i');
   const match = positive.exec(condition);
