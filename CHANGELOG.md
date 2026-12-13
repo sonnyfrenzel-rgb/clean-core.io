@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   usage report, the weekly health check and the lock canary. It needs no checkout, no npm and no repository code, so
   it cannot fail with the run it reports (Security CI's own alert job ran `npm ci` first and died on the lock error it
   was meant to report). A guard keeps every scheduled workflow on its list.
+- Dependabot alerts, security updates, secret scanning and push protection are on (13.12.2026); version updates
+  arrive as grouped weekly pull requests against `dev` (`.github/dependabot.yml`).
+- A deploy from `main` waits for the owner's approval in the new `production` environment; `dev` deploys run in a
+  `dev` environment without a reviewer. A ruleset keeps `main` and `dev` from being force-pushed or deleted.
 - `lock-canary.yml` checks every morning that `npm ci` accepts the lock on `main`, with the npm bundled with Node 22
   (CI) and with npm 11 (the Cloud Run buildpack).
 

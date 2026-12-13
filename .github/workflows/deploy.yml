@@ -398,6 +398,11 @@ jobs:
     needs: [validate, security, deploy-gate]
     if: vars.RUNNER_DEPLOY_ENABLED == 'true' && needs.deploy-gate.outputs.current == 'true'
     runs-on: ubuntu-latest
+    # main deploys wait for the owner's approval in the `production` environment (owner decision 13.12.2026): the
+    # "go for main" is enforced, not only agreed. dev deploys run in `dev`, which has no reviewer. The OIDC token's
+    # subject names the environment then; the Workload Identity binding is on attribute.repository and the provider
+    # condition on ref and workflow_ref, so neither changes.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
     # One runner deploy per branch at a time, never cancelled once running; a
     # superseded run never queues here (deploy-gate).
     concurrency:
@@ -554,6 +559,11 @@ jobs:
     needs: [validate, security, deploy-gate, deploy-runner]
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.security.result == 'success' && needs.deploy-gate.outputs.current == 'true' && (needs.deploy-runner.result == 'success' || needs.deploy-runner.result == 'skipped') }}
     runs-on: ubuntu-latest
+    # main deploys wait for the owner's approval in the `production` environment (owner decision 13.12.2026): the
+    # "go for main" is enforced, not only agreed. dev deploys run in `dev`, which has no reviewer. The OIDC token's
+    # subject names the environment then; the Workload Identity binding is on attribute.repository and the provider
+    # condition on ref and workflow_ref, so neither changes.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
     # One app deploy per branch (= per Cloud Run service) at a time, never
     # cancelled once running; a superseded run never queues here (deploy-gate).
     concurrency:
