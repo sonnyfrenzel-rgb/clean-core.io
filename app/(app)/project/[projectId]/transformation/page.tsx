@@ -80,6 +80,7 @@ import { workflowSteps, generationBlockers, generationPrerequisites, previousBas
 import { checksTable, readinessFailures } from '@/lib/transformation/checks-table';
 import { familyTitleOf } from '@/lib/family-title';
 import { isAbapCloudTrack, trackCopy } from '@/lib/transformation-track';
+import { buildRouteString } from '@/lib/build-route';
 // Roadmap 8.3 — the generation follows the architecture contract, not a field
 // on the project document. See `lib/generation-direction.ts` for what it
 // replaced and why.
@@ -906,9 +907,11 @@ export default function TransformationPage() {
    * The contract answers it once the server has (roadmap 8.3). The route field
    * is the fallback for a stand generated before this step, where nothing says
    * which contract was followed — for the *words*, never for the generation:
-   * `generateTransformation` below does not read it at all.
+   * `generateTransformation` below does not read it at all. The fallback is the
+   * route the project builds on (`lib/build-route.ts`): the decided target when
+   * one is on record, the engine's route otherwise — the contract's own choice.
    */
-  const isAbapCloud = contractTrack ? contractTrack.isAbapCloud : isAbapCloudTrack(project?.extensibilityRoute);
+  const isAbapCloud = contractTrack ? contractTrack.isAbapCloud : isAbapCloudTrack(buildRouteString(project));
   const track = trackCopy(isAbapCloud);
 
   /**

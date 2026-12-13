@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } fro
 import { callGemini } from '@/lib/gemini';
 import { loadSapNameLists } from '@/lib/sap-identifiers';
 import type { Project } from '@/lib/types';
+import { isAbapUnitRoute } from '@/lib/test-runnability';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { readSpecSummary, specHandoverLine, specIsStale } from '@/lib/requirements-spec';
@@ -182,7 +183,8 @@ export default function DeliveryPage() {
   const { profile } = useUserProfile();
   const [project, setProject] = useState<Project | null>(null);
   const [runHistory, setRunHistory] = useState<RunTrendPoint[]>([]);
-  const isAbapCloud = (project?.extensibilityRoute || '').includes('ABAP Cloud');
+  // The route the project builds on — the decided target when one is on record (owner decision 13.12.2026).
+  const isAbapCloud = isAbapUnitRoute(project);
   // A count of tests that were never generated is not an integrity statement.
   // The integrity report used to read `|| 10` and `|| 92`, and because
   // `length === 0` is falsy a run that produced nothing at all still showed
@@ -381,7 +383,7 @@ export default function DeliveryPage() {
       const { default: JSZip } = await import('jszip');
       // SAP's synced name lists, so the package's identifier marks read them too (3.0.12).
       await loadSapNameLists();
-      const isAbapCloud = (project.extensibilityRoute || '').includes('ABAP Cloud');
+      const isAbapCloud = isAbapUnitRoute(project);
 
       // The entry names of a generated package come from the model, and the
       // archive is unpacked on the reader's machine. `bundleSource` decides

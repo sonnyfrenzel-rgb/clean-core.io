@@ -5,6 +5,7 @@ import type { ModelReceipt } from '@/lib/model-receipt';
 import { useUserProfile } from './useUserProfile';
 import type { Project, TestCase, TestSuite, CoverageEstimate, ManualTestRequirement } from '@/lib/types';
 import { PRODUCT_GEMINI_MODEL } from '@/lib/constants';
+import { isAbapUnitRoute } from '@/lib/test-runnability';
 import { engineVersionOfProject } from '@/lib/run-engine-version';
 import { storedCoverageEstimate, storedTestSuite } from '@/lib/test-suite-storage';
 import { parseModelJsonObject, retryNotice, unusableAnswerMessage, unusableFromModelError, type UnusableAnswer } from '@/lib/model-json';
@@ -106,7 +107,8 @@ export const useTestGeneration = (
     // meanwhile; Testing reads stale once a new Transformation replaces it.
     const testedPackage = packageDigest(project?.generatedCode);
     try {
-      const isAbapCloud = (project?.extensibilityRoute || '').includes('ABAP Cloud');
+      // The route the project builds on — the decided target when one is on record (owner decision 13.12.2026).
+      const isAbapCloud = isAbapUnitRoute(project);
 
       // Owner decision 03.10.2026: every scenario is asked where in the legacy
       // source it comes from, and the answer is checked against the source the
