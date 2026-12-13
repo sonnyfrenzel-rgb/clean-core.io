@@ -244,6 +244,16 @@ function todaysShape(sk: ProcessSkeleton, today: ProcessSkeleton, statements: re
     if (t) pairedToday.add(t.id);
   }
   const todayStep = (n: SkeletonNode) => (todayAt.get(at(n)) ?? []).find((x) => !NOT_A_STEP.has(x.kind) && x.kind !== 'loop' && !x.expandsTo);
+  // A `SELECT … ENDSELECT` loop without a level of its own is the read today draws (a read that iterates, 2.17 (b)),
+  // not a loop named "SELECT".
+  for (const n of sk.nodes) {
+    if (n.kind !== 'loop' || n.expandsTo || !n.anchor) continue;
+    const t = todayStep(n);
+    if (!t || (todayAt.get(at(n)) ?? []).some((x) => x.kind === 'loop')) continue;
+    n.kind = t.kind;
+    n.label = t.label;
+    n.detail = { ...structuredClone(t.detail ?? {}) };
+  }
   for (const n of [...sk.nodes].sort((a, b) => at(a) - at(b))) {
     if (NOT_A_STEP.has(n.kind) || n.kind === 'loop' || n.expandsTo) continue;
     // A step today draws on the same statement in another kind (a dialog box as a user task, an upload as an output):
@@ -642,6 +652,25 @@ function todaysFacets(sk: ProcessSkeleton, today: ProcessSkeleton, c: Engine4Con
       if (!from || !to || have.has(edgeKey(today, e))) continue;
       sk.edges.push({ ...structuredClone(e), from, to });
       have.add(edgeKey(today, e));
+    }
+  }
+  // The kind of a flow (`loop-back`, `conditional`, `default`) and its words are today's where today joins the same two
+  // elements by exactly one flow: an `ENDSELECT` loop's way back is a loop-back, not a sequence, as today draws it.
+  {
+    const between = new Map<string, SkeletonEdge[]>();
+    for (const e of today.edges) {
+      const k = `${statementKey(today, e.from)}>${statementKey(today, e.to)}`;
+      (between.get(k) ?? between.set(k, []).get(k)!).push(e);
+    }
+    const ours = new Map<string, number>();
+    for (const e of sk.edges) { const k = `${statementKey(sk, e.from)}>${statementKey(sk, e.to)}`; ours.set(k, (ours.get(k) ?? 0) + 1); }
+    for (const e of sk.edges) {
+      const k = `${statementKey(sk, e.from)}>${statementKey(sk, e.to)}`;
+      const t = between.get(k);
+      if (!t || t.length !== 1 || ours.get(k) !== 1 || e.kind === 'boundary' || t[0].kind === 'boundary') continue;
+      e.kind = t[0].kind;
+      e.condition = t[0].condition;
+      if (t[0].reason) e.reason = t[0].reason;
     }
   }
   const todaysReason = new Map<string, SkeletonEdge['reason']>();

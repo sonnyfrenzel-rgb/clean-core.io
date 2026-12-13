@@ -644,9 +644,44 @@ class ProcessBuilder {
   }
 
   /** Pass 3, one statement: what leaves the path, what it shows, reads, writes and calls. */
+  /**
+   * For today's steps (`todaysSteps`): what L6's own reading draws nothing for but today's map does, for B7 to keep
+   * where today draws it. Null where the statement is L6's to read.
+   */
+  private todaysStep(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] | null {
+    if (!this.todaysSteps) return null;
+    const refs = this.refsAt.get(s.index) ?? [];
+    switch (s.kind) {
+      case 'NewPage':
+      case 'Uline':
+      case 'Skip':
+      case 'Format':
+      case 'NewLine':
+        // List layout: today draws a list step on some of them (a `NEW-PAGE PRINT ON` that sends the list to the
+        // spool, a `ULINE` that opens a list block).
+        if (s.chain && s.chain.index > 0) return incoming;
+        return this.seq(this.emit(ctx, incoming, 'output', s, unitsOf(s.tokens)[0] ?? s.kind));
+      case 'With': {
+        // `WITH +cte AS ( SELECT … ) SELECT …`: a read of the tables its subqueries name.
+        const read = refs.find((r) => r.kind === 'table' && r.use === 'read');
+        return read ? this.seq(this.emit(ctx, incoming, 'read', s, read.name ?? 'WITH')) : incoming;
+      }
+      case 'Assignment': {
+        // ADBC: `lv = lo_stmt->execute_update( lv_sql ).` runs native SQL through a functional call in an assignment;
+        // today draws it as an opaque call, so the CATCH around it has its step.
+        const k = s.tokens.findIndex((t, i) => i > 0 && /^EXECUTE_(?:UPDATE|QUERY|DDL)$/i.test(t.text) && s.tokens[i - 1].text === '->' && s.tokens[i + 1]?.text === '(');
+        return k > 0 ? this.seq(this.emit(ctx, incoming, 'call-opaque', s, s.tokens[k].text.toUpperCase(), { detail: { nativeSql: true } })) : null;
+      }
+      default:
+        return null;
+    }
+  }
+
   private statementStep(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] {
     const u = unitsOf(s.tokens);
     const refs = this.refsAt.get(s.index) ?? [];
+    const asToday = this.todaysStep(ctx, incoming, s);
+    if (asToday) return asToday;
     switch (s.kind) {
       case 'Check': {
         incoming = this.headCalls(ctx, incoming, s);
@@ -733,16 +768,6 @@ class ProcessBuilder {
         }
         return this.seq(this.emit(ctx, incoming, 'output', s, u[1] ?? 'MESSAGE'));
       }
-      case 'NewPage':
-      case 'Uline':
-      case 'Skip':
-      case 'Format':
-      case 'NewLine':
-        // List layout: no step in L6's reading. Today draws a list step on some of them (a `NEW-PAGE PRINT ON` that
-        // sends the list to the spool, a `ULINE` that opens a list block); for today's steps (`todaysSteps`) an output
-        // that B7 keeps only where today draws one.
-        if (!this.todaysSteps || (s.chain && s.chain.index > 0)) return incoming;
-        return this.seq(this.emit(ctx, incoming, 'output', s, unitsOf(s.tokens).join(' ').split(' ')[0] ?? s.kind));
       case 'Write':
         // One node per written statement: the parts of a chain are one list line.
         if (s.chain && s.chain.index > 0) return incoming;
@@ -752,11 +777,6 @@ class ProcessBuilder {
       case 'Transfer':
       case 'ReadDataset':
         return this.seq(this.emit(ctx, incoming, 'output', s, u[2] ?? u[1] ?? s.kind));
-      case 'With':
-        // `WITH +cte AS ( SELECT … ) SELECT …`: a read of the tables its subqueries name; today draws it (854c7e288bb7).
-        if (!this.todaysSteps) return this.callStep(ctx, incoming, s);
-        if (!refs.some((r) => r.kind === 'table' && r.use === 'read')) return incoming;
-        return this.seq(this.emit(ctx, incoming, 'read', s, refs.find((r) => r.kind === 'table' && r.use === 'read')!.name ?? 'WITH'));
       case 'Select':
       case 'SelectLoop':
       case 'OpenCursor':
@@ -790,15 +810,8 @@ class ProcessBuilder {
       case 'CallCustomerFunction':
       case 'Receive':
         return this.seq(this.emit(ctx, incoming, 'service-task', s, u.slice(0, 3).join(' ')));
-      default: {
-        // ADBC (CR-07): `lv = lo_stmt->execute_update( lv_sql ).` runs native SQL through a functional call in an
-        // assignment; today draws it as an opaque call, so the CATCH around it has its step.
-        if (this.todaysSteps && s.kind === 'Assignment') {
-          const k = s.tokens.findIndex((t, i) => i > 0 && /^EXECUTE_(?:UPDATE|QUERY|DDL)$/i.test(t.text) && s.tokens[i - 1].text === '->' && s.tokens[i + 1]?.text === '(');
-          if (k > 0) return this.seq(this.emit(ctx, incoming, 'call-opaque', s, s.tokens[k].text.toUpperCase(), { detail: { nativeSql: true } }));
-        }
+      default:
         return this.callStep(ctx, incoming, s);
-      }
     }
   }
 
@@ -1154,7 +1167,7 @@ class ProcessBuilder {
     }
     // `CLEANUP` (for today's steps, `todaysSteps`; L6's own reading does not walk it): when an exception leaves the TRY
     // uncaught, the cleanup runs and the exception goes on — a boundary on the body's last call, the cleanup's steps,
-    // and an error end on the `CLEANUP` that passes the exception on (codex code-engine-04), never the flow after ENDTRY.
+    // and an error end on the `CLEANUP` that passes the exception on, never the flow after ENDTRY.
     for (const br of b.branches) {
       if (!this.todaysSteps || br.head === null || this.list[br.head].kind !== 'Cleanup' || !this.hasExecutable(br.children)) continue;
       const host = t.calls[t.calls.length - 1] ?? t.first;
