@@ -26,8 +26,47 @@ import { test as base } from '@playwright/test';
  * tests/test-helper-guard.spec.ts keeps every spec that uses `page` or
  * `context` on this import, and proves that the close fires `pagehide`.
  */
-export const test = base.extend({
+/**
+ * Analyze's start mode (ADR-146) plays its opening screen and its guide on the first open of a project in a browser —
+ * and every test's browser is a new one. A spec about something else would wait behind the opening or find the
+ * guide's card between the title and the answer, so in every context of the suite each project reads as opened and
+ * the guide as given. A spec about the start mode switches this off with `cc.test.start-mode = on` in `localStorage`
+ * (tests/analyze-start-mode-rendered.spec.ts); the product reads no such key.
+ */
+export function settleStartMode(): void {
+  try {
+    const marked = Storage.prototype as Storage & { __ccStartModeSettled?: boolean };
+    if (marked.__ccStartModeSettled) return;
+    marked.__ccStartModeSettled = true;
+    const original = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (this: Storage, key: string): string | null {
+      if (this === window.localStorage && original.call(this, 'cc.test.start-mode') !== 'on') {
+        if (key.startsWith('cc.analyze.opened.') || key === 'cc.analyze.guide.done') return '1';
+      }
+      return original.call(this, key);
+    };
+  } catch {
+    // no storage in this frame: nothing to settle
+  }
+}
+
+export const test = base.extend<object, object>({
+  // Contexts a spec makes itself (`browser.newContext()`, `browser.newPage()`) are settled as well.
+  browser: [
+    async ({ browser }, use) => {
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (...args: Parameters<typeof browser.newContext>) => {
+        const made = await newContext(...args);
+        await made.addInitScript(settleStartMode);
+        return made;
+      };
+      await use(browser);
+      browser.newContext = newContext;
+    },
+    { scope: 'worker' },
+  ],
   context: async ({ context }, use) => {
+    await context.addInitScript(settleStartMode);
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Playwright's `use`, not React's
     await use(context);
     for (const page of context.pages()) {
