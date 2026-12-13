@@ -47,7 +47,7 @@ import { accessUseOfKind, calmRecommendation, findingRows, kindLabel, SEVERITY_O
 import { screenProgramText } from '@/lib/sensitive-text';
 import { withoutUnapprovedMoney } from '@/lib/money-honesty';
 import { successorSource, SUCCESSOR_SOURCE_LABEL } from '@/lib/successor-source';
-import { sapNamesForDisplay, TARGET_EDITION_NAMES } from '@/lib/sap-naming';
+import { CLOUD_ERP_PRIVATE, PUBLIC_EDITION, sapNamesForDisplay, TARGET_EDITION_NAMES } from '@/lib/sap-naming';
 import { decisionQuestion } from '@/lib/decision-options';
 import { CLEAN_CORE_LEVEL } from '@/lib/clean-core-level';
 import { findingPlaces, linkSteps, severityRank, stepWords, type StepLinks } from '@/lib/analysis-report-links';
@@ -386,11 +386,15 @@ const shortDigest = (sha: string | null) => (sha && sha.length > 20 ? `${sha.sli
 /**
  * The engine's recommendation as a report quotes it: without shouting (`calmRecommendation`), the platform names as
  * the reader sees them today, and the edition the run bound named where the engine wrote a generic "S/4HANA Cloud".
- * Display only — the signed wording is in the audit pack.
+ * The edition names an older engine wrote ("S/4HANA Private Cloud", "S/4HANA Public Cloud", "S/4HANA Cloud (Public
+ * Edition)") read by today's names; an edition named outright is never renamed to the bound one. The route's reasons
+ * are quoted the same way. Display only — the signed wording is in the audit pack.
  */
 export function reportRecommendation(text: string, target: 'public' | 'private' | null): string {
-  let out = sapNamesForDisplay(calmRecommendation(String(text ?? '')));
-  if (target) out = out.replace(/(?:SAP )?S\/4HANA Cloud(?!,? (?:Public|Private))/g, TARGET_EDITION_NAMES[target]);
+  let out = sapNamesForDisplay(calmRecommendation(String(text ?? '')))
+    .replace(/(?:SAP )?S\/4HANA Private Cloud/g, CLOUD_ERP_PRIVATE)
+    .replace(/(?:SAP )?S\/4HANA (?:Public Cloud|Cloud \(Public Edition\))/g, PUBLIC_EDITION);
+  if (target) out = out.replace(/(?:SAP )?S\/4HANA Cloud(?!,? \(?(?:Public|Private))/g, TARGET_EDITION_NAMES[target]);
   return out;
 }
 
@@ -1213,9 +1217,9 @@ export function handoverDocument(input: HandoverInput, options: HandoverOptions 
           ['Proposed route', input.route.route],
           ['Target artefact', input.route.artefact],
           ['Confidence', `${input.route.confidence} % — the router's, from the findings it counts`],
-          ['Why', input.route.rationale],
-          ...(input.route.holdsIf.length ? [['Holds if', input.route.holdsIf.join(' · ')]] : []),
-          ...(input.route.limits.length ? [['Limits', input.route.limits.join(' ')]] : []),
+          ['Why', reportRecommendation(input.route.rationale, target)],
+          ...(input.route.holdsIf.length ? [['Holds if', input.route.holdsIf.map((t) => reportRecommendation(t, target)).join(' · ')]] : []),
+          ...(input.route.limits.length ? [['Limits', input.route.limits.map((t) => reportRecommendation(t, target)).join(' ')]] : []),
         ],
       });
     }

@@ -281,6 +281,24 @@ test.describe('findings — and what replaces them', () => {
     expect(reportRecommendation('REPLACE IMMEDIATELY with official SAP released APIs. Do NOT perform direct writes in S/4HANA.', 'private')).toBe('Replace with released SAP APIs. Do not perform direct writes in S/4HANA.');
     expect(reportRecommendation('Map it to an IAM app in S/4HANA Cloud.', 'private')).toBe('Map it to an IAM app in SAP Cloud ERP Private.');
   });
+
+  test('the route\'s reasons are quoted the same way: an older engine\'s edition names read by today\'s', () => {
+    const base = exampleInput();
+    const input: HandoverInput = {
+      ...base,
+      route: {
+        ...base.route!,
+        rationale: 'Direct writes to standard SAP tables are strictly prohibited in S/4HANA Public Cloud. Do NOT write.',
+        holdsIf: ['S/4HANA Private Cloud deployment model selected — Tier-2 unreleased API wrapping is available.'],
+        limits: ['Map it in S/4HANA Cloud.'],
+      },
+    };
+    const text = allText(input, opts(PRESET_CHAPTERS.complete));
+    expect(text).toContain('SAP Cloud ERP Private deployment model selected');
+    expect(text).toContain('strictly prohibited in SAP S/4HANA Cloud Public Edition. Do not write.');
+    expect(text).toContain('Map it in SAP Cloud ERP Private.');
+    expect(text).not.toMatch(/S\/4HANA (?:Public|Private) Cloud|Do NOT/);
+  });
 });
 
 test.describe('the pages', () => {
@@ -317,6 +335,31 @@ test.describe('the pages', () => {
     expect(parts.length).toBe(split.length);
     expect(parts.every((t) => t.head.join() === 'A,B')).toBe(true);
     expect(parts.reduce((n, t) => n + t.rows.length, 0)).toBe(120);
+  });
+
+  test('the executive summary of Z_MM_PO_APPROVAL is estimated to fit one sheet in every preset, the decision box with it', () => {
+    // 3.5.9: the process handover spilled the decision box alone onto a third sheet. The mockup (doc-2-summary) has
+    // the answer, the figures, the waterfall, levels and route, and the decision on one sheet.
+    const input = exampleInput();
+    for (const preset of HANDOVER_PRESETS) {
+      const pages = paginateReport(handoverDocument(input, opts(PRESET_CHAPTERS[preset]))).filter((p) => p.chapter === 'summary');
+      expect(pages.length, preset).toBe(1);
+      expect(pages[0].blocks.map((b) => b.k), preset).toContain('decision');
+      expect(pages[0].blocks.map((b) => b.k), preset).toContain('waterfall');
+    }
+  });
+
+  test('a block drawn as nothing takes no gap: the provenance mark under the chapter title costs no room', () => {
+    const doc = handoverDocument(exampleInput(), opts(PRESET_CHAPTERS.process));
+    const summary = doc.chapters[0];
+    const blocks = reportBlocks(summary);
+    expect(blocks.some((b) => b.k === 'mark')).toBe(true);
+    // A budget that holds exactly the drawn blocks and their gaps: with a gap charged for the mark it would not fit.
+    const heights = (b: ReportBlock) => (b.k === 'mark' ? 0 : 20);
+    const drawn = blocks.filter((b) => b.k !== 'mark').length;
+    const exact = drawn * 20 + (drawn - 1) * 10;
+    const pages = paginateReport({ ...doc, chapters: [summary] }, { heightOf: heights, budget: exact }).filter((p) => p.chapter === 'summary');
+    expect(pages.length).toBe(1);
   });
 });
 

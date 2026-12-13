@@ -126,7 +126,7 @@ function Waterfall({ b }: { b: Extract<ReportBlock, { k: 'waterfall' }> }) {
       <WaterRow label="Clean core score" sub="" value={String(b.score)} strong>
         <span className={`absolute inset-y-[3px] left-0 rounded-[2px] ${band.bg}`} style={{ width: pct(b.score) }} />
       </WaterRow>
-      {b.note ? <p className="m-0 mt-1 rs-note leading-snug text-cc-ink-muted">{b.note}</p> : null}
+      {b.note ? <p className="m-0 mt-1 rs-micro leading-snug text-cc-ink-muted">{b.note}</p> : null}
     </div>
   );
 }
@@ -135,10 +135,10 @@ function WaterRow({ label, sub, value, strong = false, children }: { label: stri
   return (
     <div className="grid grid-cols-[38%_minmax(0,1fr)_3.2rem] items-center gap-3">
       <div className="min-w-0">
-        <p className={`m-0 rs-note leading-tight ${strong ? 'font-bold' : ''}`}>{label}</p>
-        {sub ? <p className="m-0 font-cc-mono rs-fine leading-tight text-cc-ink-muted">{sub}</p> : null}
+        <p className={`m-0 rs-fine leading-tight ${strong ? 'font-bold' : ''}`}>{label}</p>
+        {sub ? <p className="m-0 font-cc-mono rs-micro leading-tight text-cc-ink-muted">{sub}</p> : null}
       </div>
-      <div className="relative h-[18px]">{children}</div>
+      <div className="relative h-4">{children}</div>
       <span className={`text-right font-cc-mono text-[12px] ${strong ? 'font-bold' : ''}`}>{value}</span>
     </div>
   );
@@ -184,7 +184,7 @@ function Levels({ b }: { b: Extract<ReportBlock, { k: 'levels' }> }) {
       ) : (
         <p className="m-0 rs-note text-cc-ink-muted">Not determined — the lookup did not answer.</p>
       )}
-      <p className="m-0 rs-text">{b.sentence}</p>
+      <p className="m-0 rs-note leading-snug">{b.sentence}</p>
     </div>
   );
 }
@@ -301,7 +301,7 @@ function Cards({ b }: { b: Extract<ReportBlock, { k: 'cards' }> }) {
 
 function Decision({ b }: { b: Extract<ReportBlock, { k: 'decision' }> }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 rounded-[10px] border-2 border-cc-ink px-4 py-3" data-report-decision="">
+    <div className="grid grid-cols-[minmax(0,1fr)_13rem] gap-4 rounded-[10px] border-2 border-cc-ink px-4 py-3" data-report-decision="">
       <div className="min-w-0">
         <p className="m-0 flex items-center gap-2 text-[11px] font-bold tracking-[0.08em] text-cc-ink-muted uppercase">
           <span aria-hidden="true" className="inline-block size-[10px] rounded-full border-2 border-cc-ink-muted" />
@@ -309,7 +309,7 @@ function Decision({ b }: { b: Extract<ReportBlock, { k: 'decision' }> }) {
         </p>
         <p className="m-0 mt-1 text-[14px] leading-snug font-bold">{b.question}</p>
         {b.blockers.length ? (
-          <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0 rs-text leading-snug">
+          <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0 rs-note leading-snug">
             {b.blockers.map((x, i) => (
               <li key={i} className="flex gap-2">
                 <span aria-hidden="true" className="mt-1 inline-block size-[7px] shrink-0 bg-cc-ink" />
@@ -321,13 +321,13 @@ function Decision({ b }: { b: Extract<ReportBlock, { k: 'decision' }> }) {
             {b.more ? <li className="text-cc-ink-muted">and {b.more} more</li> : null}
           </ul>
         ) : (
-          <p className="m-0 mt-2 rs-text text-cc-ink-muted">No open question blocks the decision.</p>
+          <p className="m-0 mt-2 rs-note text-cc-ink-muted">No open question blocks the decision.</p>
         )}
       </div>
       <div className="min-w-0 border-l border-cc-line pl-4">
         <p className="m-0 text-[11px] font-bold tracking-[0.08em] text-cc-brand-strong uppercase">Next step</p>
-        <p className="m-0 mt-1 rs-emphasis leading-snug font-bold">{b.next}</p>
-        {b.nextDetail ? <p className="m-0 mt-1 text-[12px] text-cc-ink-muted">{b.nextDetail}</p> : null}
+        <p className="m-0 mt-1 text-[12px] leading-snug font-bold">{b.next}</p>
+        {b.nextDetail ? <p className="m-0 mt-1 rs-fine leading-snug text-cc-ink-muted">{b.nextDetail}</p> : null}
       </div>
     </div>
   );
@@ -465,7 +465,7 @@ export function ReportBlockView({ b }: { b: ReportBlock }) {
               ) : null}
             </>
           ) : null}
-          <p className="m-0 rs-text leading-snug">{b.sentence}</p>
+          <p className="m-0 rs-note leading-snug">{b.sentence}</p>
         </div>
       );
     case 'decision':
