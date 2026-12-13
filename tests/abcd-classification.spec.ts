@@ -490,7 +490,7 @@ test.describe('the level of a use: read, write, type reference, own table', () =
     const batch = read('lib/abap/classify-batch.ts');
     expect(route).toContain('classifyObjectEntries(entries, readKey, lookup)');
     expect(batch).toMatch(/gradeSapObjectUse\(name, use, readKey, lookup\)/);
-    expect(batch).not.toMatch(/gradeSapObject\(/);
+    expect(batch).not.toMatch(/\bgradeSapObject\(/);
     // With the engine version measured (KORPUS_ENGINE_VERSION; unset, the release's) — the route's `engineVersion` option.
     expect(comparison).toMatch(/gradeSapObjectUse\(name, uses\.get\(name\) \?\? null, undefined, \{ engineVersion: ENGINE_VERSION \}\)/);
     expect(comparison).not.toMatch(/\bgradeSapObject\(/);

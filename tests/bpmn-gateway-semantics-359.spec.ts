@@ -412,4 +412,17 @@ test.describe('the run variants read the 3.5.9 conditions as they read the old o
     expect(Object.keys(before).sort()).toEqual(['declared', 'p_alv', 'p_bdc', 'p_down', 'p_mail', 'p_rfc', 'p_upd']);
     expect(variants(NEW)).toEqual(before);
   });
+
+  test('an OR inside one operand of an AND leaves the switch in another; an OR outside every parenthesis takes it', () => {
+    // QA review of ecb34036be57 (1d0127a86654): the whole condition was given up on the first `OR` anywhere in it.
+    const source = ['REPORT zcc_q.', 'PARAMETERS: p_mail AS CHECKBOX DEFAULT abap_true,', '            p_x AS CHECKBOX,', '            p_y AS CHECKBOX.', ''].join(String.fromCharCode(10));
+    const modelOf = (condition: string) =>
+      ({ elements: [{ id: 'a', branches: [{ to: 'b', condition }] }, { id: 'b', branches: [] }] }) as unknown as Parameters<typeof readRunSwitches>[1];
+    const named = (condition: string) => readRunSwitches(source, modelOf(condition)).map((s) => s.name).sort();
+    expect(named("p_mail = abap_true AND ( status = 'A' OR status = 'B' )")).toEqual(['p_mail']);
+    expect(named("( status = 'A' OR status = 'B' ) AND NOT ( p_mail = abap_true )")).toEqual(['p_mail']);
+    // ABAP's AND binds tighter: `p_mail OR ( p_x AND p_y )` holds with p_x and p_y off, and with p_mail off.
+    expect(named('p_mail = abap_true OR p_x = abap_true AND p_y = abap_true')).toEqual([]);
+    expect(named("p_mail = abap_true AND ( p_x = abap_true OR p_y = abap_true )")).toEqual(['p_mail']);
+  });
 });

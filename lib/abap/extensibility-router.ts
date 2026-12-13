@@ -643,7 +643,9 @@ export function routeExtensibility(
    * sentence says what was not read; nothing found in the part that was read
    * is no finding about the rest. Classic list output alone caps nothing: it
    * reads or writes no SAP object. It is still named on the ABAP Cloud track,
-   * which has no list processing.
+   * which has no list processing — in the checkpoint and the track's fit
+   * whatever else was found, not only when nothing was; a capped track names
+   * only the material gap.
    */
   const reads359 = engineReads359Apply(engineVersion);
   const materialGaps = (coverage?.gaps ?? []).filter((g) => MATERIAL_COVERAGE_GAPS[g.gap]);
@@ -1121,11 +1123,11 @@ export function routeExtensibility(
       checkpointName: legacyRule ? 'In-App Developer Extensibility (Tier 1)' : 'In-App Developer Extensibility (ABAP Cloud)',
       question: 'Is the logic compatible with strict ABAP Cloud (RAP) on the S/4HANA stack?',
       evaluation: (needsBtp
-        ? `Partial compatibility. What was found — ${btpTriggerList} — cannot run unchanged on the strict ABAP Cloud stack and has to be replaced or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${commitSentence}`
+        ? `Partial compatibility. What was found — ${btpTriggerList} — cannot run unchanged on the strict ABAP Cloud stack and has to be replaced or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${commitSentence}${listOutputSentence}`
         : standardWritesOnStack
-        ? `Partial compatibility. ${standardWrites.length} direct write(s) to SAP standard tables cannot run unchanged on ABAP Cloud; they have to be replaced by ${standardWriteRemedy}.${commitSentence}`
+        ? `Partial compatibility. ${standardWrites.length} direct write(s) to SAP standard tables cannot run unchanged on ABAP Cloud; they have to be replaced by ${standardWriteRemedy}.${commitSentence}${listOutputSentence}`
         : onStackRework
-        ? `Partial compatibility. What was found — ${reworkList} — does not run unchanged on ABAP Cloud${reworkCheckpoint}`
+        ? `Partial compatibility. What was found — ${reworkList} — does not run unchanged on ABAP Cloud${reworkCheckpoint}${listOutputSentence}`
         : capUnassessed
         ? `Partial compatibility. ${notAssessedSentence} In the part that was read, standard reads and helper logic can be modernized using RAP CDS views and classes.`
         : `High compatibility. Standard reads and helper logic can be directly modernized using RAP CDS views and classes.${listOutputSentence}`)
@@ -1176,11 +1178,11 @@ export function routeExtensibility(
     fitDetails: modificationBlocks
       ? `Not reachable as it stands. ${modifications.length} core modification(s) sit inside SAP standard code and have to be reset via SPAU before any ABAP Cloud target applies.`
       : needsBtp
-      ? `Requires refactoring: ${btpTriggerList} must be replaced with released APIs or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}`
+      ? `Requires refactoring: ${btpTriggerList} must be replaced with released APIs or decoupled.${standardWritesAlwaysNamed ? standardWritesTooSentence : ''}${listOutputSentence}`
       : standardWritesOnStack
-      ? `Requires refactoring: ${standardWrites.length} direct write(s) to SAP standard tables must be replaced by ${standardWriteRemedy}.`
+      ? `Requires refactoring: ${standardWrites.length} direct write(s) to SAP standard tables must be replaced by ${standardWriteRemedy}.${listOutputSentence}`
       : onStackRework
-      ? reworkFit
+      ? `${reworkFit}${listOutputSentence}`
       : capUnassessed
       ? `${notAssessedSentence} In the part that was read, nothing was found that keeps the code off ABAP Cloud.`
       : `Excellent fit. On-stack RAP execution provides high performance and direct access to standard released views.${listOutputSentence}`,
