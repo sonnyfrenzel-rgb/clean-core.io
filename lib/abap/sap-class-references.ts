@@ -1,5 +1,7 @@
 import { references, type Reference, type ReferenceKind } from '../engine4/references';
 import { gradeSapObject } from './catalog-service';
+import type { LevelRuleOptions } from './abcd-classification';
+import type { PartnerClassificationRef } from './partner-classification';
 import { parsedSourceOf } from './statement-reader';
 
 /**
@@ -23,14 +25,26 @@ const CLASS_KINDS: ReadonlySet<ReferenceKind> = new Set<ReferenceKind>(['class',
 
 export type SapClassKind = 'class' | 'interface' | 'classOrInterface' | 'exception';
 
-/** One SAP class, interface or exception class the source names, graded C or D. */
+/**
+ * One SAP class, interface or exception class the source names, graded C or D — and, from engine 3.5.8
+ * (`ENGINE_READS_358_FROM`, `rule358`), also one SAP lists `notToBeReleased` beside `classicAPI` (B, `reading:
+ * 'classic'`), one SAP lists as deprecated (A, `reading: 'deprecated'`), and a partner's object its partner's file
+ * lists as noAPI (D, `partner` set).
+ */
 export interface SapClassReference {
   /** Upper-cased. */
   name: string;
   /** What the syntax says it is; `classOrInterface` where it does not say (`TYPE REF TO x`, `x=>m`). */
   kind: SapClassKind;
-  /** C or D — never written into a finding. */
-  grade: 'C' | 'D';
+  /** The level — never written into a finding. A and B only from engine 3.5.8, with `reading` set. */
+  grade: 'A' | 'B' | 'C' | 'D';
+  /**
+   * From engine 3.5.8: which finding the reference becomes — `classic` (a classic API SAP will not release for
+   * ABAP Cloud) or `deprecated` (deprecated, keeping its classification). Absent: the `unreleased-class` finding.
+   */
+  reading?: 'classic' | 'deprecated';
+  /** From engine 3.5.8: the partner whose file decided — the statement is the partner's, never SAP's. */
+  partner?: PartnerClassificationRef;
   /** SAP's verbatim state behind the grade (`notToBeReleased`, `deprecated`, `noAPI`); absent for the residual C. */
   state?: string;
   /** Every line the object stands on, ascending, without repeats. */
@@ -65,9 +79,17 @@ function narrower(a: SapClassKind, b: SapClassKind): SapClassKind {
 /**
  * Every SAP class, interface and exception class the source names that SAP's files grade at level C or D, one entry
  * per object, in the order the objects first appear. `catalogSnapshot` is the catalog the run reads
- * (`buildAbapEvidence`'s own argument); omitted, the default file.
+ * (`buildAbapEvidence`'s own argument); omitted, the default file. `options.rule` is the edition of the level rule
+ * the run's engine reads — the engine always passes it, so a run of an older engine keeps the references it signed
+ * whatever rule the release defaults to. From engine 3.5.8 (`rule358`) the classic, deprecated and partner entries
+ * described at `SapClassReference` join, and `options.partner` reads the partner classifications.
  */
-export function readSapClassReferences(code: string, catalogSnapshot?: string): SapClassReference[] {
+export function readSapClassReferences(
+  code: string,
+  catalogSnapshot?: string,
+  options: { rule?: LevelRuleOptions; partner?: boolean } = {},
+): SapClassReference[] {
+  const rule = options.rule ?? {};
   const byName = new Map<string, SapClassReference>();
   const graded = new Map<string, ReturnType<typeof gradeSapObject>>();
   for (const ref of staticExternalReferences(code)) {
@@ -75,11 +97,19 @@ export function readSapClassReferences(code: string, catalogSnapshot?: string): 
     const name = ref.name!;
     let g = graded.get(name);
     if (!g) {
-      g = gradeSapObject(name, catalogSnapshot);
+      g = gradeSapObject(name, catalogSnapshot, { rule, ...(options.partner ? { partner: true } : {}) });
       graded.set(name, g);
     }
-    if (g.grade !== 'C' && g.grade !== 'D') continue;
     if (g.provenance !== 'catalog' && g.provenance !== 'catalog-residual') continue;
+    // From 3.5.8: what the rule no longer grades C or D still says something the finding list needs.
+    const reading: SapClassReference['reading'] = !rule.rule358 || g.partnerClassification
+      ? undefined
+      : g.cloudView === 'deprecated'
+        ? 'deprecated'
+        : g.grade === 'B' && g.cloudView === 'not-usable'
+          ? 'classic'
+          : undefined;
+    if (g.grade !== 'C' && g.grade !== 'D' && !reading) continue;
     const held = byName.get(name);
     if (held) {
       if (!held.lines.includes(ref.row)) held.lines.push(ref.row);
@@ -89,8 +119,10 @@ export function readSapClassReferences(code: string, catalogSnapshot?: string): 
       byName.set(name, {
         name,
         kind: ref.kind as SapClassKind,
-        grade: g.grade,
+        grade: g.grade as SapClassReference['grade'],
         ...(g.state ? { state: g.state } : {}),
+        ...(reading ? { reading } : {}),
+        ...(g.partnerClassification ? { partner: g.partnerClassification } : {}),
         lines: [ref.row],
         uses: [ref.use],
       });

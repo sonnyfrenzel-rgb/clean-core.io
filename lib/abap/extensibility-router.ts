@@ -196,6 +196,8 @@ const KIND_LABELS: Record<string, string> = {
   'dataset-io': 'files on the application server',
   // The kind of 3.4.0 (`ENGINE_READS_340_FROM`, `evidence-model.ts`).
   'unreleased-class': 'SAP classes and interfaces not released for ABAP Cloud',
+  // The kind of 3.5.8 (`ENGINE_READS_358_FROM`, `evidence-model.ts`): information, never rework.
+  'deprecated-api': 'SAP objects SAP lists as deprecated',
 };
 
 const labelFor = (kind: string) => KIND_LABELS[kind] ?? kind;
