@@ -87,15 +87,55 @@ export const RELEASE_FILES: Record<string, string> = {
   'btp-latest': `${RAW_BASE}/objectReleaseInfo_BTPLatest.json`, // SAP BTP ABAP environment
   // Pinned PCE releases. The clean core level of an object is release-dependent:
   // something released in 2025 is still unreleased against a 2023 target.
+  'pce-2025-2': `${RAW_BASE}/objectReleaseInfo_PCE2025_2.json`, // 2025 FPS02 (owner decision 13.12.2026)
   'pce-2025-1': `${RAW_BASE}/objectReleaseInfo_PCE2025_1.json`,
   'pce-2025-0': `${RAW_BASE}/objectReleaseInfo_PCE2025_0.json`,
   'pce-2023-3': `${RAW_BASE}/objectReleaseInfo_PCE2023_3.json`,
   // formatVersion 2 - classicAPI / noAPI classification (see CrClassificationFile).
   'classifications-sap': `${RAW_BASE}/objectClassifications_SAP.json`,
+  // formatVersion 2 as well, but a DIRECTORY of files, one per partner namespace
+  // (objectClassifications_<NS>.json) - see PARTNER_RELEASE below.
+  'classifications-partner': `${RAW_BASE}/partner/`,
 };
 
 /** Registry keys whose file uses the formatVersion 2 classification schema. */
 export const CLASSIFICATION_RELEASES = new Set(['classifications-sap']);
+
+/* ---------- partner classifications (owner decision 13.12.2026) ---------- */
+
+/**
+ * `src/partner/` holds one formatVersion 2 file per partner namespace -
+ * objectClassifications_EBY.json for /EBY/, objectClassifications_OTX.json for
+ * /OTX/ and so on. A partner generates its file with SAP's report
+ * SYCM_API_CLASSIFICATION_MANAGR (SAP Note 3630552) and offers it to SAP as a
+ * pull request; SAP merges it. So the statement in each file is the PARTNER's
+ * classification of its own objects, merged by SAP - never SAP's own. Every
+ * surface that shows a grade from it says so (`partner-classification.ts`).
+ *
+ * SAP's README requires each file to list "only objects in own namespace". The
+ * normalizer enforces that rather than trusting it: an entry outside the file's
+ * own namespace is dropped and named in `meta.files[].rejected`, so a partner
+ * file can never speak for an SAP object, a customer object or another
+ * partner's namespace.
+ */
+export const PARTNER_RELEASE = 'classifications-partner';
+
+/** The repository path of the partner directory, for the GitHub contents API. */
+export const PARTNER_DIR_PATH = 'src/partner';
+
+/** File names the sync accepts from the partner directory; the capture is the namespace. */
+export const PARTNER_FILE_NAME = /^objectClassifications_([A-Z0-9]{1,30})\.json$/;
+
+/** SAP's template in the same directory: `{ "formatVersion": "2" }` and nothing else. */
+export const PARTNER_TEMPLATE_FILE = 'objectClassifications_NAMESPACE.json';
+
+/** Repository coordinates; the sync fetches every file at one resolved commit. */
+export const CR_REPO = 'SAP/abap-atc-cr-cv-s4hc';
+
+/** The raw URL of a registry entry at a pinned commit (the registry itself names `main`). */
+export function rawUrlAtCommit(registryUrl: string, commit: string): string {
+  return registryUrl.replace('/abap-atc-cr-cv-s4hc/main/', `/abap-atc-cr-cv-s4hc/${commit}/`);
+}
 
 /* ---------- normalized, compact artifact ---------- */
 
@@ -112,6 +152,18 @@ export interface NormalizedEntry {
   conceptNote?: string;                // successorClassification === 'concept'
   appComponent?: string;
   labels?: string[];                   // classification file only
+  /** Partner artifact only: the namespace whose file states this entry, e.g. 'EBY'. */
+  partner?: string;
+}
+
+/** One partner file as the partner artifact records it. */
+export interface PartnerFileMeta {
+  file: string;          // objectClassifications_EBY.json
+  namespace: string;     // EBY
+  sha256: string;        // of the raw file SAP served
+  entries: number;       // entries kept
+  /** Entries dropped because they lie outside the file's own namespace. */
+  rejected?: string[];
 }
 
 export interface CloudificationArtifact {
@@ -122,6 +174,14 @@ export interface CloudificationArtifact {
     fetchedAt: string;     // ISO
     sourceSha256: string;  // hash of the raw file for traceability
     entryCount: number;
+    /**
+     * The upstream commit the files were fetched at (since 13.12.2026). Written
+     * by the sync with the content; a commit that changes nothing in a file does
+     * not rewrite it, so this is the commit the content was last taken from.
+     */
+    commit?: string;
+    /** Partner artifact only: every partner file, with its own digest. */
+    files?: PartnerFileMeta[];
   };
   /** objectName (UPPER) -> entry. Filtered to relevant tadir types. */
   entries: Record<string, NormalizedEntry>;
@@ -226,6 +286,86 @@ export function normalizeClassificationFile(
     },
     entries,
   };
+}
+
+/**
+ * One raw partner file as the sync fetched it. `raw` is the parsed JSON, not yet
+ * trusted - `normalizePartnerFiles` checks its shape.
+ */
+export interface RawPartnerFile {
+  file: string;
+  raw: unknown;
+  sha256: string;
+}
+
+/**
+ * The partner directory as ONE artifact (`cloudification-repo.classifications-partner.json`),
+ * same shape as the other two so the sync, the change detection and the catalog
+ * service stay on one code path. Each entry carries the namespace of the file
+ * that states it (`partner`), and `meta.files` the digest of every file.
+ *
+ * `meta.sourceSha256` is the directory's digest, taken by the sync over
+ * `partnerDirectoryDigestInput` (this module stays free of imports).
+ *
+ * Fails loudly - throws - on a file name the registry does not accept, on a file
+ * without `objectClassifications[]` (SAP's template excepted), and on a key two
+ * files claim. Drops, and records in `meta.files[].rejected`, an entry outside
+ * its file's own namespace.
+ */
+export function normalizePartnerFiles(
+  files: RawPartnerFile[],
+  meta: { source: string; sourceSha256: string; commit?: string },
+): CloudificationArtifact {
+  const entries: Record<string, NormalizedEntry> = {};
+  const fileMeta: PartnerFileMeta[] = [];
+
+  for (const f of [...files].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))) {
+    if (f.file === PARTNER_TEMPLATE_FILE) continue;
+    const m = PARTNER_FILE_NAME.exec(f.file);
+    if (!m) throw new Error(`Unexpected partner file name '${f.file}' - expected objectClassifications_<NAMESPACE>.json.`);
+    const namespace = m[1];
+    const file = f.raw as CrClassificationFile;
+    if (!file || typeof file !== 'object' || !Array.isArray(file.objectClassifications)) {
+      throw new Error(`Unexpected schema in partner file '${f.file}' (missing objectClassifications[]) - repo format may have changed.`);
+    }
+    const one = normalizeClassificationFile(file, { source: f.file, release: PARTNER_RELEASE, sourceSha256: f.sha256 });
+    const prefix = `/${namespace}/`;
+    const rejected: string[] = [];
+    let kept = 0;
+    for (const [key, entry] of Object.entries(one.entries)) {
+      if (!key.startsWith(prefix) || key.length <= prefix.length) {
+        rejected.push(key);
+        continue;
+      }
+      if (entries[key]) throw new Error(`Partner object ${key} is listed by both '${entries[key].partner}' and '${namespace}'.`);
+      entries[key] = { ...entry, partner: namespace };
+      kept += 1;
+    }
+    fileMeta.push({ file: f.file, namespace, sha256: f.sha256, entries: kept, ...(rejected.length ? { rejected: rejected.sort() } : {}) });
+  }
+
+  return {
+    meta: {
+      source: meta.source,
+      release: PARTNER_RELEASE,
+      formatVersion: '2',
+      fetchedAt: new Date().toISOString(),
+      sourceSha256: meta.sourceSha256,
+      entryCount: Object.keys(entries).length,
+      ...(meta.commit ? { commit: meta.commit } : {}),
+      files: fileMeta,
+    },
+    entries,
+  };
+}
+
+/** The digest input of the partner directory: every file's name and digest, in name order, one per line. */
+export function partnerDirectoryDigestInput(files: Array<{ file: string; sha256: string }>): string {
+  return [...files]
+    .filter((f) => f.file !== PARTNER_TEMPLATE_FILE)
+    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .map((f) => `${f.file}:${f.sha256}`)
+    .join('\n');
 }
 
 /* ---------- released class names for the body guard of the transformation (acceptance run 4) ---------- */

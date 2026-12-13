@@ -1,0 +1,8213 @@
+{
+ "meta": {
+  "source": "https://raw.githubusercontent.com/SAP/abap-atc-cr-cv-s4hc/main/src/partner/",
+  "release": "classifications-partner",
+  "formatVersion": "2",
+  "fetchedAt": "2026-12-13T12:13:47.540Z",
+  "sourceSha256": "cb2908b592f1ea44e97a7166d1c7bcd49bcec1606676d23fba52b3aef2001f22",
+  "entryCount": 1409,
+  "commit": "b59b7b986098db4d7fb385f90ad4a0fca18dfe7d",
+  "files": [
+   {
+    "file": "objectClassifications_CDE.json",
+    "namespace": "CDE",
+    "sha256": "af882e0e0c81fd7f541bc7f0abf085f936b32c12671d6171c2d25ccb4929de71",
+    "entries": 7
+   },
+   {
+    "file": "objectClassifications_CLR.json",
+    "namespace": "CLR",
+    "sha256": "fecac23f361d7d5a7b97b4e37d26ef6a1cd8fb81b63912f69251d7f622b2743d",
+    "entries": 30
+   },
+   {
+    "file": "objectClassifications_COCKPIT.json",
+    "namespace": "COCKPIT",
+    "sha256": "6c06465054fcaa25cf6142206d0eceb6f7206a3ff4496830726fc2c829c40acc",
+    "entries": 11
+   },
+   {
+    "file": "objectClassifications_CONLUTIO.json",
+    "namespace": "CONLUTIO",
+    "sha256": "dbbc3092f96bfc44522db7c520edefa6a4b4b6ed4af0b958adf828c15f3fd4b2",
+    "entries": 1
+   },
+   {
+    "file": "objectClassifications_EBY.json",
+    "namespace": "EBY",
+    "sha256": "77ad37180ee59f3aa137119a047360c072ef1c72a51dc3a33d1c963108881de3",
+    "entries": 4
+   },
+   {
+    "file": "objectClassifications_ENSX.json",
+    "namespace": "ENSX",
+    "sha256": "2f5b6964ec07d71432100505a8a225079e897ca5850036cb9cb93ed7c3b1f73d",
+    "entries": 5
+   },
+   {
+    "file": "objectClassifications_EYINTINV.json",
+    "namespace": "EYINTINV",
+    "sha256": "90333c892d355228f248128720a97b028c4e372d375f54fafb5da5be18a16cec",
+    "entries": 15
+   },
+   {
+    "file": "objectClassifications_FINATO.json",
+    "namespace": "FINATO",
+    "sha256": "68dd38d2e2d779199c9240bc1c91d863a6a1d7e90ff7a8d337e7b01f127f48fc",
+    "entries": 13
+   },
+   {
+    "file": "objectClassifications_HYCORE.json",
+    "namespace": "HYCORE",
+    "sha256": "999f88224d85f55800b6b3d8658e03e1ea754f3c9999055db951218be0ca56e0",
+    "entries": 12
+   },
+   {
+    "file": "objectClassifications_HYPUBSUB.json",
+    "namespace": "HYPUBSUB",
+    "sha256": "54d8a77b94447d573a0b8b0cc576d9f7966aa129c6cf409b465dc1bf704e3170",
+    "entries": 2
+   },
+   {
+    "file": "objectClassifications_ICO.json",
+    "namespace": "ICO",
+    "sha256": "c679845c0281951aed7cb97f3e4d938a04b4188b0ce87dfa1a7a7b1b60913b14",
+    "entries": 3
+   },
+   {
+    "file": "objectClassifications_INFHCM.json",
+    "namespace": "INFHCM",
+    "sha256": "6c8c747b1495e0727993e7434c56e242a116ef82e28937406355e31d1e937ef5",
+    "entries": 4
+   },
+   {
+    "file": "objectClassifications_INVICL.json",
+    "namespace": "INVICL",
+    "sha256": "c5f1857de47d2b1688c36f019a642c0b5022255c62e12e2d1cfc5c68086c0c3e",
+    "entries": 51
+   },
+   {
+    "file": "objectClassifications_IXBX.json",
+    "namespace": "IXBX",
+    "sha256": "af7b0912156047b2d83bae91c5fd048e6eab48e7235b980c088aef2e04280400",
+    "entries": 60,
+    "rejected": [
+     "//IXBX/CL_SWAG"
+    ]
+   },
+   {
+    "file": "objectClassifications_IXOS.json",
+    "namespace": "IXOS",
+    "sha256": "d49e9e39959ba0a66df1e1af095dafb2fa726a91745d75ad24e9fe75a66518b2",
+    "entries": 2
+   },
+   {
+    "file": "objectClassifications_MIC.json",
+    "namespace": "MIC",
+    "sha256": "cce4015e585c85d93d8c77bd96c36fd411a1d415556b78b7b701e03506e40293",
+    "entries": 9
+   },
+   {
+    "file": "objectClassifications_OBZERVR.json",
+    "namespace": "OBZERVR",
+    "sha256": "30a23d573ec77471f00150a412d3a667b0797f29e2ccb9ebdb44e0364e82719a",
+    "entries": 23
+   },
+   {
+    "file": "objectClassifications_OPT.json",
+    "namespace": "OPT",
+    "sha256": "ba4f1aef9902fc024dc8825f5ead3ca3c0d9414b6412a69c955b3a1aaa5a35dd",
+    "entries": 7
+   },
+   {
+    "file": "objectClassifications_ORS.json",
+    "namespace": "ORS",
+    "sha256": "bf7af6e3dd696d6b92c661a1df0ac01be860a9556e4dca1bc30042aad4958645",
+    "entries": 1
+   },
+   {
+    "file": "objectClassifications_OTX.json",
+    "namespace": "OTX",
+    "sha256": "e567d99698650a4e3ed49127af2ce4c5cae45918c9a39a59e8afd29fc8ac72d6",
+    "entries": 304
+   },
+   {
+    "file": "objectClassifications_OTXAF.json",
+    "namespace": "OTXAF",
+    "sha256": "4df7f9335142b415cb5b6cbd1d8394e202e1855786ede854c7f8af7cdf6ce56b",
+    "entries": 1
+   },
+   {
+    "file": "objectClassifications_PAT.json",
+    "namespace": "PAT",
+    "sha256": "1949c267327266e1fad60df07e08125d4eaf7ac80eea6593990610e1a6832303",
+    "entries": 18
+   },
+   {
+    "file": "objectClassifications_PROS.json",
+    "namespace": "PROS",
+    "sha256": "c78e39f1a9783a9bebb6bafd24aad4606e75b2dbff807db841744a2285f07dc9",
+    "entries": 28
+   },
+   {
+    "file": "objectClassifications_QTYW.json",
+    "namespace": "QTYW",
+    "sha256": "5ac88da2a0bf10d99aee72a4efa95e50f1a615b0214809109f4cf42107d2e78f",
+    "entries": 5
+   },
+   {
+    "file": "objectClassifications_SAAR.json",
+    "namespace": "SAAR",
+    "sha256": "4ed6fe7d4aa77a912a41322aa0fcc6a256b3767c1412539eca9fa082e4f6be71",
+    "entries": 641
+   },
+   {
+    "file": "objectClassifications_SERPEWM.json",
+    "namespace": "SERPEWM",
+    "sha256": "8b6b9699af5bdaa04abb0ef464fdd0b606f4e1984a9a206889f720884b7f5375",
+    "entries": 1
+   },
+   {
+    "file": "objectClassifications_SIAV.json",
+    "namespace": "SIAV",
+    "sha256": "5acf9cbc1710e5a65813547ebf5b8bf852a47d69099ebb0aaad3e119ce02db5e",
+    "entries": 126
+   },
+   {
+    "file": "objectClassifications_TFTO.json",
+    "namespace": "TFTO",
+    "sha256": "606ae409d2a277449a9444c6f6dd0b24e4fe198f96a83b6c78b8c258b3649f03",
+    "entries": 13
+   },
+   {
+    "file": "objectClassifications_TOP.json",
+    "namespace": "TOP",
+    "sha256": "5cb6a5d6f52e5acab7b1f61a3edafca92e7f26a1263e1ddc34c543d21c3d9f49",
+    "entries": 10
+   },
+   {
+    "file": "objectClassifications_XPR.json",
+    "namespace": "XPR",
+    "sha256": "b23818f45782e964dcb183abf77ac0c3d3ca61252283a8d73a2e8c3164f1e849",
+    "entries": 2
+   }
+  ]
+ },
+ "entries": {
+  "/CDE/CL_BOOLEAN_EXP_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CDE/CL_CLOUD_SERVICES_DPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CDE/CL_CLOUD_SERVICES_DPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CDE/CL_CLOUD_SERVICES_MPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CDE/CL_CLOUD_SERVICES_MPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CDE/CL_PA_INFOTYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CDE/CL_USER_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CDE"
+  },
+  "/CLR/AP_EINVOICE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "CLR"
+  },
+  "/CLR/CL_CLI": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/INF_CLI",
+     "tadir": "INTF"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/CL_EINV_EWB": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/INF_EINV_EWB",
+     "tadir": "INTF"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/EINV_EWAY_TRIGGER_ELT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/INF_CLI": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "CLR"
+  },
+  "/CLR/INF_EINV_EWB": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "CLR"
+  },
+  "/CLR/INSTRU_API_CLASS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CLR"
+  },
+  "/CLR/INSTRU_EVENT_CLASS": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/INSTRU_API_CLASS",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/RFC_READ_TABLE": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/YEINV_DOWNLOAD_MANUAL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/YEINV_EWB_CANCEL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/YEINV_EWB_COMB_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/YEINV_EWB_COMB_PRO_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/YEWB_NIRN_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/YEWB_NIRN_CREATE_FI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_ALV_TABLE_CREATE_RTTC": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_CLI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_EINV_AE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/ZCL_EINV_FACTORY",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_EINV_BASE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/ZCL_EINV_FACTORY",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_EINV_FACTORY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_EINV_FR": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/ZCL_EINV_FACTORY",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_EINV_OM": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/ZCL_EINV_FACTORY",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_ELT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "CLR"
+  },
+  "/CLR/ZCL_ELT_EINVOICE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "successors": [
+    {
+     "name": "/CLR/ZIF_ELT_EINVOICE",
+     "tadir": "INTF"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZFM_BAPI_POST": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "partner": "CLR"
+  },
+  "/CLR/ZIF_AP_INSTRU_EVENTS": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "successors": [
+    {
+     "name": "/CLR/INSTRU_API_CLASS",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZIF_ELT_EINVOICE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "CLR"
+  },
+  "/CLR/ZIF_ELT_INSTRU_EVENTS": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "successors": [
+    {
+     "name": "/CLR/INSTRU_API_CLASS",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZIF_MAXITC_INSTRU_EVENTS": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "successors": [
+    {
+     "name": "/CLR/INSTRU_API_CLASS",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/CLR/ZIF_TDS_INTRU_EVENT": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "successors": [
+    {
+     "name": "/CLR/INSTRU_API_CLASS",
+     "tadir": "CLAS"
+    }
+   ],
+   "partner": "CLR"
+  },
+  "/COCKPIT/CL_AP_API_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/CL_WC_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_DATA_SUBMIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_EDI_XML_SUBMIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_AUTHENTICATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_DATA_GET_MULTI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_DATA_SET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_GET_VENDORLIST": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_PO_GET_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_VND_DATA_GET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/COCKPIT/RFC_WB_VND_DATA_SET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "COCKPIT"
+  },
+  "/CONLUTIO/CL_XTMAIL_API_SIMPLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "CONLUTIO"
+  },
+  "/EBY/CL_PDPA_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EBY"
+  },
+  "/EBY/CL_PDWC_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EBY"
+  },
+  "/EBY/PDBO_RFC_DATA_RECEIVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "EBY"
+  },
+  "/EBY/PDWA_RFC_MAIN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "EBY"
+  },
+  "/ENSX/CL_BO_CONFIG_VAL_SEARCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "ENSX"
+  },
+  "/ENSX/CL_BO_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "ENSX"
+  },
+  "/ENSX/CL_BO_SEARCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "ENSX"
+  },
+  "/ENSX/CL_OPP_PRICING_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "SD",
+   "partner": "ENSX"
+  },
+  "/ENSX/CL_SALES_DOC_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "SD",
+   "partner": "ENSX"
+  },
+  "/EYINTINV/APPRREQ": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/APPRREQUEST_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/APPR_QRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/APPR_STATUS_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/BP_APPRREQ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/CL_IM_APPR_UPD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/CREATE_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/CREATE_SCM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/PROXY_APPR_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/PROXY_BSVA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/QUERY_MODEL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/SET_STATUS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/STATUS_I": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/TRIGGERWF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/EYINTINV/_PROXY_APPRREQ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "EYINTINV"
+  },
+  "/FINATO/CL_INVOICE_DPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/CL_INVOICE_DPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/CL_INVOICE_MPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/CL_INVOICE_MPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/CL_MAT_DOC_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/CL_MM_INTEGRATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/C_PO_GRN": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/C_PO_HEADER": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/C_PO_ITEM": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/C_PO_QTYVIEW": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/C_VENDOR": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/MM_IF_CONTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "MM",
+   "partner": "FINATO"
+  },
+  "/FINATO/MM_VENDOR_SEND": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "MM",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "FINATO"
+  },
+  "/HYCORE/CL_AJSON": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/CL_AJSON_UTILITIES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/CL_DOCUMENT_LINK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/CL_DOC_PROC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/CX_AJSON_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/CX_DOC_PROC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/IF_AJSON": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/IF_DOC_PROC_BADI": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/IF_DOC_PROC_ORDER_CONF": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/IF_ENRICH_PUBLISH": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/IF_ENRICH_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "HYCORE"
+  },
+  "/HYCORE/IF_STUDIO_DOCUMENT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "HYCORE"
+  },
+  "/HYPUBSUB/CL_REST_PUBLISH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYPUBSUB"
+  },
+  "/HYPUBSUB/CL_REST_SUBSCRIBE_V2": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "HYPUBSUB"
+  },
+  "/ICO/MO_CL_MAP_MESSAGES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "ICO"
+  },
+  "/ICO/RN_CL_INBOUND_CHECKS2": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-RFNO",
+   "partner": "ICO"
+  },
+  "/ICO/RS_CL_SWITCH_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "ICO"
+  },
+  "/INFHCM/IPM_CL_HTTP_HANDL_IPAM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "INFHCM"
+  },
+  "/INFHCM/IPM_CL_PROJ_IPAM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "INFHCM"
+  },
+  "/INFHCM/IPM_CL_PROJ_IPAM2": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "INFHCM"
+  },
+  "/INFHCM/IPM_FM_RECON": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INFHCM"
+  },
+  "/INVICL/BAPI_ALM_CONF_CANCEL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_ATTACHMENT_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_ATTACHMENT_DELETE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_DYNAMIC_POST": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_MEASDOCATT_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_MEASDOCU_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_MEASDOC_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_MEASPOINT_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_MEASPOINT_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_NOTIFTASK_REL_COM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_NOTIF_ACT_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_NOTIF_CAUSES_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_NOTIF_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_NOTIF_ITEM_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_NOTIF_REL_COMPL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WONOEQFL_ATT_LIST": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WOOPE_CONFIRM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WORKORDER_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_COMPONENT_DEL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_COMPONENT_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_COMP_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_OBJ_NO_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_OPERATION_DEL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_OPERATION_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/BAPI_WO_OPERAT_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/CLASS_VALIDATION_CHECK": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_DELTA_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_ICWP_INTEGR_DPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_ICWP_INTEGR_DPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_ICWP_INTEGR_MPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_ICWP_INTEGR_MPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_IWORKORDER_CWP_MAIN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/CL_IWORKORDER_NOTIF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/COMPONENT_GOODS_ISSUE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/COMPONENT_GOODS_RETURN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/DMS_ATTACHMENT_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/DYNDATA_FETCH_MULTI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/EMERG_WORKORDER_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/ESS_TIME_ENTRY_CONFIRM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/ESS_TIME_ENTRY_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/ESS_TIME_ENTRY_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/FM_EQFL_DMSATTACHMENTS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/FM_FIELDDATA_VALIDATIN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/FM_NO_CLAS_CHAR_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/FM_NO_CLAS_CHAR_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/FM_UPDATE_TIME_SHEET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/IDEMPOTENT_UUID_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/I_DYNDATA_FETCH": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "INVICL"
+  },
+  "/INVICL/RH_DYNAMIC_WHERE_BUILD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/WORKORDER_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/INVICL/WORKORDER_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "INVICL"
+  },
+  "/IXBX/CL_APC_WSP_EXT_WEBSOCKET": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_AUTH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_BADI_ED_XML_C": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_BAPI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_BO_HIERARCHY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_BW_EXECUTE_READ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_BW_LIST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_BW_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_CDS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_DATA_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_CP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_EVENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_META": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_OUTPUT_ITAB": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_RECEIVER_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_REC_TYPE_CONFL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_REC_TYPE_HTTP_RFC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_SUBSCR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EDA_TOPIC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EVENT_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EVENT_HANDLER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EVENT_HANDLER_R_TOPIC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_EXECUTE_READ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_FIELD_CONV_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_FM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_FM_EXECUTE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_FM_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_IDOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_IDOC_DATA_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_IDOC_DOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_IDOC_INBOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_IXBX_RF_WEBSOCKET": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_JSON_MAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_JSON_UI2": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_JSON_UTILS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_MAP_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_MONITORING_DASHBOARD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_OUTPUT_ITAB": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_PROXY_SPEC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_PROXY_TEMPLATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_REPORTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_REPORT_EXECUTE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_REPORT_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_REST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_REST_UTILS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_RFC_DEST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_RF_UI_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_SAP_TABLE_INFO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_SAP_TRANSPORTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_SELECT_DYNAMIC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_SEND_EVENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_SERVICE_UTIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_SICF": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_TABLE_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/CL_TABLE_WIZARD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/HYPER_AUTOMATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "IXBX"
+  },
+  "/IXBX/NUMERIC_INPUT_CHECK": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "IXBX"
+  },
+  "/IXBX/SHOW_JOBSTATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "IXBX"
+  },
+  "/IXBX/ZBX_INITIAL_ZIP_2_JSON": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "IXBX"
+  },
+  "/IXOS/RT_BASIC_ARCHIVELINK": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "IXOS"
+  },
+  "/IXOS/RT_KPRO_BASIS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "IXOS"
+  },
+  "/MIC/IF_INB_POST_REQUEST_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_INB_PRE_REQUEST_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_POST_CHRL_FIELDS_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_POST_FILTER_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_POST_MAPPING_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_POST_REQUEST_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_POST_RESPONSE_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_POST_TRIGGER_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/MIC/IF_PRE_REQUEST_ADDIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "MIC"
+  },
+  "/OBZERVR/FM_CREATE_MEASUREDOCS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_CREATE_NOTI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_CREATE_TIME_CONF": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_CREATE_WORKORDERS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_EQUIP_UN_INSTALL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_GOS_DOCUMENTS_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_NOTIFICATION_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_OBZERVR_PROXY": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_ACTIVITY_TYPE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_CATALOGCODGRP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_CODES": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_CODE_GROUPS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_EQUIPMENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_FUNC_LOCATION": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_LRP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_MATERIALS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_MEASURE_DOCS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_PERMITS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_PLANNER_GROUP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_PRTS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_WORKORDERS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_READ_WORK_CENTERS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OBZERVR/FM_WORK_ORDER_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "OBZERVR"
+  },
+  "/OPT/CL_C_UPDATE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OPT"
+  },
+  "/OPT/CL_D_LM_SUPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OPT"
+  },
+  "/OPT/CL_VIM_DOCUMENT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "FI",
+   "partner": "OPT"
+  },
+  "/OPT/VIM_PROCESS_CONTROLLER": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "FI",
+   "partner": "OPT"
+  },
+  "/OPT/VIM_PROCESS_DOCUMENT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "FI",
+   "partner": "OPT"
+  },
+  "/OPT/VIM_PROCESS_LOGIC_MODULES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OPT"
+  },
+  "/OPT/VIM_STOP_PROCESS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "FI",
+   "partner": "OPT"
+  },
+  "/ORS/STACK": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "ORS"
+  },
+  "/OTX/CX_PF00_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/CX_PF03_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/CX_PF04_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/CX_PF31_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/CX_PF40_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/CX_PF62_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/CX_RLSA_SAM_PROP_PROV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/CX_RM_PP_NO_DECLARING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/CX_RM_PROPERTY_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/CX_RM_WSC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/CX_RM_WSCI_NO_DECLARING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/CX_RM_WSCI_WSPROVIDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/CX_RM_XECM_SRV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_AI_JOB_LOG_DELETE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_DATA_CONVERSION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_PLUGIN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_PLUGIN_DEF_IMAGE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_PLUGIN_DEF_LOG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_PLUGIN_DEF_TABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_PLUGIN_DEF_TEXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_PLUGIN_DEF_TREE_C": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_RFC_HANDLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_TEXT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_CL_WRAPPER_HTTP": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_IF_ADAPTER_SAP": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_IF_DATA_CONVERSION": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_IF_PLUGIN": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF00_IF_WRAPPER_HTTP": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_INTERFACE_LOOKUP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_MODULE_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_REGISTER_DOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_REGISTER_IDOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_REGISTER_MAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_REGISTER_OAWD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_REGISTER_OCC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_CL_REGISTER_PIPELINE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_IF_CONSTANTS_IDF": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_IF_CONSTANTS_LOG": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_IF_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_IF_LOOKUP": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_IF_MODULE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_IF_REGISTRATION": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_ILM_LHM_DISPLAY": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_ILM_ORIGIN_GET": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_RFC_DEC_PNT_INBOUND": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF01_RFC_DEC_PNT_INB_MULT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF01_UTIL_EXIT_REG_MAIL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_UTIL_IDOC_INPUT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF01_UTIL_PIPELINE_INPUT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_ADHOC_PROCESSING": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_FIELD_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_FIELD_MAPPING_CL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_PROCESS_EXT_RESLT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_PROCESS_LOG": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_WI_EXIT_CONTROL": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_CL_WORKFLOW": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_IF_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF02_INIT_WORKFLOW_EXT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "BC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF03_CL_DATA_HANDLER_DYN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_CL_DATA_VIEWER_ALV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_CL_UI_CONTROLLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_ACTION": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_CHANGE_ALV": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_CHANGE_SELECT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_DYNAMIC_NODE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_SEL_CRITERIA": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_UI_CONTROLLER": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_UI_DATA_VIEW": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_UI_NAVIGATION": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_WOBJ": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_WOBJ_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF03_IF_WOBJ_TYPE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_AFT_GETPN_CLEAR_AHSU": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_ACTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_BPF_HANDLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_CATEGORY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_MODULE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_MYINBOX_WI_CNTXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_PROC_SPLIT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_PROFILE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_ROLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_WF_HANDLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_CL_WI_HANDLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_ACTION": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_BPF_HANDLER": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_CATEGORY": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_DATA_ENRICH_EX": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_MODULE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_PROFILE_DETERMINE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_ROLE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_WF_HANDLER": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_IF_WI_HANDLER": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF04_WI_EXIT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "partner": "OTX"
+  },
+  "/OTX/PF05_CL_CUST04": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF05_CL_CUSTOMIZING": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF05_CL_VERSION": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF08_CL_INB_ANLY_COMPARE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF08_CL_INB_ANLY_IES_PROF": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_DATA_EXTRACTION": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_DATA_EXT_MANAGER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_ENTITY_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_FEEDBACK_MANAGER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_PROFILE_MANAGER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_PROFILE_UI": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_RFC_ADAPTER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_SNAPSHOT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_TRACE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_TRACE_DAO": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_TRACE_UI": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_TRANSFORMATION": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_CL_UI_VALIDATION": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_IF_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_IF_ENTITY_ATTR": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_IF_FIELD_ATTR": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_IF_HANDLE_RESULT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF11_IF_RFC_ADAPTER": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_FACTORY": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_REP_DAO": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_REP_HANDLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_REP_LOCAL": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_SERVICE_HNDL_REPO": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_SNAPSHOT_BASE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_SNAPSHOT_REMOTE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF12_CL_UTILITIES": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_COM_BIDIRECT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_COM_UNIDIRECT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_CONNECTION_EXTR": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_FACTORY_INJECTOR": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_FACTORY_MOCK": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_JSON": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_OAUTH_REQUEST": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_PARALLEL_PROC": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_PROCESSING_SLOT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_PROCESSING_SLOT_M": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_REQUEST": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_REQUEST_TRACE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_RESPONSE_HANDLER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_SEND_QUEUE": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF13_CL_SESSION": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_CL_BASIS_API_ADAPTER": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_CL_LOCK": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_CL_LOG": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_CL_LVL": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_CL_SERVICES": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_IF_BASIS_API_ADAPTER": {
+   "state": "noAPI",
+   "tadir": "INTF",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF20_IF_FIELD_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "BC",
+   "partner": "OTX"
+  },
+  "/OTX/PF31_BPF_WF_DISPLAY_INDEX": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF31_CL_BPF_WI_WEB_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF31_CL_BPF_WI_WEB_PERS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF31_CL_MON_WI_WEB_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF32_IF_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_ACTION_PANE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_DETAIL_PANE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_FLD_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_IDX_SCREEN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_INFO_PANE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_REFERRAL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_CL_TABSTRIP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF40_IDX_SCREEN_POPUP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF41_CL_IDX_SUBSCREEN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_BULK_ACTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CHECK_FIELDS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CHECK_LINEITM_FIELDS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_BATCH_CUST": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_CREATE_LAY_ADLG": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DCUI": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_ADV_LI": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_ADV_LI_ACTNDLG": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_BULK_ACTION": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_CHECKBOXES": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_CREATE_PERSPEC": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_FILE_UPLOAD": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_FS_LIST": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_DC_PREHEAT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PERSPECTIVE_CLASS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PSP_ACTIVATE_DLG": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PSP_ADVL_BINDING": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PSP_ATTL_BINDING": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PSP_ITEM_HANDL": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PSP_LAYOUT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_PSP_RENAME_DLG": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_UTIL": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_UTIL_REQUEST": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_UTIL_VARIANT": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_UTIL_WOBJ": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CL_UTIL_WPLACE_REQ": {
+   "state": "noAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_CREATE_OBJECT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_DELETE_DOCUMENT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_END_DATA_COLL": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_EXECUTE_ACTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_3_NODELISTCOL": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_3_NODELISTROW": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_3_NODES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_3_OBJECTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ACTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ACTION_AGENTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ACTION_REASONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ACTION_VALIDAT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ACTION_VALID_MSG": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ADV_LI_HEADER": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_COMMENTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_DOCUMENTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_DOCU_ATTRIBUTES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_EXCEPTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_FILTER_NAMES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_FILTER_VALUES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_FILTER_VARIANTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_FORMATS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_FUNCTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_HEADER_DETAILS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_HELPCOLS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_HELPROWS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_HISTORY_ENTRIES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_HISTORY_MESSAGES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_IMAGE_CTRL_PAGE": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_IMG_CTRL_FULLTXT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ITEM_DATA": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ITEM_DETAILS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ITEM_LINK_DATA": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ITEM_TITLES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_NODELISTCOL": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_NODELISTROW": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_NODELST_NAV_LINK": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_NODES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_NODE_ACTION": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_NODE_ACTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_OBJECTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_OBJECT_FUNCTIONS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_OBJECT_HEADER": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_ORDER_NAMES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_REL_BUS_OBJECT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_SEARCH_NAMES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_TIMELINES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_TRANSPORTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_USER_DETAIL": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_VARIANTS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_WEBID_ALIAS": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_GET_WORKPLACES": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_HANDLE_BATCH_REQUEST": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_HANDLE_LOCK": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_HAS_OBJECT_CHANGED": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_IF_ACTION_DIALOG": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_IF_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_IF_DATA_COLLECTION": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_IF_ITEM_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_IF_NODE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_IF_PERSPECTIVE_CLASS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF62_START_DATA_COLL": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_SUBMIT_ADV_LINE_ITEM": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_UPDATE_HEADER_DETAIL": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_UPDATE_LINE_ITEM": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF62_UPLOAD_DOCUMENT": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/PF63_CL_ACTION_DIALOG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_CL_DACO_WOBJ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_CL_PERSPECTIVE_BASE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_CL_SEM_OBJ_NAV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_IF_CONV_FIELD_VALUE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_IF_CONV_PARAM_VALUES": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_IF_FS_LIST": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PF63_IF_SEM_OBJ_NAV": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "OTX"
+  },
+  "/OTX/PS00_CL_BED_INV_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PS00_CL_BED_ORDER_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PS00_CL_DYN_COLUMNS_MAP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "OTX"
+  },
+  "/OTX/PS00_ILM_LHM_DISPLAY": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "partner": "OTX"
+  },
+  "/OTX/PS00_ILM_ORIGIN_GET": {
+   "state": "noAPI",
+   "tadir": "FUNC",
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_0_CL_PP_MATERIAL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_0_S4_CL_PP_AL_FIACC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_0_S4_CL_PP_BUPA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_HR_CL_PP_EMPLOYEE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_EQUIPMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_FUNC_LOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_NOTIFICAT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_ORDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_ORDER_OP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_TASK_LST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PM_CL_PP_TASK_LST_OP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PR_CL_PP_CONTRACT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PR_CL_PP_ORDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PR_CL_PP_QUOTATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_PR_CL_PP_REQUISITION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_RE_CL_PP_BUILDING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_RE_CL_PP_BUS_ENTITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_RE_CL_PP_CONTRACT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_RE_CL_PP_PROPERTY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_RE_CL_PP_RENTAL_OBJ": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_SAM_IF_UPLOAD_PP": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RLSA_SD_CL_PP_SALESDOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_CL_CONTREF_ALINK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_CL_PP_ALINK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_CL_XECM_FACTORY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_GEN_PP_CL_ALINK_DOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_GEN_PP_CL_BO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_IF_CONTENT_REF": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_IF_IMPERSONATE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_IF_XECM_SRV": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSCI_CL_WSPROV_DEFAULT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_CL_BOR_API_FACTORY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_CL_Q_ITEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_IF_ECMLINK_BOR_API": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "CA",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled",
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_UPD_ASYNC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled",
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_UPD_EXISTING": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled",
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTX/RM_WSC_UPD_EXISTING_ASYNC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "CA",
+   "labels": [
+    "remote-enabled",
+    "transactional-consistent"
+   ],
+   "partner": "OTX"
+  },
+  "/OTXAF/ARCHIVE_WF_COMPLETE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "OTXAF"
+  },
+  "/PAT/BAPI_DC_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PAT"
+  },
+  "/PAT/BAPI_DC_CREATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PAT"
+  },
+  "/PAT/BAPI_DC_DEACTIVATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PAT"
+  },
+  "/PAT/BAPI_DC_POST": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PAT"
+  },
+  "/PAT/BAPI_DC_REVERSAL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PAT"
+  },
+  "/PAT/CL_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/CL_POST_DOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/CX_STATIC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/DC_CL_DATA_COLLATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/DC_CL_POST_DELIVERY_CHG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/DC_CL_POST_DLV_STO_CREATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/DC_IF_DC010": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/OC_IF_OC016": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/OC_IF_OC031": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/OC_IF_OC041": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/OC_IF_OC042": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/OC_IF_OC048": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PAT/OC_IF_OC049": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "PAT"
+  },
+  "/PROS/CL_EX_MDO_CUST_EXIT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "PROS"
+  },
+  "/PROS/IF_EX_MDO_CUST_EXIT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_ADDRESS_INSERT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_CONDENSE_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_DOCUMENT_ATTACH": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_EQUIPMENT_MASTER_V2": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_FLOC_INHERITANCE_V2": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_FLOC_RELABELING_V1": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_FUNCTIONAL_LOCATI_V2": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_ADDRESS_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_ADDRESS_DATA_V1": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_DROP_VALUES": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_EQUIPMENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_EQUI_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_FLOC_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_FL_DATA_V1": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_MM_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_MM_DATA_V1": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_REF_FLOC_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_REF_FLOC_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_GET_XSD_OF_TABLE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_ITF_TO_RTF": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_LINEAR_DATA_CALC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "AP",
+   "partner": "PROS"
+  },
+  "/PROS/MDO_MATERIAL_DELETE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_MATERIAL_MASTER_V2": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_MAT_PRICE_CHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_M_CREATEPRICECHANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/PROS/MDO_RTF_TO_ITF": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "PROS"
+  },
+  "/QTYW/CL_QAPI_UTILITIES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "QTYW"
+  },
+  "/QTYW/IF_BCC_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "QTYW"
+  },
+  "/QTYW/QAPI_CALCULATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled",
+    "transactional-consistent"
+   ],
+   "partner": "QTYW"
+  },
+  "/QTYW/QAPI_CALC_CONTEXT_GET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled",
+    "transactional-consistent"
+   ],
+   "partner": "QTYW"
+  },
+  "/QTYW/QAPI_PREPARE_QCI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "transactional-consistent"
+   ],
+   "partner": "QTYW"
+  },
+  "/SAAR/CLDL_DATA_PROVIDER_MUL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DATA_PROVIDER_PAR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DATA_PROV_MUL_GEO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DLB_CONTEXT_LIB": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DLB_DATA_PROVIDER_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DLB_DATA_PROVIDER_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DLB_DATA_PROVIDER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_DLB_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_PAR_PARAMETERS_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_PAR_PARAMETERS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_PAR_PARAMETERS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_PPR_PARAMETER_PRO_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_PPR_PARAMETER_PRO_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDL_PPR_PARAMETER_PRO_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ACO_PROXIES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ACT_ACTIONS_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ACT_ACTIONS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ACT_ACTIONS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ADR_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ANALYST_CATALOGS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ANL_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ANL_CNV_LNCH_MEM_HD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ANL_DATA_CONTAINER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ANL_DATA_OUT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ANL_LIST_CAN_LNCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ASYCN_INB_SER_HANDL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ATY_ACTION_TYPES_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ATY_ACTION_TYPES_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ATY_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ATY_REPORT_LCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ATY_TRANSACTION_LCH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BAPI_ACO_PROXIES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BAPI_CONF_CREATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BAPI_OBJCL_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BAPI_OBJCL_GETCLASS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BAPI_RES_GETDETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BO_SMM_PROCESSOR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_BUFFER_COPY_GEOMETR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CANVAS_EVENT_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CLASS_OBJ_ACO_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CLS_CHAR_ACO_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CNF_CREATE_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CNV_CANVAS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CNV_CANVAS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CONFIG_DATA_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CPG_COPY_GEOMETRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CTL_CATALOG_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CTL_CATALOG_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CUSTOMER_TO_SMM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CUSTOM_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_CUSTOM_CONFIG_GRID": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DAP_DATA_ATTR_PRO_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DAP_DATA_ATTR_PRO_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DAS_DA_SEMANTICS_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DAS_DA_SEMANTICS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DAS_DA_SEMANTICS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DATA_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DATA_VIEW": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DLB_DATA_PROVIDER_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DLB_DATA_PROVIDER_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DLB_DATA_PROVIDER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_ACO_PROXIES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_INBOUND_PROCESS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_INBOUND_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_INB_DEFAULT_IMP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_READ_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_SAVE_INP_RESULT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_SAVE_NOTI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_SAVE_OP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_SAVE_OPERATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DMS_SAVE_WO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DOCUMENT_CHECK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DOD_DOJ_DEFN_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DOD_DOJ_DEFN_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DOL_DOBJ_LAUNCHER_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_DOL_DOBJ_LAUNCHER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EEQ_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EFL_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EGM_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_ELC_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EMD_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_ENO_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_ENO_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EOC_ACO_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EOC_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EWBS_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EWO_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_EWO_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EAM_NET_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ECL_CLS_CHAR_DATA_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ECL_CLS_CHAR_DATA_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ECL_CLS_CHAR_DATA_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ECL_CLS_CHAR_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EEQ_EQUIPMENT_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EEQ_EQUIPMENT_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EEQ_EQUIPMENT_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EFL_FUNCTION_LOC_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EFL_FUNCTION_LOC_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EFL_FUNCTION_LOC_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EMD_MEASURING_DOC_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EMD_MEASURING_DOC_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EMD_MEASURING_DOC_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EMI_MAT_INDENT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EMM_MATERIAL_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENC_AND_DEC_PSWD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENO_NOTIFICATION_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENO_NOTIFICATION_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENO_NOTIFICATION_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENTITIES_INSERT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENTITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENV_ENVIRONMENT_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ENV_ENVIRONMENT_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EOC_OP_CONFIRM_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EOC_OP_CONFIRM_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EOC_OP_CONFIRM_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EQUI_DOCUMENT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ESL_STORAGE_LOC_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ESL_STORAGE_LOC_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_ESL_STORAGE_LOC_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EWO_NOT_BUNDLE_CU": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EWO_WORKORDER_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EWO_WORKORDER_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_EWO_WORKORDER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_FEATURE_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_FEA_FEATURES_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_FEA_FEATURES_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_FILTER_ANALYST_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GEOJSON": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_ACO_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_ADDRESS_DETAILS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_ASSET_CLASSES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_ASSET_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_BADI_VALUES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_CATALOG_PROFILE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_CHARACTERISTIC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_CHAR_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_CONTACT_PERSON": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_DEFAULT_J_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_DOCUMENT_BASE64": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_DOCUMENT_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_EQUIPMENT_LAYER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_EQUIPMENT_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_EQUI_ACTUAL_CST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_EQUI_VALUE_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_ESRI_GEO_TYPE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_FL_PERMITS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_FUNCTIONAL_LOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_INSPECTIONS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_INS_RESULT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_JSON_TO_DATA_UI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_MAP_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_MATRIAL_DOCU": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_MATRIAL_MASTER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_MATRIAL_TRANS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_MEASURING_POINT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_MSS_VALUES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NETWORK_VALUES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTIFI_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTI_ACT_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTI_IACT_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTI_ICAUS_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTI_ITASK_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTI_ITEM_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_NOTI_TASK_WO_V": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_OPERATIONS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_OPERATION_MODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_OP_SERVICES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_PERSON_DETAIL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_SELECTION_SET": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_SERVM_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_SMM_DATA_SERV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_TARGET_FOR_DOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_VENDOR_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_WBS_ELMNT_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GET_WO_ORDER_VALUE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GIS_ESRI_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GIS_GOOGLE_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GIS_OS_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GIS_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GOODS_MOM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_GOV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_IEW_GRID_ALV": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_IEW_HELP_INFO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INBOUND_SVC_BULK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_DATA_PROCESSOR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_DEFAULT_IMPL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_DOD_INBOUND_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_DOD_INBOUND_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_SERVICE_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_SVC_HNDLR_ASYC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_SVC_HNDLR_BULK": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_INB_SVC_HNDLR_SYNC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_IN_REF_DEL_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_JSON_DOCUMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_JSON_PARSER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LGR_LAYERGROUP_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LGR_LAYERGROUP_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LNR_LAUNCHER_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LNR_LAUNCHER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LOG_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LOG_MGR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LYR_LAYER_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_LYR_LAYER_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MAP_MAPPING_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MAP_MAPPING_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MASS_TRIGGER_HANDLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MAT_RESRV_ACO_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MEASURE_DEL_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MIGO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_MR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_NOTIFICATION_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_NOTI_GET_OPERN_MODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_OBJECT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_OP_CNF_ACO_PROXY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_OU_RESPONSE_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PAR_PARAMETERS_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PAR_PARAMETERS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PAR_PARAMETERS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PERSISTENCE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PPR_PARAMETER_PRO_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PPR_PARAMETER_PRO_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PPR_PARAMETER_PRO_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PROCESS_REQUEST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_PRO_SMM_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_QUM_INSPCHAR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_READ_GIS_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_READ_TABLE_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_REPLICATE_MNGR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_REPLICATE_OTRS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_REPLICATE_RTRS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_REPLICATE_TRS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_REPORT_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_REP_CONFIG_TO_SAP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SEND_INBOUND_RESP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SET_GEOMETRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SHARED_MEMORY_AREA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SHARED_MEMORY_ROOT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SHM_UTILITY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_DELETE_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_GRID_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_SYNC_MAN_MONI_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_SYNC_MAN_MONI_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_SYNC_MAN_MONI_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_UPDATE_NOTI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SMM_UPD_RPS_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SYS_SYSTEM_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_SYS_SYSTEM_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_TRN_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_UPD_INSP_RESULTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_UPLOAD_SMM_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_USER_CRED": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_USER_CRED_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_VEW_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WC_SAVE_EVENT_HNDLR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WORK_CENTER_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WORK_ORDER_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WO_CONFIRMATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WO_DOCUMENT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WO_GET_OPERN_MODE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WO_REMOVE_DUP_EQUNR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLDM_WO_UPDATE_GEOMETRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLGV_ENTITY_SUPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLGV_GOVERNOR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLGV_MASS_READ_CONTAINER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLGV_PERSISTENCE_SUPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLGV_REGISTRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLLG_LOG_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLLG_LOG_MANAGER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLRU_JSON_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLRU_JSON_PARSER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLRU_JSON_TO_ABAP_PARSER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLRU_READ_TABLE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLRU_UOM_CURR_OPERATORS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLST_CLASS_CONFIGURATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLST_STS_STATUS_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLST_STS_STATUS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLST_STS_STATUS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUF_GRID_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUF_MULTI_LEVEL_VIEW": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUF_SINGLE_VIEW": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUF_TRANSACTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUF_TREE_WRAPPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUF_VIEW": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUT_CMT_COMMENTS_E": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUT_CMT_COMMENTS_P": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CLUT_CMT_COMMENTS_R": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CL_RU_CURR_UOM_O_DPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CL_RU_CURR_UOM_O_DPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CL_RU_CURR_UOM_O_MPC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CL_RU_CURR_UOM_O_MPC_EXT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DL_DLB_DATA_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DL_PAR_PARAMETERS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DL_PPR_PARAMETER_PRO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_ACT_ACTIONS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_ATY_ACTION_TYPES": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_CNV_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_CNV_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_CPG_COPY_GEOMETRY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_CTL_CATALOG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DAP_DATA_ATTR_PRO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DAS_DA_SEMANTICS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DATA_VIEW": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DLB_DATA_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DMS_DOC_MANAGEMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DOD_DOBJ_DEFIN": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_DOL_DOBJ_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_ECL_CLS_CHAR_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EEQ_EQUIPMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EFL_FUNCTION_LOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EGM_GOODS_MOVEMENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_ELC_LINEAR_C_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EMD_MEASURING_DOC": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EMI_MAT_INDENT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EMM_MATERIAL": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_ENO_NOTIFICATION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_ENV_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EOC_OP_CONFIRM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EWBS_SAVE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EWO_WORKORDER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_FEA_FEATURE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_GIS_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_INB_DOD_INBOUND": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_LGR_LAYERGROUP": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_LOG_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_LYR_LAYER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_MAP_MAPPING": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_PAR_PARAMETERS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_PPR_PARAMETER_PRO": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_REPLICATE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_SMM_SYNC_MAN_MONI": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_DM_SYSTEM_EXCEPTION": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_GV_EXCEPTION_SUPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_LG_EXCEPTION_SUPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_RU_JSON_ABAP_PARSER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_ST_STS_STATUS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_UF_EXCEPTION_SUPER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/CX_UT_CMT_COMMENTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SAAR"
+  },
+  "/SAAR/DL_CTX_SAVE_UDP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DL_DLB_DATA_PRO_SAVE_UDP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DL_PAR_F4_PARAM_NAME": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DL_PAR_SAVE_UDP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DL_PPR_PARA_PRO_SAVE_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_ACT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_AUTH_ESRI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_AUTH_GEF": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_BOM_DEL_GIS_FEATURE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_BUILD_DOC_FOR_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CALL_CONFIG_SCREEN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CHECK_ACTIVITY_WO": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CHECK_TECO": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CHECK_WO_REALEASE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CHK_FILE_ALREADY_PRO": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CNV_CAT_GET_BASE_URL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CNV_EXIT_NUMCV_INPUT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CNV_EXIT_TPLNR_INPUT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CNV_EXIT_TPLNR_OUTPUT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_COMMON_RECIEVER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CONTACTS_SAVE_TO_SMM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CONVERT_CSV": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CONVERT_JSON_TO_TABLE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CONVERT_LOCAL_TO_UTC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CREATE_CHARACTERISTIC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_CREATE_SCREEN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DAS_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DECRYPT_PASSWORD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DELETE_INLINE_ID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DEL_GIS_FEATURE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DEL_GIS_FEATURE_ENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DEL_N_TH_MEASUREMENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DETER_LAYER_DETAILS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DETER_REFERENCE_LAYER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DLB_DATA_PRO_SAVE_UDP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DMA_CROSS_LAYER_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DMA_LAYER_ATTR_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DOD_GET_ALL_DOAS4DOD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DOD_GET_ALL_DODS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_DOM_GET_TABLE_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_EMD_MEASUREMENT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_ENCRYPT_PASSWORD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_FILTER_CATALOG": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_FUNCTIONAL_LOCATION": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_FUN_LOC_BY_EQ_AND_LVL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GENERATE_ESRI_TOKEN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GENERIC_LAYERS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GENERIC_LAYERS_QUERY": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_ANALYST_CANVASID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_ANALYST_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_BUFFER_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_CANVAS_BY_PRODCUT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_CNV_LNR_BY_CODE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_CNV_LYR_BY_DAP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_DODID_BY_DOA_NAME": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_DOD_ID_BY_LNR_ID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_DT_TIME_ZONE_SPEC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_FROM_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_GEOMETRY_TYPE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_INLINE_ID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_INLINE_REFERNCE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_INSTANCE_DETAILS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_LAYER_METADATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_LOCAL_DATE_TIME": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_LYRS_BY_FIELDCAT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_MESSAGE_FROM_OBJ": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_MSG_FROM_FIELDS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_NEXT_NUMBER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_OP_DOCUMENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_REFERENCE_LAYER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_REPORT_BY_FIELDCA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_SEMANTIC_OBJ": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_SMM_ALV_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_SYSTEM_UNAME_PWD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_SYS_INST_FOR_ENV": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_USER_BY_PRO": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_GET_WO_OP_LONG_TEXT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_INB_SERVICE_HANDLER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_INB_SER_PRO_IN_NEW_T": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_INLINE_ENTITY_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_INSERT_UPDATE_DELETE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LAUNCH_CANVAS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LAUNCH_FOR_TCODE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LGRP_GROUP_EXIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LGRP_PARENT_EXIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LGRP_VALIDATION": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LIST_ALV_REPORT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LYRID_DODID_BY_CNV_ID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_LYR_FILTER_SEC_LAYERS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_MAT_RESERVATION_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_MAT_TRASFER_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_MESSAGE_SPLIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_NOTIFICATION_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_OP_ATTACHMENT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_PARENT_PARAMETER_EXIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_PERSIST_GIS_SYSLOGS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_PERSIST_LOG_TO_DB": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_PERSIST_LOG_TO_DB_KEY": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_PROC_PRE_REQUISITE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_REPLACE_NEWLINE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_RST_GIS_DEL_BUFFER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_RST_GIS_REFRESH_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_RST_GIS_SAVE_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_RST_GIS_UPDATE_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SAVE_DATA_TO_SHARED_M": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SAVE_SMM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SAVE_SMM_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_CHARACTERISTIC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_CONTACTS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_DATA_EQUIPMENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_DOC_DETAILS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_EVENT_PARAMETERS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_KEY_AND_OBJECT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_LONG_TEXT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_MAT_DOC_NUMBER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_MAT_RES_NUM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_MOVEMENT_TYPE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_OPER_CONFIR_NUM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_PERSON_NUM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_PROJECT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_SMM_ID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_UNDERSCORE_ID": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_WBS_ELEMENT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_WORKCENTER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SET_WORK_NUMBER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_ARC_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_BUS_IN_NEW_T": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_BUS_PROCESSOR": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_BUS_RECEIVER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_DETERMINE_LAUN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_SAVE_SMM_ENTITY": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_SAVE_UPDPATE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SMM_STATUS_MANAGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_SPLIT_LONG_MESSAGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_STRING_SPLIT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_TRIGGER_TRAN_UPD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_ATTRIBUTES": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_CALL": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_CUSTOM_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_ESRI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_GIS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_LAST_CHANGED": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_LOG": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_LONG_TEXT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_SCREEN": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPDATE_SMM_OBJ": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_UPLOAD_SMM_DATA": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_VALIDATE_BEFORE_SAVE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_VALIDATE_NEW_ENTRY": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_VALIDATE_SAP_OBJ": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_VALIDATE_SAVE_DMS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_VENDOR_SAVE_TO_SMM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/DM_WEBDYNPRO_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_ACT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_CAT_G": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_CHAR": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_CHAR_A": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_CONTP": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_CUSTOM": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_EQUI": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_EQUI_EXT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_EXT_EQ": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_EXT_EQU": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_EXT_EQUIP": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_FUNCLOC": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_MAT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_MAT_DOC": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_MAT_IN": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_NET": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_NOTI": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_NOT_CT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_OP_DOC": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_ROOT_WO": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_ROOT_WO2": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_SERVICE_PRODUCT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_SL_SET": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_VENDOR": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_WO": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_WOCOMP": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_WO_COM": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_WO_RS": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_WRKCNT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/ECDS_W_EQUI": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/EWOCNT_CDS": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/FUNLOC_CDS": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_DATA_PROVIDER_PAR": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_DLB_DATA_PROVIDER_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_DLB_DATA_PROVIDER_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_GET_CUSTOM_VALUE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_GET_DOD_SPECI_VALUE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_GET_MULTI_VALUE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_GET_VALUE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_PAR_PARAMETERS_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_PAR_PARAMETERS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_PPR_PARAMETER_PRO_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDL_PPR_PARAMETER_PRO_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ACT_ACTIONS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ACT_ACTIONS_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ACT_ACTIONS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ANALYST_CATALOGS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ATY_ACTION_TYPES_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ATY_PERFORM_ACTION": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CANVAS_LAUNCHER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CHECK_BEFORE_OU_TRI": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CNV_CANVAS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CONFIG_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CONFIG_VALUE_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CONTACTS_TO_SMM": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_COPY_GEOMETRY": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_CTL_CATALOG_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DAP_DATA_ATT_PRO_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DAS_DA_SEMANTICS_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DAS_DA_SEMANTICS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DATA_OBJECT_SAVE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DERIVE_REF_LYR": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DLB_DATA_PROVIDER_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DLB_DATA_PROVIDER_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DOD_DOBJ_DEFN_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_DOL_DOBJ_LAUNCHER_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ECL_CLS_CHAR_DATA_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ECL_CLS_CHAR_DATA_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EEQ_EQUIPMENT_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EEQ_EQUIPMENT_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EEQ_SAVE_AFTER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EEQ_SAVE_CUST_DATA": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EFL_FUNCTION_LOC_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EFL_FUNCTION_LOC_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EFL_SAVE_AFTER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EFL_SAVE_BEFORE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EMD_MEASURING_DOC_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EMD_MEASURING_DOC_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ENO_NOTIFICATION_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ENO_NOTIFICATION_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ENO_SAVE_AFTER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ENO_SAVE_BEFORE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ENV_ENVIRONMENT_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EOC_OP_CONFIRM_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EOC_OP_CONFIRM_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ESL_STORAGE_LOC_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_ESL_STORAGE_LOC_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EWO_SAVE_AFTER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EWO_SAVE_BEFORE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EWO_WORKORDER_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_EWO_WORKORDER_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_FEATURE_SAVE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_FEA_FEATURES_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_FILTER_ANALYST_DATA": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_GET_GEOMETRY_TYPE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_GET_JSON_TO_DATA": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_GET_OPERATION_MODE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_GET_TARGET_BY_SEMAT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_GIS_SYSTEM": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_INBOUND_CONSTANT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_INBOUND_CONSTANTS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_INB_DOD_INBOUND_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_INB_SVC_HNDLR_BULK": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_LGR_LAYERGROUP_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_LNR_LAUNCHER_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_LYR_LAYER_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_MAP_MAPPING_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_OBJ_CU_BY_PARTICPNT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_OUTBOUND_CONSTANT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_PAR_PARAMETERS_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_PAR_PARAMETERS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_PPR_PARAMATER_PRO_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_PPR_PARAMETER_PRO_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_PREPARE_CUSTOM_JSON": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_REFX_KEY": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_RESTRICT_SMM_ENTRY": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_RST_DATA_PROVIDER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SAVE_DMS": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SEAMANTIC_CONSTANT": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SERVM_TO_SMM": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SHM_UTILITY": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SMM_RUL_CONTEXT_MOD": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SMM_SAVE_UPDATE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SMM_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SMM_SYNC_MAN_MONI_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SMM_SYNC_MAN_MONI_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_SYS_SYSTEM_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_UPDATE_OB_RESPONSE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_USER_CRED": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_VENDOR_TO_SMM": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_WORKCEN_CUSTOM_IMP": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFDM_XO_CONST_MESSAGE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFGV_ENTITY": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFGV_MASS_READ": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFGV_PERSISTENCE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFGV_STATIC_PERSISTENCE": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFLG_LOG": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFLG_LOG_MANAGER": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFST_STS_STATUS_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFST_STS_STATUS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFUT_CMT_COMMENTS_E": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/IFUT_CMT_COMMENTS_R": {
+   "state": "classicAPI",
+   "tadir": "INTF",
+   "partner": "SAAR"
+  },
+  "/SAAR/I_USERSTATUS": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "partner": "SAAR"
+  },
+  "/SAAR/RU_CURR_UOM_OPERATOR": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SAAR"
+  },
+  "/SAAR/UF_LOAD_SCRN_VARIANT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/UF_SAVE_SCRN_VARIANT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SAAR/UF_SHOW_VIEW": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SAAR"
+  },
+  "/SERPEWM/SCL_API": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SERPEWM"
+  },
+  "/SIAV/AP_HTML_VIEWER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARCHIFLOW_SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARCHIFLOW_WEB": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARCHIVE_ORDER": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARF_ATTACHMENTS": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARF_CALL_ARCHIFLOW_WEB": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARF_CALL_INTERACTIVDASH": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARF_CARD_DISPLAY": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARF_CFG_DT_GET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ARF_LINK_CHANGED": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SIAV"
+  },
+  "/SIAV/BKPF_DTYPE_GET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/CL_ARF_LOG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CO_ISAP_SERVICE_CONTRACT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA10": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA11": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA12": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA13": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA14": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA15": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA16": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA17": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA18": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA19": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA20": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA21": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA22": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA23": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA24": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA25": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA26": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA27": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA28": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA29": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA30": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA31": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA32": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA33": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA34": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA35": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA36": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA37": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA38": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA39": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA40": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA41": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA42": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA43": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA44": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA45": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA46": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA47": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA48": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA49": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA50": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA51": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA52": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA53": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA54": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA55": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA56": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA57": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA58": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA59": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA60": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA61": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA62": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA63": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA64": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA65": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA66": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA67": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA68": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA69": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA70": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA71": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA72": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRA73": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC1": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC2": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC3": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC4": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC5": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC6": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC7": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC8": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRAC9": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_ISAP_SERVICE_CONTRACT": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/CX_SIAV_VFS_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/EXT_ATTACH": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/F4_VALUES": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/GET_PARAM": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/ID_FOR_ARCHIVE_GET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/INTERACTIVE_DASHBOARD": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/JSON_PARSER": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/POPUP_GET_STRING": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/REST": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BKPF": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BKPF_2": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BKPF_EDOC": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2012": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2014": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2017": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2032": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2078": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2081": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_BUS2105": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_LIKP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_VBAK": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_VBAK_2": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_META_VBRK": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BKPF": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BKPF_SDI": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BUS2012": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BUS2017": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BUS2032": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BUS2081": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_BUS2105": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_LIKP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_MOD": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SEND_RELA_VBRK": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "SIAV"
+  },
+  "/SIAV/SERVICE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/TEST_NEW_ARF_MASSIVO": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SIAV"
+  },
+  "/SIAV/VFS_ERROR": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "SIAV"
+  },
+  "/SIAV/WS_AF2SAP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SIAV"
+  },
+  "/SIAV/WS_BARCODE_SENDLIST": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "labels": [
+    "remote-enabled"
+   ],
+   "partner": "SIAV"
+  },
+  "/TFTO/TX_SFMI_ALV_GRID_TOP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_ALV_LIST_TOP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_CALL_SCRIPT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_DEFINE_LFIELDS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_DEFINE_NEEDED": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_DEFINE_SORT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_DEFINE_WANTED": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_F4_VARIANT": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_GET_HTML_TOP": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_RFC_BEHAVIOR": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_SHOW_DOCU": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_USER_SETTINGS": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TFTO/TX_SFMI_USETT_2_RANGE": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "partner": "TFTO"
+  },
+  "/TOP/TPL_HEAD": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TPL_ITEM": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TPL_MESSAGE": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TPL_XRF_DAT": {
+   "state": "classicAPI",
+   "tadir": "DDLS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TP_CL_PROCESS_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TP_CL_PROCESS_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TP_CL_TICKET": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TP_CL_TICKET_CONFIG": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TP_CL_TICKET_DATA": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/TOP/TP_CREATE_TICKET": {
+   "state": "classicAPI",
+   "tadir": "FUNC",
+   "appComponent": "IS-OIL-DS-OGSD",
+   "partner": "TOP"
+  },
+  "/XPR/320_CL_SCALE": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "XPR"
+  },
+  "/XPR/320_CL_SCALE_FACTORY": {
+   "state": "classicAPI",
+   "tadir": "CLAS",
+   "partner": "XPR"
+  }
+ }
+}
