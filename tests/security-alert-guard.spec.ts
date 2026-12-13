@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { renderSecurityAlert, failedJobsFrom } from '../lib/security-alert-email';
 
 /**
@@ -27,7 +30,7 @@ test.describe('the workflow', () => {
     expect(job).toContain("contains(needs.*.result, 'failure')");
     // `always()`: without it a failed dependency skips this job instead of running it.
     expect(job).toContain('always()');
-    expect(job).toContain('scripts/send-security-alert.ts --apply');
+    expect(job).toContain('node --experimental-strip-types scripts/send-security-alert.mjs --apply');
     expect(job).toContain('RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}');
   });
 
@@ -38,8 +41,100 @@ test.describe('the workflow', () => {
 
   test('context reaches the script as environment, not as shell text', () => {
     const job = workflow().slice(workflow().indexOf('  alert-admin:'));
-    const run = job.slice(job.indexOf('run: npx tsx'));
-    expect(run.split('\n')[0]).not.toContain('${{');
+    const at = job.indexOf('run: node');
+    expect(at, 'the send step runs node').toBeGreaterThan(-1);
+    expect(job.slice(at).split('\n')[0]).not.toContain('${{');
+  });
+
+  test('the alert shares no failure with the gates it reports: no npm, no npx, no npm cache (13.12.2026)', () => {
+    // It ran `npm ci` before sending and died on the very lockfile error it was meant to report (run 47760777185).
+    const job = workflow()
+      .slice(workflow().indexOf('  alert-admin:'))
+      .split('\n')
+      .filter((l) => !/^\s*#/.test(l))
+      .join('\n');
+    expect(job).not.toMatch(/npm (ci|install)|npx |tsx |cache: 'npm'/);
+    expect(job).toContain('persist-credentials: false');
+    // The sender imports only modules that import nothing outside `node:` — so plain Node can load them.
+    const sender = fs.readFileSync(path.resolve(ROOT, 'scripts/send-security-alert.mjs'), 'utf8');
+    const imports = [...sender.matchAll(/^import .* from '([^']+)';/gm)].map((m) => m[1]);
+    expect(imports.sort()).toEqual(['../lib/security-alert-email.ts', './lib/report-recipient.ts']);
+    for (const dep of ['lib/security-alert-email.ts', 'scripts/lib/report-recipient.ts']) {
+      const src = fs.readFileSync(path.resolve(ROOT, dep), 'utf8');
+      for (const m of src.matchAll(/^import .* from '([^']+)';/gm)) expect(m[1], `${dep} imports ${m[1]}`).toMatch(/^node:/);
+    }
+  });
+});
+
+/**
+ * The sender itself, executed with plain Node and a mocked fetch — no npm, exactly as the job runs it.
+ */
+function runSender(status: number, extraEnv: Record<string, string> = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-alert-'));
+  const record = path.join(dir, 'request.json');
+  const preload = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(
+    preload,
+    `import { writeFileSync } from 'node:fs';
+     globalThis.fetch = async (url, init) => {
+       writeFileSync(${JSON.stringify(record)}, JSON.stringify({ url, init }));
+       return { ok: ${status} < 300, status: ${status}, json: async () => ({ id: 'mail-1' }), text: async () => 'body admin@example.invalid' };
+     };`,
+  );
+  const out = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--no-warnings', '--import', pathToFileURL(preload).href, path.resolve(ROOT, 'scripts/send-security-alert.mjs'), '--apply'],
+    {
+      // An empty directory: the recipient must come from the environment, never from a developer's .env.local.
+      cwd: dir,
+      env: {
+        PATH: process.env.PATH,
+        CI: 'true',
+        RESEND_API_KEY: 're_test',
+        REPORT_RECIPIENT: 'admin@example.invalid',
+        NEEDS_JSON: JSON.stringify({ 'secret-scan': { result: 'success' }, 'dependency-audit': { result: 'failure' }, sbom: { result: 'success' } }),
+        RUN_URL: 'https://github.com/o/r/actions/runs/42',
+        TEST_ALERT: 'false',
+        ...extraEnv,
+      },
+      encoding: 'utf8',
+    },
+  );
+  let request: { url: string; init: { method: string; headers: Record<string, string>; body: string } } | null = null;
+  try {
+    request = JSON.parse(fs.readFileSync(record, 'utf8'));
+  } catch {
+    request = null;
+  }
+  return { status: out.status, stdout: out.stdout, stderr: out.stderr, request };
+}
+
+test.describe('the sender, run as the job runs it', () => {
+  test('sends one mail naming the failed gate, and prints neither recipient nor body', () => {
+    const r = runSender(200);
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.request?.url).toBe('https://api.resend.com/emails');
+    expect(r.request?.init.method).toBe('POST');
+    expect(r.request?.init.headers.Authorization).toBe('Bearer re_test');
+    const body = JSON.parse(r.request!.init.body) as { to: string[]; subject: string; text: string };
+    expect(body.to).toEqual(['admin@example.invalid']);
+    expect(body.text).toContain('Dependency audit (npm audit)');
+    expect(body.text).toContain('https://github.com/o/r/actions/runs/42');
+    expect(r.stdout + r.stderr).not.toContain('admin@example.invalid');
+    expect(r.stdout).not.toContain('Dependency audit');
+  });
+
+  test('a refused mail fails the job without echoing the response into the public log', () => {
+    const r = runSender(422);
+    expect(r.request, 'the request was made').not.toBeNull();
+    expect(r.status).not.toBe(0);
+    expect(r.stdout + r.stderr).not.toContain('admin@example.invalid');
+  });
+
+  test('without a recipient nothing is sent and the job fails', () => {
+    const r = runSender(200, { REPORT_RECIPIENT: '' });
+    expect(r.request).toBeNull();
+    expect(r.status).not.toBe(0);
   });
 });
 

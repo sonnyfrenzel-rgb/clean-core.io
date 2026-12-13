@@ -35,14 +35,14 @@ const SENDERS = [
   // jobs of a security run. The assumption is the defect this file exists to
   // prevent, so the list is now the list of senders, not of senders believed to
   // print.
-  'scripts/send-security-alert.ts',
+  'scripts/send-security-alert.mjs',
 ];
 
 /**
  * Every sender, including the ones that only ever mail the administrator.
  *
  * `SENDERS` above is about what a *log* may show. This list is about what the
- * *source* may contain, which is a wider set: `send-security-alert.ts` and
+ * *source* may contain, which is a wider set: `send-security-alert.mjs` and
  * `scripts/security/lib/mail.mjs` print nothing but did hold the address as a
  * literal. Keeping two lists was how the 15.09.2026 fix missed
  * `send-usage-report.ts`, so the wider rule gets the wider list.
@@ -50,7 +50,7 @@ const SENDERS = [
 const ALL_MAILERS = [
   'scripts/send-usage-report.ts',
   'scripts/send-survey-digest.ts',
-  'scripts/send-security-alert.ts',
+  'scripts/send-security-alert.mjs',
   'scripts/security/lib/mail.mjs',
 ];
 
@@ -69,7 +69,7 @@ test('every sender knows whether it is running in a public log', () => {
 test('no sender prints the recipient outside the gate', () => {
   // Line-by-line matching is not enough, and the first version of this guard
   // proved it twice: it looked for the `to` spelling only, so it never saw
-  // `send-security-alert.ts` printing `RECIPIENT`; and once that spelling was
+  // `send-security-alert.ts` (now `.mjs`) printing `RECIPIENT`; and once that spelling was
   // added, the *fixed* file still matched, because a gated line is still a
   // `console.log` when you read it on its own.
   //

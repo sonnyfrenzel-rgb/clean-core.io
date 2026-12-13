@@ -677,7 +677,7 @@ export const SEED_MAIL_TYPES: SeedMailType[] = [
   {
     type: 'security-alert',
     audience: 'betrieb',
-    source: 'scripts/send-security-alert.ts',
+    source: 'scripts/send-security-alert.mjs',
     template: 'lib/security-alert-email.ts',
     build: ({ now }) => {
       const mail = renderSecurityAlert({
