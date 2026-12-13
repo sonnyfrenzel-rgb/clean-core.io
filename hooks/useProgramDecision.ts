@@ -86,8 +86,8 @@ function acceptDecision(j: unknown): DecisionRead | null {
 
 export function useProgramDecision(project: Project | null, projectId: string, revision = 0): ProgramDecision {
   const hasRun = Boolean(project?.activeRunId);
-  // Both reads are bound to the project and its active run (QA full review of a715901aafed): another project, or a
-  // new run of this one, reads again, and what was read for the previous pair is not shown meanwhile.
+  // Both reads are bound to the project and its active run: another project, or a new run of this one, reads
+  // again, and what was read for the previous pair is not shown meanwhile.
   const key = programReadKey(projectId, project?.activeRunId);
   const [findings, setFindings] = useState<{ key: string; rev: number; value: Loaded<ItFindingsSource> }>({ key: '', rev: 0, value: { state: 'loading' } });
   const [held, setHeld] = useState<{ key: string; rev: number; value: Loaded<DecisionRead> }>({ key: '', rev: -1, value: { state: 'loading' } });

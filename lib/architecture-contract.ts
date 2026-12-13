@@ -971,7 +971,7 @@ export function buildArchitectureContract(args: {
       continue;
     }
     if (id === 'side-by-side-cap' && drivers.length > 0 && engineReads359Apply(args.engineVersion === undefined ? APP_VERSION : args.engineVersion)) {
-      // 3.5.9 (QA full review of a715901aafed): the run has constructs that drive the code off the stack, so the
+      // 3.5.9: the run has constructs that drive the code off the stack, so the
       // setting below ("no construct requires a decoupled runtime") would contradict the evidence. What sets the
       // side-by-side route aside here is the declared deviation, and the reason says so with the drivers' lines.
       alternatives.push({

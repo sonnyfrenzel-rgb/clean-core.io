@@ -28,8 +28,8 @@ import { engineVersionAtLeast } from '../score-rule';
  *   5. **A deviation does not deny the route's drivers** (`buildArchitectureContract`, `lib/architecture-contract.ts`).
  *      With a deviation to the on-stack route, the side-by-side alternative was "rejected as a setting: no construct
  *      of this run requires a decoupled runtime" even when the run's drivers were the reason it was recommended. From
- *      this version it is set aside by the declared deviation and names the drivers with their lines (QA full review
- *      of a715901aafed). A contract of an older run keeps its bytes, so nothing bound to its fingerprint moves.
+ *      this version it is set aside by the declared deviation and names the drivers with their lines. A contract of an
+ *      older run keeps its bytes, so nothing bound to its fingerprint moves.
  *
  * A run of an older engine keeps what it signed: whatever rebuilds evidence, a route or the data coupling passes the
  * run's engine version (`buildAbapEvidence`, `routeExtensibility`, `extractDataCoupling`). The readings go live when
