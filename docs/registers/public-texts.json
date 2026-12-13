@@ -4105,6 +4105,50 @@
       }
     },
     {
+      "path": "tests/fixtures/bpmn-miwg/LICENSE.txt",
+      "kind": "notice",
+      "purpose": "Licence of the BPMN MIWG test-suite fixtures (CC BY 3.0) the Signavio import specs read",
+      "audience": "Developers",
+      "saysToday": "The upstream licence notice of the BPMN Model Interchange Working Group test suite, unchanged.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "Licence and provenance of copied third-party files must stay next to them.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "tests/bpmn-signavio-miwg.spec.ts",
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "measured": {
+        "lines": 2
+      }
+    },
+    {
+      "path": "tests/fixtures/bpmn-miwg/README.md",
+      "kind": "notice",
+      "purpose": "Provenance of the BPMN MIWG fixtures (SAP Signavio Process Manager exports) used by the import specs: source repository, commit, CC BY 3.0",
+      "audience": "Developers",
+      "saysToday": "The three reference models are copied unchanged from bpmn-miwg/bpmn-miwg-test-suite at the recorded commit under CC BY 3.0.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "Licence and provenance of copied third-party files must stay next to them.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "tests/bpmn-signavio-miwg.spec.ts",
+        "THIRD-PARTY-NOTICES.md"
+      ],
+      "measured": {
+        "lines": 16
+      }
+    },
+    {
       "path": "public/.well-known/security.txt",
       "kind": "notice",
       "purpose": "RFC 9116 contact for reporting a vulnerability: the operator address from the imprint, expiry, canonical URL, link to the reporting section of SECURITY.md",
