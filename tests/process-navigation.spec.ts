@@ -32,7 +32,7 @@ import {
   buildFindingsOverlay,
   objectSites,
   sitesByElement,
-  LEVEL_OVERLAY_NOTE,
+  LEVEL_OVERLAY_NOTE_358,
 } from '../lib/process-overlays';
 import { buildAbapEvidence } from '../lib/abap/evidence-model';
 import { engineVersionOfProject } from '../lib/run-engine-version';
@@ -1036,7 +1036,7 @@ test.describe('every step of the 1.000-line example, in at most three actions', 
     await expect(page.locator('[data-overlay-note="level"]'),
       'the note is on screen before the overlay is switched on').toHaveCount(0);
     await levelToggle.click();
-    await expect(page.locator('[data-overlay-note="level"]')).toHaveText(LEVEL_OVERLAY_NOTE);
+    await expect(page.locator('[data-overlay-note="level"]')).toHaveText(LEVEL_OVERLAY_NOTE_358); // a run of engine 3.5.8: classic ABAP at most B
     await expect(page.locator('[data-overlay-note="level"]')).toContainText('abap-atc-cr-cv-s4hc');
     await levelToggle.click();
     await expect(page.locator('[data-overlay-note="level"]')).toHaveCount(0);
