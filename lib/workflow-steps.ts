@@ -1226,7 +1226,10 @@ export function workflowSteps(project: Project | null, context: { keyUserList?: 
     ? // Roadmap 3.0.19: the step list replaces the code, and its checks are a key user's to run in the system.
       ([!keyUserChecksDone && 'key-user checks not recorded as run', !hasDocs && 'no documentation'].filter(Boolean) as string[])
     : ([
-        !hasGenerated && 'no generated code',
+        // External review A4-4 (3.5.9): code on record is not a complete transformation. A package that is not
+        // activatable or runnable, or one with functions left as stubs, reads `partial` in Transformation, and
+        // Delivery does not read "Ready" over it, whatever the tests say.
+        !hasGenerated ? 'no generated code' : transformation.state !== 'done' ? `generated code ${transformation.badge.replace(/^Generated · /, '')}` : null,
         tests.total === 0 ? 'no test suite' : testing.state !== 'done' ? (tests.failed > 0 ? 'failing tests' : 'tests not run') : null,
         !hasDocs && 'no documentation',
       ].filter(Boolean) as string[]);

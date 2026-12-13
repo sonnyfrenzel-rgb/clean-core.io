@@ -26,7 +26,8 @@ import { engineVersionAtLeast } from '../score-rule';
  * A run of an older engine keeps what it signed: whatever rebuilds evidence, a route or the data coupling passes the
  * run's engine version (`buildAbapEvidence`, `routeExtensibility`, `extractDataCoupling`). The readings go live when
  * `APP_VERSION` (`lib/version.ts`) reaches this version; the frozen digests of every earlier release stay as they are
- * (`tests/engine-frozen-digests.spec.ts`). Repro spec: `tests/engine-359-certainty.spec.ts`.
+ * (`tests/engine-frozen-digests.spec.ts`, `tests/skeleton-frozen-digests.spec.ts`). Repro specs:
+ * `tests/engine-359-certainty.spec.ts`, `tests/bpmn-gateway-semantics-359.spec.ts`.
  *
  * Pure: no imports beyond the version comparison.
  */
