@@ -24,16 +24,28 @@
  *     source: each actual is resolved where the call stands (literal, constant,
  *     or recursively). One value at every site is `parameter`; values that
  *     differ, or a site that stays open, make the answer open.
+ *   - **Method parameters** (`IMPORTING`, `CHANGING`) likewise, over every call
+ *     site the dispatch of L5 resolves to the method (`dispatch.ts`); an omitted
+ *     optional parameter takes its `DEFAULT` literal. Open when the method can
+ *     be called from outside the upload (a public or protected method of a
+ *     global class, an interface method of an interface the source does not
+ *     define, an event handler, a test method, a constructor), when a call may
+ *     reach it unseen (an unresolved receiver with the same method name, a
+ *     dynamic method name), or when a site passes a parameter table.
  *   - **Every write in scope:** the same literal everywhere is `onlyValue`
  *     (`value` when it is only the declaration's `VALUE`).
  *   - Otherwise **open**: `candidates` lists every value the source can put in.
  *
  * Every answer carries its provenance: the writes (and call sites) it read.
+ * Scopes and declarations come from the symbol table (`symbols.ts`): a dialog
+ * module is a processing unit of its own but has no local data.
  * Pure (ADR-125): imports only within `lib/engine4/`. On the product path from engine 3.4.0 through
  * `references.ts` (the class gap, ADR-141), which reads its static references only.
  */
 import type { Block, BlockTree } from './blocks';
+import { classModel, methodDeclarationOf, methodSites, type ClassModel, type MethodSites } from './dispatch';
 import type { Statement } from './statements';
+import { lookup, scopeKey, symbols as readSymbols, type SymbolTable } from './symbols';
 import type { Token } from './tokens';
 
 export type ValueResolution =
@@ -176,7 +188,7 @@ function mentionIn(s: Statement, name: string): Mention | null {
 }
 
 /** A routine and its parameters, by section (`TABLES`, `USING`, `CHANGING`) for a FORM. */
-interface Routine { block: Block; kind: string; name: string; params: Set<string>; formSections?: Map<string, string[]> }
+interface Routine { block: Block; kind: string; name: string; formSections?: Map<string, string[]> }
 
 export interface ValueContext {
   list: readonly Statement[];
@@ -188,10 +200,12 @@ export interface ValueContext {
   /** Statement index → the innermost CLASS block around it, or null. */
   classOf: Array<Block | null>;
   routines: Map<number, Routine>;
-  /** Names declared inside each routine (block id). */
-  locals: Map<number, Set<string>>;
-  /** Attributes declared in each class definition (by class name). */
-  attributes: Map<string, Set<string>>;
+  /** Scopes, declarations and types (`symbols.ts`). */
+  symbols: SymbolTable;
+  /** Classes of the source, for the method parameters' call sites. */
+  model: ClassModel;
+  /** Every method call site (built on first use). */
+  sites: MethodSites | null;
   /** `PERFORM` statements by the FORM they call. */
   performs: Map<string, Statement[]>;
   /** FORMs called where the reading cannot see the arguments (`IN PROGRAM`, `f(prog)`); `*` after a dynamic `PERFORM (lv)`. */
@@ -204,35 +218,8 @@ export interface ValueContext {
   reads: ReadonlySet<number>;
 }
 
-/** The parameter names of a signature (`FORM`, `METHODS`): by section, in order. */
-function signature(u: readonly Unit[], from: number): Map<string, string[]> {
-  const sections = new Map<string, string[]>();
-  let section = 'USING';
-  const STOP = new Set(['RAISING', 'EXCEPTIONS', 'ABSTRACT', 'FINAL', 'REDEFINITION', 'FOR', 'DEFAULT']);
-  for (let i = from; i < u.length; i++) {
-    const w = u[i].up;
-    if (['TABLES', 'USING', 'CHANGING', 'IMPORTING', 'EXPORTING', 'RETURNING'].includes(w)) { section = w; continue; }
-    if (STOP.has(w)) { section = ''; continue; }
-    if (!section) continue;
-    if (['TYPE', 'LIKE', 'STRUCTURE'].includes(w)) {
-      i += 1;
-      while (u[i + 1] && ['REF', 'TO', 'TABLE', 'OF', 'STANDARD', 'LINE', 'RANGE'].includes(u[i].up)) i += 1;
-      continue;
-    }
-    if ((w === 'VALUE' || w === 'REFERENCE') && u[i + 1]?.up === '(' && u[i + 2]?.kind === 'name') {
-      (sections.get(section) ?? sections.set(section, []).get(section)!).push(u[i + 2].up);
-      i += 3;
-      continue;
-    }
-    if (u[i].kind === 'name' && /^[A-Z_\/][A-Z0-9_\/]*$/.test(w) && w !== 'OPTIONAL') {
-      (sections.get(section) ?? sections.set(section, []).get(section)!).push(w);
-    }
-  }
-  return sections;
-}
-
 /** Build the scopes of a read source once; `valueAt` answers from it. */
-export function valueContext(list: readonly Statement[], tree: BlockTree, reads: ReadonlySet<number> = new Set()): ValueContext {
+export function valueContext(list: readonly Statement[], tree: BlockTree, reads: ReadonlySet<number> = new Set(), table?: SymbolTable): ValueContext {
   const routineOf: Array<Block | null> = new Array(list.length).fill(null);
   const unitOf: Block[] = new Array(list.length).fill(tree.root);
   const classOf: Array<Block | null> = new Array(list.length).fill(null);
@@ -245,55 +232,20 @@ export function valueContext(list: readonly Statement[], tree: BlockTree, reads:
     }
     unitOf[i] = unit ?? tree.root;
   }
-  // METHODS signatures by class and method, read from the class definitions.
-  const methodParams = new Map<string, Set<string>>();
-  const attributes = new Map<string, Set<string>>();
-  for (const s of list) {
-    const cls = classOf[s.index];
-    if (!cls || !cls.name || routineOf[s.index]) continue;
-    const u = unitsOf(s.tokens);
-    if ((s.kind === 'Methods' || s.kind === 'ClassMethods') && u[1]) {
-      const params = new Set([...signature(u, 2).values()].flat());
-      methodParams.set(`${cls.name}|${u[1].up}`, params);
-    }
-    if (DECLARING.has(s.kind)) {
-      const own = ownUnits(s);
-      const first = own[0]?.up === 'BEGIN' || own[0]?.up === 'END' ? own[2]?.up : own[0]?.up;
-      if (first) (attributes.get(cls.name) ?? attributes.set(cls.name, new Set()).get(cls.name)!).add(first);
-    }
-  }
+  const sym = table ?? readSymbols(list, tree);
   const routines = new Map<number, Routine>();
-  const locals = new Map<number, Set<string>>();
   for (const b of tree.blocks) {
     if (!ROUTINES.has(b.kind) || b.opener === null) continue;
-    const u = unitsOf(list[b.opener].tokens);
-    const name = b.name ?? '';
-    let params = new Set<string>();
     let formSections: Map<string, string[]> | undefined;
     if (b.kind === 'form') {
-      formSections = signature(u, 2);
-      params = new Set([...formSections.values()].flat());
-    } else if (b.kind === 'method') {
-      let cls: Block | null = b.parent;
-      while (cls && cls.kind !== 'class') cls = cls.parent;
-      params = methodParams.get(`${cls?.name ?? ''}|${name}`) ?? new Set();
+      formSections = new Map();
+      for (const e of sym.symbols) {
+        if (e.kind !== 'formParameter' || !e.section || e.scope !== `routine:form ${b.name ?? ''}#${b.id}`) continue;
+        const l = formSections.get(e.section) ?? formSections.set(e.section, []).get(e.section)!;
+        l[e.position ?? l.length] = e.name;
+      }
     }
-    routines.set(b.id, { block: b, kind: b.kind, name, params, formSections });
-    locals.set(b.id, new Set(params));
-  }
-  for (const s of list) {
-    const r = routineOf[s.index];
-    if (!r) continue;
-    const set = locals.get(r.id)!;
-    if (DECLARING.has(s.kind) && s.kind !== 'Tables' && s.kind !== 'Nodes') {
-      const own = ownUnits(s);
-      const first = own[0]?.up === 'BEGIN' || own[0]?.up === 'END' ? own[2]?.up : own[0]?.up;
-      if (first) set.add(first);
-    }
-    const all = unitsOf(s.tokens);
-    for (let i = 0; i + 2 < all.length; i++) {
-      if ((all[i].up === 'DATA' || all[i].up === 'FINAL' || all[i].up === 'FIELD-SYMBOL') && all[i + 1].up === '(' && !all[i + 1].token.spaceBefore) set.add(all[i + 2].up);
-    }
+    routines.set(b.id, { block: b, kind: b.kind, name: b.name ?? '', formSections });
   }
   const performs = new Map<string, Statement[]>();
   const openPerforms = new Set<string>();
@@ -311,16 +263,12 @@ export function valueContext(list: readonly Statement[], tree: BlockTree, reads:
     if (u.some((x) => x.up === 'PROGRAM') || (u[2]?.up === '(' && !u[2].token.spaceBefore)) { openPerforms.add(name); continue; }
     (performs.get(name) ?? performs.set(name, []).get(name)!).push(s);
   }
-  return { list, tree, routineOf, unitOf, classOf, routines, locals, attributes, performs, openPerforms, calls, mentions: new Map(), reads };
+  return { list, tree, routineOf, unitOf, classOf, routines, symbols: sym, model: classModel(sym.declarations), sites: null, performs, openPerforms, calls, mentions: new Map(), reads };
 }
 
-/** The scope `name` has at statement `i`. */
+/** The scope `name` has at statement `i`: the scope of the declaration it refers to (`symbols.ts`). */
 function scopeAt(c: ValueContext, name: string, i: number): string {
-  const r = c.routineOf[i];
-  if (r && c.locals.get(r.id)?.has(name)) return `routine:${r.kind} ${r.name ?? ''}#${r.id}`;
-  const cls = c.classOf[i];
-  if (cls?.name && c.attributes.get(cls.name)?.has(name)) return `class:${cls.name}`;
-  return 'global';
+  return scopeKey(c.symbols, name, i);
 }
 
 function mentionsOf(c: ValueContext, name: string): Mention[] {
@@ -399,11 +347,11 @@ export function valueAt(c: ValueContext, name: string, at: number, depth = 0): V
   const r = routine ? c.routines.get(routine.id) : undefined;
   let siteValues: Array<string | null> = [];
   let parameter = false;
-  if (local && r?.kind === 'form' && r.params.has(name) && r.formSections) {
+  const declared = local ? lookup(c.symbols, name, at) : null;
+  if (declared?.kind === 'formParameter' && r?.kind === 'form' && r.formSections) {
     parameter = true;
-    let section = '';
-    let pos = -1;
-    for (const [sec, names] of r.formSections) if (names.includes(name)) { section = sec; pos = names.indexOf(name); }
+    const section = declared.section ?? '';
+    const pos = declared.position ?? -1;
     const sites = c.performs.get(r.name) ?? [];
     // Closed world of the upload: no call site, a site the reading cannot see into, or too deep a chain stays open.
     if (sites.length === 0 || depth >= 4 || c.openPerforms.has(r.name) || c.openPerforms.has('*')) siteValues = [null];
@@ -415,6 +363,30 @@ export function valueAt(c: ValueContext, name: string, at: number, depth = 0): V
       else if (actual?.kind === 'name') v = valueAt(c, actual.up, site.index, depth + 1).name;
       siteValues.push(v);
       provenance.push({ row: site.start.row, value: v, how: 'callSite' });
+    }
+  } else if (declared?.kind === 'methodParameter' && (declared.section === 'IMPORTING' || declared.section === 'CHANGING') && r?.kind === 'method') {
+    parameter = true;
+    const scope = c.symbols.scopes.get(declared.scope);
+    const key = `METHOD ${scope?.className ?? ''}=>${scope?.name ?? ''}`;
+    c.sites ??= methodSites(c.list, c.model, c.symbols);
+    const sites = c.sites.byTarget.get(key) ?? [];
+    const decl = methodDeclarationOf(c.model, key);
+    const full = scope?.name ?? '';
+    const short = full.replace(/^.*~/, '');
+    if (sites.length === 0 || depth >= 4 || !decl || callableFromOutside(c.model, key) || c.sites.anyOpen || c.sites.openNames.has(short) || c.sites.openNames.has(full)) siteValues = [null];
+    const importing = decl?.parameters.filter((p) => p.direction === 'importing') ?? [];
+    const positionalTo = importing.length === 1 ? importing[0].name : importing.find((p) => p.preferred)?.name;
+    for (const site of sites) {
+      if (depth >= 4) break;
+      let v: string | null = null;
+      const actual = site.opaque ? undefined : site.actuals.get(name) ?? (positionalTo === name ? site.positional : undefined);
+      if (!site.opaque && actual === undefined) {
+        // Omitted: an optional parameter takes its DEFAULT; a literal is read, anything else stays open.
+        v = literalDefault(declared.default);
+      } else if (actual?.kind === 'literal') v = actual.value;
+      else if (actual?.kind === 'name') v = valueAt(c, actual.name, site.statement, depth + 1).name;
+      siteValues.push(v);
+      provenance.push({ row: site.row, value: v, how: 'callSite' });
     }
   }
   // Off the straight path, the start value can reach the use too: the declaration's `VALUE`, or the type's
@@ -429,6 +401,32 @@ export function valueAt(c: ValueContext, name: string, at: number, depth = 0): V
     return { name: candidates[0], resolution, row: writes.length === 1 ? writes[0].row : null, provenance, scope };
   }
   return { name: null, resolution: 'dynamic', row: null, candidates, provenance, scope };
+}
+
+/** A `DEFAULT` as written, when it is a literal: its value; otherwise null. */
+function literalDefault(d: string | undefined): string | null {
+  if (!d || d.length < 2) return null;
+  const q = d[0];
+  if ((q !== "'" && q !== '`') || !d.endsWith(q)) return null;
+  return d.slice(1, -1).split(q + q).join(q);
+}
+
+/**
+ * Can a method be called from outside the upload, or by the runtime? A public or protected method of a global
+ * class, an interface method of an interface the source does not define or of a global class, an event handler,
+ * a test method, a constructor or class constructor.
+ */
+function callableFromOutside(m: ClassModel, key: string): boolean {
+  const hit = /^METHOD (.+?)=>(.+)$/.exec(key);
+  if (!hit) return true;
+  const [, cls, name] = hit;
+  const t = m.classes.get(cls);
+  if (!t) return true;
+  if (name.includes('~')) return t.isGlobal || !m.interfaces.has(name.split('~')[0]);
+  const decl = methodDeclarationOf(m, key);
+  if (!decl) return true;
+  if (decl.handles || decl.isForTesting || decl.isConstructor || decl.isClassConstructor) return true;
+  return t.isGlobal && decl.visibility !== 'private';
 }
 
 /** The actual parameter at `pos` of section `section` in a PERFORM statement. */

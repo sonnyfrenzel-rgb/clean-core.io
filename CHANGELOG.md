@@ -708,6 +708,55 @@ do not change.
   `tests/testing-abap-constructor-type.spec.ts`). Every project on the ABAP Cloud (RAP) route whose package declares
   its selection type on the logic class shared the path; the Node.js (CAP) route does not run this check.
 
+### Engine 4 (inert until the switch)
+
+- Engine 4 reads like today's map (owner 26.11.2026: readability outranks agreement with the case book; today's map is
+  the reference). Contract B7 (`todaysShape`, on in `ENGINE4_CONTRACTS`): a run switch is a condition on its step, not
+  a second arm; a call opens a level only where today's does; message codes, authorization objects and `WRITE` lines are
+  steps only where today draws one; no empty level, no loop arrow onto its own step; one end per plane where today has
+  one; no decision whose arms all meet that today does not draw. An `ELSE`/`WHEN OTHERS` arm no longer carries the
+  invented condition `else`/`OTHERS` (the "… or else?" decisions, and what kept B2 from folding). B2 stays on and meets
+  its target: 7 technical gateways of 40 on the pinned examples, today's seven. Learn halves: 0 of 387 sources read
+  worse than today on any readability measure (were 192); the PO and sales order examples draw today's picture; the
+  1,000-line example is 19 levels deep, not 30. Case book: 77.8 % steps / 73.6 % arrows / 6 whole maps, level with
+  today (78.2 / 71.4 % / 7); map specs at 3.6.0: 69 of 392 failing (were 115). New: `l6-bench.ts --readability`
+  (`engine4-go-live.md`, "Readability first").
+- Engine 4 contracts B3 and B4 built, each of B1–B6 a switch of its own (`ENGINE4_CONTRACTS`, inert until 3.6.0): a
+  `CATCH` is one error boundary on the step it guards, anchored on the `CATCH`; a failed `CHECK` is a conditional flow
+  `NOT ( … )` to the normal end (back to its loop inside one). B1 now keeps a dialog module entry today keys with its
+  direction. Learn halves, product map: all but the fold 85.8 % steps / 80.2 % arrows / 30 whole maps, full set
+  81.7 / 77.6 % / 14, today 78.2 / 71.4 % / 7 (`scripts/engine4/l6-bench.ts --product`; `engine4-go-live.md`).
+- Engine 4 moves to 3.6.0 (owner 25.11.2026): 3.5.2 ships without it; the switch is `ENGINE_READS_360_FROM`. The
+  honest basis for 3.6.0 is the product map, not the raw reading both holdouts scored: on the learn halves of waves
+  1–3 the map a user would see finds 91.8 % of the steps and 78.9 % of the arrows with engine 4 in today's planes
+  (today's engine: 78.2 % / 71.4 %), and 75.9 % / 77.6 % once today's entries and gateway fold are carried over.
+  Each of today's map contracts (B1–B6) is listed with what it buys and costs in `docs/design/engine4-go-live.md`.
+  Fixed on the way, inert until 3.6.0 unless noted: engine 4 keeps today's labels and facets, a call chain deeper than
+  200 routines no longer overflows, and three LOW QA findings (a FINAL check that hung on a cycle of superclasses —
+  on the class gap's path in every release —, a superclass attribute receiver, the L0 header).
+- Engine 4 go-live work, 25.11.2026: the wave-4 holdout ran once on the frozen reading and passed (all expected
+  nodes 89.1 → 95.7 %, business steps 85.6 → 89.5 %; ADR-125 and the 5-point rule), so the switch moves to engine
+  3.5.2 (since moved to 3.6.0, below). Engine 4's map now keeps today's labels, which every consumer reads, and a call
+  chain deeper than 200 routines is drawn and noted instead of overflowing the stack. The bump itself is still open:
+  with `APP_VERSION` at the switch about 290 server-free specs that pin today's map fail (`docs/design/engine4-go-live.md`,
+  "The bump").
+- Engine 4, owner decisions of 25.11.2026 (after the wave-3 holdout, before the wave-4 holdout): a macro body whose
+  `END-OF-DEFINITION` is present ends there, the column rule of ADR-134 Q5 stays for a lost terminator (F29, engine
+  4's own reading only; the shipping parse-once reader is unchanged); the engine 3.1.0 flag step is carried into L6
+  with the same detail and Business-view label; a decision whose arms only set flags no later decision reads is not
+  drawn. Learn halves of waves 1–3: steps 98.4 → 97.9 %, arrows 96.0 → 95.8 %, whole maps 63 → 57 (v1 case book,
+  which draws those decisions). Probes: `tests/engine4-owner-2511.spec.ts`; logged in `holdout-log.md`.
+- Engine 4 switch, built and gated (inert until `APP_VERSION` reaches 3.6.0; owner 25.11.2026): from engine 3.6.0
+  (`ENGINE_READS_360_FROM`, `lib/abap/engine-reads-360-gate.ts`) `buildProcessSkeleton` returns engine 4's process
+  reading (L6) in today's `ProcessSkeleton` shape (`lib/abap/engine4-process.ts`, the adapter moved out of
+  `scripts/engine4/`), so the Business view's map, the BPMN files, the rules, the business statements and the
+  documentation read engine 4 without a change of their own. Rows go back to the source the run signed and statement
+  numbers to today's statement reader, node ids follow today's `nd-<statement>-<slot>`, an include that is also an
+  object is drawn once. Runs of older engines keep their map (frozen digests unchanged). Dry run on 552 sources: no
+  error in any consumer, no misplaced anchor, business statements on the map 7,262 → 8,041
+  (`docs/design/engine4-go-live.md`, `tests/engine4-switch.spec.ts`).
+- Engine 4.0, L6 external review (inert): an external frontier model reviewed the process reading adversarially; all 30 findings reproduced, 23 worked in (selection-screen checks before START-OF-SELECTION, `RAISE EVENT` into its handlers, `STOP` into END-OF-SELECTION, update-task and `ON COMMIT` registrations no longer drawn as run in place, a routine that never returns ends its caller's path, a way past a run switch, classic exceptions back to a mapping caller, calls inside conditions, whole-table writes as caller changes, and smaller ones). Learn halves: steps 98.2 → 98.4 %, arrows 95.4 → 96.0 %, agreeing cases 60 → 63, no wave lower. The reading is frozen for the one-time holdout run (`docs/design/engine4-external-review.md`).
+
 ## [v3.5.0] — 2026-11-24
 
 ### Security

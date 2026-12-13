@@ -19,13 +19,16 @@
  *
  * Reachability runs from the entries (event blocks, the program level, dialog modules, function modules,
  * public methods of a global class, class constructors, event handlers). It is `certain` only when no edge is
- * dynamic or unresolved. Pure and inert: imports only `./`.
+ * dynamic or unresolved. Pure: imports only `./`. On the product path from engine 3.6.0 through the switch
+ * (`lib/abap/engine4-process.ts`, `engine-reads-360-gate.ts`).
  */
 import type { Block, BlockTree } from './blocks';
-import { declarations, type Declarations, type TypeDeclaration } from './declarations';
+import { declarations, type Declarations } from './declarations';
+import { classModel, lookupImpl, methodCalls, resolveMethodCall, type ClassModel } from './dispatch';
 import { references } from './references';
 import { unitsOf } from './statement-kinds';
 import type { Statement } from './statements';
+import { symbols, type SymbolTable } from './symbols';
 import { valueAt, valueContext } from './values';
 
 export type RoutineKind = 'form' | 'method' | 'function' | 'module' | 'event' | 'program';
@@ -61,6 +64,7 @@ export interface CallGraph {
   /** False when an edge is dynamic or unresolved: reachability is then a lower bound. */
   certain: boolean;
   declarations: Declarations;
+  symbols: SymbolTable;
 }
 
 const ROUTINE_KINDS = new Set(['form', 'method', 'function', 'module', 'event']);
@@ -71,209 +75,11 @@ function classOf(b: Block | null): Block | null {
   return null;
 }
 
-interface Model {
-  classes: Map<string, TypeDeclaration>;
-  interfaces: Map<string, TypeDeclaration>;
-  superOf: Map<string, string>;
-  subclasses: Map<string, string[]>;
-  /** CLASS → implemented method name (`M`, `INTF~M`) → routine key. */
-  impls: Map<string, Map<string, string>>;
-}
-
-function model(d: Declarations): Model {
-  const m: Model = { classes: new Map(), interfaces: new Map(), superOf: new Map(), subclasses: new Map(), impls: new Map() };
-  for (const t of d.types) {
-    if (t.kind === 'class') m.classes.set(t.name, t);
-    else m.interfaces.set(t.name, t);
-    if (t.superclass) {
-      m.superOf.set(t.name, t.superclass);
-      (m.subclasses.get(t.superclass) ?? m.subclasses.set(t.superclass, []).get(t.superclass)!).push(t.name);
-    }
-  }
-  for (const i of d.implementations) {
-    const map = m.impls.get(i.name) ?? new Map<string, string>();
-    for (const name of i.methods.keys()) map.set(name, `METHOD ${i.name}=>${name}`);
-    m.impls.set(i.name, map);
-  }
-  return m;
-}
-
-/** The implementation class `cls` runs for method `name`: its own or the nearest superclass's. */
-function lookup(m: Model, cls: string, name: string): string | null {
-  const seen = new Set<string>();
-  for (let c: string | undefined = cls; c && !seen.has(c); c = m.superOf.get(c)) {
-    seen.add(c);
-    const hit = m.impls.get(c)?.get(name);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-/** Is method `name` declared FINAL in `cls` or a superclass? */
-function isFinalMethod(m: Model, cls: string, name: string): boolean {
-  // A cyclic INHERITING FROM chain does not compile, but a read source may still state one.
-  const seen = new Set<string>();
-  for (let c: string | undefined = cls; c && !seen.has(c); c = m.superOf.get(c)) {
-    seen.add(c);
-    const t = m.classes.get(c);
-    const decl = t?.methods.find((x) => x.name === name);
-    if (decl) return decl.isFinal;
-    if (!t) return false;
-  }
-  return false;
-}
-
-/** Every implementation a call of `name` on an object declared as `cls` can run. */
-function dispatch(m: Model, cls: string, name: string): string[] {
-  const out = new Set<string>();
-  const own = lookup(m, cls, name);
-  if (own) out.add(own);
-  if (m.classes.get(cls)?.isFinal || isFinalMethod(m, cls, name)) return [...out];
-  const queue = [...(m.subclasses.get(cls) ?? [])];
-  const seen = new Set<string>();
-  while (queue.length) {
-    const c = queue.shift()!;
-    if (seen.has(c)) continue;
-    seen.add(c);
-    const hit = m.impls.get(c)?.get(name);
-    if (hit) out.add(hit);
-    if (!m.classes.get(c)?.isFinal) queue.push(...(m.subclasses.get(c) ?? []));
-  }
-  return [...out];
-}
-
-/** Every implementation of interface method `intf~name` among the classes of the source. */
-function implementers(m: Model, intf: string, name: string): string[] {
-  const out = new Set<string>();
-  for (const [cls, t] of m.classes) {
-    if (!t.interfaces.some((i) => i.name === intf)) continue;
-    for (const k of dispatch(m, cls, `${intf}~${name}`)) out.add(k);
-  }
-  return [...out];
-}
-
-/** The routine block (method, FORM, function, module, event) statement `i` sits in, or null at program level. */
-function routineOf(tree: BlockTree, i: number): Block | null {
-  for (let b: Block | null = tree.blocks[tree.owner[i]] ?? null; b; b = b.parent) if (ROUTINE_KINDS.has(b.kind)) return b;
-  return null;
-}
-
-/**
- * Declared reference types: `DATA lo TYPE REF TO x`, attributes, method parameters. Resolved by the lexical
- * scope of the call site: the routine's own declarations and, in a method, its own parameters, then its own
- * class's attributes and then those its superclasses pass down shadow the program-level declarations and other
- * classes' attributes; within one scope the
- * first declaration wins. Parameters of other
- * methods stay a last fallback, as a receiver named like one is still best read with that type.
- */
-function refTypes(list: readonly Statement[], tree: BlockTree, d: Declarations): (recv: string, at: number) => string | undefined {
-  const local = new Map<number, Map<string, string>>();
-  const global = new Map<string, string>();
-  const params = new Map<string, string>();
-  for (const s of list) {
-    if (!['Data', 'ClassData', 'Statics'].includes(s.kind)) continue;
-    const u = unitsOf(s.tokens.slice(s.headCount));
-    const own = s.headCount === 0 ? u.slice(1) : u;
-    const r = own.indexOf('REF');
-    if (!(r > 0 && own[r - 1] === 'TYPE' && own[r + 1] === 'TO' && own[0])) continue;
-    const scope = routineOf(tree, s.index);
-    const into = scope ? local.get(scope.id) ?? local.set(scope.id, new Map()).get(scope.id)! : global;
-    if (!into.has(own[0])) into.set(own[0], own[r + 2]);
-  }
-  // Attributes are kept per class as well: in a method, the own class's attribute wins over another class's, and
-  // a superclass's public or protected attribute (the nearest first) wins over an unrelated class's.
-  const attributes = new Map<string, Map<string, string>>();
-  const inheritable = new Map<string, Map<string, string>>();
-  const superOf = new Map<string, string>();
-  for (const t of d.types) {
-    if (t.superclass) superOf.set(t.name, t.superclass);
-    for (const a of t.attributes) {
-      if (a.type.kind !== 'ref' || !a.type.name) continue;
-      const own = attributes.get(t.name) ?? attributes.set(t.name, new Map()).get(t.name)!;
-      if (!own.has(a.name)) own.set(a.name, a.type.name);
-      if (a.visibility !== 'private') {
-        const visible = inheritable.get(t.name) ?? inheritable.set(t.name, new Map()).get(t.name)!;
-        if (!visible.has(a.name)) visible.set(a.name, a.type.name);
-      }
-      if (!global.has(a.name)) global.set(a.name, a.type.name);
-    }
-    for (const me of t.methods) for (const p of me.parameters) if (p.type.kind === 'ref' && p.type.name && !params.has(p.name)) params.set(p.name, p.type.name);
-  }
-  const typeOf = new Map(d.types.map((t) => [t.name, t]));
-  /** The REF TO parameters of the method implemented by block `b`, `M` or `INTF~M`. */
-  const ownParams = (b: Block): Map<string, string> => {
-    const out = new Map<string, string>();
-    const name = (b.name ?? '').toUpperCase();
-    const [owner, method] = name.includes('~') ? name.split('~') : [classOf(b.parent)?.name ?? '', name];
-    const decl = typeOf.get(owner)?.methods.find((x) => x.name === method);
-    for (const p of decl?.parameters ?? []) if (p.type.kind === 'ref' && p.type.name && !out.has(p.name)) out.set(p.name, p.type.name);
-    return out;
-  };
-  /** The receiver's type from an attribute a superclass of `cls` passes down; cycle-safe. */
-  const inheritedAttribute = (cls: string, recv: string): string | undefined => {
-    const seen = new Set<string>([cls]);
-    for (let c = superOf.get(cls); c && !seen.has(c); c = superOf.get(c)) {
-      seen.add(c);
-      const hit = inheritable.get(c)?.get(recv);
-      if (hit) return hit;
-    }
-    return undefined;
-  };
-  const paramCache = new Map<number, Map<string, string>>();
-  return (recv, at) => {
-    const scope = routineOf(tree, at);
-    if (scope) {
-      const hit = local.get(scope.id)?.get(recv);
-      if (hit) return hit;
-      if (scope.kind === 'method') {
-        const ps = paramCache.get(scope.id) ?? paramCache.set(scope.id, ownParams(scope)).get(scope.id)!;
-        const p = ps.get(recv);
-        if (p) return p;
-        const cls = classOf(scope.parent)?.name?.toUpperCase() ?? '';
-        const attribute = attributes.get(cls)?.get(recv) ?? inheritedAttribute(cls, recv);
-        if (attribute) return attribute;
-      }
-    }
-    return global.get(recv) ?? params.get(recv);
-  };
-}
-
-/** The method calls of one statement: `[receiver, method]` with receiver `ME`, `SUPER`, `=>CLS`, a variable, or '' for a bare call. */
-function methodCalls(s: Statement): Array<[string, string]> {
-  const out: Array<[string, string]> = [];
-  const t = s.tokens;
-  // `CALL METHOD lo->m EXPORTING …`: the method is the last word of the name chain after METHOD.
-  let named = -1;
-  if (s.kind === 'CallMethod') {
-    for (let k = 2; k < t.length; k++) {
-      const n = t[k + 1];
-      if (t[k].kind === 'word' && !(n && !n.spaceBefore && (n.text === '->' || n.text === '=>'))) { named = k; break; }
-    }
-  }
-  for (let i = 0; i < t.length; i++) {
-    const open = t[i + 1];
-    const isCall = (open && open.text === '(' && !open.spaceBefore) || i === named;
-    if (t[i].kind !== 'word' || !isCall) continue;
-    const prev = t[i - 1];
-    const recv = t[i - 2];
-    if (prev && !prev.spaceBefore && (prev.text === '->' || prev.text === '=>') && recv && (recv.kind === 'word') && !t[i].spaceBefore) {
-      // Only the first link of a chain names its receiver: `a->b( )->c( )` resolves `b` only.
-      const before = t[i - 3];
-      if (before && !recv.spaceBefore && (before.text === ')' || before.text === '->' || before.text === '=>')) continue;
-      out.push([prev.text === '=>' ? `=>${recv.text.toUpperCase()}` : recv.text.toUpperCase(), t[i].text.toUpperCase()]);
-    } else if (!prev || !['->', '=>', '~', '-'].includes(prev.text) || prev.spaceBefore || t[i].spaceBefore) {
-      // A bare `m( )`; the caller keeps it only where the own class has a method `m`.
-      out.push(['', t[i].text.toUpperCase()]);
-    }
-  }
-  return out;
-}
-
 /** The call graph of a read source. */
 export function callGraph(list: readonly Statement[], tree: BlockTree): CallGraph {
   const d = declarations(list, tree);
-  const m = model(d);
-  const typeAt = refTypes(list, tree, d);
+  const m = classModel(d);
+  const table = symbols(list, tree, d);
   const routines: Routine[] = [{ key: 'PROGRAM', kind: 'program', name: '', block: 0, row: 1 }];
   const keyOf = new Map<number, string>([[0, 'PROGRAM']]);
   for (const b of tree.blocks) {
@@ -293,9 +99,9 @@ export function callGraph(list: readonly Statement[], tree: BlockTree): CallGrap
     return 'PROGRAM';
   };
   const ownClass = (i: number): string => classOf(tree.blocks[tree.owner[i]] ?? null)?.name ?? '';
-  const table = references(list, tree);
-  const refsAt = new Map<number, typeof table.references>();
-  for (const r of table.references) (refsAt.get(r.statement) ?? refsAt.set(r.statement, []).get(r.statement)!).push(r);
+  const refTable = references(list, tree);
+  const refsAt = new Map<number, typeof refTable.references>();
+  for (const r of refTable.references) (refsAt.get(r.statement) ?? refsAt.set(r.statement, []).get(r.statement)!).push(r);
   const edges: CallEdge[] = [];
   const push = (s: Statement, kind: CallKind, how: CallHow, to: string | null, external?: string) =>
     edges.push({ from: routineAt(s.index), to, kind, how, statement: s.index, row: s.start.row, ...(external ? { external } : {}) });
@@ -305,8 +111,14 @@ export function callGraph(list: readonly Statement[], tree: BlockTree): CallGrap
     if (s.context !== 'abap') continue;
     const u = unitsOf(s.tokens);
     if (s.kind === 'Perform') {
-      if (u[1] === '(') {
-        context ??= valueContext(list, tree);
+      // `PERFORM (f) IN PROGRAM (p)`: a FORM of another program, even when a FORM of that name stands here (review F12).
+      // The addition is `IN PROGRAM`; only SY-REPID names this program for certain (SY-CPROG can be a caller's).
+      const pi = u.findIndex((x, i) => x === 'PROGRAM' && u[i - 1] === 'IN');
+      const prog = pi > 0 ? (u[pi + 1] === '(' ? u[pi + 2] : u[pi + 1]) ?? '' : '';
+      if (u[1] === '(' && pi > 0 && prog !== 'SY-REPID') {
+        push(s, 'perform', 'dynamic', null, `PROGRAM ${prog} FORM (${u[2] ?? ''})`);
+      } else if (u[1] === '(') {
+        context ??= valueContext(list, tree, new Set(), table);
         const a = valueAt(context, u[2] ?? '', s.index);
         const names = a.name ? [a.name] : a.candidates ?? [];
         if (!a.name) push(s, 'perform', 'dynamic', null, `PERFORM (${u[2] ?? ''})`);
@@ -326,7 +138,7 @@ export function callGraph(list: readonly Statement[], tree: BlockTree): CallGrap
         for (const n of names) push(s, 'function', r.name ? (has.has(`FUNCTION ${n}`) ? 'static' : 'external') : 'dynamic', has.has(`FUNCTION ${n}`) ? `FUNCTION ${n}` : null, has.has(`FUNCTION ${n}`) ? undefined : `FM ${n}`);
       }
       if (r.use === 'instantiation' && r.name) {
-        const ctor = lookup(m, r.name, 'CONSTRUCTOR');
+        const ctor = lookupImpl(m, r.name, 'CONSTRUCTOR');
         if (ctor) push(s, 'constructor', 'static', ctor);
         else if (!m.classes.has(r.name)) push(s, 'constructor', 'external', null, `${r.name}=>CONSTRUCTOR`);
         const cctor = m.impls.get(r.name)?.get('CLASS_CONSTRUCTOR');
@@ -337,49 +149,28 @@ export function callGraph(list: readonly Statement[], tree: BlockTree): CallGrap
       const e = u[2] ?? '';
       for (const t of m.classes.values()) for (const me of t.methods) {
         if (me.handles?.event !== e) continue;
-        const k = lookup(m, t.name, me.name);
+        const k = lookupImpl(m, t.name, me.name);
         if (k) push(s, 'event', 'dispatch', k);
       }
       continue;
     }
-    for (const [recv, name] of methodCalls(s)) {
-      const own = ownClass(s.index);
-      if (recv === '') {
-        // A bare `m( )` is a method call only where the own class (or a superclass) has a method `m`.
-        if (!own || !lookup(m, own, name)) continue;
-        const targets = dispatch(m, own, name);
-        for (const k of targets) push(s, 'method', targets.length > 1 ? 'dispatch' : 'static', k);
-        continue;
-      }
-      let cls: string | undefined;
-      let fixed = false;
-      if (recv === 'ME') cls = own;
-      else if (recv === 'SUPER') { cls = m.superOf.get(own); fixed = true; }
-      else if (recv.startsWith('=>')) { cls = recv.slice(2); fixed = true; }
-      else cls = typeAt(recv, s.index);
-      if (!cls) { push(s, 'method', 'unresolved', null, `${recv}->${name}`); continue; }
-      if (m.interfaces.has(cls)) {
-        const targets = implementers(m, cls, name);
-        if (!targets.length) push(s, 'method', 'unresolved', null, `${cls}~${name}`);
-        for (const k of targets) push(s, 'method', targets.length > 1 ? 'dispatch' : 'static', k);
-        continue;
-      }
-      if (!m.classes.has(cls) && !m.impls.has(cls)) { push(s, 'method', 'external', null, `${cls}=>${name}`); continue; }
-      const targets = fixed ? [lookup(m, cls, name)].filter((x): x is string => !!x) : dispatch(m, cls, name);
-      if (!targets.length) push(s, 'method', 'unresolved', null, `${cls}=>${name}`);
-      for (const k of targets) push(s, 'method', targets.length > 1 ? 'dispatch' : 'static', k);
+    for (const call of methodCalls(s)) {
+      const r = resolveMethodCall(m, table, call, s.index, ownClass(s.index));
+      if (r.how === 'none') continue;
+      if (!r.targets.length) { push(s, 'method', r.how as CallHow, null, r.external); continue; }
+      for (const k of r.targets) push(s, 'method', r.how as CallHow, k);
     }
   }
-  return { ...reach(routines, edges, d, m), routines, edges, declarations: d };
+  return { ...reach(routines, edges, d, m), routines, edges, declarations: d, symbols: table };
 }
 
-function reach(routines: Routine[], edges: CallEdge[], d: Declarations, m: Model): { entries: string[]; unreachable: string[]; certain: boolean } {
+function reach(routines: Routine[], edges: CallEdge[], d: Declarations, m: ClassModel): { entries: string[]; unreachable: string[]; certain: boolean } {
   const globals = new Set(d.types.filter((t) => t.isGlobal).map((t) => t.name));
   const handlers = new Set<string>();
   for (const t of m.classes.values()) for (const me of t.methods) {
     // The test runner calls FOR TESTING methods; an event handler and a class constructor run without a call here.
     if (me.handles || me.isClassConstructor || me.isForTesting || (globals.has(t.name) && me.visibility === 'public')) {
-      const k = lookup(m, t.name, me.name);
+      const k = lookupImpl(m, t.name, me.name);
       if (k) handlers.add(k);
     }
   }

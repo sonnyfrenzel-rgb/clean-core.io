@@ -75,7 +75,7 @@ import type { Diagnostic } from './tokens';
  */
 export function readSource(source: string, options: StatementsOptions = {}): { statements: Statement[]; tree: BlockTree; diagnostics: Diagnostic[] } {
   const lexed = lex(source);
-  const list = statements(lexed.tokens, options);
+  const list = statements(lexed.tokens, { terminatedMacros: true, ...options });
   const tree = blocks(list);
   return { statements: list, tree, diagnostics: [...lexed.diagnostics, ...list.flatMap((s) => s.diagnostics), ...tree.diagnostics] };
 }
@@ -95,9 +95,12 @@ export function readUpload(files: readonly UploadFile[]): {
   const byName = new Map(l.parts.map((p) => [p.name, p]));
   const parts = l.order.map(({ object, part }) => {
     const p = byName.get(part)!;
-    const list = statements(p.tokens, { macros: macrosFor(l, part) });
+    const list = statements(p.tokens, { macros: macrosFor(l, part), terminatedMacros: true });
     const tree = blocks(list);
     return { object, part, file: p.file, statements: list, tree, diagnostics: [...p.lexDiagnostics, ...list.flatMap((s) => s.diagnostics), ...tree.diagnostics] };
   });
   return { layout: l, parts };
 }
+export { readObject, readObjects, originOf, spliceObject, type ObjectReading, type RowOrigin } from './objects';
+export { processSkeleton, processUpload, type L6Anchor, type L6Edge, type L6EdgeKind, type L6Node, type L6NodeKind, type L6Note, type L6Region, type L6Skeleton } from './process';
+export { processFacets, type L6CloneGroup, type L6Facets, type L6Lane, type L6LaneEvidence, type L6Luw, type L6Registration, type L6Unreached } from './process-facets';

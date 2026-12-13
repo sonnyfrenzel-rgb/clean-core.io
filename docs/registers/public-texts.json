@@ -1749,6 +1749,27 @@
       }
     },
     {
+      "path": "docs/prozess-benchmark/holdout-log.md",
+      "kind": "plan",
+      "purpose": "The log of every holdout run of the process benchmark: when, on which frozen reading, aggregates only",
+      "audience": "Sonny, agents",
+      "saysToday": "The engine 4 L6 holdout of 24.11.2026 ran once and passed both criteria.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "Proof that each holdout was run once on a frozen reading; entries are only appended.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "docs/design/engine4.md"
+      ],
+      "measured": {
+        "lines": 75
+      }
+    },
+    {
       "path": "docs/design/engine-review-2026-11.md",
       "kind": "plan",
       "purpose": "Review of the deterministic engine of 13.11.2026: technology, structure, quality and the way to the next level",
@@ -1771,6 +1792,70 @@
       }
     },
     {
+      "path": "docs/design/engine4-l6-decisions.md",
+      "kind": "plan",
+      "purpose": "Owner decision sheet for the engine 4 process map (L6): the entry rule, internal-table changes, routines that decide and record, the run switch, and the one-time holdout run",
+      "audience": "Sonny",
+      "saysToday": "Four open choices with today's and L6's map, the benchmark effect on the learn halves and on readers, and a recommendation each; nothing switched on.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "The record the L6 decisions are taken on; engine4.md next steps item 0 (e) points to it.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "docs/design/engine4.md"
+      ],
+      "measured": {
+        "lines": 320
+      }
+    },
+    {
+      "path": "docs/design/engine4-external-review.md",
+      "kind": "plan",
+      "purpose": "The external adversarial review of the engine 4 process reading (L6): model, cost, every finding with its verdict and what was worked in",
+      "audience": "Sonny, agents",
+      "saysToday": "30 findings reproduced, 23 worked in, F20 and F29 left for the owner; the L6 reading is frozen for the one-time holdout run.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "The record of the external review the frozen L6 reading rests on; engine4.md points to it.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "docs/design/engine4.md"
+      ],
+      "measured": {
+        "lines": 135
+      }
+    },
+    {
+      "path": "docs/design/engine4-go-live.md",
+      "kind": "plan",
+      "purpose": "What stands between the engine 4 process reading and the maps of signed runs: the switch, its gate, the owner questions and the dry run",
+      "audience": "Sonny, agents",
+      "saysToday": "Engine 4 moved to 3.6.0; the product map's learn-half numbers and the contracts B1-B6 to decide for 3.6.0.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "The go-live checklist of engine 4; engine4.md and the CHANGELOG point to it.",
+      "effort": "none",
+      "guard": {
+        "removed": "check",
+        "terms": "check"
+      },
+      "referencedBy": [
+        "CHANGELOG.md",
+        "docs/design/engine4.md"
+      ],
+      "measured": {
+        "lines": 163
+      }
+    },
+    {
       "path": "docs/design/engine4.md",
       "kind": "plan",
       "purpose": "Design, shadow numbers and ledger of the engine 4.0 strand: layers L0-L5, parse once, the statement ledger, the skeleton passes, and the open questions for the owner",
@@ -1790,7 +1875,7 @@
         "lib/engine4/index.ts"
       ],
       "measured": {
-        "lines": 1577
+        "lines": 2323
       }
     },
     {

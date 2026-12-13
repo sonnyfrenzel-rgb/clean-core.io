@@ -31,7 +31,21 @@ export interface ProcessFacts {
 
 export function buildProcessFacts(source: string): ProcessFacts {
   // Parse once (3.5.0, ADR-133): one reading of `source` for every reader below.
-  return withParsedSource(() => buildProcessFactsRead(source));
+  const facts = withParsedSource(() => buildProcessFactsRead(source));
+  sourceOf.set(facts, source);
+  return facts;
+}
+
+/** The text each `ProcessFacts` built here was read from — kept beside it, so the facts' own shape is unchanged. */
+const sourceOf = new WeakMap<ProcessFacts, string>();
+
+/**
+ * The source `facts` were read from, or undefined for facts not built by `buildProcessFacts`. Engine 3.6.0 draws the
+ * process map from the source with engine 4 (`engine-reads-360-gate.ts`), so a caller that hands over facts must hand
+ * over facts that know their text.
+ */
+export function sourceOfFacts(facts: ProcessFacts): string | undefined {
+  return sourceOf.get(facts);
 }
 
 function buildProcessFactsRead(source: string): ProcessFacts {

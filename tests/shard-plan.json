@@ -1078,6 +1078,8 @@
         "tests/engine-precision-fixes.spec.ts",
         "tests/engine-reads-330.spec.ts",
         "tests/engine4-acceptance.spec.ts",
+        "tests/engine4-objects.spec.ts",
+        "tests/engine4-process.spec.ts",
         "tests/engine4-statements.spec.ts",
         "tests/evidence-firestore-values.spec.ts",
         "tests/evidence-model-qa220.spec.ts",
@@ -1174,7 +1176,7 @@
         "tests/workspace-toolbar.spec.ts",
         "tests/workspace-view-switch-from-layer.spec.ts"
       ],
-      "seconds": 1480
+      "seconds": 1481
     },
     {
       "files": [
@@ -1244,6 +1246,8 @@
         "tests/engine-reads-3021.spec.ts",
         "tests/engine-steps-wording-310.spec.ts",
         "tests/engine4-parsed-source.spec.ts",
+        "tests/engine4-process-facets.spec.ts",
+        "tests/engine4-switch.spec.ts",
         "tests/env-example-and-scan-guard.spec.ts",
         "tests/evidence-chain-covers.spec.ts",
         "tests/example-catalog.spec.ts",
@@ -1423,7 +1427,7 @@
         "tests/workspace-start.spec.ts",
         "tests/write-ceiling-guard.spec.ts"
       ],
-      "seconds": 1480
+      "seconds": 1481
     },
     {
       "files": [
@@ -1482,6 +1486,8 @@
         "tests/engine-call-contract.spec.ts",
         "tests/engine-method-collapse.spec.ts",
         "tests/engine-rules-3013.spec.ts",
+        "tests/engine4-effects.spec.ts",
+        "tests/engine4-process-probes.spec.ts",
         "tests/engine4-splitters.spec.ts",
         "tests/example-start-no-page-error.spec.ts",
         "tests/exceljs-unzipper-override-guard.spec.ts",
@@ -1585,7 +1591,7 @@
         "tests/workspace-shell-guard.spec.ts",
         "tests/zero-llm-path.spec.ts"
       ],
-      "seconds": 1480
+      "seconds": 1481
     },
     {
       "files": [
@@ -1643,9 +1649,11 @@
         "tests/engine-judgement-honesty.spec.ts",
         "tests/engine-version-callers.spec.ts",
         "tests/engine4-blocks.spec.ts",
+        "tests/engine4-flow.spec.ts",
         "tests/engine4-knowledge.spec.ts",
         "tests/engine4-ledger.spec.ts",
         "tests/engine4-lexer.spec.ts",
+        "tests/engine4-process-review.spec.ts",
         "tests/engine4-references.spec.ts",
         "tests/erased-account-marker.spec.ts",
         "tests/firebase-admin-qa220.spec.ts",
@@ -1747,7 +1755,7 @@
         "tests/workspace-view-switch.spec.ts",
         "tests/www-redirect.spec.ts"
       ],
-      "seconds": 1480
+      "seconds": 1481
     },
     {
       "files": [
@@ -1805,6 +1813,8 @@
         "tests/engine4-calls.spec.ts",
         "tests/engine4-declarations.spec.ts",
         "tests/engine4-layout.spec.ts",
+        "tests/engine4-owner-2511.spec.ts",
+        "tests/engine4-qa-352-low.spec.ts",
         "tests/enhancement-detection.spec.ts",
         "tests/evidence-engine-load-states.spec.ts",
         "tests/evidence-engine-v118.spec.ts",
@@ -1910,7 +1920,7 @@
         "tests/workspace-row-flow.spec.ts",
         "tests/workspace-tiles-rendered.spec.ts"
       ],
-      "seconds": 1480
+      "seconds": 1481
     },
     {
       "files": [
@@ -1965,7 +1975,9 @@
         "tests/engine-reads-3018.spec.ts",
         "tests/engine-reads-320.spec.ts",
         "tests/engine4-layer-guard.spec.ts",
+        "tests/engine4-process-golden.spec.ts",
         "tests/engine4-shadow.spec.ts",
+        "tests/engine4-symbols.spec.ts",
         "tests/engine4-values.spec.ts",
         "tests/error-wording-guard.spec.ts",
         "tests/evidence-sweep.spec.ts",
@@ -2072,7 +2084,7 @@
         "tests/workspace-a11y.spec.ts",
         "tests/workspace-start-model.spec.ts"
       ],
-      "seconds": 1480
+      "seconds": 1481
     }
   ]
 }

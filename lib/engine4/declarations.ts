@@ -11,7 +11,8 @@
  * implementation maps each method it implements (`m`, `intf~m`) to its L2 block.
  *
  * The statement layer has already read chains, comments, literals and `LOCAL FRIENDS`/`DEFERRED`/`LOAD` (none
- * opens a block), so this layer only reads units. Pure and inert: imports only `./`.
+ * opens a block), so this layer only reads units. Pure: imports only `./`. On the product path from engine 3.4.0
+ * through `symbols.ts` and `dispatch.ts` (the class gap, ADR-141).
  */
 import type { Block, BlockTree } from './blocks';
 import { unitsOf } from './statement-kinds';
@@ -122,7 +123,7 @@ const PARAM_SECTIONS: Record<string, Parameter['direction'] | 'raising' | 'excep
 const METHOD_OPTIONS = new Set(['ABSTRACT', 'FINAL', 'REDEFINITION', 'FOR', 'DEFAULT', 'AMDP', 'OPTIONS']);
 
 /** The type after `TYPE`/`LIKE` at `u[i]` (i points at TYPE or LIKE). */
-function typeAt(u: readonly string[], i: number): { type: TypeUse; next: number } {
+export function typeAt(u: readonly string[], i: number): { type: TypeUse; next: number } {
   if (u[i] === 'LIKE') {
     let k = i + 1;
     if (u[k] === 'LINE' && u[k + 1] === 'OF') k += 2;
@@ -197,6 +198,8 @@ function signatureOf(u: readonly string[], from: number): { parameters: Paramete
       break;
     }
     const direction = PARAM_SECTIONS[section] as Parameter['direction'];
+    // `!name`: the escape that lets a parameter carry a keyword's name; the name is without it.
+    name = name.replace(/^!/, '');
     parameters.push({ name, direction, passing: direction === 'returning' ? 'value' : passing, type, optional, ...(def !== undefined ? { default: def } : {}) });
   }
   return { parameters, raising, exceptions, options, handles };

@@ -160,10 +160,13 @@ test('an inherited attribute types the receiver before an unrelated class\'s att
     'CLASS lcl_child IMPLEMENTATION.', '  METHOD run.', '    mo->go( ).', '  ENDMETHOD.', 'ENDCLASS.',
   ].join('\n');
   expect(edgesAt(graph(src), 31)).toEqual(['static METHOD ZCL_T=>GO']);
-  // A private attribute of the superclass is not the subclass's: the receiver falls back as before.
+  // A private attribute of the superclass is not the subclass's. Since the L4 symbol table (ABAP's lookup rule: own
+  // names, the own class and what its superclasses pass down, then program level) an unrelated class's attribute is
+  // not visible in this method either, so the receiver stays unresolved instead of typed by a guess.
   const priv = src.replace('  PROTECTED SECTION.\n    DATA mo TYPE REF TO zcl_t.', '  PRIVATE SECTION.\n    DATA mo TYPE REF TO zcl_t.');
   expect(priv).not.toBe(src);
-  expect(edgesAt(graph(priv), 31)).toEqual(['static METHOD ZCL_U=>GO']);
+  expect(edgesAt(graph(priv), 31)).not.toContain('static METHOD ZCL_T=>GO');
+  expect(edgesAt(graph(priv), 31)).toEqual(['unresolved MO->GO']);
 });
 
 test('cyclic inheritance does not hang the call graph', () => {

@@ -1107,6 +1107,202 @@ only without a dynamic or unresolved edge.
 Not built yet: handler registration (`SET HANDLER`), callbacks by name (`callback-registrations.ts` today),
 screens ↔ modules, user-exit includes, exception routing, chained calls past the first link, EML.
 
+## L4: the symbol table (22.11.2026, `build/engine4-p12`, phase 2 step 1)
+
+Until this step two readers kept a scope rule of their own: `values.ts` (which names are a routine's or a class's)
+and `calls.ts` (which class a receiver is declared with — by name, the first `TYPE REF TO` in the source winning,
+whatever its scope). `symbols(statements, tree)` (`lib/engine4/symbols.ts`) is the one table both read now.
+
+- **Scopes:** `global` (program level, event blocks, and dialog modules — a `MODULE` has no local data in ABAP; the
+  value reading had treated its `DATA` as local), `class:<name>` (attributes from L3), `routine:<kind> <name>#<block>`
+  for FORM, method and function module.
+- **Declarations** with their L3 `TypeUse`: `DATA`, `STATICS`, `CONSTANTS`, `FIELD-SYMBOLS`, `TYPES` (a namespace of
+  their own: `TYPES x` does not hide `DATA x`), `RANGES`, `PARAMETERS`, `SELECT-OPTIONS`, `TABLES`, `NODES`, inline
+  declarations, FORM parameters by section and position with their types, method parameters from the declaring class
+  (a `REDEFINITION` takes the nearest superclass's signature, `INTF~M` the interface's). An inline `DATA(x) = NEW c( )`
+  or `CAST c( )` has the reference type `c` (`inferred`).
+- **Lookup** by ABAP's rule: the routine's names, then the attributes of the own class and its superclasses (not their
+  private ones), then the globals. A name the table does not hold answers `global`, as the value reading always did.
+- **Dispatch moved** to `lib/engine4/dispatch.ts` (class model, `dispatch`, `implementers`, `methodCalls`,
+  `resolveMethodCall`, `methodSites`), so that `values.ts` can read call sites without a cycle through `calls.ts`.
+- **Method parameters closed over their call sites** (`values.ts`): an `IMPORTING` or `CHANGING` parameter is
+  `parameter` when every call site the dispatch resolves to the method passes the same value (named, `EXPORTING`, or a
+  single positional actual for the only or `PREFERRED` importing parameter; an omitted optional one takes its `DEFAULT`
+  literal). Open when the method can be called from outside the upload (public or protected method of a global class,
+  an interface method of an interface the source does not define, event handlers, test methods, constructors), when a
+  call with the same method name has a receiver of an unknown or foreign type (`TYPE REF TO object`, an SAP interface:
+  it may hold one of the source's objects), on a dynamic method name, or on a `PARAMETER-TABLE`.
+
+Two L3/L5 defects found on the way, fixed: a parameter written with the escape `!iv_x` kept the `!` in its name
+(L3 `declarations`), so every escaped parameter was unknown to lookup; and `ls-comp->m( )` was read as a call on a
+variable `comp` (today's reader does the same). The receiver is now the component, written whole, and stays
+unresolved: the table holds no component types yet.
+
+**Shadow against today's receiver typing** (`scripts/engine4/shadow-symbols.ts`, `readReferenceTypes` of
+`method-resolution.ts`, which reads every `TYPE REF TO`, `NEW`, `CAST` and `CREATE OBJECT … TYPE` of the source into
+one set per name, scope-blind). Method calls on a variable:
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| Calls on a variable | 255 | 5,800 | 58 |
+| agree | 138 | 4,683 | 58 |
+| both untyped | 101 | 556 | — |
+| `old-two-scopes-new-one` (today gives up on two declarations in two scopes; the table takes the one in scope) | — | 360 | — |
+| `old-from-assignment` (today adds the run-time class of `x = NEW c( )` and stays ambiguous; the table keeps the declared type, dispatch covers the subclasses) | 2 | 89 | — |
+| `old-reads-a-structure-component-as-a-variable` / component untyped on both | 0 / 1 | 38 / 34 | — |
+| `new-only` (escaped or scoped parameters, inline `NEW`) | — | 22 | — |
+| `old-only:declared-nowhere-in-the-source` (a fragment: `go_log = NEW zcl( )` without a `DATA`) | 11 | — | — |
+| `old-only:parameter-of-an-interface-not-in-the-source` (`if_oo_adt_classrun~main`'s `out`: today borrows another method's parameter of the same name) | — | 14 | — |
+| `old-only:declared-without-ref-type` (`LIKE LINE OF`, a generic type) | 2 | 4 | — |
+| unexplained | 0 | 0 | 0 |
+
+Declarations read (public sample): 6,599 `DATA`, 5,059 method parameters, 2,591 inline, 1,453 attributes, 726 FORM
+parameters; scopes: 300 global, 610 class, 4,698 routine.
+
+**Effect on the layers that read it:**
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| Method call edges static / dispatch / external / unresolved, before | 92 / 9 / 229 / 116 | 5,507 / 314 / 7,323 / 847 | 299 / 0 / 6 / 0 |
+| …after | 92 / 9 / 231 / 114 | 5,532 / 314 / 7,402 / 743 | 299 / 0 / 6 / 0 |
+| Dynamic names resolved / open (values), before → after | 1 / 22 → 1 / 22 | 2 / 99 → **3 / 98** | 1 / 1 → 1 / 1 |
+| PERFORM edges, unreachable FORMs | unchanged (217, 296) | unchanged (326, 34) | unchanged |
+
+The newly resolved name is a method parameter: `lcl_test_base=>main_test( 'ZCL_MOCKUP_LOADER_STUB_FACTORY' )`, the one
+call of a private class method, closes `CREATE OBJECT lo_dc TYPE (iv_factory_classname)`. Different single value: 0.
+
+**Proof:** `tests/engine4-symbols.spec.ts` — local hides global, module data is global, the type namespace, protected
+vs private superclass attributes, the redefinition's parameters and the escape, FORM parameter sections, inline `NEW`,
+receiver typing by scope in the call graph; method parameters: one value, `DEFAULT`, positional, a second site, a
+foreign-typed receiver and a dynamic method name, a variable actual, a public method of a global class; the shadow
+floors. The metamorphic value spec (`engine4-values.spec.ts`, 400 reports × 5 transformations) passes unchanged.
+
+**Not yet:** function module parameters (they stand in the `*"` comment interface, which L1 drops), structure
+component types, `TYPE REF TO` through a typed table line (`LOOP AT lt INTO DATA(lo)`), interface attributes through
+`intf~attr`.
+
+## L5: the effect summary per routine (22.11.2026, `build/engine4-p12`, phase 2 step 2)
+
+`effectSummary(statements, tree)` (`lib/engine4/effects.ts`): what every routine does to the world, directly and
+through everything it calls — the input of a later LUW model and of the behaviour diff. It draws nothing and folds
+nothing.
+
+- **Direct effects** per statement, from the reference table and the statement kind: `dbRead`/`dbWrite` (a dynamic
+  name through `values.ts`: one value, or its candidates and `open`), `authorityCheck`, `commit`/`rollback`
+  (`COMMIT WORK`, `ROLLBACK WORK`, `BAPI_TRANSACTION_COMMIT`/`_ROLLBACK`), `updateTask` (`IN UPDATE TASK`),
+  `updateTaskLocal`, `posting` (a BAPI that is not a read, or anything in the update task — the same reading list as
+  `reachable-writes.ts`), `lock`/`unlock` (`ENQUEUE_*`/`DEQUEUE_*`), `batchInput` (`BDC_INSERT`, `CALL TRANSACTION …
+  USING`), `entityRead`/`entityModify`/`entityCommit`/`entityRollback` (EML, `IN LOCAL MODE` and `PRIVILEGED` read
+  past), `callTransaction`, `submit`, `remoteCall`. A macro call carries its body's effects on the call site.
+- **Reached effects** travel along every L5 edge to a routine of the source (static, dispatched, dynamic with
+  candidates) to a fixpoint; each keeps the callee it came through (`via`).
+- **Program effects** from the entries; a source without an entry of its own (an include of FORMs, a pasted
+  routine: no `REPORT`/`PROGRAM`/`FUNCTION-POOL`, no event, module, function module or global class) takes every
+  routine as an entry, as `reachable-writes.ts` does.
+
+**Shadow** (`scripts/engine4/shadow-effects.ts`): tables per file against `readTableDependencies`; the writes a run
+reaches against `reachableWrites`; and every routine the process skeleton folds as a technical helper
+(`notDrawn.technicalHelpers`) whose summary holds a substantial effect — the helper seam of the review (B2,
+`directEffects` on `build/engine4-p3`).
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| Tables per file old / new / agree | 609 / 604 / 602 | 168 / 172 / 162 | 51 / 51 / 51 |
+| Dynamic targets old / new open | 2 / 1 | 66 / 39 | 0 / 0 |
+| Writes reached old / new / agree | 167 / 167 / 166 | 37 / 33 / 32 | 10 / 10 / 10 |
+| Technical helpers / with an effect in the summary | 30 / **1** (commit) | 417 / **1** (read) | 82 / **1** (commit) |
+| unexplained | 0 | 0 | 0 |
+
+Every difference, named:
+
+| Category | Learn | Public | What it is |
+|---|---|---|---|
+| `old-only:not-a-name` | 3 | 1 | today names `ZI_OFFENEPOSTEN(`, AMDP host variables `:IT_VERBRAUCH;`, `DATA'` |
+| `old-only:native-sql-or-amdp-body` | 2 | — | `WMS`, `MSEG` inside native SQL / an AMDP body: engine 4 does not read SQLScript (a gap, not a defect) |
+| `old-only:logical-database-node` | 2 | — | `PERAS` of `NODES`/`GET`: a read engine 4 does not count yet (LDB events are L2 since ADR-134 Q9) |
+| `new-only:old-names-it-with-its-bracket` | 1 | — | the CDS call with parameters, `ZI_OFFENEPOSTEN` |
+| `…a-data-object-declared-in-another-file-of-the-upload` (both) | 1 + 1 | — | `DELETE gt_rkwa.` in an F01 include whose `DATA gt_rkwa` stands in the main file: a per-file reading of either engine cannot see it; engine 4 reads it as the obsolete short form `DELETE dbtab`. Closes with the upload-wide summary (L3 objects) |
+| `reach-old-only:old-reads-delete-dataset-as-a-table` | 1 | 1 | today's `DATASET` write |
+| `old-only:old-reads-a-data-object-of-the-source-as-a-table` (+ reach) | — | 2 + 2 | `MODIFY ct_objects …`, a `TABLES` parameter: an internal table |
+| `old-only:old-reads-a-static-attribute-as-a-table` (+ reach) | — | 2 + 2 | `DELETE zcl_smd_appl=>mt_obj INDEX …` read as table `ZCL_SMD_APPL` |
+| `new-only:old-reader-lost-the-rest-of-the-file-at-a-literal` | — | 10 | `z_sde_standalone`: today's splitter stops at an unclosed literal (the known class); 10 real reads (`DD03L`, `DD07T`, `T777D`, …) |
+| `old-only:old-reads-it-outside-a-sql-statement` | — | 1 | `LAYOUT` from a comment of the same file |
+| `reach-new-only:old-reads-only-modify-entities-of` | — | 1 | `MODIFY ENTITY IN LOCAL MODE zdemo_…`: today reads only `MODIFY ENTITIES OF` |
+| `helper-folded-with-effect:commit` | 1 | — | `FINALIZE_RUN` of the 1,000-line starter: its only effect is `COMMIT WORK`, which `directEffects` does not list — the skeleton folds the LUW end into its caller |
+| `helper-folded-with-effect:dbRead` | — | 1 | `FIND_SOURCE_BRANCH` (abapGitServer): `##WARN_OK` before `SELECT` makes today's statement text start with the pragma, so `directEffects` misses the read |
+
+**What the numbers say.** Table reading agrees almost everywhere, and every difference is a named defect of today's
+regex readers or a gap engine 4 names (native SQL, logical databases, the per-file view). The helper seam is real but
+narrow on these corpora: 2 routines on 529 folded helpers have an effect the skeleton cannot see, both LUW- or
+pragma-related. The summary's value is for what comes next — LUW states, the behaviour diff — where today keeps
+no per-routine record at all (`luw-states.ts` and `reachable-writes.ts` each re-read the text).
+
+**Proof:** `tests/engine4-effects.spec.ts` (direct effects of every kind on one program, macro on the call site,
+internal table not a write, reached effects with `via`, program effects from entries, a FORM include, an open dynamic
+name with candidates; shadow floors).
+
+## L5: dialog and control flow (22.11.2026, `build/engine4-p12`, phase 2 step 3)
+
+`dialogFlow(statements, tree)` (`lib/engine4/flow.ts`) reads what is no plain call, as a model:
+
+- **Screens ↔ modules:** `CALL SCREEN n [STARTING AT]`, `CALL SELECTION-SCREEN`, `SET SCREEN`, `LEAVE TO SCREEN`,
+  `LEAVE SCREEN` (a number in a variable through `values.ts`), `SELECTION-SCREEN BEGIN OF SCREEN n`; `MODULE x
+  OUTPUT|INPUT` with its screen from flow logic in the source (`PROCESS BEFORE OUTPUT. MODULE x.`) or its name
+  (`STATUS_0100`, `how: 'name'`). Per screen: callers, PBO/PAI modules, `SET PF-STATUS`/`TITLEBAR` of its PBO, the
+  screens its PAI moves to (`0000` = back to the caller).
+- **User exits:** `FORM USEREXIT_…`, `FUNCTION EXIT_…`, exit includes (`ZX…U nn`, `MV45AFZZ`-style), `CALL
+  CUSTOMER-FUNCTION 'nnn'` → `EXIT_<program>_nnn`.
+- **Exception routing:** each `RAISE EXCEPTION` (type, `NEW x( )`, or the declared type of the object) to the `CATCH`
+  that takes it — the innermost `TRY` body around it, then outward over the call sites of its routine (L5 edges,
+  depth 8). A `CATCH` of a class the source does not define (other than `CX_ROOT`) is `catchMaybe` when the
+  exception's chain leaves the source; a chain that ends in the source or at `CX_STATIC_CHECK`/`CX_DYNAMIC_CHECK`/
+  `CX_NO_CHECK` decides. Classic `RAISE e` / `MESSAGE … RAISING e` go to the sites' `EXCEPTIONS e`/`OTHERS`; a site
+  without them, or an entry, `escapes`.
+- **Handler registration:** `SET HANDLER h … FOR obj|ALL INSTANCES [ACTIVATION space]` with the handler's routine and
+  event; `eventTargets` — the handlers a `RAISE EVENT` runs (registered, not switched off, for the event of the raising
+  class or a superclass) — refines the call graph's edge to every `FOR EVENT` handler.
+- **Class constructors:** every statement touching a class (or subclass) with a `CLASS_CONSTRUCTOR`.
+- **EML:** `READ|MODIFY ENTITIES OF bdef` / `ENTITY e` (`IN LOCAL MODE` read past), operations (`CREATE`, `UPDATE`,
+  `DELETE`, `EXECUTE action`), `COMMIT|ROLLBACK ENTITIES`, `GET PERMISSIONS`, `SET LOCKS`, `RAISE ENTITY EVENT`,
+  `ENTITIES OPERATIONS tab` as `dynamic`; the methods of RAP handler and saver classes as runtime entries.
+
+**Shadow against today's engine** (`scripts/engine4/shadow-flow.ts`):
+
+| | Learn corpus | Public sample | Owner copy |
+|---|---|---|---|
+| `CALL SCREEN` static / by value / open | 9 / 0 / 0 | 9 / 1 / 0 | 2 / 0 / 0 |
+| Modules: screen by name / by flow logic / none | 41 / 0 / 15 | 17 / 0 / 4 | 4 / 0 / 0 |
+| Module × `CALL SCREEN` pairs: today (every module inside every `CALL SCREEN` walked, `registeredAtEntry`) / engine 4 (its own screen) | 19 / 13 | 18 / 8 | 4 / 4 |
+| User exits: `USEREXIT_` forms / exit FMs / exit includes | 7 / 1 / 1 | — | — |
+| …`USEREXIT_` forms today's call graph lists **unreachable** (they are SAP's entries) | **7** | — | — |
+| Class exceptions raised / caught in the routine / **caught in a caller** / maybe / escape on some path | 143 / 4 / **2** / 0 / 136 | 114 / 9 / **38** / 10 / 78 | 67 / 0 / **67** / 0 / 1 |
+| Classic exceptions / handled by a site's `EXCEPTIONS` | 47 / 0 | 42 / 3 | 0 / 0 |
+| `RAISE EVENT` edges: every `FOR EVENT` handler / registered | 13 / 0 | 40 / 33 | 0 / 0 |
+| `SET HANDLER` / handler this file does not define | 17 / 12 | 186 / 14 | 0 / 0 |
+| Class-constructor triggers; EML statements; RAP runtime methods | 0; 8; 6 | 70; 44; 5 | 0; 0; 0 |
+| unexplained | 0 | 0 | 0 |
+
+**What the numbers say.** One owner program raises its rejection exception 67 times in validation methods and
+catches it once, in its service method: today's skeleton treats a `TRY` as a boundary of its own routine and cannot
+connect a single one of those raises to the handler — the cross-routine route is exactly the
+"exception routing" gap of review §5. The seven `USEREXIT_` forms are entries the call graph alone calls dead.
+Screens: the per-number pairing removes 6 of 19 and 10 of 18 module/call pairings today makes; 15 + 4 modules carry
+no number in their name (`EXIT_COMMAND`, `F4_GRUND`), where only uploaded flow logic would say. Events: on the learn
+corpus no `SET HANDLER` registers a handler the same file defines (the handler classes stand in other files of the
+upload), so the registered set is empty per file — the upload-wide reading (L3 objects) is the next step, and until
+then a reading must keep the call graph's over-approximation. Escapes are high on the learn corpus because most
+exceptions are raised in public methods of global classes, which are entries.
+
+**Proof:** `tests/engine4-flow.spec.ts` (screens with modules, status, next screens and a number in a variable;
+user exits of every kind; exception routing past a non-matching `CATCH`, out of the routine to the caller's, an SAP
+exception with `catchMaybe` and `CX_ROOT`, an escape at program level; classic exceptions; registration with
+`ACTIVATION space`; class-constructor triggers through a subclass; EML with local mode and RAP handler methods; the
+shadow floor).
+
+**Not yet:** flow logic as its own upload part (L3 does not cut `PROCESS …` files yet), handler registration and
+events across the files of an upload, `RAISING` of SAP methods (an SAP call's exceptions are not known without the
+catalog), resumable exceptions (`RESUME`), and `RETRY`.
+
 ## L4: graded references through `lib/knowledge/` (22.11.2026, `build/engine4-p12`)
 
 ADR-133 (2) built, facts only. `lib/knowledge/` holds:
@@ -1232,6 +1428,128 @@ on 109 files) with our own classes: "complete" today is a statement about the de
 
 **Gate:** the ledger changes what a run says about completeness, so it reaches a run only as a gated reading of the
 switch; until then it is computed in the shadow only.
+
+## Readings claim the ledger (22.11.2026, `build/engine4-p12`, phase 2 step 4)
+
+A consumer may now claim **statements**, not only classes (`Consumer.statements` in `ledger.ts`): a reading claims
+a statement of its classes only where it produced something for it. `engine4Claims(statements, tree)`
+(`lib/engine4/claims.ts`) builds the consumers of every reading so far:
+
+| Consumer | Classes | Statements it claims |
+|---|---|---|
+| L4 references (unchanged) | `dbRead`, `dbWrite`, `authorization` | every one of the class |
+| L4 symbols | `ui` | `PARAMETERS`, `SELECT-OPTIONS` the table declares with a type (the program's inputs) |
+| L5 calls | `callOut`, `dynamic` | a call with an edge that names its target (static, dispatched, external, dynamic with candidates); `CREATE OBJECT`/`NEW` of a named class. An **unresolved** call stays unclaimed |
+| L5 effects | `transaction`, `callOut`, `dbRead`, `dbWrite`, `dynamic` | every statement with an effect; a macro call whose body the source defines |
+| L5 flow | `ui`, `control`, `callOut`, `transaction`, `dbRead`, `dbWrite`, `authorization` | screen statements, `SET PF-STATUS`/`TITLEBAR` of a module with a screen, `SELECTION-SCREEN BEGIN OF SCREEN`, every routed `RAISE`, every `CATCH` on a route, `SET HANDLER` of a handler of the source, `RAISE EVENT`, EML |
+
+**Before / after** (`scripts/engine4/shadow-ledger.ts`; before = L4 references alone):
+
+| | Learn corpus (394 files, 18,250 statements) | Public sample (300 files, 88,118) | Owner copy (12 files, 17,620) |
+|---|---|---|---|
+| Unclaimed statements | 9,255 → **7,566** (−18 %) | 48,838 → **37,015** (−24 %) | 12,434 → **10,815** (−13 %) |
+| Complete files | 29 → 39 | 28 → 41 | 0 → 0 |
+| `callOut` unclaimed | 1,308 → 375 | 11,360 → 1,121 | 1,396 → 0 |
+| `transaction` | 85 → 0 | 24 → 0 | 11 → 0 |
+| `ui` | 1,438 → 967 | 1,072 → 820 | 770 → 667 |
+| `dynamic` | 75 → 51 | 1,181 → 76 | 39 → 4 |
+| `control` | 2,930 → 2,754 | 12,864 → 12,661 | 2,497 → 2,423 |
+| `compute`, `fileMemory`, `unknown` | unchanged (3,296; 50; 73) | unchanged (22,170; 154; 13) | unchanged (7,703; 18; —) |
+
+What stays unclaimed is what no engine-4 reading reads yet, and the list says where the next readings must come
+from: on the learn corpus `Assignment` 2,387, `IF` 1,178, `WRITE` 557, `CLEAR` 327, `LOOP` 299, `APPEND` 290,
+`MESSAGE` 289, **`PERFORM` 266** (a FORM of another include of the upload: the per-file call graph leaves it
+unresolved), `RETURN` 265, `WHEN` 244 — computation and control flow (L6), lists and messages (L6 and the
+readings), and the upload-wide call graph (L3 objects). `ROLLBACK WORK` (14 on the learn corpus, a kind today
+never judges) and `READ ENTITIES` (6) are now claimed.
+
+**Proof:** `tests/engine4-ledger.spec.ts` (a consumer with statements claims only those; the phase-2 readings claim a
+resolved `PERFORM`, `CALL SCREEN`, `COMMIT WORK` and a PBO's `SET PF-STATUS`, and leave an unresolved `PERFORM` and
+an `IF` unclaimed; floors 9,255 → ≤ 7,566, complete ≥ 39, `transaction` 0). The fuzz run covers every phase-2 layer
+(`scripts/engine4/fuzz.ts`; owner copy, 492 sources: 0 throws, 0 nondeterministic, slowest 185 ms on 2,764 lines;
+public sample, one round, 5,100 sources: 0 throws, 0 nondeterministic, slowest 839 ms on 7,925 lines, every layer
+read twice).
+
+## L5 upload-wide: one reading per L3 object (22.11.2026, `build/engine4-p12`, phase 2 step 5)
+
+Every phase-2 shadow named the same largest gap: each layer read one file, so a FORM of another include, a handler
+class of another file and a global of the TOP were invisible. `readObjects(files)` (`lib/engine4/objects.ts`) reads
+every L3 object **as one compilation unit**, as the ABAP compiler does: the main part, each resolved `INCLUDE`
+spliced in place behind the row its statement ends on (depth first), then the parts no include reached in the
+layout's order; L1 and L2 run once over that text with the object's macros. Symbols, call graph, effect summary,
+dialog flow and ledger claims read the object's statement list unchanged: one table, one graph, one summary, one
+flow over all parts. `origins[r - 1]` traces every row back to its part, file and file row (a part cut from a
+joined source keeps its `lineMap`); a part whose last statement has no period is reported (`openEnds`), never
+patched.
+
+Also in this step:
+
+- **Function module parameters** (L1 + L4): L1 keeps the `*"` comment lines behind a `FUNCTION` statement as
+  `interfaceComment` (the one comment ABAP tooling reads as a signature); `functionParameters` reads them, or a
+  signature written in the statement itself, into `functionParameter` symbols of the function module's scope
+  (section, type, `OPTIONAL`, `DEFAULT`, `VALUE`/`REFERENCE`; `TABLES` as tables, `EXCEPTIONS` left out).
+- **Structure component types, the cheap part** (L4): `BEGIN OF … END OF` of `DATA` and `TYPES` (nested too) record
+  their components (`SymbolTable.components`); `typeOfPath(table, 'LS_CTX-SUB-INNER', at)` types a component path
+  through a `DATA` structure or the `TYPES` structure a `DATA … TYPE` names. Dispatch and `SET HANDLER` use it for
+  receivers. Components stay names of their scope as before, so no lookup changes. DDIC structures stay untyped.
+- **Two dispatch defects found by the shadow, fixed** (`dispatch.ts`): a method a class of the source inherits from
+  a superclass the source does not define (`lcx_x INHERITING FROM cx_static_check` → `get_text`) was `unresolved`;
+  it is `external` to that superclass now (so is a method of an implementation whose definition the upload lacks).
+  `ALIASES m FOR intf~m` was not followed: `lo->m( )` now reaches `INTF~M`.
+
+**Shadow: per file → per object** (`scripts/engine4/shadow-objects.ts`; both sides run the same engine-4 layers,
+per file with the macros L3 gives each file; statements compared by file and row):
+
+| | Learn corpus (394 files, 157 uploads) | Public sample (300 files, 17 repositories) | Owner copy (12 files) |
+|---|---|---|---|
+| Objects / with more than one part | 242 / 61 | 252 / 34 | 12 / 0 |
+| Statements per file / per object | 18,250 / 18,250 | 88,118 / 88,044 (3 files L3 drops, below) | 17,620 / 17,620 |
+| `PERFORM` static / unresolved | 217 / 264 → **481 / 0** | 326 / 61, unchanged | 1,143 / 0, unchanged |
+| Unreachable FORMs | 296 → **42** | 34, unchanged | 22, unchanged |
+| Method edges static / dispatch / external / unresolved | 92 / 9 / 231 / 114 → 122 / 14 / 243 / **70** | 5,610 / 314 / 7,431 / 705 → **6,548** / 314 / 6,487 / 711 | 299 / 0 / 6 / 0, unchanged |
+| `SET HANDLER` of a handler the reading does not hold | 12 of 17 → **3** | 13 of 186, unchanged | — |
+| `RAISE EVENT` edges: every handler / registered | 13 / 0 → 13 / **13** | 40 / 33, unchanged | — |
+| Class exceptions caught in a caller / escaping | 2 / 136 → **36 / 103** | 38 / 78, unchanged | 67 / 1, unchanged |
+| Database writes (statement × table) / program writes | 113 / 92 → 108 / 85 | 74 / 21, unchanged | 7 / 5, unchanged |
+| Function module parameters read | 229 | 11 | 0 |
+| Unclaimed statements (ledger, phase-2 readings) | 7,566 → **7,168** (−5 %) | 36,974 → 36,905 | 10,815, unchanged |
+| unexplained | 0 | 0 | 0 |
+
+The per-file public method numbers already include the two dispatch fixes (before them: 7,402 external, 743
+unresolved).
+
+Every difference, named:
+
+| Category | Learn | Public | What it is |
+|---|---|---|---|
+| `perform-resolved:form-in-another-part` | 264 | — | every unresolved `PERFORM` of the learn corpus: its FORM stands in another include |
+| `form-unreachable-per-file-reached-upload-wide` | 254 | — | the same FORMs, now reached from the main program's events |
+| `raise-caught-in-a-caller-of-another-part` | 34 | — | a FORM include's `RAISE EXCEPTION` caught by the `TRY` of the program that performs it |
+| `method-typed:receiver-declared-in-another-part-with-a-foreign-class` | 30 | — | `go_alv->display( )` in an F01 whose `DATA go_alv TYPE REF TO cl_salv_table` stands in the TOP: unresolved → external |
+| `method-resolved:class-defined-in-another-part` | 18 | 944 | the class of a call stands in another part (abapGit test classes calling their global class; local classes of `locals_imp`) |
+| `method-resolved:receiver-or-class-declared-in-another-part` | 14 | — | receiver declared in the TOP, class in a `…_CLS` include |
+| `set-handler-resolved:handler-defined-in-another-part` | 9 | — | the handler classes stand in other files: now registered, and the `RAISE EVENT` edges are the registered ones |
+| `write-per-file-only:a-data-object-declared-in-another-part` (+ program writes) | 5 + 6 | — | `DELETE gt_rkwa.` in an F01 whose `DATA gt_rkwa` stands in the main file: per file the obsolete short form on a database table, upload-wide an internal table (closes that open category of the effect summary); one more program write per file only, an include read alone takes every routine as an entry |
+| ledger: claimed upload-wide | `PERFORM` 264, macro calls 72 (macros of another include), method calls 38, `CREATE OBJECT` 11, `CATCH` 10, `SET HANDLER` 8 | `CATCH` 26, macro call 1 | |
+| ledger: unclaimed upload-wide only | `DELETE` 4, `MODIFY` 1 | — | the internal-table statements above are `compute` now, which no reading claims yet |
+| `l3-duplicate-part-name` / call sites in those files | — | 3 / 42 | an L3 defect the shadow found: abapGit flow logic of three function groups is named `SCREEN_0001` in each; L3 keeps the first copy (`duplicate-part`) and drops 74 statements. Open for L3 (part names of flow logic per group, with "flow logic as an upload part") |
+| `two-versions-of-one-program-in-the-repository` | — | 8 | `ZZ_UML_CLASS_EXPORT` stands twice in one repository (`702/` and `latest/`): one object with two `REPORT` mains and its local classes declared twice. A corpus artefact; SAP holds one |
+
+**What the numbers say.** On the benchmark-shaped uploads (a report with TOP/F01/CLS includes, a function group)
+the upload-wide reading removes the per-file blindness completely for FORMs (264 → 0 unresolved, 296 → 42
+unreachable) and mostly for handlers (12 → 3) and methods (114 → 70 unresolved); exception routes across parts
+appear (2 → 36). The public sample is mostly abapGit classes, whose cross-file calls are test classes calling their
+own global class (944 resolved); its FORM and handler numbers do not move because its programs are single files.
+The owner copy is twelve single files: identical by construction, which is the neutral check.
+
+**Proof:** `tests/engine4-objects.spec.ts` (splicing and origins; FORMs, handler, `RAISE EVENT`, exception route and
+internal table across parts; function module parameters from `*"` and from a written signature; component paths
+including a nested `BEGIN OF`; the foreign superclass and `ALIASES`; shadow floors: 264 → 0 unresolved `PERFORM`,
+unreachable ≤ 42, unclaimed ≤ 7,168, no unexplained category). All 466 earlier engine-4 tests pass unchanged.
+
+**Not yet:** flow logic as its own part with per-group names (the L3 defect above), interface attributes through
+`intf~attr`, `TYPE REF TO` through a typed table line, DDIC structure components (they need the dictionary), and
+closing function module parameters over their call sites as method parameters are.
 
 ## Phase 3: the skeleton builder as typed passes (22.11.2026, `build/engine4-p3`)
 
@@ -1423,8 +1741,436 @@ behind the same probes, and closing review §5 #2–#6, #9 as gated readings.
 that list does not recognise is folded and its write is not drawn. Widening the list is a reading (a new engine
 version), not part of this refactor; the seam is documented in the module header.
 
+## L6: the first pass set beside today's skeleton (22.11.2026, `build/engine4-p12`, phase 2 step 6)
+
+`build/engine4-p3` (phase 3, the skeleton builder as typed passes, proven byte-neutral) is merged into this branch, so
+the first L6 passes stand beside it. `lib/engine4/process.ts` reads the process of one L3 object (read upload-wide)
+into **the same node, edge and region model as today's skeleton** (restated in `lib/engine4`, structurally equal, no
+import of `lib/abap`), so every benchmark wave can compare the two. Inert: nothing in the product reads it.
+
+| Pass | What it does | Read from |
+|---|---|---|
+| 1 Entries | event blocks in the order ABAP raises them, dialog modules, function modules, public methods of a global class, handlers; the user exits (`FORM USEREXIT_…`); every routine nothing in the source calls when something outside can call it (a FORM of an output-processing pool, an interface method, a redefinition, a public method; an uncalled private method is not); an implicit enhancement at program level; the implicit `START-OF-SELECTION` | L5 call graph, effect summary, flow |
+| 2 Regions | one per entry, one per drawn routine (sub-process with its own start and end); a dispatched call flows into every implementation's region | L5 call graph (dispatch) |
+| 3 Walk | gateways for `IF`/`CASE`/`AT` (an arm per branch, the condition as written, `ELSE`/`OTHERS` the default), loops with body, loop-back, `EXIT`, `CONTINUE`; `CHECK` as a gateway whose failing arm leaves the iteration or the routine; reads, writes (only where L4 names a database table), list and message output (an error message is output then error end; `MESSAGE … INTO` is no step), files, authority checks, calls (service, send, user, transaction, call activity, opaque); a gateway or loop over nothing that runs is not drawn | L2 block tree, L4 references |
+| 4 Helper folding | a call of a routine is drawn when the routine, with all it calls, has an effect of the summary, a user-visible step, a call out of the source, or changes data of its caller (a global, an attribute, a `CHANGING`/`TABLES` parameter, a caller table through a field symbol); else folded | L5 effect summary, L4 symbols |
+| 5 Exception boundaries | a raise caught by a `CATCH` of its `TRY` (in the routine or in a caller, the route of `flow.ts`) flows into that `CATCH`; the call it came through gets an error boundary; a `CATCH` no raise of the source reaches (an SAP or dynamic call) hangs on the last call of the `TRY` body | L5 flow |
+
+Read flat, as the case book reads a process: a call flows into its callee's start, and every end the callee returns
+from (the normal end, `RETURN`, `EXIT`, a failed `CHECK`) flows on where the call does; reporting events hand over in
+runtime order. `processUpload` does the same across the objects of one upload (a user-exit include calling the global
+class of the same upload, a report calling a function module of an uploaded group), including the raises a `CATCH`
+around such a call takes.
+
+**The two hidden-effect helpers of review B2 are drawn.** `FINALIZE_RUN` of the 1,000-line starter (its only effect is
+`COMMIT WORK`) and `FIND_SOURCE_BRANCH` of abapGitServer (a `SELECT` behind `##WARN_OK`) are folded today and drawn by
+L6, because the effect summary sees them (`scripts/engine4/shadow-process.ts`: `today-folded-l6-draws:effect commit`
+on the learn corpus and the owner copy, `effect dbRead` on the public sample).
+
+**Benchmark, learn halves only** (`scripts/engine4/l6-bench.ts`; `split.json` `learn` + `w3_learn`, never the
+holdout; scored as `evaluate.ts` scores a case: an expected node is hit when an engine node of a bridged kind stands on
+its statement, an expected edge when an engine edge of a fitting kind joins its two resolved ends; today's skeleton per
+file, L6 read upload-wide and mapped back to file and row):
+
+| Wave (learn half) | Cases | Nodes hit today | Nodes hit L6 | Edges hit today | Edges hit L6 | Cases whose skeleton facet agrees today / L6 | Engine nodes today / L6 |
+|---|---|---|---|---|---|---|---|
+| W1 | 50 | 1,423 / 1,717 (82.9 %) | **1,701 / 1,717 (99.1 %)** | 869 / 1,265 (68.7 %) | **1,849 / 1,903 (97.2 %)** | 2 / **28** | 1,816 / 1,833 |
+| W2 | 50 | 1,322 / 1,644 (80.4 %) | **1,626 / 1,644 (98.9 %)** | 849 / 1,194 (71.1 %) | **1,692 / 1,767 (95.8 %)** | 4 / **21** | 1,691 / 1,801 |
+| W3 | 50 | 1,600 / 2,196 (72.9 %) | **2,150 / 2,196 (97.9 %)** | 967 / 1,300 (74.4 %) | **2,152 / 2,303 (93.4 %)** | 1 / **12** | 2,092 / 2,385 |
+| W1+W2 | 100 | 2,745 / 3,361 (81.7 %) | **3,327 / 3,361 (99.0 %)** | 1,718 / 2,459 (69.9 %) | **3,541 / 3,670 (96.5 %)** | 6 / **49** | 3,507 / 3,634 |
+
+Better, by category (expected type @ statement keyword: today's outcome), all three waves: `call@PERFORM` 266, of
+them 235 today `call-opaque` (the FORM stands in another include: the upload-wide reading) and 26 `end/call-opaque`;
+`gateway@IF` missed 166 (today folds a decision over assignments or an error check as "technical") and
+`gateway@IF` today `error-boundary` 150 (today draws the `IF sy-subrc` after `CALL FUNCTION … EXCEPTIONS` as the
+boundary); `output@MESSAGE` missed 118; `start@METHOD` 66 and `end@ENDMETHOD` 46 (methods reached by dispatch, called
+from outside, or run by the RAP runtime); `action@AUTHORITY-CHECK` 28; `start@FORM` 25; `end@RAISE` 22;
+`end@RETURN` 22; `read@SELECT` 20; `opaque_call@CALL` 20; `loop@LOOP` 13; `gateway@CASE` 8; and smaller ones.
+
+Worse, by category, all three waves (5 expected nodes in 150 cases):
+
+| Category | W1 | W2 | W3 | What it is |
+|---|---|---|---|---|
+| `action@DELETE` / `action@INSERT`: missed | 2 + 1 | 1 | — | `DELETE gt_rkwa.`, `INSERT … INTO TABLE gt_done` on an internal table the TOP declares: the case book marks the change as a step, today drew it as a database write because it read the file alone; L6 knows it is an internal table and draws no step. Open: draw a change of caller data as a `task` (a modelling decision, not a reading defect) |
+| `read@ET_VERBRAUCH`: missed | — | — | 1 | a `SELECT` inside an AMDP SQLScript body: engine 4 does not read SQLScript (the named gap of the effect summary) |
+
+Edges L6 still misses (280 of 5,973 comparable, all waves), the largest: an end of a callee that returns into a
+statement the case book continues at but L6 reaches by another route (`end->gateway` 34, `end->end` 28,
+`end->start` 25 — mostly event hand-over and calls across objects the layout does not join), an `end` the case book
+gives a condition (`end->call`/`end->output` 40: an error end it continues after), and 17 gateways whose arm the case
+book names `next iteration` where L6 draws the default arm back to the loop.
+
+**Shadow without a case book** (`scripts/engine4/shadow-process.ts`, today per file, L6 upload-wide):
+
+| | Learn corpus | Public sample | Owner copy (12 files) |
+|---|---|---|---|
+| Throws today / L6 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Time today / L6 | 0.8 s / 0.4 s | 3.2 s / 1.8 s (slowest upload 0.47 s) | 0.63 s / 0.38 s |
+| Regions today / L6 | 985 / 1,153 | 2,610 / 4,379 | 380 / 334 |
+| Technical helpers folded today / L6 | 30 / 27 | 417 / 412 | 82 / 44 |
+| Routines today folds that L6 draws: with an effect / user-visible or caller data / an entry | 1 (commit) / 15 / 0 | 2 (dbRead) / 31 / 210 | 1 (commit) / 45 / 1 |
+| `business-rule-task` today / L6 | 9 / 0 | 49 / 0 | 102 / 0 |
+| `sub-process` today / L6 | 99 / 579 | 1,404 / 3,676 | 431 / 1,181 |
+
+Named structural differences: L6 has **no business-rule recogniser yet** (today's "a routine that classifies from
+literals"), and **does not collapse a small routine** into its one step at the call site (today's
+`collapseSmallRegions`: `PERFORM fatal` becomes the `service-task` of the function module it calls; L6 keeps a
+sub-process and its region) — both are passes of today's skeleton not yet restated. The public sample draws more
+regions because every public method of a global class and every dispatch target gets its own; 210 of the routines
+today folds as technical helpers there are such entries (public methods of global classes), which a reading of the
+class from outside does call.
+
+**What the numbers say, and what they do not.** On every learn wave L6 is at least as good as today on nodes, edges
+and agreeing cases, by a wide margin; the switch rule's first half (every wave) holds on the learn halves. Three
+cautions: (1) part of the gain is the upload-wide reading (today reads each file alone; the 235 `call@PERFORM` and
+most cross-file edges), not the passes; (2) the passes were tuned on these learn halves in this step (every rule is
+an ABAP semantic, none names a case, but the holdout is the honest test and was not opened); (3) the golden half of
+the switch rule (frozen skeleton digests, rendered BPMN, the business statements read off the skeleton) is not
+measured here: L6 lacks lanes, LUW states, notes, clone groups, guards, multi-instance regions, parallel gateways,
+the business-rule recogniser and the small-region collapse, so it cannot replace the skeleton yet.
+
+**Proof:** `tests/engine4-process.spec.ts` (the walk on a loop with a gateway and `CONTINUE`; helper folding by the
+effect summary: a `COMMIT`-only routine and a caller-table change drawn, pure computation folded; return edges;
+exception boundaries and the raise into its `CATCH`; an uncalled user exit as an entry; an error message; the upload
+link across objects; the floor: L6 ≥ today on nodes, edges and agreeing cases in each of W1, W2, W3). The fuzz run
+reads L6 and the upload-wide reading too (`scripts/engine4/fuzz.ts`): owner copy 492 sources, public sample one round
+5,100 sources, 0 throws, 0 nondeterministic, slowest 865 ms on 7,925 lines with every layer read twice.
+
+### L6 (a): the business rule and the small-region collapse (22.11.2026)
+
+Two passes of today's skeleton that change node kinds, restated over engine-4 layers (`lib/engine4/process.ts`):
+
+| Pass | ABAP semantics it implements | Today's counterpart |
+|---|---|---|
+| 6 Business rule | A routine without an effect, a user-visible step or an internal table it builds, that decides a field of a structure against a literal (`IF cs_customer-sperr = 'X'`, also `ELSEIF`/`WHEN`) or sets a component to a literal under a decision (`<fs_order>-action = 'BLOCK'`), classifies: it is drawn, and its call is a `business-rule-task`. A flat name against a literal (`iv_level = 'WARN'`) is a helper's own parameter and does not count. A routine drawn only because it calls a rule is a rule too | `skeleton/effects.ts` `classifiesFromLiterals`, `walk/calls.ts` `onlyRule` |
+| 7 Collapse | §5.8 draws a routine as a collapsed sub-process only above three elements. The call of a routine whose region holds one to three elements (start, ends and early ends not counted), one of them a step, takes the kind of its dominant step (`DOMINANT_ORDER`, as today) and `detail.collapsedFrom`; the region stays underneath. A multi-instance body or a phase of its own inside (a sub-process call that did not collapse) keeps the routine a sub-process; a rule keeps its kind (`collapsed` set at three or fewer). Kinds only: no node or edge added or dropped; repeated until stable | `skeleton/collapse.ts` (with the 3.1.0 phase rule) |
+
+One deliberate difference in pass 6: an internal table the routine changes (`REFRESH gt_commands`, `APPEND … TO gt_out`)
+makes it a calculation step, not a rule. Today's rule asks `databaseWriteIn`, which does not see `REFRESH` or `SORT`; L6 asks the
+statement kind and L4's table references.
+
+**Shadow** (`scripts/engine4/shadow-process.ts`, now with the business-rule seam and collapsed call sites):
+
+| | Learn corpus | Public sample | Owner copy (12 files) |
+|---|---|---|---|
+| `business-rule-task` nodes today / L6 | 9 / **9** | 49 / 44 | 102 / 24 |
+| Routines today draws as a rule: L6 rule / L6 step (changes caller data) / L6 not reached | 9 / 0 / 0 | 4 / 8 / 9 | 19 / 24 / 0 |
+| Collapsed call sites today / L6 | 110 / 227 | 423 / 253 | 124 / 101 |
+| `sub-process` nodes today / L6 (before (a): L6) | 99 / 357 (579) | 1,404 / 3,436 (3,676) | 431 / 1,085 (1,181) |
+| Technical helpers folded today / L6 | 30 / 20 | 417 / 392 | 82 / 33 |
+
+The learn corpus is at parity (the same nine routines of the 1,000-line starter: `DERIVE_CUSTOMER_RISK`,
+`CALCULATE_RISK_SCORES`, the `RULE_*` routines, `DECIDE_ACTIONS`). The owner gap is one category: 24 routines of the
+owner's legacy programs (`APPLY_CASE`, `APPROVE_OFFER`, …) that classify **and** `REFRESH`/`APPEND`/`MODIFY` a global
+table; L6 draws them as steps. That is the reading the language supports (the routine changes program data), so it is
+classed an improvement, not a regression; the owner decides if it is the wanted picture. The public sample's 9 "not
+reached" are routines of classes whose callers L6 does not draw (no drawn call leads to them).
+
+**Benchmark, learn halves** (after (a), before → after):
+
+| Wave | Nodes hit L6 | Edges hit L6 | Agreeing cases L6 |
+|---|---|---|---|
+| W1 | 1,701 / 1,717 (99.1 %), unchanged | 1,849 / 1,903 (97.2 %), unchanged | 28, unchanged |
+| W2 | 1,626 → **1,620** / 1,644 (98.5 %) | 1,692 / 1,767 → **1,678 / 1,753** (95.7 %) | 21 → **20** |
+| W3 | 2,150 → **2,137** / 2,196 (97.3 %) | 2,152 / 2,303 → **2,127 / 2,271** (93.7 %) | 12 → **11** |
+| W1+W2 | 3,327 → **3,321** / 3,361 (98.8 %) | 3,541 / 3,670 → **3,527 / 3,656** (96.5 %) | 49 → **48** |
+
+The cost is pass 7 alone, and it is representation, not reading: 19 expected `call` nodes whose routine collapses to one
+`output` (11), `send-task` (5), `call-opaque` (2) or `output` of a handler (1) step. The case book's `call` bridge
+(`SKELETON_BRIDGES`) takes `sub-process`, `service-task`, `business-rule-task`, `read`, `write`, … but not those three
+kinds; today pays the same price wherever it reaches such a routine. The edges follow the nodes (an edge counts only
+when both ends resolve). Still better than today on every wave by a wide margin; the spec floor moved from 5,460 to
+5,450 nodes (all waves) with that reason.
+
+**Proof:** `tests/engine4-process.spec.ts` — a decision over a business object is a rule (collapsed, three or fewer
+elements), a flat parameter against a literal folds; a routine that also appends to a global table is a step, a caller
+of a rule only is a rule; one step collapses to its kind with `collapsedFrom` and keeps its region, four steps and a
+phase inside stay sub-processes.
+
+### L6 (b): everything today's skeleton carries beside the graph (22.11.2026)
+
+Restated over engine-4 layers: guards, the multi-instance marker and parallel gateways in the walk
+(`lib/engine4/process.ts`, passes 8–10), the rest read off the finished L6 skeleton (`lib/engine4/process-facets.ts`,
+`processFacets`). Inert.
+
+| Facet | ABAP semantics it implements | Today's counterpart |
+|---|---|---|
+| Lanes, lane evidence | Who acts, read from drawn steps only: `AUTHORITY-CHECK OBJECT x` names an actor outside the program (one lane per distinct object, holding no node); a user task (`CALL SCREEN`, a popup or list function module, an ALV display method) or an information message is a person at the keyboard; `IN UPDATE TASK`, `IN BACKGROUND TASK`, `SUBMIT … VIA JOB` hand the run to a work process nobody sits at; `DESTINATION d` is another system (recorded, never a lane). One run lane, named `User`/`System` by its first such evidence, else the program's name | `skeleton/lanes.ts`, `walk/records.ts` |
+| LUW states | `CALL FUNCTION … IN UPDATE TASK` registers; the first `COMMIT WORK` (or `BAPI_TRANSACTION_COMMIT`) a path from it passes dispatches it, the first `ROLLBACK WORK` discards it; a path that ends a run (a reporting event, the program) without either orphans it; a path that ends in a routine entered from outside (a method, a function module, a user exit) leaves it not determined, because the caller may commit; an error end does neither. `SET UPDATE TASK LOCAL` the program reaches makes the mode local. The path is read **with the call stack**: a flow that entered a routine returns only to that call | `luw-states.ts`, `skeleton/luw.ts` |
+| Notes | an `INCLUDE` the upload does not hold; native SQL (one per `EXEC SQL` block); a commit boundary (`COMMIT`/`ROLLBACK WORK`, `COMMIT`/`ROLLBACK ENTITIES`); a container nothing closes; a call whose name is computed (`PERFORM (x)`, `CALL METHOD (x)`, `(c)=>(m)`); a macro call; a fork without a join; statements nothing reaches after an abort; an entry whose trigger is outside the source; no entry point / not applicable (a source that only declares) | `skeleton/source-notes.ts`, `entries.ts`, `walk/calls.ts`, `walk/parallel.ts`, `unreachable-notes.ts` |
+| Clone groups | FORMs whose bodies (header included) match once every number is `#` and their own name is removed | `not-drawn.ts` `clones` |
+| Unreached | FORMs the call graph leaves unreachable and no region draws, modules that are no entry | `not-drawn.ts` `unreached` |
+| Guard (pass 8) | A leading `CHECK` whose names are all `PARAMETERS`/`SELECT-OPTIONS` (or switch constants) is a run switch: no gateway, `region.guard`, `detail.guard` on every call, and the unconditional flow into the call takes the condition | `walk-readers.ts` `readGuard`, `skeleton/guards.ts` |
+| Multi-instance (pass 9) | A `LOOP AT itab` whose body nothing leaves (no `RETURN`, `STOP`, `RAISE`, error message, `LEAVE …`, non-returning `SUBMIT`, and no `EXIT`/`CONTINUE`/`CHECK` of this loop) runs the whole body per row: `detail.multiInstance`, `isSequential`, `over` | `walk/loop.ts`, `bodyStaysInLoop` |
+| Parallel (pass 10) | Two or more `CALL FUNCTION … STARTING NEW TASK` standing together that the source waits for (`WAIT UNTIL`/`WAIT FOR ASYNCHRONOUS TASKS` right after) or whose callback takes the result (`RECEIVE RESULTS` in the `PERFORMING`/`CALLING … ON END OF TASK` routine): a diverging and, at the `WAIT`, a converging `parallel-gateway`; without a wait the caller is one more branch (`fork-without-join`) | `walk/parallel.ts`, `parallelGroupAt` |
+
+**Two representation choices**, named rather than hidden: (1) the multi-instance body stays in place under the
+marked loop node with its loop-back (today moves the body into a region of its own and drops the loop-back); the BPMN
+adapter of step (c) turns one into the other. (2) Lanes and the per-file notes are compared **per upload**: today
+draws a run lane, a `no-entry-point`/`entry-not-applicable` note and an `include-not-read` note for every file of a
+multi-file upload, L6 one per object.
+
+**Shadow** (`scripts/engine4/shadow-facets.ts`): every facet item is a key (facet, file and row mapped back from the
+object, token); "both" counts the keys both sides carry, and every key only one side carries is named by category
+(facet, side, what it is, whether the upload has several files, whether the other side draws any node on that row).
+
+| Facet: both / only today / only L6 | Learn corpus (394 files) | Public sample (300) | Owner copy (12) |
+|---|---|---|---|
+| Lanes | 196 / 30 / 11 | 28 / 0 / 2 | 28 / 0 / 0 |
+| Lane evidence | 124 / 0 / 27 | 81 / 1 / 79 | 36 / 0 / 1 |
+| LUW registrations (with state) | **11 / 0 / 0** | 0 / 0 / 0 | **2 / 0 / 0** |
+| LUW events | **166 / 0 / 0** | 11 / 1 / 0 | **16 / 0 / 0** |
+| Notes | 369 / 478 / 87 | 1,122 / 318 / 3,483 | 33 / 3 / 58 |
+| Clone groups | 0 / 0 / 0 | 1 / 0 / 0 | 1 / 0 / 0 |
+| Unreached | 0 / 2 / 0 | 0 / 28 / 0 | 0 / 19 / 0 |
+| Guards | 4 / 0 / 5 | 0 / 0 / 0 | 4 / 0 / 0 |
+| Multi-instance loops | 160 / 0 / 6 | 637 / 88 / 171 | 180 / 4 / 6 |
+| Parallel gateways | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Every difference, by category (learn corpus unless named):
+
+- **Upload-wide reading (improvement).** Guards L6-only 5: the `PARAMETERS` stand in the TOP include, today reads the
+  F01 include alone and cannot see a run switch. Lane evidence L6-only: popups, `MESSAGE i…`, `UPDATE TASK` and
+  authority checks in includes or routines today does not reach from the file it reads (10). Macro-call notes L6-only
+  56 (public 1,021): the `DEFINE` is in another include. `include-not-read` today-only 124 (public 39): includes the
+  upload holds and L6 splices. `no-entry-point`/`entry-not-applicable` today-only 53 (public 70): TOP/SEL includes
+  read alone. `entry-trigger-not-determined` today-only 278: FORMs of an F01 include that today, reading it alone,
+  takes as entries; L6 sees their callers.
+- **ALV display methods are a person (improvement).** Lane evidence L6-only 17 (public 8): `lo_alv->display( )`,
+  `set_table_for_first_display`; today draws the user task but records no evidence. Lane consequence: 9 runs named
+  `User` (public 1) that today names after the program.
+- **Per-file lanes (representation).** Lanes today-only `program` 28: one run lane per include file.
+- **Native SQL (improvement).** Today splits an `EXEC SQL` body at every period (`k.kunrg`) and notes each piece
+  (12); L6 notes the block once.
+- **The L6 entry rule (named difference, owner question).** Every uncalled FORM, every dialog module and every public
+  method is an entry in L6 (`entry-trigger-not-determined` L6-only 30, public 2,429; unreached today-only 2, public 28,
+  owner 19: `LEGACY_CALL_SCREEN_EXAMPLE`, `STATUS_9000`, the ALV callback FORMs `R0_SET_PF_STATUS`…). Today lists
+  them as not reached. Which is wanted for the business view is the same question as the 210 public methods of
+  step 6.
+- **Unreachable code (representation).** Today draws the normal end after an abort and notes it unreachable (11);
+  L6 draws no end nothing reaches and notes the first unreached statement instead.
+- **Loops one side draws (pre-existing).** Multi-instance L6-only 6 / public 171 and today-only public 88: loops
+  over calculations L6 draws and today does not, or loops in routines today folds; every one is "the other side
+  draws nothing on that row" — the marker agrees wherever both draw the loop.
+- **Unclosed containers (improvement of L2).** Public today-only 166 `unterminated-container`: L2 closes them.
+- **Computed names.** Public L6-only 22 `dynamic-call` (calls L5 marks dynamic that today does not note).
+- **LUW.** Parity on registrations, states and events on the learn corpus and the owner copy. The one public
+  today-only event is a `COMMIT WORK` in a method no drawn call reaches.
+
+**Benchmark, learn halves** (after (b); before: after (a)): W1 nodes 1,699 / 1,717 (99.0 %), edges 1,842 / 1,897
+(97.1 %), agreeing 28; W2 1,621 / 1,644 (98.6 %), 1,679 / 1,755 (95.7 %), 21; W3 2,138 / 2,196 (97.4 %), 2,127 /
+2,272 (93.6 %), 11; **W1+W2 3,320 / 3,361 (98.8 %), edges 3,521 / 3,652 (96.4 %), agreeing 49.** The guard costs 5
+expected `gateway@CHECK` nodes (the case book draws a run switch as a gateway, §5.8 and today as a condition on the
+flow: representation) and gives back 5 `call` nodes whose routine no longer collapses (the `CHECK` is gone from the
+region, so the routine's remaining elements decide the collapse anew).
+
+**Proof:** `tests/engine4-process-facets.spec.ts`, ten probes written for the semantics above, none taken from the
+benchmark: lanes with and without evidence; dispatched / orphaned / discarded; not determined in a method; the call
+stack keeping two returns apart; a guard and a `CHECK` that is a decision; the marker with a nested `EXIT` and with a
+`CHECK` of its own; a fork with a join, a callback fork without one, two tasks that stay tasks; the notes; an
+interface that is not applicable and a method entry; a clone group.
+
+### L6 (c): the golden half — frozen skeletons, rendered BPMN, business statements (22./23.11.2026)
+
+`scripts/engine4/l6-to-skeleton.ts` puts L6 in today's shape (`ProcessSkeleton`); `scripts/engine4/l6-golden.ts` runs
+it through the same consumers as today's skeleton, on the 552 sources of the frozen skeleton fixture
+(`tests/fixtures/skeleton-v3.2.0-frozen.json`, the `@v3.2.0` line: 7 starters, 150 learn cases concatenated, 8 probes,
+387 learn files read alone; never the holdout). The adapter changes only representation: no flow between two regions
+(the flat reading's call → callee start, `return`, `dispatch` and cross-region raises are dropped; the call keeps its
+own flow to the next step); region keys and sub-process starts in today's spelling (a region only collapsed calls reach
+has no start); a marked `LOOP AT` body becomes a `loop:<TABLE>@<row>` plane; an error boundary hangs on its activity
+by a `boundary` flow and leaves by a sequence flow; a routine that is an L6 entry and also called is the call's plane.
+
+**1. Frozen digests.** Base first: today's build matches the frozen digest on **552 / 552** sources, so the comparison
+is against the frozen skeleton. L6's digest matches on **0 / 552**, as expected (other ids, other passes). Every node
+difference (row and kind, either side) was judged; for the 387 learn files read alone the case book judges it
+(an L6-only node of a kind the case book's bridge takes where it expects a node: improvement; a today-only node there
+with no bridged L6 node beside it: regression; any other difference at an expected row: representation; a row the
+case book draws nothing on: extra); starters, probes and concatenated cases have no case book here (unjudged).
+
+| Verdict | Node differences | Largest categories |
+|---|---|---|
+| Improvement | **798** | `gateway@IF` 317 (today folds decisions as technical), `output@MESSAGE` 118, `start@METHOD` 58 / `end@ENDMETHOD` 51 (methods today does not reach), `task@AUTHORITY-CHECK` 29, `service-task@CALL` 25, `start@FORM` 23, `end@RETURN` 22, `end-error@RAISE` 22, `read@SELECT` 21, `loop@LOOP` 14, `gateway@CASE` 11 |
+| Representation | 710 | today's `error-boundary` on `IF sy-subrc` / `CALL FUNCTION … EXCEPTIONS` (150 + 120) where L6 draws the decision; L6's `output` beside today's `end-error` on an error `MESSAGE` (158); an information message `user-task` today, `output` L6 (35); `sub-process` vs `service-task` at a collapsed `PERFORM` (25 / 23); ALV `display( )` `call-opaque` today, `user-task` L6 (9) |
+| Extra (case book draws nothing there) | 227 | today's `error-boundary@CATCH` 73, today's `task@APPEND` 30, L6's method start/end 18 |
+| **Regression** | **20** | `task@PERFORM` 15 + `sub-process@PERFORM` 1: `ADD_ISSUE`/`PAKET_FEHLER` append to a table the TOP include declares; a file read **alone** cannot see it is global, so L6 folds the helper (the upload-wide reading draws it: these nodes are hits in the benchmark). `task@INSERT` 1 (an internal table the case book draws as a step, known since step 6), `read@ET_VERBRAUCH` 1 (SQLScript, known), `start@METHOD` 2 (two methods L6 reaches only by a dispatched call it does not resolve when the file is read alone) |
+| Unjudged | 2,111 | the same categories on starters, probes and concatenated cases |
+
+So the regressions of the golden half are one known modelling question (internal-table changes as steps), one known
+gap (SQLScript), and 18 nodes that exist only because the fixture reads include files alone — the product reads uploads.
+
+**2. Rendered BPMN.** Both sides through `buildBpmnExport`, read back by `bpmn-moddle`, linted with the product's
+bpmnlint rule set (`BPMNLINT_RULES`, `lib/process-hints.ts`):
+
+| | Today | L6 |
+|---|---|---|
+| Export throws | 0 | **0** |
+| `bpmn-moddle` warnings (unparsable content, duplicate ids, unresolved references) | 0 | **0** |
+| bpmnlint `fake-join` / `no-gateway-join-fork` | 784 / 447 | 884 / 486 |
+| bpmnlint `single-blank-start-event` | 225 | 243 |
+| bpmnlint `label-required` / `no-disconnected` / `no-implicit-start` | 247 / 22 / 51 | 235 / 7 / 49 |
+| bpmnlint `no-duplicate-sequence-flows` / `no-implicit-split` | 24 / 10 | 0 / 0 |
+| bpmnlint `end-event-required` / `start-event-required` | 58 / 58 | 58 / 58 |
+
+L6 renders without errors and without a parser warning on every source. It reports fewer bpmnlint hints of the
+structural kinds (no duplicate flows, no implicit split, fewer disconnected elements and missing labels) and more of the
+two shape hints today's maps already carry everywhere: implicit joins (`fake-join`, an activity two arms flow into)
+and a gateway that joins and forks at once, because L6 draws more decisions (+100 / +39 over 552 sources). The 18
+extra `single-blank-start-event` are the L6 entry rule (uncalled interface methods as entries of their own, the owner
+question of "L6 (b)"). On the way the rendering found and the adapter or L6 fixed: duplicate ids (a routine drawn as
+an entry and as a called plane), a boundary event without flows, a loop or gateway without a label (`DO.`).
+
+**3. Business statements.** The sentences of `buildBusinessStatements(source)` attached to each side's steps and
+decisions (`attachTo`): today **5,507 / 6,539** steps carry a sentence (84.2 %), L6 **6,588 / 7,796** (84.5 %); where
+both draw the same node (5,954), the sentence is the same on **5,954** — L6 changes no sentence, it carries 1,081 more.
+
+**Proof:** `tests/engine4-process-golden.spec.ts` (the starters render with no moddle warning and one plane per
+region; L6 carries at least as many sentences and the same sentence on a shared node; the adapter's multi-instance
+plane). bpmnlint runs in the script only: its rule modules load under tsx, not under the test runner's loader.
+
+### L6 (d): every pass rule, its ABAP semantics and a probe that is not the benchmark (22./23.11.2026)
+
+The passes were tuned on the learn halves; the guard against overfitting is that every rule states the ABAP semantics
+it implements and is held by a probe written from that semantics, not from a case. No rule names a case, a program, a
+routine or a table of the benchmark; the name lists in `process.ts` are SAP's (`POPUP_*`, `REUSE_ALV_*DISPLAY`,
+`SO_*_SEND*`, `BAPI_TRANSACTION_*`, `SET_TABLE_FOR_FIRST_DISPLAY`) and ABAP keywords. The holdout was not opened; it
+stays the one-time, owner-gated test.
+
+| Pass / rule | ABAP semantics | Probe (spec › test) |
+|---|---|---|
+| 1 Event order | The runtime raises `LOAD-OF-PROGRAM`, `INITIALIZATION`, `AT SELECTION-SCREEN …`, `START-OF-SELECTION`, `END-OF-SELECTION` in this order, whatever order they are written in; each hands over to the next | `engine4-process-probes` › reporting events run in ABAP's order |
+| 1 Implicit event | Statements at program level of an executable program belong to `START-OF-SELECTION` | › statements at program level are the implicit START-OF-SELECTION |
+| 1 Callable from outside | A method nothing in the source calls is an entry only where something outside can call it: public, an interface method, a redefinition; a private one is dead | › an uncalled public method is an entry … a private method is not |
+| 1 User exit | `FORM USEREXIT_…` is called by SAP's standard program | › a user exit FORM is SAP's entry |
+| 2 Dispatch | A call through an interface or superclass reference runs one implementation chosen at run time: it flows into every implementation of the source, every one returns, and the call is none of them (no collapse into one) | › a call through an interface reference flows into every implementation |
+| 3 Branches | `IF`/`ELSEIF`/`CASE`/`WHEN`: one arm per branch with the condition as written; `ELSE`/`WHEN OTHERS` is the default; without one, the gateway itself is the way past | › CASE: an arm per WHEN … IF without ELSE |
+| 3 Nothing runs | A decision or loop whose arms run no statement changes nothing | › a decision or loop over nothing that runs is not drawn |
+| 3 `CHECK` | Outside a loop `CHECK` leaves the processing block; inside one it ends the iteration (rule 5) | › CHECK leaves the FORM … ends only the iteration |
+| 3 `EXIT`, `SUBMIT` | `EXIT` in a loop leaves the loop; `SUBMIT` without `AND RETURN` never comes back, with it the caller goes on | › EXIT leaves the loop … SUBMIT |
+| 3 Messages, lists | `MESSAGE … INTO` only fills a field; an `E`/`A`/`X` message is shown and ends processing; a chained `WRITE` is one list | › MESSAGE … INTO shows nothing |
+| 3 Data stores | A write is a step on a database table only (L4 resolves the name); changing an internal table is no data store | › a write is drawn only on a database table |
+| 3 Calls out | `CALL TRANSACTION` starts a transaction, `AUTHORITY-CHECK` checks a person's authorisation, `CALL SCREEN` waits for a person, `LEAVE PROGRAM` ends the program | › CALL TRANSACTION is a transaction … |
+| 4 Helper folding | A routine whose run changes nothing outside itself and shows nothing is not a step of the process; changing a `CHANGING`/`TABLES` parameter, a global or an attribute is | › a routine that only computes … folds; one that changes its CHANGING table is drawn |
+| 4 Up the call graph | A routine is a step when anything it calls is | › a routine that only calls a routine with an effect is drawn |
+| 5 Raise into `CATCH` | A class-based exception raised in a callee and not caught there propagates to the caller's `TRY`; its `CATCH` takes it | › a RAISE in a callee caught by the caller's CATCH |
+| 5 Outside raise | A `CATCH` of an exception no statement of the source raises catches one from outside (an SAP call): it can arise at the calls of the `TRY` body | › a CATCH no raise of the source reaches hangs on the last call |
+| 6 Business rule | see "L6 (a)" | `engine4-process` › pass 6 (two tests) |
+| 7 Collapse | see "L6 (a)" | `engine4-process` › pass 7 |
+| 8 Guard, 9 multi-instance, 10 parallel, facets | see "L6 (b)" | `engine4-process-facets` (ten tests) |
+| Adapter | today's planes, multi-instance plane, boundary attachment | `engine4-process-golden` › the adapter … |
+
+**What the probes found.** Two defects that no benchmark case showed, both fixed in this step: (1) a call dispatched to
+two implementations collapsed into the first implementation's one step (`write ZTAB_A`) and only that implementation's
+ends returned — the call now carries `detail.dispatch`, never collapses, and every implementation returns; (2) a
+source without program-level statements kept an empty `PROGRAM` entry region — removed. Benchmark after the fixes,
+learn halves: nodes unchanged on every wave; edges W3 2,127 → **2,133** / 2,272 (93.9 %) (the second implementation's
+returns), W1 and W2 unchanged; agreeing cases unchanged (28 / 21 / 11).
+
+### L6 (g): the ledger claims L6's statements (23.11.2026)
+
+`l6Claims(statements, tree)` (`lib/engine4/claims.ts`) makes the process reading a ledger consumer (`L6 process`), with
+the same discipline as the phase-2 readings: a statement is claimed **only where a pass drew it**. Inert: the ledger
+itself still reaches no run.
+
+| Claimed | Why it counts as read |
+|---|---|
+| A statement a node is anchored on (gateway, loop, step, read, write, output, user task, start, end, error end, error boundary) | the pass drew it |
+| `ELSEIF`, `ELSE`, `WHEN` of a drawn decision | each is an arm, a flow out of the gateway |
+| `EXIT`, `CONTINUE` of a drawn loop | an edge out of the loop, an edge back to it |
+| A `CATCH` whose body the walk drew, and its `TRY` | the flow the `TRY` routes into the `CATCH` |
+| A run switch (pass 8) | the condition on the flow into its region |
+| `COMMIT WORK`/`ROLLBACK WORK` the walk passed | the LUW event the flow carries |
+| The further parts of a drawn chained `WRITE` | one list line with its head |
+
+**Not claimed, on purpose:** an opaque call (`call-opaque`: the reading does not know what runs), a decision or loop
+over nothing that runs (not drawn), an internal-table change (no step, owner question (ii) of `engine4-l6-decisions.md`), `MESSAGE … INTO` (fills a field), the body of a folded helper or of a routine no drawn
+call reaches. Computation stays unclaimed: no pass draws an assignment.
+
+**Before / after** (`scripts/engine4/shadow-ledger.ts --kinds`; before = the phase-2 readings, today's tip):
+
+| | Learn corpus (394 files, 18,250 statements) | Public sample (300 files, 88,118) | Owner copy (12 files, 17,620) |
+|---|---|---|---|
+| Unclaimed statements | 7,566 → **3,937** (−48 %) | 36,974 → **26,425** (−29 %) | 10,815 → **7,840** (−28 %) |
+| Complete files | 39 → **56** | 41 → 42 | 0 → 0 |
+| `control` unclaimed | 2,754 → 105 | 12,661 → 2,918 | 2,423 → 125 |
+| `ui` | 967 → 129 | 820 → 465 | 667 → 89 |
+| `callOut` | 375 → 317 | 1,080 → 1,027 | 0 → 0 |
+| `fileMemory` | 50 → 14 | 154 → 144 | 18 → 5 |
+| `dynamic` | 51 → 41 | 76 → 41 | 4 → 3 |
+| `compute` | 3,296 → 3,258 | 22,170 → 21,817 | 7,703 → 7,618 |
+| `unknown` | 73 (unchanged) | 13 (unchanged) | — |
+
+(The public sample's phase-2 figure was 37,015 when "Readings claim the ledger" was written; the upload-wide step
+since moved it to 36,974.)
+
+What stays unclaimed says where the next readings must come from. Learn corpus: `Assignment` 2,352, `CLEAR` 326,
+`APPEND` 289 (computation, internal tables), `PERFORM` 235 (a FORM of another include: the per-file ledger cannot see
+it; the upload-wide reading draws it), `READ TABLE` 90, `SELECTION-SCREEN` 88, `Unknown` 73. Public sample: the same
+computation kinds, plus `IF` 722, `METHOD` calls 718, `CATCH` 534 / `TRY` 528 in methods no drawn call reaches or
+helpers the effect summary folds (pure computation inside classes). Owner copy: computation, and `REFRESH` 113 /
+`MODIFY` 75 on global internal tables — exactly the statements owner question (ii) is about.
+
+**Proof:** `tests/engine4-ledger.spec.ts` › the L6 passes claim what they draw, and only that (a run switch, a loop
+with `EXIT` and `CONTINUE`, two decisions, a chained `WRITE`, an error message, an `ELSE`, a `CATCH` with its `TRY`
+claimed; a decision over nothing, an `APPEND` to a local table, `MESSAGE … INTO` and an unresolved `PERFORM`
+unclaimed); the shadow floors (learn corpus: unclaimed ≤ 3,937, complete ≥ 56, `control` ≤ 105, `compute` ≥ 3,200, so
+a future rule cannot quietly claim computation).
+
+### L6 (e): the four owner decisions, measured (23.11.2026)
+
+`docs/design/engine4-l6-decisions.md` is the decision sheet (plain language, for the owner). Each alternative was
+measured by a scratch switch in `lib/engine4/process.ts` (not committed): (i) entries only for event blocks, function
+modules, handlers, user exits, RAP methods, enhancements and dialog modules of a screen the source calls (no uncalled
+FORM or method); (ii) an `APPEND`/`INSERT`/`DELETE`/`MODIFY`/`COLLECT`/`REFRESH`/`SORT` of a global or caller table
+drawn as a `task`; (iii) the business rule ignores internal-table changes (today's rule); (iv) no guard pass, so the
+`CHECK` stays a gateway. `l6-bench.ts` (learn halves, all 150 cases) and `shadow-process.ts` (three corpora):
+
+| Variant | Nodes hit | Edges hit | Agreeing | Map effect (learn / public / owner) |
+|---|---|---|---|---|
+| As built | 5,458 / 5,557 (98.2 %) | 5,654 / 5,924 (95.4 %) | 60 | — |
+| (i) no uncalled entries | 4,970 (89.4 %) | 5,158 / 5,377 (95.9 %) | 55 | regions 919→818 / 4,159→3,971 / 338→296 |
+| (ii) table changes as tasks | 5,468 (98.4 %) | 5,502 / 5,947 (92.5 %) | 41 | `task` 33→372 / 5→1,989 / 19→1,411 |
+| (iii) rule despite table change | unchanged | unchanged | 60 | `business-rule-task` 9→15 / 43→122 / 24→96 (today 9 / 49 / 102) |
+| (iv) run switch as gateway | 5,463 (98.3 %) | 5,672 / 5,939 (95.5 %) | 60 | gateways +9 / 0 / +4 |
+
+Recommendations on the sheet: keep (i), (ii), (iii) and (iv) as built; check whether the BPMN export leaves a
+guarded flow without an alternative (a hypothesis, not yet checked) before (iv) is final.
+
+### L6 external review (23.11.2026)
+
+The owner had the L6 reading cross-checked by an external frontier model (`openai/gpt-6.2-astra` via OpenRouter, two
+calls, 3.77 USD; engine source, design notes and four learn-half cases sent, nothing of the holdout, no owner code).
+30 findings, all reproduced with the reviewer's snippets (`scripts/engine4/l6-map.ts`), 23 worked in, F20 and F29 left
+for the owner, six deferred; a second call checked the fixes and its four regression claims were fixed too. Learn
+halves after: steps 5,470 / 5,557 (98.4 %), arrows 5,704 / 5,944 (96.0 %), agreeing cases 63 (before 5,458, 5,654 /
+5,924, 60), no wave lower. Probes: `tests/engine4-process-review.spec.ts`. Details, verdicts and the real-code numbers:
+`docs/design/engine4-external-review.md`. **The L6 reading is frozen from here for the one-time holdout run.**
+
+## The switch, built and gated (25.11.2026, `build/engine4-live`)
+
+Owner 25.11.2026: "do everything so that engine 4 can go live". Engine 4 now reaches the product through one module,
+`lib/abap/engine4-process.ts`, behind `ENGINE_READS_360_FROM` (3.6.0): `buildProcessSkeleton` and
+`buildProcessSkeletonFrom` return L6 in today's shape for a run of that engine, today's builder for every older one.
+The layer guard names the module as the third exception (after parse once and the class gap). The list of what
+remains before the version bump, the owner questions and the dry run: `docs/design/engine4-go-live.md`.
+
 ## Next steps
 
+0. **Phase 2 status (22.11.2026, `build/engine4-p12`):** symbol table, method parameters over call sites, effect
+   summary, dialog and control flow, the ledger claims and the **upload-wide** reading (one compilation unit per L3
+   object, function module parameters, structure components) are built inert with shadows. Open in phase 2: flow
+   logic as an upload part (with per-group part names, the L3 defect the upload-wide shadow found), interface
+   attributes, DDIC components.
+   **L6 (built inert beside today's skeleton, above):** (a) business rule and collapse, (b) every facet of
+   `ProcessSkeleton`, (c) the golden half, (d) a probe per pass rule — done 22./23.11.2026. Open, in this order:
+   (e) owner decisions the shadows named: the L6 entry rule (uncalled FORMs, dialog modules, public and interface
+   methods as entries vs today's "not reached"), internal-table changes as steps, routines that classify and change a
+   global table (rule or step), the run switch as a condition (§5.8) vs the case book's gateway — **decision sheet
+   `docs/design/engine4-l6-decisions.md` (23.11.2026), decided as built by the owner the same day; then the external
+   review (`docs/design/engine4-external-review.md`, below) — the reading is frozen**; (f) the holdout waves, once,
+   owner-gated, after (e) is frozen; (g) ~~the ledger claims L6's control and output statements~~ (built 23.11.2026,
+   "L6 (g)" above); (h) the implicit-join shape in BPMN (`fake-join`) if the owner wants fewer hints than today. Only
+   then the gate.
 1. ~~Build ADR-134 Q5, Q6 and Q9~~ (built, see above). Rerun both shadows on the sample after every L2 change
    (it stays outside the repository, so the specs cannot read it).
 2. **Phase 0, the rest** (3.5.0 item 2): `engineDigest` (owner decision, "Phase 0 wiring"); hand `ParsedSource`

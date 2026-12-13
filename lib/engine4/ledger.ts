@@ -28,10 +28,15 @@ export const EFFECT_CLASSES: readonly EffectClass[] = [
 /** Classes that need no consumer: they have no effect of their own. */
 export const NEUTRAL_CLASSES: ReadonlySet<EffectClass> = new Set(['declaration', 'structure']);
 
-/** A reading and the effect classes it reads. `unknown` cannot be claimed. */
+/**
+ * A reading and the effect classes it reads. `unknown` cannot be claimed. With `statements`, the reading claims
+ * only those statements of its classes — the ones it produced something for (an edge, an effect, a screen) — and
+ * leaves the rest of the class unclaimed.
+ */
 export interface Consumer {
   id: string;
   claims: readonly EffectClass[];
+  statements?: ReadonlySet<number>;
 }
 
 export type LedgerState = 'claimed' | 'neutral' | 'unclaimed';
@@ -90,8 +95,8 @@ export function ledger(
   consumers: readonly Consumer[],
   options: { references?: ReferenceTable; fallback?: string | null } = {},
 ): Ledger {
-  const claimedBy = new Map<EffectClass, string[]>();
-  for (const c of consumers) for (const k of c.claims) if (k !== 'unknown') (claimedBy.get(k) ?? claimedBy.set(k, []).get(k)!).push(c.id);
+  const claimedBy = new Map<EffectClass, Consumer[]>();
+  for (const c of consumers) for (const k of c.claims) if (k !== 'unknown') (claimedBy.get(k) ?? claimedBy.set(k, []).get(k)!).push(c);
   const refs = options.references ? referencesByStatement(options.references) : undefined;
   const byClass = Object.fromEntries(EFFECT_CLASSES.map((k) => [k, { total: 0, unclaimed: 0 }])) as Ledger['byClass'];
   const entries: LedgerEntry[] = [];
@@ -99,7 +104,7 @@ export function ledger(
   let unknown = 0;
   for (const s of list) {
     const effect = effectOf(s, refs);
-    const by = claimedBy.get(effect) ?? [];
+    const by = (claimedBy.get(effect) ?? []).filter((c) => !c.statements || c.statements.has(s.index)).map((c) => c.id);
     const state: LedgerState = NEUTRAL_CLASSES.has(effect) ? 'neutral' : by.length ? 'claimed' : 'unclaimed';
     entries.push({ statement: s.index, row: s.start.row, kind: s.kind, effect, state, by });
     byClass[effect].total += 1;

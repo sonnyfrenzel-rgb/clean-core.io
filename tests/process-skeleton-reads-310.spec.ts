@@ -373,7 +373,8 @@ test('the gate: 3.0.21 and every 3.0.x hotfix read as before, 3.1.0 and later re
     return skeleton.nodes.filter((n) => n.detail?.flagStep === true).length;
   };
   for (const version of ['3.0.21', '3.0.22', '3.0.23', '3.0.99']) expect(steps(version), version).toBe(0);
-  for (const version of ['3.1.0', '3.2.0', '3.5.0', '3.6.0']) expect(steps(version), version).toBe(1);
+  // From 3.5.2 engine 4 draws the map and carries the flag step (owner 25.11.2026, `lib/engine4/process.ts`).
+  for (const version of ['3.1.0', '3.2.0', '3.5.0', '3.5.1', '3.5.2', '3.6.0']) expect(steps(version), version).toBe(1);
   expect(steps('')).toBe(0);
 });
 
