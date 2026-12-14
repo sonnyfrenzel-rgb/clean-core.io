@@ -3265,10 +3265,10 @@ test.describe("engine 4 (3.6.0) beside today's rules", () => {
     expect(skeleton.nodes.some((n) => n.kind === 'output' && n.anchor?.lineStart === 14)).toBe(true);
   });
 
-  // Known gaps of engine 4 (13.12.2026), each a rule today keeps and engine 4 does not yet: written as the rule, left
-  // `fixme` until engine 4 keeps it, so the gap stays visible without turning the suite red.
-  test.fixme("gap: a macro's effect is drawn where the macro is used (rule 2) — engine 4 does not expand macro bodies", () => {
-    const skeleton = buildProcessSkeleton([
+  // Two gaps of 13.12.2026 closed by the QA round of 3.6.0 (c4a661f24614, f3e73d724213): engine 4 keeps both rules,
+  // with today's map of the same source.
+  test("a macro's effect is drawn where the macro is used (rule 2), as today", () => {
+    const src = [
       'REPORT z_macro.',
       'DEFINE log_it.',
       "  UPDATE zlog SET note = &1.",
@@ -3278,12 +3278,22 @@ test.describe("engine 4 (3.6.0) beside today's rules", () => {
       'FORM work.',
       "  log_it 'started'.",
       'ENDFORM.',
-    ].join('\n'), { engineVersion: ENGINE4 });
-    expect(skeleton.nodes.find((n) => n.kind === 'write' && n.anchor?.lineStart === 8)?.label).toBe('ZLOG');
+    ].join('\n');
+    const skeleton = buildProcessSkeleton(src, { engineVersion: ENGINE4 });
+    const write = skeleton.nodes.find((n) => n.kind === 'write' && n.anchor?.lineStart === 8);
+    expect(write?.label).toBe('ZLOG');
+    expect(write?.region).toBe('form:WORK');
+    expect(write?.anchor?.secondary).toMatchObject({ lineStart: 3, reason: 'macro-definition' });
+    expect(skeleton.nodes.find((n) => n.anchor?.lineStart === 6 && n.kind === 'write')?.expandsTo).toBe('form:WORK');
+    const before = buildProcessSkeleton(src, { engineVersion: BEFORE_360 });
+    const shape = (sk: typeof skeleton) => sk.nodes.map((n) => `${n.id} ${n.kind} ${n.label} ${n.region} ${n.expandsTo ?? ''}`).sort();
+    expect(shape(skeleton)).toEqual(shape(before));
   });
 
-  test.fixme('gap: a call on a receiver of unknown type reaches the method of that name in a bare excerpt (2.14)', () => {
+  test('a call on a receiver of unknown type reaches the method of that name in a bare excerpt (2.14), as today', () => {
     const bare = buildProcessSkeleton(BARE_METHODS, { engineVersion: ENGINE4 });
     expect(bare.nodes.filter((n) => n.anchor?.lineStart === 2).map((n) => n.kind)).not.toContain('call-opaque');
+    expect(bare.nodes.find((n) => n.anchor?.lineStart === 2)?.expandsTo).toBe('method:=>SAVE_ORDER');
+    expect(bare.nodes.some((n) => n.kind === 'write' && n.label === 'ZORDER' && n.region === 'method:=>SAVE_ORDER')).toBe(true);
   });
 });

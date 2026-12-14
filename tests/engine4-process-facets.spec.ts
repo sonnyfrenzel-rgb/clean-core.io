@@ -227,3 +227,16 @@ FORM rule_other.
 ENDFORM.`);
   expect(f.notDrawn.clones.map((c) => c.names)).toEqual([['RULE_01', 'RULE_02']]);
 });
+
+test('QA 3.6.0 (10447e0e7566): SET UPDATE TASK LOCAL in a routine no run reaches leaves the update mode open', () => {
+  const src = (called: boolean) => `REPORT zlocal.
+START-OF-SELECTION.
+${called ? '  PERFORM set_local.' : ''}
+  CALL FUNCTION 'Z_POST' IN UPDATE TASK.
+  COMMIT WORK.
+FORM set_local.
+  SET UPDATE TASK LOCAL.
+ENDFORM.`;
+  expect(read(src(false)).f.luw.registrations.map((r) => r.updateMode)).toEqual(['not-determined']);
+  expect(read(src(true)).f.luw.registrations.map((r) => r.updateMode)).toEqual(['local']);
+});

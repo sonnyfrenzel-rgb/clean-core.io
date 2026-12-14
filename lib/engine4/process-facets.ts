@@ -169,7 +169,8 @@ function luw(list: readonly Statement[], sk: L6Skeleton): L6Luw {
       events.push({ kind, statementIndex: n.anchor.statementIndex, row: n.anchor.lineStart, token: `CALL FUNCTION '${n.label}'`, andWait, registrations: [] });
     }
   }
-  const local = [...sk.effects.routines.values()].some((r) => r.direct.some((e) => e.kind === 'updateTaskLocal'));
+  // Only where a run reaches it: the entries' reached effects (a FORM nobody calls sets nothing).
+  const local = sk.effects.entries.some((k) => sk.effects.routines.get(k)?.reached.some((e) => e.kind === 'updateTaskLocal'));
   const registrations: L6Registration[] = [];
   for (const n of sk.nodes) {
     if (!n.anchor || (n.kind !== 'service-task' && n.kind !== 'send-task')) continue;

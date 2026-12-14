@@ -120,13 +120,23 @@ export function l6Side(sources: Array<{ name: string; code: string }>): { side: 
   return { side: { files, edges }, objects, folded };
 }
 
+/**
+ * One file's map, built on its own: its node ids (`nd-<statement>-<slot>`) repeat in every other file, so ids and
+ * edges are qualified with the file — an expected edge can then only be hit by an edge of the file its ends resolved in
+ * (QA 3.6.0, 2d5c8cf67e32).
+ */
+export function perFile(s: { name: string; code: string }, sk: Pick<ProcessSkeleton, 'nodes' | 'edges'>, files: Map<string, FileSide>, edges: EEdge[]): void {
+  const q = (id: string) => `${s.name}#${id}`;
+  files.set(s.name, { file: s.name, nodes: sk.nodes.map((n) => ({ id: q(n.id), kind: n.kind, anchor: n.anchor ? { lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd } : null })), statements: readStatements(s.code) });
+  edges.push(...sk.edges.map((e) => ({ from: q(e.from), to: q(e.to), kind: e.kind })));
+}
+
 export function todaySide(sources: Array<{ name: string; code: string }>, engineVersion?: string): Side {
   const files = new Map<string, FileSide>();
   const edges: EEdge[] = [];
   for (const s of sources) {
     const sk = buildProcessSkeleton(s.code, engineVersion === undefined ? {} : { engineVersion });
-    files.set(s.name, { file: s.name, nodes: sk.nodes.map((n) => ({ id: n.id, kind: n.kind, anchor: n.anchor ? { lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd } : null })), statements: readStatements(s.code) });
-    edges.push(...sk.edges);
+    perFile(s, sk, files, edges);
   }
   return { files, edges };
 }
@@ -222,8 +232,7 @@ export function productSide(sources: Array<{ name: string; code: string }>, cont
   const edges: EEdge[] = [];
   for (const s of sources) {
     const sk = buildProcessSkeleton(s.code, { engineVersion: '3.6.0', engine4Contracts: contracts });
-    files.set(s.name, { file: s.name, nodes: sk.nodes.map((n) => ({ id: n.id, kind: n.kind, anchor: n.anchor ? { lineStart: n.anchor.lineStart, lineEnd: n.anchor.lineEnd } : null })), statements: readStatements(s.code) });
-    edges.push(...sk.edges);
+    perFile(s, sk, files, edges);
   }
   return { files, edges };
 }

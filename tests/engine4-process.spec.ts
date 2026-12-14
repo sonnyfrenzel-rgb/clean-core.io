@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test';
 import { readSource } from '../lib/engine4/index';
 import { readObjects } from '../lib/engine4/objects';
 import { processSkeleton, processUpload, type L6Skeleton } from '../lib/engine4/process';
-import { runL6Bench, summarise } from '../scripts/engine4/l6-bench';
+import { perFile, runL6Bench, score, summarise } from '../scripts/engine4/l6-bench';
+import { holdoutGate } from '../scripts/engine4/l6-holdout';
+import { readFileSync } from 'fs';
 
 /**
  * Engine 4.0, L6 first pass set (`lib/engine4/process.ts`): entries, regions, the walk over the L5 graph, helper
@@ -222,4 +224,32 @@ test('engine4 L6: at least as good as today on every learn wave (nodes and edges
   expect(all.hitNew).toBeGreaterThanOrEqual(5441);
   expect(all.edgesNew).toBeGreaterThanOrEqual(5627);
   expect(all.agreeNew).toBeGreaterThanOrEqual(57);
+});
+
+test('QA 3.6.0 (2d5c8cf67e32): the bench scores an expected edge only against edges of its own file', () => {
+  const code = 'REPORT a.\nSTART-OF-SELECTION.\n  RETURN.';
+  const node = (id: string, kind: string, row: number) => ({ id, kind, label: '', anchor: { statementIndex: 0, tokenOffset: 0, lineStart: row, lineEnd: row }, region: 'r', container: null });
+  const nodes = [node('nd-1-0', 'start', 2), node('nd-2-0', 'end', 3)];
+  const files = new Map();
+  const edges: Array<{ from: string; to: string; kind: string }> = [];
+  // Both files draw the same local ids; only b.abap joins them.
+  perFile({ name: 'a.abap', code }, { nodes, edges: [] } as never, files, edges);
+  perFile({ name: 'b.abap', code }, { nodes, edges: [{ from: 'nd-1-0', to: 'nd-2-0', kind: 'sequence', condition: '' }] } as never, files, edges);
+  const expected = (file: string) => ({ skeleton: {
+    nodes: [{ id: 's', type: 'start', anchor: { file, line: 2 } }, { id: 'e', type: 'end', anchor: { file, line: 3 } }],
+    edges: [{ from: 's', to: 'e', condition: 'always' }],
+  } });
+  const sources = [{ name: 'a.abap' }, { name: 'b.abap' }];
+  expect(score(expected('a.abap'), sources, { files, edges })).toMatchObject({ comparable: 1, hit: 0 });
+  expect(score(expected('b.abap'), sources, { files, edges })).toMatchObject({ comparable: 1, hit: 1 });
+});
+
+test('QA 3.6.0 (b8042fe13437): the L6 holdout run is gated — never again once recorded, never without the owner', () => {
+  const log = readFileSync('docs/prozess-benchmark/holdout-log.md', 'utf8');
+  // The waves 1–3 run of 24.11.2026 is recorded: refused, with or without an approval.
+  expect(holdoutGate(['--holdout', '--owner-approved', 'Sonny, 14.12.2026'], log)).toMatch(/already ran once/);
+  const fresh = '# Holdout log\n';
+  expect(holdoutGate(['--holdout'], fresh)).toMatch(/owner's approval/);
+  expect(holdoutGate(['--holdout', '--owner-approved'], fresh)).toMatch(/owner's approval/);
+  expect(holdoutGate(['--holdout', '--owner-approved', 'owner, 01.01.2027'], fresh)).toBeNull();
 });

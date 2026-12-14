@@ -45,12 +45,31 @@ native SQL call in an assignment). Runs of older engines keep the map they signe
   guards; B4 a failed `CHECK` is a conditional flow; B6 today's lanes; B7 today's shape (levels, steps, arms and ends
   as today draws them on the same statements); B8 a decision whose arms only set fields stays where today draws it.
 - Measured on the learn halves of the process benchmark (waves 1–3) against engine 3.5.9: steps found equal or more on
-  every wave (W1 1,423 = 1,423, W2 1,325 > 1,322, W3 1,600 = 1,600), arrows found more on every wave (880 > 869,
-  866 > 849, 975 > 967), whole maps equal (2, 4, 1); no source reads worse than today on any readability measure. The
+  every wave (W1 1,423 = 1,423, W2 1,325 > 1,322, W3 1,600 = 1,600), arrows found more on every wave (877 > 866,
+  864 > 845, 969 > 961), whole maps equal (2, 4, 1); no source reads worse than today on any readability measure. The
   reference corpus: one case more in agreement (CC-037), two cases lose one node each (CC-017, CC-018: a routine
   whose only step is a call on a method outside the source is folded, as decided on 25.11.2026).
-- Not yet in engine 4 (today's engine keeps them, tests mark them open): a macro's effect at its call site, an AMDP
-  body as one read step, a call on a receiver of unknown type in an excerpt of bare methods.
+- A macro's effect is drawn at its call site (rule 2) and a call on a receiver of unknown type in an excerpt of bare
+  methods reaches the method of that name (2.14), both as today's engine draws them (QA review of ab3fed0e2,
+  c4a661f24614, f3e73d724213). Not yet in engine 4 (today's engine keeps it, a test marks it open): an AMDP body as
+  one read step.
+
+### Fixed — engine 4 (QA review of ab3fed0e2)
+
+- An interface-qualified call (`lo->lif~m( )`, `me->lif~m( )`, `lif~m( )`) is a call of the implementation in engine
+  4's call graph; it was skipped (8c77d9bf380e). The value reading's call sites, on the signed class-gap path since
+  engine 3.4.0, are unchanged.
+- Two open dynamic table names on one statement (a macro's body at its call site) both reach the callers' effects;
+  the second was dropped (845647dbca55).
+- L6's update mode reads `SET UPDATE TASK LOCAL` only where a run reaches it, not in a FORM nobody calls
+  (10447e0e7566; the product map keeps today's LUW reading).
+- The process benchmark scores an expected arrow only against arrows of its own file: per-file maps repeat their node
+  ids, and an arrow of another file counted as a hit (2d5c8cf67e32). The figures above are rescored: today's arrows
+  2,685 → 2,672, engine 4's 2,722 → 2,710; the engine changes of this round move no learn-half figure.
+- `scripts/engine4/l6-holdout.ts --holdout` refuses to run once `holdout-log.md` records the L6 run, and without
+  `--owner-approved` (b8042fe13437). The facet shadow counts a key as often as each side carries it (34a84634b77a).
+- The corpus probe S1 no longer skips on the outcome it measures: on engine 4 it asserts that the falsification still
+  reaches the maps, in exactly CC-030 and CC-048 (428473c313f1).
 
 ### Internal
 

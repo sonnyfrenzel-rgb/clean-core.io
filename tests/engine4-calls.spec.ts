@@ -181,3 +181,57 @@ test('cyclic inheritance does not hang the call graph', () => {
   expect(edgesAt(g, 15)).toHaveLength(1);
   expect(edgesAt(g, 16).length).toBeGreaterThan(0);
 });
+
+test('QA 3.6.0 (8c77d9bf380e): an interface-qualified call reaches the implementation of the component', () => {
+  const g = graph(`INTERFACE lif_order.
+  METHODS approve IMPORTING iv TYPE i.
+ENDINTERFACE.
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif_order.
+    METHODS run.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD lif_order~approve.
+    UPDATE zorder SET status = 'A'.
+  ENDMETHOD.
+  METHOD run.
+    DATA lo TYPE REF TO lcl.
+    DATA li TYPE REF TO lif_order.
+    lo->lif_order~approve( 1 ).
+    li->lif_order~approve( 2 ).
+    lif_order~approve( 3 ).
+    me->lif_order~approve( 4 ).
+    zcl_other=>zif_x~go( ).
+  ENDMETHOD.
+ENDCLASS.`);
+  for (const row of [16, 17, 18, 19]) expect(edgesAt(g, row)).toEqual(['static METHOD LCL=>LIF_ORDER~APPROVE']);
+  // A class the source does not hold: one external call, named with its component.
+  expect(edgesAt(g, 20)).toEqual(['external ZCL_OTHER=>ZIF_X~GO']);
+});
+
+test('QA 3.6.0 (f3e73d724213): in a bare excerpt a call on an untyped receiver reaches the one method of that name', () => {
+  const g = graph(`METHOD onaction_save.
+  wd_comp_controller->save_order( ).
+  wd_comp_controller->other( ).
+ENDMETHOD.
+METHOD save_order.
+  UPDATE zorder SET status = 'S'.
+ENDMETHOD.`);
+  expect(edgesAt(g, 2)).toEqual(['unresolved METHOD =>SAVE_ORDER']);
+  expect(edgesAt(g, 3)).toEqual(['unresolved WD_COMP_CONTROLLER->OTHER']);
+  // A method inside a class is not reached by its name alone.
+  const inClass = graph(`CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    METHODS save_order.
+    METHODS run.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD save_order.
+  ENDMETHOD.
+  METHOD run.
+    lo_unknown->save_order( ).
+  ENDMETHOD.
+ENDCLASS.`);
+  expect(edgesAt(inClass, 10)).toEqual(['unresolved LO_UNKNOWN->SAVE_ORDER']);
+});
