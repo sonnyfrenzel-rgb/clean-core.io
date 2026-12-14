@@ -114,6 +114,34 @@ function topSteps(skeleton: ProcessSkeleton): SkeletonNode[] {
   return (main.length ? main : entries).flatMap((r) => inRegion(skeleton, r)).sort(byLine);
 }
 
+/**
+ * True when one of two nodes can follow the other in a run: a path of the skeleton's flows leads from the earlier to
+ * the later one. A flow back to an earlier line (a loop's way round) is not followed, so two arms of one decision
+ * inside a loop are not on one path because the loop comes round again.
+ */
+function onOnePath(skeleton: ProcessSkeleton, a: SkeletonNode, b: SkeletonNode): boolean {
+  const [from, to] = lineOf(a) <= lineOf(b) ? [a, b] : [b, a];
+  const line = new Map(skeleton.nodes.map((n) => [n.id, lineOf(n)]));
+  const next = new Map<string, string[]>();
+  for (const e of skeleton.edges ?? []) {
+    if ((line.get(e.to) ?? 0) < (line.get(e.from) ?? 0)) continue;
+    next.set(e.from, [...(next.get(e.from) ?? []), e.to]);
+  }
+  const seen = new Set<string>([from.id]);
+  const queue = [from.id];
+  while (queue.length) {
+    const id = queue.shift() as string;
+    if (id === to.id) return true;
+    for (const n of next.get(id) ?? []) {
+      if (!seen.has(n)) {
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+  }
+  return false;
+}
+
 /* ------------------------------------------------------------------ rule 1 */
 
 function decisionLead(input: LeadInput, objects: Array<{ word: string; line: number }>): LeadSentence[] | null {
@@ -129,7 +157,8 @@ function decisionLead(input: LeadInput, objects: Array<{ word: string; line: num
     for (const part of step.text.split(/,\s*then\s+/i).map(clean)) {
       const decide = DECIDE_STEP.exec(part);
       if (decide) {
-        if (checks.length < 2 || first === null) return null;
+        // A decision with fewer than two business checks before it does not speak; a later one may (QA 819327aebf11).
+        if (checks.length < 2 || first === null) continue;
         const decision = decide[1].trim().toLowerCase();
         // The case the decision is about: the read object whose word ends in a checked noun.
         const words = [...new Set(objects.map((o) => o.word))];
@@ -200,8 +229,15 @@ function checkLead(input: LeadInput): LeadSentence | null {
     .map((x) => ({ ...x, rank: INNER_RANK.indexOf(x.label.split(/\s+/)[0].toLowerCase() as (typeof INNER_RANK)[number]) }))
     .filter((x) => x.rank >= 0 && /\s/.test(x.label));
   if (inner.length < 2) return null;
-  // The most telling verbs; of two with the same verb, the later one (what the check builds up to).
-  const chosen = [...inner].sort((a, b) => a.rank - b.rank || lineOf(b.node) - lineOf(a.node)).slice(0, LEAD_CHECKS).sort((a, b) => byLine(a.node, b.node));
+  // The most telling verbs; of two with the same verb, the later one (what the check builds up to). Only steps on one
+  // path are joined with "and": a step on another arm of the same decision is left out (QA 5a3d2d61765a).
+  const chosen: typeof inner = [];
+  for (const x of [...inner].sort((a, b) => a.rank - b.rank || lineOf(b.node) - lineOf(a.node))) {
+    if (chosen.length === LEAD_CHECKS) break;
+    if (chosen.every((c) => onOnePath(skeleton, c.node, x.node))) chosen.push(x);
+  }
+  if (chosen.length < 2) return null;
+  chosen.sort((a, b) => byLine(a.node, b.node));
   const phrases = chosen.map((x) => {
     const [verb, ...rest] = x.label.split(/\s+/);
     return `${verbS(verb)} ${theOf(rest.join(' ').toLowerCase())}`;
