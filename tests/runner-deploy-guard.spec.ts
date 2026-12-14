@@ -44,7 +44,10 @@ test.describe('the runner job', () => {
   test('passes the same gate as the app, signs in the same way, and reads no secret', () => {
     const j = job(wf(), 'deploy-runner');
     expect(j).toMatch(/needs:\s*\[validate,\s*security,\s*deploy-gate,\s*approve-production\]/);
-    expect(j).toContain("vars.RUNNER_DEPLOY_ENABLED == 'true'");
+    // The job's own `if:` carries the opt-in as a conjunct — a comment or another field naming it is not enough (QA ac002524cb3d).
+    const cond = /^\s{4}if: \$\{\{ (.*) \}\}\s*$/m.exec(j)?.[1] ?? '';
+    expect(cond.split(' && ')).toContain("vars.RUNNER_DEPLOY_ENABLED == 'true'");
+    expect(cond, 'the opt-in sits inside an alternative').not.toMatch(/\|\|[^()]*RUNNER_DEPLOY_ENABLED/);
     expect(j).toContain('id-token: write');
     expect(j).toContain('google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed');
     expect(j).toContain("workload_identity_provider: 'projects/819734065839/locations/global/workloadIdentityPools/github-pool/providers/github-provider'");

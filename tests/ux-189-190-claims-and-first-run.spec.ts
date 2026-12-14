@@ -18,6 +18,8 @@ test.describe('UX-189 · the analysis page claims what the tool does', () => {
     expect(s).not.toMatch(/preventing upgrade/i);
     expect(s).not.toMatch(/isolates modifications/i);
     expect(s).not.toMatch(/router decides whether/i);
+    // QA d13b749a20c9: the lead paragraph promised the same.
+    expect(s).not.toMatch(/Decouple legacy systems|upgrade-safe/i);
     expect(s).toContain('identified deterministically');
     expect(s).toContain('potential upgrade blockers');
   });

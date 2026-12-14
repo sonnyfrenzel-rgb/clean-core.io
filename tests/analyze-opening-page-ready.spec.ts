@@ -59,6 +59,11 @@ test.describe('the wiring', () => {
     expect(s).toContain('data-analyze-opening-preparing');
     expect(s).toMatch(/if \(steadyRef\.current\) finish\('auto'\)/);
     expect(s).toContain('Opens by itself once the page is ready.');
+    // QA 558246760786: one bound from the moment the opening appears, not from when its facts are read.
+    expect(s).toMatch(/const timer = window\.setTimeout\(\(\) => finish\('auto'\), PAGE_WAIT_MS\);\s*return \(\) => window\.clearTimeout\(timer\);\s*\}, \[\]\);/);
+    // QA e82b8ef8239a: the panel promises no completeness the bound can break.
+    expect(s).not.toContain('nothing loads after you arrive');
+    expect(s).toContain('at most 2½ minutes');
   });
 
   test('the Business view reports the map, the names and the wording up to the page', () => {

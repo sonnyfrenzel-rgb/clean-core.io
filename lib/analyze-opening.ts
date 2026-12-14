@@ -256,7 +256,10 @@ export function pageWorkItems(readiness: PageReadiness | null): PageWorkItem[] {
   });
 }
 
-/** The page behind is complete: nothing is still working. No report (IT, Management, a page without a map) is complete. */
+/**
+ * The page behind is complete: nothing is still working. Without a report there is nothing to wait for — IT and
+ * Management report none, and neither does a Business page with no map to draw — so `null` reads as complete.
+ */
 export function pageComplete(readiness: PageReadiness | null): boolean {
   return pageWorkItems(readiness).every((w) => w.state === 'done');
 }

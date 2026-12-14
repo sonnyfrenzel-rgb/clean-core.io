@@ -2414,6 +2414,12 @@ function expectSyncTokens(wf: string): void {
   expect(sync.match(/github\.token/g) ?? []).toHaveLength(1);
   const read = sync.indexOf('GITHUB_TOKEN: ${{ github.token }}');
   expect(read).toBeGreaterThan(sync.indexOf('npm ci'));
+  // The step that carries it is the one that runs the sync script, and nothing else in the job names it (QA cf49192793dd).
+  const stepStart = sync.lastIndexOf('\n      - name: ', read);
+  const stepEnd = sync.indexOf('\n      - name: ', read);
+  const step = sync.slice(stepStart, stepEnd === -1 ? undefined : stepEnd);
+  expect(step).toMatch(/npx tsx scripts\/sync-[a-z-]+\.ts/);
+  expect(step).not.toMatch(/\bnpm (ci|install)\b|git push|git commit/);
   expect(wf.slice(at.push).match(/github\.token/g) ?? []).toHaveLength(1);
   expect(wf.slice(at.push)).toContain('GH_TOKEN: ${{ github.token }}');
 }

@@ -213,12 +213,12 @@ export default function AnalyzeOpening({
   // Reduced motion: no clock — the still frame of the sign phase, and "ready" once the run is signed.
   const at = reduced ? (isSigned ? REPLAY.end : SIGN_HOLD) : t;
   const holding = ready && !isSigned && at >= SIGN_HOLD;
-  // The whole wait for the page — the run's signature included — is bounded once; past it Analyze opens as it stands.
+  // The whole wait is bounded once, from the moment the opening appears — whether or not the project, its facts or
+  // the page behind are in yet (QA 558246760786); past it Analyze opens as it stands and says what is still coming.
   useEffect(() => {
-    if (!ready) return undefined;
     const timer = window.setTimeout(() => finish('auto'), PAGE_WAIT_MS);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, []);
   // The replay ended before the page was complete: it opens the moment the page is.
   const replayOver = !reduced && t >= REPLAY.auto;
   useEffect(() => {
@@ -380,7 +380,7 @@ function PageWork({ items }: { items: readonly PageWorkItem[] }) {
   return (
     <div data-analyze-opening-preparing="" className="mt-6 rounded-cc-card border border-cc-line bg-cc-surface-muted px-4 py-3">
       <p className="m-0 cc-text-cell font-semibold text-cc-ink">Preparing your analysis page</p>
-      <p className="m-0 mt-1 cc-text-meta text-cc-ink-muted">It opens complete, so nothing loads after you arrive.</p>
+      <p className="m-0 mt-1 cc-text-meta text-cc-ink-muted">It opens once this is done, at most 2½ minutes from now. Skip opens it as it stands.</p>
       <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         {items.map((w) => (
           <li key={w.key} data-analyze-opening-work={w.key} data-state={w.state} className="flex flex-wrap items-center gap-x-2 gap-y-1 cc-text-cell">

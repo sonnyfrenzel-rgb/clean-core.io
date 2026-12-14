@@ -192,7 +192,7 @@ export default function AbapAnalysisPage() {
             ABAP Static Code <span className="text-cc-brand-strong">Analysis</span>
           </h1>
           <p className="max-w-2xl text-lg font-medium leading-relaxed text-cc-ink-muted">
-            A free tool to run static analysis on your custom ABAP — detect risky table access and unreleased calls, then map them to released SAP APIs. Decouple legacy systems into an upgrade-safe S/4HANA architecture.
+            A free tool to run static analysis on your custom ABAP — detect risky table access and unreleased calls, then map them to released SAP APIs and get a recommended route for each program — your team decides, nothing changes in SAP.
           </p>
         </div>
       </div>
