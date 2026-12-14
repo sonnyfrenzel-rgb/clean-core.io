@@ -1843,6 +1843,11 @@ Scheduling: **critical** immediately as its own patch step before any other work
 | SEC-2026-1133 | low | P3 | 3.6.1 · security hardening | scheduled |
 | SEC-2026-1134 | low | P3 | 3.6.1 · security hardening | scheduled |
 | SEC-2026-1135 | low | P3 | 3.6.1 · security hardening | scheduled |
+| SEC-2026-1153 | medium | P2 | 3.6.1 · security hardening | scheduled |
+| SEC-2026-1154 | medium | P2 | 3.6.1 · security hardening | scheduled |
+| SEC-2026-1155 | medium | P2 | 3.6.1 · security hardening | scheduled |
+| SEC-2026-1156 | medium | P2 | 3.6.1 · security hardening | scheduled |
+| SEC-2026-1157 | low | P3 | 3.6.1 · security hardening | scheduled |
 
 **External audit of v3.5.2 (`e952430`), 25.11.2026** — an outside review, not the security agent, so its
 findings carry `EXT-2511-NNN` IDs and are not in the sealed register; the mapping to the report stays
