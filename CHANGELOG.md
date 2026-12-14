@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — Analyze opens complete
+
+- After the opening, Analyze opens only once the page is complete: the start's narrative written and its run signed, the BPMN map laid out, the business names on the map and the plain wording of "What this program does" in. The opening does not stand still while it waits — *Preparing your analysis page* lists each piece of work with its state and why it is done, AI work marked as such — and opens the moment the page is ready, at most 150 s after it began; Skip still opens at once (ADR-147).
+
+### Fixed — weekly syncs
+
+- The weekly SAP syncs failed with HTTP 403 from api.github.com: their calls went without a token and share the runners' IP limit of 60 an hour. The sync step now carries the job's read-only token (`contents: read`, after the install step, never in the push job's place) and the catalog sync sends it to api.github.com only; the guard of SEC-2026-684 names both tokens and where each may stand.
+
 ### Changed — wording
 
 - The custom code analysis page no longer promises that the tool decouples the system, isolates modifications, decides the route or prevents upgrade blockages: it identifies dependencies deterministically and recommends a route, and teams find potential upgrade blockers with it (UX-189, UX review of 46bb6f6).

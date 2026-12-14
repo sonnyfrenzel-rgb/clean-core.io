@@ -225,7 +225,7 @@ export default function FirstRunPage() {
                 <p className="text-sm text-cc-ink-muted leading-relaxed mb-4">{step.detail}</p>
 
                 {step.facts && (
-                  <dl className="mb-4 space-y-1.5" data-step-facts>
+                  <dl className="mb-4 space-y-2" data-step-facts>
                     {step.facts.map((f) => (
                       <div key={f.label} className="text-xs leading-relaxed">
                         <dt className="inline cc-text-label text-cc-ink">{f.label}: </dt>

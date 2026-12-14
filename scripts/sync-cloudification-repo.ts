@@ -93,11 +93,20 @@ export async function resolveCommit(fetcher: Fetcher, env: Record<string, string
     return pinned;
   }
   const url = `https://api.github.com/repos/${CR_REPO}/commits/main`;
-  const res = await fetcher(url, { headers: { Accept: 'application/vnd.github.sha', 'User-Agent': 'catalog-sync' } });
+  const res = await fetcher(url, { headers: githubApiHeaders({ Accept: 'application/vnd.github.sha', 'User-Agent': 'catalog-sync' }) });
   if (!res.ok) throw new Error(`Could not resolve the commit of ${CR_REPO}@main (HTTP ${res.status}).`);
   const sha = (await res.text()).trim();
   if (!COMMIT_RE.test(sha)) throw new Error(`Unexpected answer resolving ${CR_REPO}@main: '${sha.slice(0, 60)}'.`);
   return sha;
+}
+
+/**
+ * Headers for a call to api.github.com: the workflow's read-only GITHUB_TOKEN where set — unauthenticated calls share
+ * the runners' IP limit of 60 an hour and failed with HTTP 403 (14.12.2026). Sent to api.github.com only.
+ */
+export function githubApiHeaders(base: Record<string, string>, env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const token = (env.GITHUB_TOKEN || '').trim();
+  return token ? { ...base, Authorization: `Bearer ${token}` } : base;
 }
 
 async function fetchText(deps: SyncDeps, what: string, url: string): Promise<string> {
@@ -120,7 +129,7 @@ function parseJson(text: string, url: string): unknown {
 /** The partner directory at the commit: every accepted file, fetched and digested. */
 async function fetchPartnerFiles(deps: SyncDeps): Promise<RawPartnerFile[]> {
   const listUrl = `https://api.github.com/repos/${CR_REPO}/contents/${PARTNER_DIR_PATH}?ref=${deps.commit}`;
-  const res = await deps.fetch(listUrl, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'catalog-sync' } });
+  const res = await deps.fetch(listUrl, { headers: githubApiHeaders({ Accept: 'application/vnd.github+json', 'User-Agent': 'catalog-sync' }) });
   if (res.status === 404) throw new UpstreamFileMissing(`the partner directory ${PARTNER_DIR_PATH}`, listUrl, deps.commit, 404);
   if (!res.ok) throw new Error(`Listing ${PARTNER_DIR_PATH} failed (${res.status}) for ${listUrl}`);
   const listing = parseJson(await res.text(), listUrl);

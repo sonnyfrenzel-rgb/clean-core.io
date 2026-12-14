@@ -65,6 +65,10 @@ jobs:
 
       - name: Sync SAP identifier facts
         id: sync
+        # The job's read-only token, sent to api.github.com only: unauthenticated calls share the runners' IP limit
+        # (60 an hour) and failed with HTTP 403 on 14.12.2026. This job has `contents: read`; the push is its own job.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           npx tsx scripts/sync-sap-identifiers.ts
           if [ -n "$(git status --porcelain -- lib/abap/generated/sap-identifiers.json)" ]; then

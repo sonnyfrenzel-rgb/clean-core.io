@@ -394,7 +394,8 @@ test.describe('what the opening screen may say (source guards)', () => {
   test('reduced motion: the three-second close waits for the facts, so the ready frame stands first', () => {
     // At reduced motion a signed run puts the clock at the ready phase at once; the facts can still be reading.
     expect(REDUCED_MOTION_AUTO_MS).toBeLessThan(FACTS_WAIT_MS);
-    expect(opening).toMatch(/if \(!reduced \|\| !isReady \|\| !ready\) return undefined;\s*const timer = window\.setTimeout\(\(\) => finish\('auto'\), REDUCED_MOTION_AUTO_MS\);[^]*?\}, \[reduced, isReady, ready\]\);/);
+    // …and, since 14.12.2026, for the page behind to be complete (`steady`), so nothing loads after it opens.
+    expect(opening).toMatch(/if \(!reduced \|\| !isReady \|\| !ready \|\| !steady\) return undefined;\s*const timer = window\.setTimeout\(\(\) => finish\('auto'\), REDUCED_MOTION_AUTO_MS\);[^]*?\}, \[reduced, isReady, ready, steady\]\);/);
   });
 
   test('the page decides once, from the address and the browser, and marks the project opened when it plays', () => {

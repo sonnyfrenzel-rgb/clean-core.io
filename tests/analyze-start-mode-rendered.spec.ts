@@ -84,6 +84,8 @@ for (const [name, width, height] of [
     // Analyze opens by itself, at most about six and a half seconds after the start of the replay.
     await expect(opening).toHaveCount(0, { timeout: 15_000 });
     await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible();
+    // Analyze opens complete (owner, 14.12.2026): the map stands the moment the opening is gone — nothing loads after.
+    await expect(page.locator('[data-workspace-process="ready"]')).toBeVisible({ timeout: 1_000 });
 
     // The guide: one card between the title and the answer, markers on the page's own elements, hints in the switch.
     const guide = page.locator('[data-analyze-guide="business"]');

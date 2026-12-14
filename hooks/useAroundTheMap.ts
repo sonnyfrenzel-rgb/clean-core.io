@@ -30,6 +30,11 @@ export interface AroundTheMapReading {
   say: (text: string, anchor: PlainRange | null) => WordedSentence;
   /** Set when the rewording waits for the owner's click. */
   askNow: (() => void) | null;
+  /**
+   * The plain wording for Analyze's opening: still coming (asked, or the model settings still being read), worded
+   * here, or not asked on this visit (`null`).
+   */
+  wording: 'working' | 'done' | null;
 }
 
 const AS_IS = (text: string): WordedSentence => ({ text, engine: text, worded: false });
@@ -108,5 +113,11 @@ export function useAroundTheMap({
     reading: current?.reading ?? null,
     say: plain.state === 'worded' ? plain.say : AS_IS,
     askNow: plain.askNow,
+    wording:
+      model && (availability.loading || plain.state === 'asking' || (current === null && !!source.trim()))
+        ? 'working'
+        : plain.state === 'worded'
+          ? 'done'
+          : null,
   };
 }

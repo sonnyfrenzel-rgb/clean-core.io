@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
 import CcButton from '@/components/cc/Button';
 import CcSkeleton from '@/components/cc/Skeleton';
@@ -15,15 +15,21 @@ import {
   OPENING_PHASES,
   PHASE_LABELS,
   REDUCED_MOTION_AUTO_MS,
+  PAGE_STEADY_MS,
+  PAGE_WAIT_MS,
   REPLAY,
-  SIGN_WAIT_MS,
   countersAt,
   findingsBySeverity,
   phaseAnnouncement,
   phaseAt,
   phaseHeadline,
   phaseProgress,
+  pageComplete,
+  pageWaitAnnouncement,
+  pageWorkItems,
   signedAtWords,
+  type PageReadiness,
+  type PageWorkItem,
   type OpeningElement,
   type OpeningFacts,
   type OpeningPhase,
@@ -78,12 +84,18 @@ export default function AnalyzeOpening({
   project,
   fresh,
   onDone,
+  readiness = null,
 }: {
   /** The project as Analyze holds it — read again once the start's run is signed. */
   project: Project | null;
   /** Right after a start (`?first=1`): the sign phase waits for the run instead of replaying it. */
   fresh: boolean;
   onDone: (exit: OpeningExit) => void;
+  /**
+   * What the page behind still prepares (owner, 14.12.2026): after the replay the opening stays until the page is
+   * complete — at most `PAGE_WAIT_MS` — and names each piece of work with its state, so the wait says why.
+   */
+  readiness?: PageReadiness | null;
 }) {
   const doneRef = useRef(onDone);
   useEffect(() => {
@@ -150,6 +162,23 @@ export default function AnalyzeOpening({
     return () => window.clearTimeout(timer);
   }, [haveFacts, haveProject, playable]);
 
+  /* ---- the page behind: complete, and complete for long enough ---- */
+  const work = useMemo(() => pageWorkItems(readiness), [readiness]);
+  const complete = pageComplete(readiness);
+  // Complete for `PAGE_STEADY_MS` in this very state: a piece of work that starts in the gap moves the key and resets it.
+  const readinessKey = complete ? JSON.stringify(readiness) : null;
+  const [steadyFor, setSteadyFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (readinessKey === null) return undefined;
+    const timer = window.setTimeout(() => setSteadyFor(readinessKey), PAGE_STEADY_MS);
+    return () => window.clearTimeout(timer);
+  }, [readinessKey]);
+  const steady = readinessKey !== null && steadyFor === readinessKey;
+  const steadyRef = useRef(steady);
+  useEffect(() => {
+    steadyRef.current = steady;
+  }, [steady]);
+
   /* ---- the clock ---- */
   const [reduced] = useState(prefersReducedMotion);
   const [t, setT] = useState(0);
@@ -168,35 +197,43 @@ export default function AnalyzeOpening({
         t0 = now - SIGN_HOLD;
         raw = SIGN_HOLD;
       }
-      setT(raw);
       if (raw >= REPLAY.auto) {
-        finish('auto');
+        // The replay is over. The page opens when it is complete; until then the ready frame says what is still coming.
+        setT(REPLAY.auto);
+        if (steadyRef.current) finish('auto');
         return;
       }
+      setT(raw);
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
   }, [ready, reduced]);
-  // After a start, the sign phase waits for the run at most SIGN_WAIT_MS; then Analyze says what it is waiting for.
+  // After a start, the sign phase waits for the run, inside the one bound of PAGE_WAIT_MS.
   // Reduced motion: no clock — the still frame of the sign phase, and "ready" once the run is signed.
   const at = reduced ? (isSigned ? REPLAY.end : SIGN_HOLD) : t;
   const holding = ready && !isSigned && at >= SIGN_HOLD;
+  // The whole wait for the page — the run's signature included — is bounded once; past it Analyze opens as it stands.
   useEffect(() => {
-    if (!holding) return undefined;
-    const timer = window.setTimeout(() => finish('auto'), SIGN_WAIT_MS);
+    if (!ready) return undefined;
+    const timer = window.setTimeout(() => finish('auto'), PAGE_WAIT_MS);
     return () => window.clearTimeout(timer);
-  }, [holding]);
+  }, [ready]);
+  // The replay ended before the page was complete: it opens the moment the page is.
+  const replayOver = !reduced && t >= REPLAY.auto;
+  useEffect(() => {
+    if (replayOver && steady) finish('auto');
+  }, [replayOver, steady]);
 
   const shownT = Math.min(at, REPLAY.end);
   const phase: OpeningPhase = phaseAt(shownT);
   const isReady = phase === 'ready';
   // Reduced motion: the three seconds count from the ready frame, which needs the facts; before them the facts wait applies.
   useEffect(() => {
-    if (!reduced || !isReady || !ready) return undefined;
+    if (!reduced || !isReady || !ready || !steady) return undefined;
     const timer = window.setTimeout(() => finish('auto'), REDUCED_MOTION_AUTO_MS);
     return () => window.clearTimeout(timer);
-  }, [reduced, isReady, ready]);
+  }, [reduced, isReady, ready, steady]);
 
   /* ---- focus, Esc, the page behind ---- */
   const skipRef = useRef<HTMLButtonElement>(null);
@@ -232,7 +269,9 @@ export default function AnalyzeOpening({
   const counters = facts ? countersAt(facts, shownT, isSigned) : null;
   const head = facts ? phaseHeadline(facts, phase, isSigned) : { title: 'Reading your code', sub: '' };
   // The one live line: the phase once the facts are read, and the reading itself before (the skeleton below is silent).
-  const live = facts ? phaseAnnouncement(facts, phase, isSigned) : 'Reading the signed run';
+  // While it waits for the page, the piece of work running now.
+  const preparing = facts !== null && (holding || isReady) && !steady && work.length > 0;
+  const live = preparing ? pageWaitAnnouncement(work) : facts ? phaseAnnouncement(facts, phase, isSigned) : 'Reading the signed run';
   const name = processName || facts?.program || fileName;
   const program = facts?.program ?? null;
 
@@ -305,12 +344,16 @@ export default function AnalyzeOpening({
 
             <PhaseStrip t={shownT} phase={phase} signedAt={isSigned ? facts.signedAt : null} />
 
+            {preparing ? <PageWork items={work} /> : null}
+
             {isReady ? (
               <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <CcButton ref={openRef} variant="primary" density="cozy" onClick={() => finish('open')} data-analyze-opening-open="">
                   Open the analysis <ArrowRight size={16} aria-hidden={true} />
                 </CcButton>
-                <span className="cc-text-cell text-cc-ink-muted">{reduced ? 'Opens by itself in 3 s.' : 'Opens by itself in a moment.'}</span>
+                <span className="cc-text-cell text-cc-ink-muted">
+                  {!steady ? 'Opens by itself once the page is ready.' : reduced ? 'Opens by itself in 3 s.' : 'Opens by itself in a moment.'}
+                </span>
                 <span className="cc-text-meta font-medium text-cc-ink-muted min-[900px]:ml-auto">
                   Every figure here is from the signed run. Names in plain language follow on the map.
                 </span>
@@ -328,6 +371,34 @@ export default function AnalyzeOpening({
 }
 
 /* ------------------------------------------------------------------ parts */
+
+/**
+ * Why the opening is still here (owner, 14.12.2026): the work the page behind is doing, each with its state — a
+ * check once done, a turning mark while it runs — and the AI chip on the pieces a model writes.
+ */
+function PageWork({ items }: { items: readonly PageWorkItem[] }) {
+  return (
+    <div data-analyze-opening-preparing="" className="mt-6 rounded-cc-card border border-cc-line bg-cc-surface-muted px-4 py-3">
+      <p className="m-0 cc-text-cell font-semibold text-cc-ink">Preparing your analysis page</p>
+      <p className="m-0 mt-1 cc-text-meta text-cc-ink-muted">It opens complete, so nothing loads after you arrive.</p>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+        {items.map((w) => (
+          <li key={w.key} data-analyze-opening-work={w.key} data-state={w.state} className="flex flex-wrap items-center gap-x-2 gap-y-1 cc-text-cell">
+            {w.state === 'done' ? (
+              <Check size={16} aria-hidden={true} className="shrink-0 text-cc-success" />
+            ) : (
+              <Loader2 size={16} aria-hidden={true} className="shrink-0 text-cc-brand-strong motion-safe:animate-spin" />
+            )}
+            <span className={clsx('font-medium', w.state === 'done' ? 'text-cc-ink-muted' : 'text-cc-ink')}>{w.label}</span>
+            <span className="text-cc-ink-muted">— {w.why}</span>
+            {w.ai ? <FamilyChip kind="ai" /> : null}
+            <span className="sr-only">{w.state === 'done' ? 'done' : 'in progress'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function CodeWindow({
   facts,

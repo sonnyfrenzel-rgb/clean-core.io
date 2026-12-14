@@ -201,10 +201,82 @@ export const REPLAY = Object.freeze({
 
 /** Under reduced motion the ready frame stands still and opens after three seconds. */
 export const REDUCED_MOTION_AUTO_MS = 3000;
-/** After a start, how long the sign phase waits for the run before the opening hands over to Analyze. */
-export const SIGN_WAIT_MS = 15_000;
 /** How long the opening waits for its facts before it hands over to Analyze without playing. */
 export const FACTS_WAIT_MS = 4000;
+
+/**
+ * Analyze opens complete (owner, 14.12.2026: "the analysis page should open only once the full BPMN process view
+ * with the full narrative is loaded, so the reader has not waited for nothing" — and "it should not look like the
+ * intro is holding, it should say why it is loading at that point"). After the replay the opening stays until the
+ * page behind it is complete, and names each piece of work still running — the narrative, the signature, the map,
+ * the business names, the plain wording — with its state. Skip and "Open the analysis" still open at once.
+ *
+ * What the Business view reports: `null` for a piece that does not apply to this visit (no model, an invited
+ * reader, a stored answer), so it is not listed at all.
+ */
+export interface PageReadiness {
+  /** The start's narrative (model): written before the run is signed. */
+  narrative: 'working' | 'done' | null;
+  /** The start's one signed run. */
+  sign: 'working' | 'done' | null;
+  /** The BPMN process map, laid out off the page's thread. */
+  map: 'working' | 'done';
+  /** The business names on the map (model, at most `NAMING_CEILING_MS`). */
+  names: 'working' | 'done' | null;
+  /** The plain wording of "What this program does" (model). */
+  wording: 'working' | 'done' | null;
+}
+
+export type PageWorkKey = keyof PageReadiness;
+
+export interface PageWorkItem {
+  key: PageWorkKey;
+  label: string;
+  /** What it is for, in one short clause. */
+  why: string;
+  /** Written by a model — shown with the AI chip. */
+  ai: boolean;
+  state: 'working' | 'done';
+}
+
+const PAGE_WORK: ReadonlyArray<Omit<PageWorkItem, 'state'>> = [
+  { key: 'narrative', label: 'Writing the narrative', why: 'what the program does, in words', ai: true },
+  { key: 'sign', label: 'Signing the run', why: 'so every figure can be checked later', ai: false },
+  { key: 'map', label: 'Drawing the BPMN process map', why: 'every step anchored to its code lines', ai: false },
+  { key: 'names', label: 'Naming the steps in business words', why: 'so the map reads without ABAP', ai: true },
+  { key: 'wording', label: 'Wording the summary in plain language', why: 'the first lines you read', ai: true },
+];
+
+/** The work the page behind still does or has done, in the order it happens; a piece that does not apply is left out. */
+export function pageWorkItems(readiness: PageReadiness | null): PageWorkItem[] {
+  if (!readiness) return [];
+  return PAGE_WORK.flatMap((w) => {
+    const state = readiness[w.key];
+    return state === null ? [] : [{ ...w, state }];
+  });
+}
+
+/** The page behind is complete: nothing is still working. No report (IT, Management, a page without a map) is complete. */
+export function pageComplete(readiness: PageReadiness | null): boolean {
+  return pageWorkItems(readiness).every((w) => w.state === 'done');
+}
+
+/**
+ * How long the page must read complete before the opening hands over — the gap between one piece of work ending and
+ * the next one starting (the names are asked a render after the map is drawn) must not open the page early.
+ */
+export const PAGE_STEADY_MS = 800;
+/**
+ * The longest the opening stays for the page: the narrative's ceiling (90 s), the names' (45 s) and room for the
+ * signature and the map. Past it Analyze opens as it stands and says itself what is still coming.
+ */
+export const PAGE_WAIT_MS = 150_000;
+
+/** The one live line while the opening waits for the page: the piece of work running now. */
+export function pageWaitAnnouncement(items: readonly PageWorkItem[]): string {
+  const now = items.find((w) => w.state === 'working');
+  return now ? `${now.label} — ${now.why}.` : 'Opening the analysis.';
+}
 
 export function phaseAt(t: number): OpeningPhase {
   if (t < REPLAY.process[0]) return 'read';

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PageReadiness } from '@/lib/analyze-opening';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Info, Play } from 'lucide-react';
@@ -103,6 +104,7 @@ export default function AnalyzeBusiness({
   draftHolder,
   fallback,
   onProject,
+  onReadiness,
 }: {
   projectId: string;
   /** `?first=1`: arrived from a code import or an example — the start run signs at once on the first visit. */
@@ -116,6 +118,12 @@ export default function AnalyzeBusiness({
    * opening screen over this page (ADR-146) plays the run Analyze holds and reads it no second time.
    */
   onProject?: (project: Project | null) => void;
+  /**
+   * What this page still prepares, for the opening screen over it (owner, 14.12.2026: Analyze opens complete, and the
+   * opening says why it is still loading): `null` when there is nothing to wait for — no source, no run to sign, a
+   * failed start, a project that did not load.
+   */
+  onReadiness?: (readiness: PageReadiness | null) => void;
 }) {
   const [project, setProject] = useState<Project | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
@@ -205,6 +213,34 @@ export default function AnalyzeBusiness({
    * owner's visit may ask for a plain wording (P8).
    */
   const around = useAroundTheMap({ project, projectId, owner, source: signed?.source ?? legacyCode });
+
+  /* ---- what the opening screen waits for (owner, 14.12.2026) ---- */
+  const [mapReadiness, setMapReadiness] = useState<{ map: 'working' | 'done'; names: 'working' | 'done' | null }>({
+    map: 'working',
+    names: null,
+  });
+  const readiness: PageReadiness | null = useMemo(() => {
+    // The project is still being read: the map is what comes first.
+    if (state === 'loading') return { narrative: null, sign: null, map: 'working', names: null, wording: null };
+    if (state !== 'ready') return null;
+    const running = startRun.phase === 'running';
+    // Nothing to draw, or a start that will not sign by itself: the page says what it needs, nothing to wait for.
+    if (!signed && !running) return null;
+    return {
+      narrative: startRun.callsModel && (running || startRun.phase === 'signed') ? (running && startRun.step !== 'signing' ? 'working' : 'done') : null,
+      sign: running ? 'working' : startRun.phase === 'signed' ? 'done' : null,
+      map: signed ? mapReadiness.map : 'working',
+      names: signed ? mapReadiness.names : null,
+      wording: signed ? around.wording : null,
+    };
+  }, [state, signed, startRun.phase, startRun.callsModel, startRun.step, mapReadiness, around.wording]);
+  const readinessRef = useRef(onReadiness);
+  useEffect(() => {
+    readinessRef.current = onReadiness;
+  }, [onReadiness]);
+  useEffect(() => {
+    readinessRef.current?.(readiness);
+  }, [readiness]);
 
   /** `#L42` or `#L40-48` in the address, and every line anchor clicked here: the code panel beside the map. */
   const [openLines, setOpenLines] = useState<{ lineStart: number; lineEnd: number; key: number } | null>(null);
@@ -506,6 +542,7 @@ export default function AnalyzeBusiness({
             openLines={openLines}
             tourEndings={endings('compact')}
             onTourChange={onTourChange}
+            onMapReadiness={setMapReadiness}
           />
           {lookingAround && signed && !walked && !touring ? (
             <p data-analyze-look-around-line="" className="cc-no-print m-0 mt-2 flex flex-wrap items-center gap-2 text-[13px] leading-snug font-medium text-cc-ink-muted">

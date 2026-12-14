@@ -1478,8 +1478,9 @@ test.describe('weekly pipeline health', () => {
     const wf = read('.github/workflows/sync-catalog.yml');
     const checkout = wf.slice(wf.indexOf('actions/checkout@'), wf.indexOf('- name: Setup Node.js'));
     expect(checkout).toContain('persist-credentials: false');
-    // The token is named once, in the push step's env, and nowhere before it.
-    expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(1);
+    // The write token is named once, in the push step's env, and nowhere before it; the sync job's read-only token
+    // reaches its sync step alone (14.12.2026).
+    expectSyncTokens(wf);
     expect(wf.indexOf('GH_TOKEN: ${{ github.token }}')).toBeGreaterThan(wf.indexOf('- name: Push the update to its branch'));
   });
 
@@ -1495,7 +1496,7 @@ test.describe('weekly pipeline health', () => {
     const push = wf.slice(at.push);
     // Install scripts run only in the job with no write permission and no token.
     expect(sync).toContain('npm ci --foreground-scripts');
-    expect(sync).not.toMatch(/write|github\.token|git push|git commit/);
+    expect(sync).not.toMatch(/write|git push|git commit/);
     // The push job: its own write permission, a fresh checkout, and no npm, npx, tsx or Node setup.
     expect(push).toMatch(/needs: sync/);
     expect(push).toMatch(/contents: write/);
@@ -1533,7 +1534,7 @@ test.describe('weekly pipeline health', () => {
     const push = wf.slice(at.push);
     expect(sync).toContain('persist-credentials: false');
     expect(sync).toContain('npx tsx scripts/sync-sap-architecture-center.ts');
-    expect(sync).not.toMatch(/write|github\.token|git push|git commit/);
+    expect(sync).not.toMatch(/write|git push|git commit/);
     expect(push).toMatch(/needs: sync/);
     expect(push).toMatch(/contents: write/);
     expect(push).toContain('persist-credentials: false');
@@ -1542,7 +1543,7 @@ test.describe('weekly pipeline health', () => {
     expect(push).toContain("grep -vE '^.. lib/generated/sap-architecture-center\\.json$'");
     expect(push).not.toMatch(/git (commit|push)\b/);
     expect(push.match(/git -c core\.hooksPath=\/dev\/null -c core\.fsmonitor=false/g) ?? []).toHaveLength(2);
-    expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(1);
+    expectSyncTokens(wf);
     expect(push).toMatch(/push --force "https:\/\/x-access-token:\$\{GH_TOKEN\}@github\.com\/\$\{GITHUB_REPOSITORY\}\.git" HEAD:chore\/sync-sap-architecture-center/);
     const { BOT_BRANCHES } = await lib('health.mjs');
     expect(BOT_BRANCHES).toContain('chore/sync-sap-architecture-center');
@@ -1561,7 +1562,7 @@ test.describe('weekly pipeline health', () => {
     const push = wf.slice(at.push);
     expect(sync).toContain('persist-credentials: false');
     expect(sync).toContain('npx tsx scripts/sync-dsag-guide.ts');
-    expect(sync).not.toMatch(/write|github\.token|git push|git commit/);
+    expect(sync).not.toMatch(/write|git push|git commit/);
     expect(push).toMatch(/needs: sync/);
     expect(push).toMatch(/contents: write/);
     expect(push).toContain('persist-credentials: false');
@@ -1570,7 +1571,7 @@ test.describe('weekly pipeline health', () => {
     expect(push).toContain("grep -vE '^.. lib/generated/dsag-abap-guide\\.json$'");
     expect(push).not.toMatch(/git (commit|push)\b/);
     expect(push.match(/git -c core\.hooksPath=\/dev\/null -c core\.fsmonitor=false/g) ?? []).toHaveLength(2);
-    expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(1);
+    expectSyncTokens(wf);
     expect(push).toMatch(/push --force "https:\/\/x-access-token:\$\{GH_TOKEN\}@github\.com\/\$\{GITHUB_REPOSITORY\}\.git" HEAD:chore\/sync-dsag-guide/);
     const { BOT_BRANCHES } = await lib('health.mjs');
     expect(BOT_BRANCHES).toContain('chore/sync-dsag-guide');
@@ -1591,7 +1592,7 @@ test.describe('weekly pipeline health', () => {
     const push = wf.slice(at.push);
     expect(sync).toContain('persist-credentials: false');
     expect(sync).toContain('npx tsx scripts/sync-sap-references.ts');
-    expect(sync).not.toMatch(/write|github\.token|git push|git commit/);
+    expect(sync).not.toMatch(/write|git push|git commit/);
     expect(push).toMatch(/needs: sync/);
     expect(push).toMatch(/contents: write/);
     expect(push).toContain('persist-credentials: false');
@@ -1602,7 +1603,7 @@ test.describe('weekly pipeline health', () => {
     expect(push).toContain("grep -vE '^.. lib/generated/(sap-references/[a-z-]+\\.json|aff-schemas/([a-z]+-v[0-9]+\\.json|LICENSE))$'");
     expect(push).not.toMatch(/git (commit|push)\b/);
     expect(push.match(/git -c core\.hooksPath=\/dev\/null -c core\.fsmonitor=false/g) ?? []).toHaveLength(2);
-    expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(1);
+    expectSyncTokens(wf);
     expect(push).toMatch(/push --force "https:\/\/x-access-token:\$\{GH_TOKEN\}@github\.com\/\$\{GITHUB_REPOSITORY\}\.git" HEAD:chore\/sync-sap-references/);
     const { BOT_BRANCHES } = await lib('health.mjs');
     expect(BOT_BRANCHES).toContain('chore/sync-sap-references');
@@ -2396,3 +2397,23 @@ test.describe('await.mjs keeps its exit-code contract (13.12.2026)', () => {
     expect(header).toMatch(/2 {2}no result: [\s\S]*?switch could not be/);
   });
 });
+
+/**
+ * The two tokens of a sync workflow (SEC-2026-684; 14.12.2026). The write token (`GH_TOKEN`) is named once, in the
+ * push job, which runs no npm. The sync job's own read-only token (`GITHUB_TOKEN`) — unauthenticated calls to
+ * api.github.com share the runners' IP limit and failed with HTTP 403 — is named once, in the env of the sync step,
+ * after the install step, so no install script sees it; and that job has no write permission.
+ */
+function expectSyncTokens(wf: string): void {
+  expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(2);
+  const at = { sync: wf.indexOf('\n  sync:'), push: wf.indexOf('\n  push:') };
+  expect(at.sync).toBeGreaterThan(-1);
+  expect(at.push).toBeGreaterThan(at.sync);
+  const sync = wf.slice(at.sync, at.push);
+  expect(sync).not.toMatch(/contents: write|: write\b/);
+  expect(sync.match(/github\.token/g) ?? []).toHaveLength(1);
+  const read = sync.indexOf('GITHUB_TOKEN: ${{ github.token }}');
+  expect(read).toBeGreaterThan(sync.indexOf('npm ci'));
+  expect(wf.slice(at.push).match(/github\.token/g) ?? []).toHaveLength(1);
+  expect(wf.slice(at.push)).toContain('GH_TOKEN: ${{ github.token }}');
+}

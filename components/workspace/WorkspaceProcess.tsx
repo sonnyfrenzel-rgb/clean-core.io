@@ -121,6 +121,7 @@ export default function WorkspaceProcess({
   openLines = null,
   tourEndings = null,
   onTourChange,
+  onMapReadiness,
 }: {
   project: Project | null;
   projectId: string;
@@ -174,6 +175,11 @@ export default function WorkspaceProcess({
   tourEndings?: React.ReactNode;
   /** Where the walk-through stands, for the page around the map: open or not, paused where, at which station. */
   onTourChange?: (state: WalkState) => void;
+  /**
+   * The map's part of Analyze's opening (owner, 14.12.2026): drawn or still drawing, and the business names still
+   * coming, done this visit, or not asked here at all (`null`). Analyze's opening names each while it waits.
+   */
+  onMapReadiness?: (readiness: { map: 'working' | 'done'; names: 'working' | 'done' | null }) => void;
 }) {
   const signed = useMemo(() => signedSourceOf(project), [project]);
   const absence = useMemo(() => signedSourceAbsence(project), [project]);
@@ -441,6 +447,22 @@ export default function WorkspaceProcess({
     outcome: naming.outcome,
     identity: `${projectId}|${model?.xml ?? ''}`,
   });
+  // The map's part of Analyze's opening: the map once it is laid out; the names while they are asked for or still
+  // swapping in, and while the account's model settings are still being read (they decide whether names are asked).
+  const mapReady: 'working' | 'done' = model ? 'done' : 'working';
+  const namesReady: 'working' | 'done' | null =
+    availability.loading || naming.state === 'asking' || arrival?.phase === 'waiting' || arrival?.phase === 'swapping'
+      ? 'working'
+      : naming.outcome !== null
+        ? 'done'
+        : null;
+  const readinessRef = useRef(onMapReadiness);
+  useEffect(() => {
+    readinessRef.current = onMapReadiness;
+  }, [onMapReadiness]);
+  useEffect(() => {
+    readinessRef.current?.({ map: mapReady, names: namesReady });
+  }, [mapReady, namesReady]);
   /**
    * The map's legend, as the Business view counts it: *Confirmed* is the steps
    * a business answer stands on, read from the need revision; *Proven* is left

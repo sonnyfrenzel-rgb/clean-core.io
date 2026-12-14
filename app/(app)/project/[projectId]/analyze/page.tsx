@@ -155,7 +155,7 @@ import { stageViewOf, useLocationSearch } from '@/lib/location-search';
 import AnalyzeOpening from '@/components/analyze/AnalyzeOpening';
 import AnalyzeGuide from '@/components/analyze/AnalyzeGuide';
 import { beginAnalyzeGuide, localStore, useAnalyzeGuide } from '@/hooks/useAnalyzeGuide';
-import { ANALYZE_OPENING_ASK_EVENT, guideFollowsOpening, isFreshStart, markOpened, openedBefore, openingEntry } from '@/lib/analyze-opening';
+import { ANALYZE_OPENING_ASK_EVENT, guideFollowsOpening, isFreshStart, markOpened, openedBefore, openingEntry, type PageReadiness } from '@/lib/analyze-opening';
 
 /**
  * Analyze — one route, three views (`?view=`; plan
@@ -203,6 +203,8 @@ export default function AnalyzePage() {
    */
   const [opening, setOpening] = useState<{ fresh: boolean } | null>(null);
   const [openingProject, setOpeningProject] = useState<Project | null>(null);
+  // What the Business view behind the opening still prepares (owner, 14.12.2026): the opening waits for it and says so.
+  const [pageReadiness, setPageReadiness] = useState<PageReadiness | null>(null);
   useEffect(() => {
     if (typeof projectId !== 'string' || !projectId) return;
     const { search: s, hash } = window.location;
@@ -267,7 +269,7 @@ export default function AnalyzePage() {
   if (view === 'business' && !working && typeof projectId === 'string') {
     const first = params.get('first') === '1';
     return (
-      <BehindOpening opening={opening} project={openingProject} onDone={onOpeningDone}>
+      <BehindOpening opening={opening} project={openingProject} onDone={onOpeningDone} readiness={pageReadiness}>
         <AnalyzeBusiness
           key={projectId}
           projectId={projectId}
@@ -275,6 +277,7 @@ export default function AnalyzePage() {
           draftHolder={processDraft}
           fallback={<AnalyzeScorePage />}
           onProject={setOpeningProject}
+          onReadiness={setPageReadiness}
         />
       </BehindOpening>
     );
@@ -308,17 +311,20 @@ function BehindOpening({
   opening,
   project,
   onDone,
+  readiness = null,
   children,
 }: {
   opening: { fresh: boolean } | null;
   project: Project | null;
   onDone: () => void;
+  /** What the view behind still prepares; the opening waits for it (Business only — IT and Management report none). */
+  readiness?: PageReadiness | null;
   children: React.ReactNode;
 }) {
   const covered = opening !== null && (project === null || hasSource(project));
   return (
     <>
-      {covered ? <AnalyzeOpening project={project} fresh={opening.fresh} onDone={onDone} /> : null}
+      {covered ? <AnalyzeOpening project={project} fresh={opening.fresh} onDone={onDone} readiness={readiness} /> : null}
       <div
         data-analyze-behind-opening={covered ? 'covered' : 'open'}
         className={covered ? 'h-0 overflow-hidden' : 'contents'}
