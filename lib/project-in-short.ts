@@ -1,6 +1,8 @@
 import { programSummaryFactsOf } from '@/lib/program-summary-facts';
 import { businessInShort, programSummary } from '@/lib/program-summary-text';
 import { doesOf, DOES_SENTENCES, type AroundSentence } from '@/lib/around-the-map';
+import { readProcess } from '@/lib/first-look';
+import { processStory } from '@/lib/process-story';
 import { isAnchorLabel, isPlainSentence, PROJECT_IN_SHORT_VERSION, type ProjectInShort } from '@/lib/project-in-short-read';
 
 /**
@@ -35,8 +37,10 @@ export function inShortSentencesOf(source: string, engineVersion: string): Aroun
   try {
     const facts = programSummaryFactsOf(source, { engineVersion });
     const lines = businessInShort(programSummary(facts), { codes: false });
+    // The story the Business page reads the deciding sentence from (owner, 14.12.2026) — the same steps "How it runs" says.
+    const story = processStory(readProcess(source).skeleton, source, null, engineVersion);
     // `null`: no model's proposal is ever taken here.
-    return doesOf(lines, null)
+    return doesOf(lines, null, story)
       .sentences.map((s) => ({ text: s.text.replace(/\s+/g, ' ').trim(), anchor: s.anchor }))
       .filter((s) => isPlainSentence(s.text) && isAnchorLabel(s.anchor))
       .slice(0, DOES_SENTENCES);

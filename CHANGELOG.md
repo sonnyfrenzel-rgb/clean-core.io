@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The custom code analysis page no longer promises that the tool decouples the system, isolates modifications, decides the route or prevents upgrade blockages: it identifies dependencies deterministically and recommends a route, and teams find potential upgrade blockers with it (UX-189, UX review of 46bb6f6).
 - The first-run guide leads every step with the action and its result. Steps 3 and 6 keep the signed run, the example's size, the honest gaps and what each later tool does as short labelled hints under the step instead of one long paragraph; nothing was dropped (UX-190).
 
+### Changed — Analyze, Business view
+
+- "What this program does" opens with what the program decides when its process shows it (owner, 14.12.2026). Where "How it runs" has a step that decides after at least two business checks, the first sentence says so in those steps' own names, on the lines they stand on; what the program creates or changes follows, shorter. For the emergency purchase approval example (and the demo) the block read "Creates purchase orders and starts workflows in SAP. The result is a list on screen." and now reads "Decides the approval after checking the requisition, the vendor and the price. Creates purchase orders and starts workflows in SAP." The other shipped examples have no such step and keep their text. Checks of the run itself (authority, inputs, a file) do not count. Still engine-only, no model call; the home card's stored "In short" uses the same sentences for new runs (`decidingSentenceOf`, `lib/around-the-map.ts`; spec `tests/what-it-does-361.spec.ts`).
+
 ## [v3.6.0] — 2026-12-15
 
 Engine 4 draws the process map. Engine 4 is the new reading of ABAP the engine has been built on since November: one

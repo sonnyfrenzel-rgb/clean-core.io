@@ -10,6 +10,9 @@
  *   1. **What this program does** — two sentences. The engine's (`businessInShort`, without the purpose the
  *      program's names give, which is block 3's), or a model's wording of them, but only after
  *      `purposeProposalOf` passed and it names no object the engine did not read (N5, `modelPurposeOf`).
+ *      Where the story decides something after business checks, the engine's first sentence says that, in the
+ *      story's own step names and on their lines (`decidingSentenceOf`, owner 14.12.2026); the summary's purpose
+ *      head — what it creates or changes — follows.
  *   2. **How it runs** — the numbered story (`lib/process-story.ts`) in at most four paragraphs, in the
  *      code's order. Every sentence is a step, its checks or its stops, with the step's line. The plain
  *      wording (`lib/plain-wording.ts`, scope `firstlook`) rewords the step sentences only.
@@ -34,7 +37,7 @@ import { engineReads3020Apply } from '@/lib/abap/engine-reads-3020-gate';
 import { plainLabels } from '@/lib/abap/plain-language';
 import type { CustomerTexts } from '@/lib/abap/customer-texts';
 import { anchorLabel } from '@/lib/first-look';
-import { firstLookBrief } from '@/lib/first-look-brief';
+import { firstLookBrief, IN_SHORT_WORDS } from '@/lib/first-look-brief';
 import { allCodeFindings, type CodeFinding } from '@/lib/first-look-findings';
 import { processStory, type ProcessStory, type StoryStep } from '@/lib/process-story';
 import { programSummaryFactsOf } from '@/lib/program-summary-facts';
@@ -129,6 +132,7 @@ const period = (text: string): string => {
   return /[.!?]$/.test(t) ? t : `${t}.`;
 };
 const labelOf = (range: { lineStart: number; lineEnd: number }): string => anchorLabel(range.lineStart, range.lineEnd);
+const wordCount = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 /* ------------------------------------------------------------- block 1 and 3 */
 
@@ -157,18 +161,73 @@ function sentencesOfLine(line: SummaryLine): AroundSentence[] {
     .map((text) => ({ text: period(text), anchor: labelOf(first) }));
 }
 
+/** A story step that checks something: "Check vendor", "Validate entries", "Verify price". */
+const CHECK_STEP = /^(?:check|validate|verify)\s+(.+)$/i;
+/** A story step that decides something: "Decide approval". */
+const DECIDE_STEP = /^decide\s+(.+)$/i;
+/** A check of the run itself, not of the business case — who may run it, what was entered or uploaded. */
+const RUN_CHECK = /\b(?:authority|authori[sz]ations?|input|inputs|selection|parameters?|file|upload)\b/i;
+/** The business checks said in the deciding sentence; the rest stand in "How it runs". */
+export const DECIDING_CHECKS = 3;
+
+const theOf = (noun: string): string => (/^(?:the|a|an|its|each|every|all)\s/i.test(noun) ? noun : `the ${noun}`);
+
+/**
+ * What the run decides and what it checks before, as one sentence of the story's own step names — "Decides the
+ * approval after checking the requisition, the vendor and the price." — or null (owner, 14.12.2026: the block opened
+ * on "Creates purchase orders and starts workflows in SAP. The result is a list on screen." for an emergency purchase
+ * approval of 552 lines: side effects, not what the program is for).
+ *
+ * Nothing new is read: the words are the names of steps "How it runs" already says, in the code's order, and the line
+ * is the range those steps stand on. Said only where the story has a step that decides and at least two business
+ * checks before it; a check of the run itself (authority, inputs, a file) is not a business check. It says what the
+ * program does — never why (that stays "Why it exists", with its caution).
+ */
+export function decidingSentenceOf(story: ProcessStory | null | undefined): AroundSentence | null {
+  if (!story) return null;
+  const checks: string[] = [];
+  let first: PlainRange | null = null;
+  for (const step of story.steps) {
+    const at = plainRangeOf(step.anchor);
+    if (!at) continue;
+    for (const part of step.text.split(/,\s*then\s+/i).map((p) => p.trim().replace(/[.!?]$/, ''))) {
+      const decide = DECIDE_STEP.exec(part);
+      if (decide) {
+        if (checks.length < 2 || !first) return null;
+        const said = checks.slice(0, DECIDING_CHECKS).map(theOf);
+        return {
+          text: `Decides ${theOf(decide[1].trim().toLowerCase())} after checking ${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said[0]}.`,
+          anchor: anchorLabel(first.lineStart, Math.max(first.lineEnd, at.lineEnd)),
+        };
+      }
+      const check = CHECK_STEP.exec(part);
+      if (!check || RUN_CHECK.test(check[1])) continue;
+      const noun = check[1].trim().toLowerCase();
+      if (checks.includes(noun)) continue;
+      checks.push(noun);
+      if (!first) first = at;
+    }
+  }
+  return null;
+}
+
 /**
  * "What this program does": the engine's two sentences as "In short" cut them (`firstLookBrief`: at the summary's
  * own seams, at most 40 words, never led by what the program does not do — owner, 23.10.2026), without the purpose
- * the program's names give (that is "Why it exists"); a sentence without a line is not said. Or the model's two
- * sentences, each standing on the engine sentence it was checked against.
+ * the program's names give (that is "Why it exists"); a sentence without a line is not said. Where the story decides
+ * something after business checks (`decidingSentenceOf`), that sentence leads and the summary's purpose head follows,
+ * shorter (owner, 14.12.2026). Or the model's two sentences, each standing on the engine sentence it was checked
+ * against.
  */
-export function doesOf(lines: readonly SummaryLine[], proposal: string | null): AroundTheMapText['does'] {
+export function doesOf(lines: readonly SummaryLine[], proposal: string | null, story: ProcessStory | null = null): AroundTheMapText['does'] {
   const brief = firstLookBrief(lines.filter((l) => !l.aim));
-  const engine: AroundSentence[] = (brief.inShort?.parts ?? [])
+  const said: AroundSentence[] = (brief.inShort?.parts ?? [])
     .filter((p): p is typeof p & { anchor: string } => p.anchor !== null)
-    .map((p) => ({ text: period(p.text), anchor: p.anchor }))
-    .slice(0, DOES_SENTENCES);
+    .map((p) => ({ text: period(p.text), anchor: p.anchor }));
+  const deciding = decidingSentenceOf(story);
+  const engine: AroundSentence[] = deciding
+    ? [deciding, ...said.slice(0, 1).filter((s) => wordCount(deciding.text) + wordCount(s.text) <= IN_SHORT_WORDS)]
+    : said.slice(0, DOES_SENTENCES);
   // One sentence only: what comes out is the second (the summary's result line, whole), unless it already led.
   const used = new Set((brief.inShort?.parts ?? []).map((p) => p.line));
   const result = lines.find((l) => l.key === 'result' && !used.has(l.text));
@@ -385,7 +444,7 @@ export function aroundTheMap({ engineVersion, ...input }: AroundTheMapInput): Ar
     basket = { questions: c.questions, rulesAsked: c.rulesAsked, total: c.total, technical: c.technical, undetermined: c.undetermined };
   }
   return {
-    does: doesOf(lines, modelPurposeOf(input.narrative ?? null, facts)),
+    does: doesOf(lines, modelPurposeOf(input.narrative ?? null, facts), story),
     runs: runsOf(story, skeleton),
     testData: story.testData?.anchor ? { text: bizTestData(story.testData.cases), anchor: story.testData.anchor } : null,
     why: whyOf(lines, facts),
