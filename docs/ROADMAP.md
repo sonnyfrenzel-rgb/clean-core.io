@@ -2215,8 +2215,8 @@ source, so they and their audit packs still verify. `tests/source-line-count.spe
 | UX-184 | medium | Back link to the workspace labelled differently on settings | sofort | fixed |
 | UX-187 | medium | First-run guide promises seven clicks for seven multi-action steps | 3.0.20 | fixed |
 | UX-188 | medium | Files saved in the personal example library before the dashboard rebuild have no way back — owner decision 22.10.2026: a short note on the dashboard for accounts that still have such files, with a ZIP download; no new library, no migration | after 3.0.20 | scheduled |
-| UX-189 | medium | The custom code analysis page promised a performed decoupling and prevented upgrade blockages — it identifies and recommends | 3.6.1 | fixed |
-| UX-190 | medium | First-run steps 3 and 6 packed signature, model, gaps and every tool into one paragraph — action and result first, background as labelled hints | 3.6.1 | fixed |
+| UX-189 | medium | The custom code analysis page promised a performed decoupling and prevented upgrade blockages — it identifies and recommends | 3.6.0 | fixed |
+| UX-190 | medium | First-run steps 3 and 6 packed signature, model, gaps and every tool into one paragraph — action and result first, background as labelled hints | 3.6.0 | fixed |
 | UX-008 | low | Slideshow controls without names, arrow keys hijacked | 3.0.4 | fixed |
 | UX-011 | low | Confusing finding terms and language mix | 3.0.18 | fixed |
 | UX-013 | low | Preview contradicts editability, start misleading | 3.0.18 | fixed |

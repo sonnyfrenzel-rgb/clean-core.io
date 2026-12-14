@@ -67,7 +67,7 @@ test.describe('the source: Business on Analyze is the map, not the score', () =>
     expect(ROUTE).toContain("if (view === 'business' && !working && typeof projectId === 'string') {");
     // Since ADR-146 it also tells the opening screen the project it read (`onProject`); the rest is unchanged.
     expect(ROUTE).toMatch(
-      /<AnalyzeBusiness\s+key=\{projectId\}\s+projectId=\{projectId\}\s+first=\{first\}\s+draftHolder=\{processDraft\}\s+fallback=\{<AnalyzeScorePage \/>\}\s+onProject=\{setOpeningProject\}\s*\/>/,
+      /<AnalyzeBusiness\s+key=\{projectId\}\s+projectId=\{projectId\}\s+first=\{first\}\s+draftHolder=\{processDraft\}\s+fallback=\{<AnalyzeScorePage \/>\}\s+onProject=\{setOpeningProject\}\s+onReadiness=\{setPageReadiness\}\s*\/>/,
     );
     expect(ROUTE).toContain('function AnalyzeScorePage() {');
     // A working address of today's page keeps opening it.

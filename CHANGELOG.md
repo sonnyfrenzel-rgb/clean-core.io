@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.6.0] — 2026-12-14
+
+Engine 4 draws the process map. Engine 4 is the new reading of ABAP the engine has been built on since November: one
+pass over the source (tokens, statements, blocks, the upload's objects, a symbol table with ABAP's lookup rule, a call
+graph with dispatch, effects and the dialog flow) from which the process map is drawn. From this release a run's map
+comes from that reading. On the screen the map looks largely like today's — on purpose: the owner made today's map
+the reference for readability, and engine 4 draws what today draws on the same statements. The gain lies underneath:
+more of the flows the process benchmark expects are found, and calls are read more sturdily (a method on an object
+created in the statement, a function module the source also calls, a `CLEANUP` that passes its exception on, the
+native SQL call in an assignment). Runs of older engines keep the map they signed, byte for byte.
+
 ### Changed — Analyze opens complete
 
 - After the opening, Analyze opens only once the page is complete: the start's narrative written and its run signed, the BPMN map laid out, the business names on the map and the plain wording of "What this program does" in. The opening does not stand still while it waits — *Preparing your analysis page* lists each piece of work with its state and why it is done, AI work marked as such — and opens the moment the page is ready, at most 150 s after it began; Skip still opens at once (ADR-147).
@@ -23,17 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed — Analyze, Business view
 
 - "What this program does" opens with what the program is for, before what it touches (owner, 14.12.2026: the reader must understand at once what the program is about). The lead is built from the map's own step names and the object words the summary already says, each sentence on the lines of the steps it names, no model call (`lib/what-it-does-lead.ts`). Three rules, the first that holds speaks: a decision after at least two business checks, with whom the deciding step asks and what an approval leads to; one business check that calculates, requests or rates; or the run's own top steps that calculate, collect, decide or export. The summary's sentence on what the program creates or changes, or else what comes out, follows within the same 40 words. Emergency purchase approval (and the demo): "Creates purchase orders and starts workflows in SAP. The result is a list on screen." → "Decides the approval of a purchase requisition after checking it, the vendor and the price. It asks the department head or the manager for approval; if approved, it creates a purchase order." Freight check: "Records entries in a custom table in SAP." → "Checks the deliveries: it calculates the expected charge, requests the carrier quote and rates the deviation." Stock valuation, invoice export, delivery priority and the order audit lead with what they calculate, export, total or decide; the sales order creator keeps its text. Checks of the run itself (authority, inputs, a file) never count. The home card's stored "In short" uses the same sentences for new runs (spec `tests/what-it-does-361.spec.ts`).
-
-## [v3.6.0] — 2026-12-15
-
-Engine 4 draws the process map. Engine 4 is the new reading of ABAP the engine has been built on since November: one
-pass over the source (tokens, statements, blocks, the upload's objects, a symbol table with ABAP's lookup rule, a call
-graph with dispatch, effects and the dialog flow) from which the process map is drawn. From this release a run's map
-comes from that reading. On the screen the map looks largely like today's — on purpose: the owner made today's map
-the reference for readability, and engine 4 draws what today draws on the same statements. The gain lies underneath:
-more of the flows the process benchmark expects are found, and calls are read more sturdily (a method on an object
-created in the statement, a function module the source also calls, a `CLEANUP` that passes its exception on, the
-native SQL call in an assignment). Runs of older engines keep the map they signed, byte for byte.
 
 ### Changed — engine 3.6.0 (`ENGINE_READS_360_FROM`; runs of earlier engines keep what they signed)
 

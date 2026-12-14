@@ -2513,7 +2513,7 @@
       "firstSeenHead": "46bb6f6e9786e871db88bfa1e6f8f0f19dbe4da2",
       "createdAt": "2026-12-14T05:18:10.325Z",
       "status": "behoben",
-      "step": "3.6.1",
+      "step": "3.6.0",
       "updatedAt": "2026-12-14T05:21:21.360Z",
       "fixedIn": "85fb384fd"
     },
@@ -2526,7 +2526,7 @@
       "firstSeenHead": "46bb6f6e9786e871db88bfa1e6f8f0f19dbe4da2",
       "createdAt": "2026-12-14T05:18:10.430Z",
       "status": "behoben",
-      "step": "3.6.1",
+      "step": "3.6.0",
       "updatedAt": "2026-12-14T05:21:21.494Z",
       "fixedIn": "85fb384fd"
     }

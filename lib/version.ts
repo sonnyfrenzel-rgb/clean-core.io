@@ -10,7 +10,7 @@ export const APP_RELEASE_DATE = 'December 15, 2026';
  * midnight and then converts to UTC, which shifts the date one day back in
  * every positive UTC offset (CET included). Update both constants together.
  */
-export const APP_RELEASE_DATE_ISO = '2026-12-15';
+export const APP_RELEASE_DATE_ISO = '2026-12-14';
 
 /**
  * The same date again, written the way a German reader expects it, for the
