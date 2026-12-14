@@ -166,6 +166,26 @@ for (const probe of PROBES) {
           return hit;
         }).map((korpusCase) => korpusCase.id);
         expect(carrying, 'engine 4: the loop-back flows the case book leaves unresolved are exactly those of CC-030 and CC-048').toEqual(['CC-030', 'CC-048']);
+        // The falsification reaches those maps: after it, neither case carries a loop-back flow any more.
+        const stillCarrying = readCases().filter((korpusCase) => carrying.includes(korpusCase.id)).filter((korpusCase) => {
+          let hit = false;
+          readWithEngine(korpusCase, (skeleton) => {
+            const out = probe.mutate(skeleton);
+            hit ||= out.edges.some((edge) => edge.kind === 'loop-back');
+            return out;
+          });
+          return hit;
+        });
+        expect(stillCarrying.map((korpusCase) => korpusCase.id), 'the S1 falsification does not reach the engine-4 map').toEqual([]);
+        // And the comparator still sees a falsification of the flow on engine 4: a missing edge (S6) moves at least one
+        // case, so a comparator that went blind to edges fails here rather than hiding behind the exception above.
+        const s6 = PROBES.find((other) => other.name.startsWith('S6'))!;
+        const edgeMoved = compareAll(s6.mutate).filter((result) => {
+          if (result.class !== 'skelett') return false;
+          const before = BASE_BY_CASE.get(result.case);
+          return before != null && (before.state !== result.state || before.evidence !== result.evidence);
+        });
+        expect(edgeMoved.length, 'engine 4: the comparator no longer sees a missing edge in any case').toBeGreaterThan(0);
         return;
       }
       expect(
