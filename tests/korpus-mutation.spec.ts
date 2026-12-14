@@ -169,8 +169,8 @@ for (const probe of PROBES) {
         // The falsification reaches those maps: after it, neither case carries a loop-back flow any more.
         const stillCarrying = readCases().filter((korpusCase) => carrying.includes(korpusCase.id)).filter((korpusCase) => {
           let hit = false;
-          readWithEngine(korpusCase, (skeleton) => {
-            const out = probe.mutate(skeleton);
+          readWithEngine(korpusCase, (skeleton, file) => {
+            const out = probe.mutate(skeleton, file);
             hit ||= out.edges.some((edge) => edge.kind === 'loop-back');
             return out;
           });
