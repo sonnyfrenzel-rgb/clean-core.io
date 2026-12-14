@@ -10,6 +10,9 @@
  *   1. **What this program does** — two sentences. The engine's (`businessInShort`, without the purpose the
  *      program's names give, which is block 3's), or a model's wording of them, but only after
  *      `purposeProposalOf` passed and it names no object the engine did not read (N5, `modelPurposeOf`).
+ *      Where the map's own steps say what the program is for, the engine's first sentence says that, in those
+ *      step names and on their lines (`whatItDoesLead`, `lib/what-it-does-lead.ts`, owner 14.12.2026); the
+ *      summary's sentence on what it creates or changes, or else what comes out, follows.
  *   2. **How it runs** — the numbered story (`lib/process-story.ts`) in at most four paragraphs, in the
  *      code's order. Every sentence is a step, its checks or its stops, with the step's line. The plain
  *      wording (`lib/plain-wording.ts`, scope `firstlook`) rewords the step sentences only.
@@ -34,7 +37,8 @@ import { engineReads3020Apply } from '@/lib/abap/engine-reads-3020-gate';
 import { plainLabels } from '@/lib/abap/plain-language';
 import type { CustomerTexts } from '@/lib/abap/customer-texts';
 import { anchorLabel } from '@/lib/first-look';
-import { firstLookBrief } from '@/lib/first-look-brief';
+import { firstLookBrief, IN_SHORT_WORDS, isNegativeClause } from '@/lib/first-look-brief';
+import { whatItDoesLead, type WhatItDoesLead } from '@/lib/what-it-does-lead';
 import { allCodeFindings, type CodeFinding } from '@/lib/first-look-findings';
 import { processStory, type ProcessStory, type StoryStep } from '@/lib/process-story';
 import { programSummaryFactsOf } from '@/lib/program-summary-facts';
@@ -129,6 +133,7 @@ const period = (text: string): string => {
   return /[.!?]$/.test(t) ? t : `${t}.`;
 };
 const labelOf = (range: { lineStart: number; lineEnd: number }): string => anchorLabel(range.lineStart, range.lineEnd);
+const wordCount = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 /* ------------------------------------------------------------- block 1 and 3 */
 
@@ -157,22 +162,43 @@ function sentencesOfLine(line: SummaryLine): AroundSentence[] {
     .map((text) => ({ text: period(text), anchor: labelOf(first) }));
 }
 
+/** Outputs a lead and the result line may both name — the second then repeats the first and is not said. */
+const SAME_OUTPUT = /application server|user['’]s PC|by mail/i;
+
 /**
  * "What this program does": the engine's two sentences as "In short" cut them (`firstLookBrief`: at the summary's
  * own seams, at most 40 words, never led by what the program does not do — owner, 23.10.2026), without the purpose
- * the program's names give (that is "Why it exists"); a sentence without a line is not said. Or the model's two
- * sentences, each standing on the engine sentence it was checked against.
+ * the program's names give (that is "Why it exists"); a sentence without a line is not said. Where the steps of the
+ * map say what the program is for (`whatItDoesLead`, `lib/what-it-does-lead.ts`; owner, 14.12.2026), that lead stands
+ * first and the summary's sentence on what it creates or changes, or else what comes out, follows — within the same
+ * 40 words. Or the model's two sentences, each standing on the engine sentence it was checked against.
  */
-export function doesOf(lines: readonly SummaryLine[], proposal: string | null): AroundTheMapText['does'] {
+export function doesOf(lines: readonly SummaryLine[], proposal: string | null, lead: WhatItDoesLead | null = null): AroundTheMapText['does'] {
   const brief = firstLookBrief(lines.filter((l) => !l.aim));
-  const engine: AroundSentence[] = (brief.inShort?.parts ?? [])
+  const said: AroundSentence[] = (brief.inShort?.parts ?? [])
     .filter((p): p is typeof p & { anchor: string } => p.anchor !== null)
-    .map((p) => ({ text: period(p.text), anchor: p.anchor }))
-    .slice(0, DOES_SENTENCES);
-  // One sentence only: what comes out is the second (the summary's result line, whole), unless it already led.
+    .map((p) => ({ text: period(p.text), anchor: p.anchor }));
   const used = new Set((brief.inShort?.parts ?? []).map((p) => p.line));
   const result = lines.find((l) => l.key === 'result' && !used.has(l.text));
-  if (engine.length === 1 && result) engine.push(...sentencesOfLine(result).slice(0, 1));
+  let engine: AroundSentence[];
+  if (lead && lead.sentences.length > 0) {
+    engine = lead.sentences.slice(0, DOES_SENTENCES).map((s) => ({ text: period(s.text), anchor: s.anchor }));
+    if (engine.length === 1) {
+      // What it creates or changes; a "A read-only report on …" head says less than what comes out.
+      const head = said.find((s) => !/^A /.test(s.text) && !isNegativeClause(s.text));
+      const resultSaid = result ? sentencesOfLine(result)[0] : undefined;
+      // What comes out, unless it only repeats the lead's output ("… to the application server"); then who starts it.
+      const trigger = lines.find((l) => l.key === 'trigger');
+      const triggerSaid = trigger ? sentencesOfLine(trigger)[0] : undefined;
+      const second = head ?? (resultSaid && !(SAME_OUTPUT.test(resultSaid.text) && SAME_OUTPUT.test(engine[0].text)) ? resultSaid : triggerSaid);
+      if (second) engine.push(second);
+    }
+    while (engine.length > 1 && engine.reduce((n, s) => n + wordCount(s.text), 0) > IN_SHORT_WORDS) engine.pop();
+  } else {
+    engine = said.slice(0, DOES_SENTENCES);
+    // One sentence only: what comes out is the second (the summary's result line, whole), unless it already led.
+    if (engine.length === 1 && result) engine.push(...sentencesOfLine(result).slice(0, 1));
+  }
   if (proposal && engine.length > 0) {
     const said = proposal
       .split(/(?<=[.!?])\s+/)
@@ -385,7 +411,7 @@ export function aroundTheMap({ engineVersion, ...input }: AroundTheMapInput): Ar
     basket = { questions: c.questions, rulesAsked: c.rulesAsked, total: c.total, technical: c.technical, undetermined: c.undetermined };
   }
   return {
-    does: doesOf(lines, modelPurposeOf(input.narrative ?? null, facts)),
+    does: doesOf(lines, modelPurposeOf(input.narrative ?? null, facts), whatItDoesLead({ story, skeleton, labelOf: (id) => labels.nodes.get(id) ?? '', facts })),
     runs: runsOf(story, skeleton),
     testData: story.testData?.anchor ? { text: bizTestData(story.testData.cases), anchor: story.testData.anchor } : null,
     why: whyOf(lines, facts),

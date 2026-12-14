@@ -393,8 +393,9 @@ test.describe('"In short" — stored with the run, shown on the Continue card (A
       const src = read(`public/starter-examples/${e.file}`).replace(/\r\n/g, '\n');
       for (const s of inShortSentencesOf(src, APP_VERSION)) expect(s.anchor, e.name).toMatch(/^L\d+(-\d+)?$/);
     }
-    // Same as the Business page's "What this program does" — the same function, no model proposal.
-    expect(code('lib/project-in-short.ts')).toContain('doesOf(lines, null)');
+    // Same as the Business page's "What this program does" — the same function, no model proposal, the same lead
+    // from the map's steps (owner, 14.12.2026).
+    expect(code('lib/project-in-short.ts')).toContain('doesOf(lines, null, lead)');
     expect(code('lib/project-in-short.ts')).not.toMatch(/gemini|anthropic|callModel|narrative/i);
   });
 
