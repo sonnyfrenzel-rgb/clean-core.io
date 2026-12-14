@@ -296,8 +296,9 @@ test('a line anchor of the demo\'s summary opens its lines in the code panel', a
   await openDemo(page, '?view=business');
   const anchor = page.locator('[data-analyze-summary-text] button[data-cc-anchor]').first();
   await expect(anchor, 'the summary\'s line anchor is no link').toBeVisible({ timeout: 90000 });
-  const line = Number((await anchor.textContent())?.trim().replace(/^L/, ''));
-  expect(Number.isInteger(line) && line > 0, 'the anchor names no single line').toBe(true);
+  // A line (`L475`) or a range (`L44-53`, since 3.6.0 the lead names the steps it covers): the panel opens at its first line.
+  const line = Number(/^L(\d+)(?:-\d+)?$/.exec((await anchor.textContent())?.trim() ?? '')?.[1]);
+  expect(Number.isInteger(line) && line > 0, 'the anchor names no line').toBe(true);
   await expect(page.locator('[data-analyze-code-panel]')).toHaveCount(0);
   await anchor.click();
   const panel = page.locator('[data-analyze-code-panel]');

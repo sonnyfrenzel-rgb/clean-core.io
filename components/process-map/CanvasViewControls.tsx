@@ -135,7 +135,9 @@ export function MapViewTools({
       className="flex shrink-0 items-start gap-2 rounded-cc-card border border-cc-line bg-cc-surface p-2"
     >
       {/* The groups wrap on a narrow screen; the full-screen toggle keeps the
-          top right corner, where a reader looks for the way out. */}
+          top right corner, where a reader looks for the way out — on a phone
+          one button's width in from it, out of the column of the floating
+          "Ask this case" button, so that button never stands on it (14.12.2026). */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
         {levelPath ? <div data-map-level-path="" className="min-w-0">{levelPath}</div> : null}
         <div className="flex flex-wrap items-center gap-2">
@@ -143,7 +145,7 @@ export function MapViewTools({
           {typeof tools === 'function' ? tools(filled) : tools}
         </div>
       </div>
-      <span className="shrink-0">
+      <span className="shrink-0 max-sm:mr-14">
         <CanvasFullscreenToggle scope="map" filled={filled} onToggle={onToggleFullscreen} buttonRef={fullscreenRef} />
       </span>
     </div>
