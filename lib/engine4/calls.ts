@@ -154,9 +154,16 @@ export function callGraph(list: readonly Statement[], tree: BlockTree): CallGrap
       }
       continue;
     }
-    for (const call of methodCalls(s)) {
+    for (const call of methodCalls(s, { interfaceQualified: true })) {
       const r = resolveMethodCall(m, table, call, s.index, ownClass(s.index));
       if (r.how === 'none') continue;
+      // A bare excerpt (methods written without their class, a controller's methods pasted alone): a call on a receiver
+      // whose class the source does not say reaches the one method of that name the excerpt writes without a class
+      // (today's rule 2.14). Only such a method: one inside a class is reached through its class or not at all.
+      if (!r.targets.length && r.how === 'unresolved' && !r.cls && call.receiver && !call.receiver.startsWith('=>') && !call.name.includes('~')) {
+        const bare = `METHOD =>${call.name}`;
+        if (has.has(bare)) { push(s, 'method', 'unresolved', bare, r.external); continue; }
+      }
       if (!r.targets.length) { push(s, 'method', r.how as CallHow, null, r.external); continue; }
       for (const k of r.targets) push(s, 'method', r.how as CallHow, k);
     }

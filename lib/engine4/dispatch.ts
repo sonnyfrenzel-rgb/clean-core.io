@@ -126,8 +126,12 @@ function newClassAt(t: Statement['tokens'], close: number): string | null {
   return null;
 }
 
-/** The method calls of one statement. */
-export function methodCalls(s: Statement): MethodCallAt[] {
+/**
+ * The method calls of one statement. `interfaceQualified` also reads `lo->intf~m( )`, `cls=>intf~m( )` and a bare
+ * `intf~m( )` as a call of the component `INTF~M` (engine 4's call graph, from 3.6.0). The value reading's call sites
+ * (`methodSites`, on the class-gap path since engine 3.4.0) do not ask for it, so signed readings stay as they were.
+ */
+export function methodCalls(s: Statement, options: { interfaceQualified?: boolean } = {}): MethodCallAt[] {
   const out: MethodCallAt[] = [];
   const t = s.tokens;
   // `CALL METHOD lo->m EXPORTING …`: the method is the last word of the name chain after METHOD.
@@ -157,6 +161,20 @@ export function methodCalls(s: Statement): MethodCallAt[] {
     } else if (prev && prev.text === '->' && !prev.spaceBefore && !t[i].spaceBefore && recv && recv.text === ')' && newClassAt(t, i - 2)) {
       // `NEW lcl( … )->m( )`: the object is created right there, so its class is the one written after `NEW`.
       out.push({ receiver: `NEW ${newClassAt(t, i - 2)}`, name: t[i].text.toUpperCase(), token: i });
+    } else if (options.interfaceQualified && prev && prev.text === '~' && !prev.spaceBefore && !t[i].spaceBefore && recv && recv.kind === 'word') {
+      // `lo->intf~m( )`, `cls=>intf~m( )`, `me->intf~m( )` or a bare `intf~m( )`: the component `INTF~M`.
+      const name = `${recv.text.toUpperCase()}~${t[i].text.toUpperCase()}`;
+      const arrow = t[i - 3];
+      const obj = t[i - 4];
+      if (arrow && !arrow.spaceBefore && (arrow.text === '->' || arrow.text === '=>')) {
+        if (!obj || obj.kind !== 'word' || recv.spaceBefore) continue;
+        // Only the first link of a chain names its receiver.
+        const before = t[i - 5];
+        if (before && !obj.spaceBefore && (before.text === ')' || before.text === '->' || before.text === '=>')) continue;
+        out.push({ receiver: arrow.text === '=>' ? `=>${obj.text.toUpperCase()}` : obj.text.toUpperCase(), name, token: i });
+      } else if (!arrow || !['->', '=>', '~', '-'].includes(arrow.text) || recv.spaceBefore) {
+        out.push({ receiver: '', name, token: i });
+      }
     } else if (!prev || !['->', '=>', '~', '-'].includes(prev.text) || prev.spaceBefore || t[i].spaceBefore) {
       // A bare `m( )`; the caller keeps it only where the own class has a method `m`.
       out.push({ receiver: '', name: t[i].text.toUpperCase(), token: i });
@@ -199,7 +217,9 @@ export function resolveMethodCall(m: ClassModel, table: SymbolTable, call: Metho
   if (!cls) return { targets: [], how: 'unresolved', external: `${recv}->${name}` };
   if (m.classes.has(cls)) name = aliasOf(m, cls, name);
   if (m.interfaces.has(cls)) {
-    const targets = implementers(m, cls, name);
+    // `lo->intf~m( )` on a reference typed with `intf` (or an interface that includes it): the component names its interface.
+    const [intf, short] = name.includes('~') ? name.split('~') : [cls, name];
+    const targets = implementers(m, intf, short);
     if (!targets.length) return { targets, how: 'unresolved', external: `${cls}~${name}`, cls };
     return { targets, how: targets.length > 1 ? 'dispatch' : 'static', cls };
   }

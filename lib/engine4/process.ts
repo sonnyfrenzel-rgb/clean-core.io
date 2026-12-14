@@ -693,6 +693,63 @@ class ProcessBuilder {
     }
   }
 
+  /**
+   * For today's steps (`todaysSteps`): rule 2 of today's skeleton, a macro takes effect where it is used. The leaf
+   * effects of the body (a database write or read, a function module call, a message, a list or file output; today's
+   * `macroEffectNode`) are drawn one after the other, each anchored at the call site, so B7 and the facets of today's
+   * map (`fromMacro`, the definition as second range) meet them there. A branch inside the body is not drawn (its
+   * condition holds `&1`), nor a nested macro (today reads neither). Null when the body draws nothing.
+   */
+  private macroSteps(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] | null {
+    const name = (s.tokens[0]?.text ?? '').toUpperCase();
+    const block = this.tree.blocks.find((b) => b.kind === 'define' && b.opener !== null && (b.name ?? '').toUpperCase() === name);
+    if (!block || block.opener === null) return null;
+    const body = this.list.slice(block.opener + 1, block.closer ?? block.last + 1).filter((x) => x.context === 'macro');
+    let cur = incoming;
+    let drawn = false;
+    const step = (kind: L6NodeKind, label: string, detail: Record<string, string | number | boolean | string[]> = {}) => {
+      drawn = true;
+      return this.emit(ctx, cur, kind, s, label, { detail: { ...detail, fromMacro: name } });
+    };
+    for (const x of body) {
+      if (!cur.length) break;
+      const u = unitsOf(x.tokens);
+      const refs = this.refsAt.get(x.index) ?? [];
+      switch (x.kind) {
+        case 'Insert':
+        case 'Update':
+        case 'Modify':
+        case 'Delete': {
+          const w = refs.find((r) => r.kind === 'table' && r.use === 'write');
+          if (w) cur = this.seq(step('write', w.name ?? u[1] ?? x.kind, { operation: u[0] }));
+          else if (x.kind !== 'Update') cur = this.seq(step('task', u[1] ?? x.kind, { operation: u[0], internalTable: true }));
+          break;
+        }
+        case 'Select':
+        case 'SelectLoop': {
+          const r = refs.find((y) => y.kind === 'table' && y.use === 'read');
+          if (r) cur = this.seq(step('read', r.name ?? u[0]));
+          break;
+        }
+        case 'CallFunction': {
+          const fm = refs.find((r) => r.kind === 'functionModule')?.name;
+          if (fm) cur = this.seq(step(POPUP.test(fm) ? 'user-task' : SENDING.test(fm) ? 'send-task' : 'service-task', fm));
+          break;
+        }
+        case 'Message': {
+          if (u.includes('INTO')) break;
+          const t = messageType(x);
+          if (t === 'E' || t === 'A' || t === 'X') { step('end-error', u[1] ?? 'MESSAGE'); cur = []; }
+          else cur = this.seq(step('output', u[1] ?? 'MESSAGE'));
+          break;
+        }
+        default:
+          if (OUTPUT_KINDS.has(x.kind) && !(x.chain && x.chain.index > 0)) cur = this.seq(step('output', x.kind === 'Write' ? 'WRITE' : u[2] ?? u[1] ?? x.kind));
+      }
+    }
+    return drawn ? cur : null;
+  }
+
   private statementStep(ctx: RegionCtx, incoming: Pending[], s: Statement): Pending[] {
     const u = unitsOf(s.tokens);
     const refs = this.refsAt.get(s.index) ?? [];
@@ -739,9 +796,12 @@ class ProcessBuilder {
         if (!seen.size && this.todaysSteps) return this.seq(this.emit(ctx, incoming, 'call-opaque', s, (u[2] ?? 'EVENT').toUpperCase()));
         return cur;
       }
-      case 'MacroCall':
+      case 'MacroCall': {
+        const expanded = this.todaysSteps ? this.macroSteps(ctx, incoming, s) : null;
+        if (expanded) return expanded;
         this.note('macro-call', s, 'A macro call: its body is not expanded by this reading, so what it does is not drawn here.');
         return incoming;
+      }
       case 'Return':
         ctx.returns.push(this.emit(ctx, incoming, 'end', s, 'RETURN', { detail: { early: true } }));
         return [];

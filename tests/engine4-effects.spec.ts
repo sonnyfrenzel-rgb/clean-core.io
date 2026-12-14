@@ -97,3 +97,25 @@ test('engine4 effects: shadow floors on the learn corpus', () => {
   expect(r.reachable.agree).toBe(166);
   expect(Object.keys(r.categories).filter((k) => k.includes('unexplained'))).toEqual([]);
 });
+
+test('QA 3.6.0 (845647dbca55): two open dynamic names on one statement both reach the callers', () => {
+  const s = summary(`REPORT z.
+DATA: lv_a TYPE tabname, lv_b TYPE tabname.
+DEFINE two.
+  DELETE FROM (lv_a).
+  DELETE FROM (lv_b).
+END-OF-DEFINITION.
+START-OF-SELECTION.
+  IF sy-uname = 1.
+    lv_a = 'ZA1'. lv_b = 'ZB1'.
+  ELSE.
+    lv_a = 'ZA2'. lv_b = 'ZB2'.
+  ENDIF.
+  PERFORM work.
+FORM work.
+  two.
+ENDFORM.`);
+  expect(s.routines.get('FORM WORK')!.writes).toEqual(['ZA1', 'ZA2', 'ZB1', 'ZB2']);
+  expect(s.routines.get('EVENT START-OF-SELECTION@7')!.writes).toEqual(['ZA1', 'ZA2', 'ZB1', 'ZB2']);
+  expect(s.program.writes).toEqual(['ZA1', 'ZA2', 'ZB1', 'ZB2']);
+});

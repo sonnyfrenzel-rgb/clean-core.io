@@ -71,7 +71,7 @@ export interface ReachedEffect extends Effect {
 export interface RoutineSummary {
   key: string;
   direct: Effect[];
-  /** Direct and through callees, one per (kind, object, statement). */
+  /** Direct and through callees, one per (kind, object or open candidates, statement). */
   reached: ReachedEffect[];
   reads: string[];
   writes: string[];
@@ -195,7 +195,9 @@ export function effectSummary(
     if (!r) continue;
     r.direct.push(...(s.kind === 'MacroCall' ? expand(s, key, 0) : statementEffects(s, refsAt.get(s.index) ?? [], key)));
   }
-  const id = (e: Effect) => `${e.kind}|${e.object ?? '?'}|${e.statement}`;
+  // One effect per (kind, object, statement); an open dynamic name is told apart by its candidates, so two of them on
+  // one statement (a macro's body, expanded at its call site) both reach the callers.
+  const id = (e: Effect) => `${e.kind}|${e.object ?? `?${(e.candidates ?? []).join(',')}`}|${e.statement}`;
   const seen = new Map<string, Set<string>>();
   for (const r of routines.values()) {
     r.reached = r.direct.map((e) => ({ ...e }));
