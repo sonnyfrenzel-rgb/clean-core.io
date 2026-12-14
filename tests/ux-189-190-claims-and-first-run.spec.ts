@@ -42,7 +42,7 @@ test.describe('UX-190 · first-run steps lead with action and result', () => {
 
   test('the background moved into labelled hints, nothing dropped', () => {
     expect(s).toContain('data-step-facts');
-    for (const label of ['Signed run', 'The example', 'Honest gaps', 'Transformation', 'Documentation', 'Testing', 'Economics', 'Delivery']) {
+    for (const label of ['The signature', 'The example', 'Honest gaps', 'Transformation', 'Documentation', 'Testing', 'Economics', 'Delivery']) {
       expect(s).toContain(`label: '${label}'`);
     }
     expect(s).toContain('marked Not determined, never guessed');

@@ -1,5 +1,5 @@
 export const APP_VERSION = 'v3.6.0';
-export const APP_RELEASE_DATE = 'December 15, 2026';
+export const APP_RELEASE_DATE = 'December 14, 2026';
 
 /**
  * Same date as APP_RELEASE_DATE, in ISO 8601 (YYYY-MM-DD), for schema.org
@@ -21,4 +21,4 @@ export const APP_RELEASE_DATE_ISO = '2026-12-14';
  * already documents above, and a date that is one day wrong in a legal document
  * is worse than one more line to keep in step. Update all four together.
  */
-export const APP_RELEASE_DATE_DE = '15. Dezember 2026';
+export const APP_RELEASE_DATE_DE = '14. Dezember 2026';

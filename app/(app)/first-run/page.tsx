@@ -84,7 +84,7 @@ const STEPS: Step[] = [
       'One click creates the project, opens its workspace and runs the analysis. The result is sealed as a signed run.',
     facts: [
       {
-        label: 'Signed run',
+        label: 'The signature',
         text: 'The deterministic engine reads the source. With the model on, its narrative is written into the same run while you watch; without it, the engine’s reading is signed alone.',
       },
       {

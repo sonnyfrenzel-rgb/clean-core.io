@@ -104,7 +104,7 @@ export async function resolveCommit(fetcher: Fetcher, env: Record<string, string
  * Headers for a call to api.github.com: the workflow's read-only GITHUB_TOKEN where set — unauthenticated calls share
  * the runners' IP limit of 60 an hour and failed with HTTP 403 (14.12.2026). Sent to api.github.com only.
  */
-export function githubApiHeaders(base: Record<string, string>, env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+export function githubApiHeaders(base: Record<string, string>, env: Record<string, string | undefined> = process.env): Record<string, string> {
   const token = (env.GITHUB_TOKEN || '').trim();
   return token ? { ...base, Authorization: `Bearer ${token}` } : base;
 }

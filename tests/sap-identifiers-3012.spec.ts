@@ -371,14 +371,17 @@ test.describe('the sync: sources, parsing, replace only if complete', () => {
     const push = wf.slice(at.push);
     expect(sync).toContain('persist-credentials: false');
     expect(sync).toContain('npx tsx scripts/sync-sap-identifiers.ts');
-    expect(sync).not.toMatch(/write|github\.token|git push|git commit|secrets\./);
+    expect(sync).not.toMatch(/write|git push|git commit|secrets\./);
+    // The job's read-only token, once, in the sync step after the install (14.12.2026: unauthenticated calls hit HTTP 403).
+    expect(sync.match(/github\.token/g) ?? []).toEqual(['github.token']);
+    expect(sync.indexOf('GITHUB_TOKEN: ${{ github.token }}')).toBeGreaterThan(sync.indexOf('npm ci'));
     expect(push).toMatch(/needs: sync/);
     expect(push).toMatch(/contents: write/);
     expect(push).not.toMatch(/\bnpm\b|\bnpx\b|setup-node|\btsx\b/);
     expect(push).toContain('! -path ./lib/abap/generated/sap-identifiers.json');
     expect(push).toContain("grep -vE '^.. lib/abap/generated/sap-identifiers\\.json$'");
     expect(push.match(/git -c core\.hooksPath=\/dev\/null -c core\.fsmonitor=false/g) ?? []).toHaveLength(2);
-    expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(1);
+    expect(wf.match(/github\.token|secrets\.GITHUB_TOKEN/g) ?? []).toHaveLength(2);
     expect(push).toContain('HEAD:chore/sync-sap-identifiers');
     const { BOT_BRANCHES } = await import('../scripts/qa/lib/health.mjs');
     expect(BOT_BRANCHES).toContain('chore/sync-sap-identifiers');

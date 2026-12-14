@@ -7,7 +7,7 @@ import { githubApiHeaders } from '../scripts/sync-cloudification-repo';
 
 test('the catalog sync sends the token where one is set, and nothing where none is', () => {
   const base = { Accept: 'application/vnd.github.sha', 'User-Agent': 'catalog-sync' };
-  expect(githubApiHeaders(base, { GITHUB_TOKEN: 'abc' } as NodeJS.ProcessEnv)).toEqual({ ...base, Authorization: 'Bearer abc' });
-  expect(githubApiHeaders(base, {} as NodeJS.ProcessEnv)).toEqual(base);
-  expect(githubApiHeaders(base, { GITHUB_TOKEN: '  ' } as NodeJS.ProcessEnv)).toEqual(base);
+  expect(githubApiHeaders(base, { GITHUB_TOKEN: 'abc' })).toEqual({ ...base, Authorization: 'Bearer abc' });
+  expect(githubApiHeaders(base, {})).toEqual(base);
+  expect(githubApiHeaders(base, { GITHUB_TOKEN: '  ' })).toEqual(base);
 });
