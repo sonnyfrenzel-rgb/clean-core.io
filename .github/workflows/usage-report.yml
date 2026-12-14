@@ -79,7 +79,7 @@ jobs:
 
       - name: Checkout Code
         if: steps.clock.outputs.proceed == 'true'
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           persist-credentials: false
 
@@ -108,7 +108,7 @@ jobs:
       # and that lives in the GCP console (docs/ROADMAP.md §12).
       - name: Setup Node.js
         if: steps.clock.outputs.proceed == 'true'
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # >= 22.15 for `module.registerHooks` (scripts/lib/ts-extension-hook.mjs).
           node-version-file: .nvmrc
@@ -116,7 +116,7 @@ jobs:
       - name: Authenticate with Google Cloud
         id: auth
         if: steps.clock.outputs.proceed == 'true'
-        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: 'projects/819734065839/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
           service_account: 'usage-report@cleancore-491216.iam.gserviceaccount.com'
