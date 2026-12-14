@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { runShadow, categorize } from '../scripts/engine4/shadow';
 import { runDamageShadow } from '../scripts/engine4/shadow-damage';
+import { compareItems } from '../scripts/engine4/shadow-facets';
 
 /**
  * Engine 4.0 (ADR-125 (3)): the shadow comparison of L0/L1 against the shipping
@@ -62,4 +63,13 @@ test('the categories name what they say', () => {
   expect(categorize('check( ls )', '[MethodCall] check ( ls )')).toBe('call-or-assignment-starting-with-a-keyword-name');
   expect(categorize('CLASS a DEFINITION LOCAL FRIENDS b', '[ClassLocalFriends] CLASS a DEFINITION LOCAL FRIENDS b')).toBe('class-interface-not-an-opener');
   expect(categorize('FOO', '[Unknown] FOO')).toBe('unknown-statement');
+});
+
+test('QA 3.6.0 (34a84634b77a): the facet shadow keeps how often a key stands on each side', () => {
+  const lane = { facet: 'lane' as const, key: 'program|', what: 'program' };
+  const c = compareItems([lane, { ...lane }], [lane]);
+  expect(c.both).toBe(1);
+  expect(c.today.map((x) => x.key)).toEqual(['program|']);
+  expect(c.l6).toEqual([]);
+  expect(compareItems([lane], [lane, { ...lane }])).toMatchObject({ both: 1, today: [], l6: [lane] });
 });

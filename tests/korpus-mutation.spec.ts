@@ -156,8 +156,18 @@ for (const probe of PROBES) {
       // Engine 4 (3.6.0) draws the three loop-back flows of the corpus (CC-030 twice, CC-048's failed CHECK) where the
       // case book leaves their ends unresolved, and draws CC-048's passing arm as a conditional flow: no case can see
       // this falsification any more, which was measured, not assumed (13.12.2026). The probe keeps running for every
-      // engine before it.
-      test.skip(ENGINE4 && probe.name.startsWith('S1') && moved.length === 0, 'engine 4: no loop-back flow the case book resolves');
+      // engine before it. On engine 4 that reason is asserted, not assumed (QA 3.6.0, 428473c313f1): the falsification
+      // must still reach the engine's maps, and only in exactly those two cases. A loop-back flow in any other case, or
+      // none at all, fails here instead of being skipped; once a case sees it, the expectation below holds again.
+      if (ENGINE4 && probe.name.startsWith('S1') && moved.length === 0) {
+        const carrying = readCases().filter((korpusCase) => {
+          let hit = false;
+          readWithEngine(korpusCase, (skeleton) => { hit ||= skeleton.edges.some((edge) => edge.kind === 'loop-back'); return skeleton; });
+          return hit;
+        }).map((korpusCase) => korpusCase.id);
+        expect(carrying, 'engine 4: the loop-back flows the case book leaves unresolved are exactly those of CC-030 and CC-048').toEqual(['CC-030', 'CC-048']);
+        return;
+      }
       expect(
         moved.map((result) => result.case),
         `${probe.why}\nThe comparator no longer sees this falsification in a single case — neither in ` +

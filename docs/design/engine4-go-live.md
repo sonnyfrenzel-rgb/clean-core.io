@@ -48,9 +48,12 @@ rules on the map (31 → 22 over the shipped programs), the PO example's fallbac
 and its failed purchase order ("ME21N reports an error") and the 1,000-line example's risk rules are gone. Off, item 10
 holds as decided.
 
-**Known gaps of engine 4 (rules today keeps, engine 4 not yet; each written as `test.fixme`):** a macro's effect at its
-call site (engine 4 does not expand macro bodies), an AMDP body as one read step, a call on a receiver of unknown type
-in a bare method excerpt. **Different by decision:** a routine whose only step is a call on a method outside the
+**Known gaps of engine 4 (rules today keeps, engine 4 not yet; each written as `test.fixme`):** an AMDP body as one
+read step. **Closed by the QA review of `ab3fed0e2` (14.12.2026):** a macro's effect at its call site (L6 expands the
+body's leaf effects at the call site for the product map, `todaysSteps`, as today's `macroEffectNode`; the raw reading
+is unchanged) and a call on a receiver of unknown type in a bare method excerpt (the call graph links it to the one
+method of that name the excerpt writes without a class); both draw today's map node for node
+(`abap-process-skeleton.spec.ts`). **Different by decision:** a routine whose only step is a call on a method outside the
 source is folded (F20, as built; CC-017/CC-018 of the reference corpus lose one node each); the routine behind a call
 that never returns is noted, not drawn (K6).
 
@@ -68,7 +71,13 @@ that never returns is noted, not drawn (K6).
 | **Engine 4, B1–B8** | all | 78.2 % (4,348) | 72.4 % (2,721 / 3,759) | 7 |
 | Engine 4, B1–B7 (no B8) | all | 77.8 % (4,325) | 72.2 % (2,676 / 3,706) | 6 — below today on W1/W2/W3 steps and W3 maps |
 
-Engine 4 with B1–B8 is at least as good as today on every wave and every measure. Readability
+Engine 4 with B1–B8 is at least as good as today on every wave and every measure.
+
+*Rescored 14.12.2026 (QA `2d5c8cf67e32`): the per-file maps repeat their node ids, and an arrow of one file counted as
+a hit for an expected arrow of another; arrows are now matched within their file. Today (3.5.9) W1 866, W2 845, W3
+961, all 2,672 (71.1 %); engine 4 B1–B8 W1 877, W2 864, W3 969, all 2,710 (72.1 %); steps and whole maps unchanged.
+The engine fixes of the same review (macro call sites, bare excerpts, interface-qualified calls, effect identity) move
+no learn-half figure and no readability measure. The switch rule still holds on every wave.* Readability
 (`--readability --examples`): over the 387 learn sources **no source reads worse than today** (same-label arms 0
 against today's 5; code steps 9 = 9; empty levels, depth, "…or else?", switch arms, self-loops equal); the seven
 shipped examples draw today's gateways, technical gateways, steps and levels on every measure. The wave-4 learn half

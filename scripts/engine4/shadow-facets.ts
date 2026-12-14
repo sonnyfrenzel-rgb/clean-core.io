@@ -29,7 +29,7 @@ export interface FacetShadow {
   samples: Record<string, string[]>;
 }
 
-type Item = { facet: Facet; key: string; what: string };
+export type Item = { facet: Facet; key: string; what: string };
 
 /** Today's facet items of one file. */
 export function todayItems(file: string, sk: ProcessSkeleton): Item[] {
@@ -84,6 +84,22 @@ export function l6Items(o: ObjectReading, sk: L6Skeleton, f: L6Facets): Item[] {
   return out;
 }
 
+/**
+ * Two sides' items of one facet compared as multisets: a key one side carries twice (two files with the same lane) and
+ * the other once is one item both carry and one only the first carries (QA 3.6.0, 34a84634b77a).
+ */
+export function compareItems(a: readonly Item[], b: readonly Item[]): { both: number; today: Item[]; l6: Item[] } {
+  const left = new Map<string, Item[]>();
+  for (const x of a) (left.get(x.key) ?? left.set(x.key, []).get(x.key)!).push(x);
+  const out = { both: 0, today: [] as Item[], l6: [] as Item[] };
+  for (const x of b) {
+    const same = left.get(x.key);
+    if (same?.length) { same.shift(); out.both += 1; } else out.l6.push(x);
+  }
+  for (const rest of left.values()) out.today.push(...rest);
+  return out;
+}
+
 export function runFacetShadow(corpus: CorpusFile[]): FacetShadow {
   const r: FacetShadow = {
     files: corpus.length, uploads: 0, throws: 0,
@@ -122,13 +138,10 @@ export function runFacetShadow(corpus: CorpusFile[]): FacetShadow {
       const row = (k: string) => /^[^|]+:\d+/.exec(k)?.[0] ?? '';
       const qualify = (k: string, other: Set<string>) => (row(k) && !other.has(row(k)) ? ' [other side draws nothing on the row]' : '');
       for (const facet of FACETS) {
-        const a = new Map(old.filter((x) => x.facet === facet).map((x) => [x.key, x]));
-        const b = new Map(now.filter((x) => x.facet === facet).map((x) => [x.key, x]));
-        for (const [k, x] of a) {
-          if (b.has(k)) r.counts[facet].both += 1;
-          else { r.counts[facet].today += 1; add(`${facet}:only-today:${x.what}${multi}${qualify(k, rowsNew)}`, k); }
-        }
-        for (const [k, x] of b) if (!a.has(k)) { r.counts[facet].l6 += 1; add(`${facet}:only-l6:${x.what}${multi}${qualify(k, rowsOld)}`, k); }
+        const c = compareItems(old.filter((x) => x.facet === facet), now.filter((x) => x.facet === facet));
+        r.counts[facet].both += c.both;
+        for (const x of c.today) { r.counts[facet].today += 1; add(`${facet}:only-today:${x.what}${multi}${qualify(x.key, rowsNew)}`, x.key); }
+        for (const x of c.l6) { r.counts[facet].l6 += 1; add(`${facet}:only-l6:${x.what}${multi}${qualify(x.key, rowsOld)}`, x.key); }
       }
     } catch (e) {
       r.throws += 1;
