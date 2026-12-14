@@ -65,13 +65,13 @@ jobs:
       # history. The full-history checkout is in `e2e`, where
       # tests/terms-version-archive.spec.ts runs.
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           # npm ci runs every install script; none of them needs the token git would keep.
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: 'npm'
@@ -125,7 +125,7 @@ jobs:
         run: tar -cf next-build.tar --exclude=.next/cache .next
 
       - name: Upload Build Output
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: next-build
           path: next-build.tar
@@ -182,7 +182,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           persist-credentials: false
           # Full history, for the test jobs only. tests/terms-version-archive.spec.ts
@@ -194,7 +194,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: 'npm'
@@ -219,7 +219,7 @@ jobs:
         timeout-minutes: 10
 
       - name: Setup Java JDK
-        uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520 # v5
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v5
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -232,7 +232,7 @@ jobs:
           nohup npx firebase emulators:start --only auth,firestore --project=cleancore-491216 > /tmp/emulators.log 2>&1 &
 
       - name: Download Build Output
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: next-build
 
@@ -305,7 +305,7 @@ jobs:
         # which is red already when this runs.
         if: failure()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-traces-shard-${{ matrix.shard }}
           path: |
@@ -341,9 +341,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
       - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: 'npm'
@@ -382,7 +382,7 @@ jobs:
       current: ${{ steps.fresh.outputs.current }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           persist-credentials: false
 
@@ -440,7 +440,7 @@ jobs:
       id-token: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
 
       # Security: github.ref_name and the variables are passed via env and
       # checked for shape before they reach an output.
@@ -470,7 +470,7 @@ jobs:
 
       - name: Authenticate with Google Cloud
         id: gcp-auth
-        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: 'projects/819734065839/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
           service_account: '819734065839-compute@developer.gserviceaccount.com'
@@ -527,7 +527,7 @@ jobs:
       # The mock runner: its VPC egress reaches nothing.
       - name: Deploy Mock Runner
         if: steps.fresh.outputs.current == 'true'
-        uses: google-github-actions/deploy-cloudrun@251330ba9a8a34bfbc1622895f42e1d53fd14522 # v2
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
         with:
           service: ${{ steps.runner-ctx.outputs.mock_service }}
           region: 'europe-west1'
@@ -554,7 +554,7 @@ jobs:
       # Google Access. It relays to that one origin and holds no credential.
       - name: Deploy Live Runner
         if: steps.fresh.outputs.current == 'true'
-        uses: google-github-actions/deploy-cloudrun@251330ba9a8a34bfbc1622895f42e1d53fd14522 # v2
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
         with:
           service: ${{ steps.runner-ctx.outputs.live_service }}
           region: 'europe-west1'
@@ -608,7 +608,7 @@ jobs:
       deployed: ${{ steps.fresh.outputs.current }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
 
       # Determine environment specific variables based on push branch
       # Security: github.ref_name is passed via env to prevent shell injection
@@ -782,7 +782,7 @@ jobs:
 
       # Authenticate securely with Google Cloud using OIDC Workload Identity Federation
       - name: Authenticate with Google Cloud
-        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: 'projects/819734065839/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
           service_account: '819734065839-compute@developer.gserviceaccount.com'
@@ -862,7 +862,7 @@ jobs:
       # tests/model-deadline.spec.ts fails when the two disagree.
       - name: Deploy to Google Cloud Run
         if: steps.fresh.outputs.current == 'true'
-        uses: google-github-actions/deploy-cloudrun@251330ba9a8a34bfbc1622895f42e1d53fd14522 # v2
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
         with:
           service: ${{ steps.env-ctx.outputs.service }}
           region: 'europe-west1'
@@ -930,12 +930,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout Code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -948,7 +948,7 @@ jobs:
       # Uploaded on a failure too: that is when the sealed result is needed.
       - name: Upload sealed smoke result
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prod-smoke-${{ github.sha }}-${{ github.run_attempt }}
           path: .qa-review/out/prod-smoke.enc.json
