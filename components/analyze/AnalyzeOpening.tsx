@@ -214,7 +214,7 @@ export default function AnalyzeOpening({
   const at = reduced ? (isSigned ? REPLAY.end : SIGN_HOLD) : t;
   const holding = ready && !isSigned && at >= SIGN_HOLD;
   // The whole wait is bounded once, from the moment the opening appears — whether or not the project, its facts or
-  // the page behind are in yet (QA 558246760786); past it Analyze opens as it stands and says what is still coming.
+  // the page behind are in yet; past it Analyze opens as it stands and says what is still coming.
   useEffect(() => {
     const timer = window.setTimeout(() => finish('auto'), PAGE_WAIT_MS);
     return () => window.clearTimeout(timer);

@@ -3,7 +3,7 @@
     "path": "docs/korpus/referenzkorpus-v2.1.md",
     "sha256": "910c62dce72232a0f866b71ad22c4f2dc1e8c72e790b6ad06945f45ebda9fd6c"
   },
-  "written": "2026-12-13",
+  "written": "2026-12-14",
   "entries": [
     {
       "case": "CC-001",
@@ -6220,7 +6220,7 @@
           "note": "Der Fall nennt keinen parallelen Knoten (Sollfeld leer) — nicht geprüft, Roadmap 2.17."
         }
       ],
-      "reason": "3 von 5 Sollknoten verglichen (3 getroffen, 0 ohne Knoten, 0 mit anderer Art); 0 von 4 Sollkanten verglichen (0 getroffen, 0 fehlend, 0 mit anderer Art, 4 ohne aufgelöste Enden). Die Engine baut an diesem Fall 4 Knoten. Nicht vergleichbar: q1/read@source.abap:7 (sekundär :4) — keine Brücke für „read\" an „count_rows kna1\", q2/read@source.abap:9 (sekundär :4) — keine Brücke für „read\" an „count_rows knb1\"."
+      "reason": "3 von 5 Sollknoten verglichen (3 getroffen, 0 ohne Knoten, 0 mit anderer Art); 0 von 4 Sollkanten verglichen (0 getroffen, 0 fehlend, 0 mit anderer Art, 4 ohne aufgelöste Enden). Die Engine baut an diesem Fall 6 Knoten. Nicht vergleichbar: q1/read@source.abap:7 (sekundär :4) — keine Brücke für „read\" an „count_rows kna1\", q2/read@source.abap:9 (sekundär :4) — keine Brücke für „read\" an „count_rows knb1\"."
     },
     {
       "case": "CC-042",
@@ -9796,7 +9796,7 @@
           "note": "Der Fall nennt keinen parallelen Knoten (Sollfeld leer) — nicht geprüft, Roadmap 2.17."
         }
       ],
-      "reason": "1 von 4 Sollknoten verglichen (1 getroffen, 0 ohne Knoten, 0 mit anderer Art); 0 von 3 Sollkanten verglichen (0 getroffen, 0 fehlend, 0 mit anderer Art, 3 ohne aufgelöste Enden). Die Engine baut an diesem Fall 2 Knoten. Weniger als die Hälfte der Sollknoten war vergleichbar; das Ergebnis trägt keine Aussage. Nicht vergleichbar: o1/output@source.abap:7#e1 (Herkunft :3) — keine Brücke für „output\" an „two_outputs 'A' 'B'\", o2/output@source.abap:7#e2 (Herkunft :4) — keine Brücke für „output\" an „two_outputs 'A' 'B'\", done/end@source.abap:7 — keine Brücke für „end\" an „two_outputs 'A' 'B'\"."
+      "reason": "1 von 4 Sollknoten verglichen (1 getroffen, 0 ohne Knoten, 0 mit anderer Art); 0 von 3 Sollkanten verglichen (0 getroffen, 0 fehlend, 0 mit anderer Art, 3 ohne aufgelöste Enden). Die Engine baut an diesem Fall 4 Knoten. Weniger als die Hälfte der Sollknoten war vergleichbar; das Ergebnis trägt keine Aussage. Nicht vergleichbar: o1/output@source.abap:7#e1 (Herkunft :3) — keine Brücke für „output\" an „two_outputs 'A' 'B'\", o2/output@source.abap:7#e2 (Herkunft :4) — keine Brücke für „output\" an „two_outputs 'A' 'B'\", done/end@source.abap:7 — keine Brücke für „end\" an „two_outputs 'A' 'B'\"."
     },
     {
       "case": "CC-066",

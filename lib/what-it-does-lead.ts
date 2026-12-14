@@ -157,7 +157,7 @@ function decisionLead(input: LeadInput, objects: Array<{ word: string; line: num
     for (const part of step.text.split(/,\s*then\s+/i).map(clean)) {
       const decide = DECIDE_STEP.exec(part);
       if (decide) {
-        // A decision with fewer than two business checks before it does not speak; a later one may (QA 819327aebf11).
+        // A decision with fewer than two business checks before it does not speak; a later one may.
         if (checks.length < 2 || first === null) continue;
         const decision = decide[1].trim().toLowerCase();
         // The case the decision is about: the read object whose word ends in a checked noun.
@@ -230,7 +230,7 @@ function checkLead(input: LeadInput): LeadSentence | null {
     .filter((x) => x.rank >= 0 && /\s/.test(x.label));
   if (inner.length < 2) return null;
   // The most telling verbs; of two with the same verb, the later one (what the check builds up to). Only steps on one
-  // path are joined with "and": a step on another arm of the same decision is left out (QA 5a3d2d61765a).
+  // path are joined with "and": a step on another arm of the same decision is left out.
   const chosen: typeof inner = [];
   for (const x of [...inner].sort((a, b) => a.rank - b.rank || lineOf(b.node) - lineOf(a.node))) {
     if (chosen.length === LEAD_CHECKS) break;
