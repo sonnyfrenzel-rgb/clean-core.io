@@ -83,7 +83,7 @@ const faqs = [
   },
   {
     question: "How does automated ABAP analysis help?",
-    answer: "The analysis isolates modifications in the ABAP code and automatically maps direct access to tables like VBAK, LIKP, or BSEG to their official successors via SAP's Cloudification Repository, layered with curated field-level entries — decoupling the system deterministically."
+    answer: "The analysis identifies modifications in the ABAP code and automatically maps direct access to tables like VBAK, LIKP, or BSEG to their official successors via SAP's Cloudification Repository, layered with curated field-level entries — so every dependency is identified deterministically, ready for your team to decide on."
   },
   {
     question: "Is there a free ABAP static code analysis tool?",
@@ -200,7 +200,7 @@ export default function AbapAnalysisPage() {
       {/* GEO Quick Answer Block */}
       <QuickAnswer
         question="Why analyze custom ABAP code before an S/4HANA upgrade?"
-        answer={`Legacy SAP systems often have tight syntax coupling to standard tables (e.g. VBAK, BSEG, LIKP) or unreleased function modules. During an S/4HANA migration, database structures change, which breaks custom programs. Automated custom code analysis detects these dependencies and maps direct database reads to modern, cloud-released OData APIs and CAP (on ${BTP_FIRST}) or RAP architectures, preventing upgrade blockages.`}
+        answer={`Legacy SAP systems often have tight syntax coupling to standard tables (e.g. VBAK, BSEG, LIKP) or unreleased function modules. During an S/4HANA migration, database structures change, which breaks custom programs. Automated custom code analysis detects these dependencies and maps direct database reads to modern, cloud-released OData APIs and CAP (on ${BTP_FIRST}) or RAP architectures, so teams can find potential upgrade blockers before the upgrade does.`}
       />
 
       {/* Main Content */}
@@ -255,7 +255,7 @@ export default function AbapAnalysisPage() {
                 <div>
                   <h3 className={H3}>Target Architecture Routing</h3>
                   <p className={STEP_TEXT}>
-                    Based on the determined degree of coupling, the router decides whether the code should be rewritten in-app in ABAP Cloud (RAP) or decoupled as a side-by-side service on {BTP} (Node.js CAP).
+                    Based on the determined degree of coupling, the router recommends whether the code should be rewritten in-app in ABAP Cloud (RAP) or decoupled as a side-by-side service on {BTP} (Node.js CAP).
                   </p>
                 </div>
               </div>

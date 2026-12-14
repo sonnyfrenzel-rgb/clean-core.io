@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — wording
+
+- The custom code analysis page no longer promises that the tool decouples the system, isolates modifications, decides the route or prevents upgrade blockages: it identifies dependencies deterministically and recommends a route, and teams find potential upgrade blockers with it (UX-189, UX review of 46bb6f6).
+- The first-run guide leads every step with the action and its result. Steps 3 and 6 keep the signed run, the example's size, the honest gaps and what each later tool does as short labelled hints under the step instead of one long paragraph; nothing was dropped (UX-190).
+
 ## [v3.6.0] — 2026-12-15
 
 Engine 4 draws the process map. Engine 4 is the new reading of ABAP the engine has been built on since November: one

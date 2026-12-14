@@ -2503,6 +2503,30 @@
       "status": "eingeplant",
       "step": "after 3.0.20 (owner decides: move into projects or export)",
       "updatedAt": "2026-10-21T19:01:12.395Z"
+    },
+    {
+      "id": "UX-189",
+      "fingerprint": "e109169217f5",
+      "title": "Die Analyse-Seite verspricht eine tatsächliche Entkopplung",
+      "severity": "medium",
+      "area": "release",
+      "firstSeenHead": "46bb6f6e9786e871db88bfa1e6f8f0f19dbe4da2",
+      "createdAt": "2026-12-14T05:18:10.325Z",
+      "status": "eingeplant",
+      "step": "3.6.1",
+      "updatedAt": "2026-12-14T05:18:10.325Z"
+    },
+    {
+      "id": "UX-190",
+      "fingerprint": "04d04594dae4",
+      "title": "Der Erstlauf-Leitfaden bündelt zu viele Details in einzelnen Schritten",
+      "severity": "medium",
+      "area": "release",
+      "firstSeenHead": "46bb6f6e9786e871db88bfa1e6f8f0f19dbe4da2",
+      "createdAt": "2026-12-14T05:18:10.430Z",
+      "status": "eingeplant",
+      "step": "3.6.1",
+      "updatedAt": "2026-12-14T05:18:10.430Z"
     }
   ]
 }

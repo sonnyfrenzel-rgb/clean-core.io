@@ -47,6 +47,8 @@ interface Step {
   detail: string;
   see: string;
   note?: string;
+  /** Background a reader can skip: short labelled hints under the step, kept out of the action paragraph (UX-190). */
+  facts?: { label: string; text: string }[];
 }
 
 const STEPS: Step[] = [
@@ -79,7 +81,21 @@ const STEPS: Step[] = [
     where: 'My workspace',
     action: 'Press "Start this example" on Z_MM_PO_APPROVAL, the case the demo project is built on',
     detail:
-      'One click creates the project and opens its workspace, and the start is the analysis: the deterministic engine reads the source and the result is sealed as a signed run. With the model on, the narrative is written into the same run while you watch; without it, the engine’s reading is signed alone. At 552 lines it is a real approval process — vendor block list, price tolerance, approval by department head or manager — and it shows the honest gaps too: two includes the code names but does not contain are marked Not determined, never guessed.',
+      'One click creates the project, opens its workspace and runs the analysis. The result is sealed as a signed run.',
+    facts: [
+      {
+        label: 'Signed run',
+        text: 'The deterministic engine reads the source. With the model on, its narrative is written into the same run while you watch; without it, the engine’s reading is signed alone.',
+      },
+      {
+        label: 'The example',
+        text: '552 lines of a real approval process: vendor block list, price tolerance, approval by department head or manager.',
+      },
+      {
+        label: 'Honest gaps',
+        text: 'Two includes the code names but does not contain are marked Not determined, never guessed.',
+      },
+    ],
     see: 'The process map of the program, and below it the first insights at once — the code read, the process recognised, plain names, and your process as numbered steps.',
     note: 'This is the one step that uses one of your analysis runs — except the starter examples, which are free the first time you run each of them. Everything after it is included, and re-running the analysis on the same source is free; starting the same example a second time is an ordinary analysis, counted once it completes.',
   },
@@ -107,7 +123,17 @@ const STEPS: Step[] = [
     where: 'Stages 2 to 7',
     action: 'Open the other tools from the tool bar',
     detail:
-      'Design drafts the target architecture against released APIs when it opens, and it is where you answer the business rules the program hard-codes: Keep, Change, Drop or Clarify for each. Transformation generates the RAP or CAP implementation next to the original. Documentation writes a process description from the code when it opens, with BPMN 2.0 beside it. Testing generates test cases: on the CAP route it runs them against mocks, never in your system; on the ABAP Cloud route you record the ABAP Unit result from your own SAP system. Economics models the upgrade cost on assumptions you enter. Delivery hands you the package.',
+      'Design drafts the target architecture against released APIs when it opens, and it is where you answer the business rules the program hard-codes: Keep, Change, Drop or Clarify for each. The other tools follow in the tool bar.',
+    facts: [
+      { label: 'Transformation', text: 'Generates the RAP or CAP implementation next to the original.' },
+      { label: 'Documentation', text: 'Writes a process description from the code when it opens, with BPMN 2.0 beside it.' },
+      {
+        label: 'Testing',
+        text: 'Generates test cases. On the CAP route it runs them against mocks, never in your system; on the ABAP Cloud route you record the ABAP Unit result from your own SAP system.',
+      },
+      { label: 'Economics', text: 'Models the upgrade cost on assumptions you enter.' },
+      { label: 'Delivery', text: 'Hands you the package.' },
+    ],
     see: 'The tool bar of every tool, from Analyze through to Delivery — a check where a phase is done, its own mark where work has started, amber where something on record is out of date.',
   },
   {
@@ -197,6 +223,17 @@ export default function FirstRunPage() {
                 <span className="cc-text-label text-cc-ink-muted">{step.where}</span>
                 <h2 className="text-lg font-extrabold text-cc-ink leading-snug mt-1 mb-2">{step.action}</h2>
                 <p className="text-sm text-cc-ink-muted leading-relaxed mb-4">{step.detail}</p>
+
+                {step.facts && (
+                  <dl className="mb-4 space-y-1.5" data-step-facts>
+                    {step.facts.map((f) => (
+                      <div key={f.label} className="text-xs leading-relaxed">
+                        <dt className="inline cc-text-label text-cc-ink">{f.label}: </dt>
+                        <dd className="inline text-cc-ink-muted">{f.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
 
                 <div className="bg-cc-surface-muted border border-cc-line rounded-xl p-3 flex gap-2">
                   <ArrowRight size={14} className="text-cc-brand-strong shrink-0 mt-0.5" aria-hidden="true" />
