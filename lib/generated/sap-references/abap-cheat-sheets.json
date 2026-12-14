@@ -2,8 +2,8 @@
   "key": "abap-cheat-sheets",
   "source": "https://github.com/SAP-samples/abap-cheat-sheets",
   "branch": "main",
-  "commit": "82815d28fda10f00fb6168747e8a08097e90e729",
-  "syncedAt": "2026-11-23",
+  "commit": "5e3abfa2cbe586bdadcabc42d36d2fb7bc8cc50f",
+  "syncedAt": "2026-12-14",
   "licence": {
     "spdx": "Apache-2.0",
     "github": "Apache-2.0",
@@ -16,8 +16,8 @@
   "files": [
     {
       "path": "01_Internal_Tables.md",
-      "sha256": "66a8289b4bd6ffc1c8ce08d7fa88bac3b5fdf706fc294d0cd633812154c4c0ce",
-      "size": 506107
+      "sha256": "6702c613efa51f76fc3ac8b386602e3b9b112846f0bb64e643211ca32ddb2a35",
+      "size": 509537
     },
     {
       "path": "02_Structures.md",
@@ -76,8 +76,8 @@
     },
     {
       "path": "13_Program_Flow_Logic.md",
-      "sha256": "e890dd9ff9e3a75d242c85619a8026aa4bfbb9848661088515c7d56945751d5a",
-      "size": 94254
+      "sha256": "70721db64e13d3076e1b604287d334e55cf07f8741c26b487bcba959a643d1f5",
+      "size": 94250
     },
     {
       "path": "14_ABAP_Unit_Tests.md",
@@ -196,8 +196,8 @@
     },
     {
       "path": "37_Logical_Expressions_and_Functions.md",
-      "sha256": "cd4ae986954b2a5ab86540994e6a1cf89385a3cee1f151ee53ef972ba8a59add",
-      "size": 57357
+      "sha256": "dd1909d17336716786d96ae8a1f0297f0079b3ff9eff5fa23b58d072ee6f57f1",
+      "size": 69349
     },
     {
       "path": "src/ezdemo_abap_lock.enqu.xml",
@@ -1106,7 +1106,7 @@
       "heading": "Internal Tables",
       "level": 1,
       "anchor": "internal-tables",
-      "hash": "569fc35dbe7ef979f3f127cfe6f3a353d0ff661ff041a8fb6cbfa62d43fc62d7"
+      "hash": "256fbaecbe8e8ff0fc7baa6b11a4c41e237fdb5d90707e097ea989ab83df9f06"
     },
     {
       "file": "01_Internal_Tables.md",
@@ -1232,7 +1232,7 @@
       "heading": "Reading Single Lines from Internal Tables",
       "level": 2,
       "anchor": "reading-single-lines-from-internal-tables",
-      "hash": "0e148db987554adc7c85ad8a51b801d8ad43c18845967b7e6345c058d382774d"
+      "hash": "7019b9b9f5adf6ac61d7e045d91283cd770567be2f6bd5169a8a0a3559480219"
     },
     {
       "file": "01_Internal_Tables.md",
@@ -1274,7 +1274,7 @@
       "heading": "Excursions with READ TABLE Statements",
       "level": 3,
       "anchor": "excursions-with-read-table-statements",
-      "hash": "433ec09e1be9d8f275830144744c1b91ba69d4af563ca87b05cf16ff3c5a2bcf"
+      "hash": "d0d741eecf452fc90bf4ab06f56a5dbf2db649684993be95f277b5d1e3724dc8"
     },
     {
       "file": "01_Internal_Tables.md",
@@ -1309,7 +1309,7 @@
       "heading": "BINARY SEARCH Addition: Optimized Read Access When Specifying Free Keys",
       "level": 4,
       "anchor": "binary-search-addition-optimized-read-access-when-specifying-free-keys",
-      "hash": "9c0b06a2076c2d73ac6ac2fc8c8b5ac69c505239f06e8fd24a0c784fab62eb31"
+      "hash": "9d7b7751098762ef700a903a079add0c942d68d210ed56e00a7f57cd4416eb23"
     },
     {
       "file": "01_Internal_Tables.md",
@@ -1498,7 +1498,7 @@
       "heading": "Excursions",
       "level": 2,
       "anchor": "excursions",
-      "hash": "162271a0d174719a52c879513c59e75cc35011d4d4ebb5870701862e9bb0e4eb"
+      "hash": "e71ff75fb6779415e2de2cedcaedd3f6f32427767918589c4e5007ea8b9d36ac"
     },
     {
       "file": "01_Internal_Tables.md",
@@ -1554,7 +1554,7 @@
       "heading": "Exploring Read Access Performance with Internal Tables",
       "level": 3,
       "anchor": "exploring-read-access-performance-with-internal-tables",
-      "hash": "4988a5ced6b478582b280fd957a2686045107e4be05932daa403d932165ef034"
+      "hash": "24d93434750f665fe45c50d7bd2941135a5ca15e51deab2384c354a5d2d4b902"
     },
     {
       "file": "01_Internal_Tables.md",
@@ -4158,7 +4158,7 @@
       "heading": "Program Flow Logic",
       "level": 1,
       "anchor": "program-flow-logic",
-      "hash": "9a5fb3a7865c207eb4de34aa94c5cd3ded3c4a9e317af543aab91ee60801d86d"
+      "hash": "fe5f4b83d3daeda1d39d84c90f8237f4f3b5fcc3ebbb6b60ec5c8cdd3d8e2801"
     },
     {
       "file": "13_Program_Flow_Logic.md",
@@ -4179,7 +4179,7 @@
       "heading": "Control Structures",
       "level": 2,
       "anchor": "control-structures",
-      "hash": "d046c69b9ed995d4a4da05383763b9a6e69a4c70feedd2ee53c168fde9a878c3"
+      "hash": "877735cc1ef56ca315848d5fc74e450bc130898d38dace0c77370f0ca8ad6a3c"
     },
     {
       "file": "13_Program_Flow_Logic.md",
@@ -4207,7 +4207,7 @@
       "heading": "`CASE`: Case Distinctions",
       "level": 3,
       "anchor": "case-case-distinctions",
-      "hash": "285a04ca75d316fda645ef4905cea2c42237b4a5ab5428c91d9ec074ddedbed4"
+      "hash": "7cb31594e269761c884bbae3e9a55b523f4f08cec1066ab525b9a480dbfd6ea8"
     },
     {
       "file": "13_Program_Flow_Logic.md",
@@ -4221,7 +4221,7 @@
       "heading": "Control Structures Using CASE DATA TYPE OF",
       "level": 4,
       "anchor": "control-structures-using-case-data-type-of",
-      "hash": "1c143d44334b68bd540f8c03764308e7f3610eab97e313e57514e18aecc01116"
+      "hash": "bc9cc53089c0970578ade6ac9257d672d1bd0b99de94b7feb0e9986706e251cb"
     },
     {
       "file": "13_Program_Flow_Logic.md",
@@ -7280,7 +7280,7 @@
       "heading": "Logical Expressions and Functions",
       "level": 1,
       "anchor": "logical-expressions-and-functions",
-      "hash": "fcbeaa71acb69c3cb387db2f15280f7b31231bbf1f6184a4644153b4ee3a06e1"
+      "hash": "8fae67f459bc928e83ffc148cfcc674aac3302c8dfa3d7d23305d743827cdcb9"
     },
     {
       "file": "37_Logical_Expressions_and_Functions.md",
@@ -7315,14 +7315,14 @@
       "heading": "Predicates",
       "level": 2,
       "anchor": "predicates",
-      "hash": "85e5b3b0412aaf800c02fd0689e0d627ebb6fff43598691d66c0cc604d68b9c8"
+      "hash": "19f44e5246f94ad7d1baca932124f39b780628d75b552f06151dc44264d00417"
     },
     {
       "file": "37_Logical_Expressions_and_Functions.md",
       "heading": "Predicate Expressions",
       "level": 3,
       "anchor": "predicate-expressions",
-      "hash": "f89b0f175d56e42d61429109f5cf7d22a69b402adc62d56ccea527c66486a08e"
+      "hash": "a2891d28ad542ac6f744893c818b549064c2b8951b1f2f8fed79ff7e4e9cf44f"
     },
     {
       "file": "37_Logical_Expressions_and_Functions.md",
@@ -7364,7 +7364,7 @@
       "heading": "IS [NOT] COMPATIBLE WITH",
       "level": 4,
       "anchor": "is-not-compatible-with",
-      "hash": "ae100e0cdebaffe6ae59ea6af5b0a18fd856e9752fffeb1a98c588c2f7d89443"
+      "hash": "83993a8648fa3fd03c50ba65403c89f456223ef1a54494c99387367647c641c2"
     },
     {
       "file": "37_Logical_Expressions_and_Functions.md",
@@ -7399,7 +7399,7 @@
       "heading": "Boolean Value Expressions",
       "level": 2,
       "anchor": "boolean-value-expressions",
-      "hash": "9fac197ddd2ea81ff1e809d0405575180975c079237e0eefe527101b57fe1779"
+      "hash": "c6a56cb4c69aa4de379d1fa040ae8314cbebb72f881da765bea48a057141e97f"
     },
     {
       "file": "37_Logical_Expressions_and_Functions.md",
