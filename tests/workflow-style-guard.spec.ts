@@ -309,7 +309,7 @@ test.describe('every stage stays on the type scale', () => {
  * findings (sticky only until the list ended), Transformation's and Testing's
  * bled into the gutter with negative margins, Delivery's had its own surface.
  * Here, on a used project at desktop width: the bar starts at the frame's x
- * and spans the frame, sticks 56 px from the top (under the shell bar), says
+ * and spans the frame, sticks under the shell bar and the tool's pinned head, says
  * "On this page", stands above every section it names, and is still in view
  * after scrolling to the last of them. Economics carries one since ADR-128 (mock-up E6), Design since it joined the
  * family frame (ADR-130, ADR-140: the shared "On this page" bar on every tool).
@@ -348,12 +348,16 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
         return {
           left: b.left, width: b.width, frameLeft: f.left, frameWidth: f.width, height: b.height,
           position: s.position, top: s.top, text: bar.textContent || '', missing, targets,
+          // Since 3.6.2 the bar sticks under the tool's pinned head: 56 px of shell bar and `--cc-stage-pin`.
+          pin: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cc-stage-pin')) || 0,
           aboveAll: tops.every((top) => top >= b.bottom - 1),
         };
       });
       if (Math.abs(m.left - m.frameLeft) > 1) offSpec.push(`${stage}: the bar starts at x=${m.left}, the frame at ${m.frameLeft}`);
       if (Math.abs(m.width - m.frameWidth) > 1) offSpec.push(`${stage}: the bar is ${m.width} px wide, the frame ${m.frameWidth}`);
-      if (m.position !== 'sticky' || m.top !== '56px') offSpec.push(`${stage}: the bar is ${m.position} at ${m.top}, wants sticky at 56px`);
+      if (m.position !== 'sticky' || Math.abs(parseFloat(m.top) - (56 + m.pin)) > 1 || m.pin < 30) {
+        offSpec.push(`${stage}: the bar is ${m.position} at ${m.top}, wants sticky at 56px + the pinned head (${m.pin}px)`);
+      }
       if (Math.abs(m.height - 48) > 1) offSpec.push(`${stage}: the bar is ${m.height} px high, wants the 48 px strip of ADR-126 (3)`);
       if (!m.text.includes('On this page')) offSpec.push(`${stage}: the bar does not say "On this page"`);
       if (m.missing.length) offSpec.push(`${stage}: the bar names sections that are not on the page: ${m.missing.join(', ')}`);
@@ -364,19 +368,19 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
       if (last) {
         await page.evaluate((id) => document.getElementById(id)?.scrollIntoView({ block: 'start' }), last);
         await page.waitForTimeout(300);
-        // Since 3.5.4 (M1) the slim head stands under the shell bar once the title is out of view, and the bar right
-        // under it: 56 px of shell bar and 44 px of slim head. Both strips are measured, so neither can drift alone.
+        // Since 3.6.2 the tool's head row and tool row stay under the shell bar (`[data-stage-head-pin]`, replacing the
+        // slim head of 3.5.4), and the bar right under them. Both strips are measured, so neither can drift alone.
         const at = await page.evaluate(() => {
-          const slim = document.querySelector('[data-stage-head-slim]') as HTMLElement | null;
-          const r = slim?.getBoundingClientRect();
+          const pin = document.querySelector('[data-stage-head-pin]') as HTMLElement | null;
+          const r = pin?.getBoundingClientRect();
           return {
             top: (document.querySelector('[data-page-anchors]') as HTMLElement).getBoundingClientRect().top,
-            slim: slim?.getAttribute('data-shown') === 'true' && r ? { top: r.top, bottom: r.bottom } : null,
+            pin: r && r.height > 0 ? { top: r.top, bottom: r.bottom } : null,
           };
         });
-        if (!at.slim) offSpec.push(`${stage}: scrolled to #${last}, the slim head does not stand`);
-        else if (Math.abs(at.slim.top - 56) > 2) offSpec.push(`${stage}: scrolled to #${last}, the slim head is at y=${at.slim.top}, not under the shell bar`);
-        if (Math.abs(at.top - (at.slim ? at.slim.bottom : 56)) > 2) offSpec.push(`${stage}: scrolled to #${last}, the bar is at y=${at.top}, not under the head`);
+        if (!at.pin) offSpec.push(`${stage}: scrolled to #${last}, the pinned head does not stand`);
+        else if (Math.abs(at.pin.top - 56) > 2) offSpec.push(`${stage}: scrolled to #${last}, the pinned head is at y=${at.pin.top}, not under the shell bar`);
+        if (Math.abs(at.top - (at.pin ? at.pin.bottom : 56)) > 2) offSpec.push(`${stage}: scrolled to #${last}, the bar is at y=${at.top}, not under the head`);
       }
     }
     expect(offSpec, 'the "On this page" bar is off its place').toEqual([]);

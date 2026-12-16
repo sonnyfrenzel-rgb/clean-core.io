@@ -41,8 +41,8 @@ for (const stage of ['documentation', 'testing']) {
  */
 const SHELL_BAR = 'header.sticky';
 const ANCHOR_BAR = '[data-page-anchors]';
-/** The slim one-line head under the shell bar while the title is scrolled away (release 3.5.4, M1); the anchor bar steps under it. */
-const SLIM_HEAD = '[data-stage-head-slim][data-shown="true"]';
+/** The pinned head of a tool — its head row and tool row under the shell bar (release 3.6.2); the anchor bar steps under it. */
+const PINNED_HEAD = '[data-stage-head-pin]';
 
 /** Two frames, so a scroll's re-render (the level panel is placed from its chip) has landed. */
 async function settle(page: Page) {
@@ -128,8 +128,8 @@ async function expectOverBar(page: Page, panel: string, bar: string, opensUpward
   if (opensUpwardFrom) await triggerBelowBar(page, opensUpwardFrom, bar);
   else await centreOnBar(page, panel, bar);
   await expect(page.locator(panel).first()).toBeVisible();
-  // Every strip that stands at the top of the page: the shell bar, the slim head under it and the anchor bar.
-  const { crossing, covered } = await coveredWhereBarsCross(page, panel, [SHELL_BAR, SLIM_HEAD, ANCHOR_BAR]);
+  // Every strip that stands at the top of the page: the shell bar, the pinned head under it and the anchor bar.
+  const { crossing, covered } = await coveredWhereBarsCross(page, panel, [SHELL_BAR, PINNED_HEAD, ANCHOR_BAR]);
   // Not vacuous: the bar the panel was moved onto does run through it.
   expect(crossing, `${bar} does not cross the open panel`).toContain(bar);
   expect(covered, 'a sticky bar stands over the open panel').toEqual([]);

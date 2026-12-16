@@ -70,11 +70,14 @@ export default function PageAnchorBar({
     const list = keys ? keys.split(' ').map((pair) => { const [key, target] = pair.split('='); return { key, target }; }) : [];
     if (list.length === 0 || typeof window === 'undefined') return;
     // The line a section has to reach to count as the one being read: under
-    // the shell bar and this bar, with a little room.
-    const LINE = 160;
+    // the shell bar, the tool's pinned head (`--cc-stage-pin`, release 3.6.2)
+    // and this bar, with a little room.
+    const pinHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cc-stage-pin')) || 0;
+    let LINE = 160 + pinHeight();
     let frame = 0;
     const measure = () => {
       frame = 0;
+      LINE = 160 + pinHeight();
       const pin = pinned.current;
       if (pin) {
         // The jump scrolls smoothly; while it runs, and until the reader moves

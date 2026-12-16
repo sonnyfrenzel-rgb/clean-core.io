@@ -45,7 +45,7 @@ export const TOOL_LEADS: Readonly<Record<PhaseKey, string>> = Object.freeze({
 });
 
 /**
- * Where the slim head appears (release 3.5.4, M1): once the title has passed half under the shell bar (56 px). Below it
- * the full head scrolls with the page; above it one line stands under the shell bar.
+ * The height of the shell bar (56 px): where a tool's pinned head stands and counts as stuck (release 3.6.2,
+ * `components/StageHeader.tsx`).
  */
 export const SHELL_BAR_PX = 56;

@@ -414,7 +414,7 @@ export default function AnalyzeManagement({ projectId, fallback }: { projectId: 
           ) : null}
         </div>
 
-        <aside aria-label="Beside the page" className="flex min-w-0 flex-col gap-6 min-[1101px]:sticky min-[1101px]:top-24">
+        <aside aria-label="Beside the page" className="flex min-w-0 flex-col gap-6 min-[1101px]:sticky min-[1101px]:top-[calc(6rem+var(--cc-stage-pin,0px))]">
           <div data-management-way-on="" className="rounded-cc-card border border-cc-line bg-cc-surface px-4 py-3 shadow-cc">
             <h2 className="m-0 cc-text-body font-bold text-cc-ink">The way on</h2>
             <ol className="m-0 mt-2 list-none p-0">

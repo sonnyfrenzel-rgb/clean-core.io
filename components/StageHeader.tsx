@@ -35,8 +35,6 @@ import { useLocationSearch } from '@/lib/location-search';
 import { familyTitleOf } from '@/lib/family-title';
 import { familyViewMode, ONE_PAGE_NOTE, SHELL_BAR_PX, TOOL_LEADS } from '@/lib/family-frame';
 import FamilyChip from '@/components/family/FamilyChip';
-import { stageViewOf } from '@/lib/location-search';
-import { VIEW_LABELS } from '@/lib/workspace-model';
 
 /**
  * The header of a tool — the frame every tool of the family shares (mock-ups of 15.11.2026: Economics, Design,
@@ -64,10 +62,17 @@ import { VIEW_LABELS } from '@/lib/workspace-model';
  *    **Every tool has its lead** (release 3.5.4, Q2): the page's own, else the tool's from `TOOL_LEADS`.
  *    **"From the engine" once per page** (release 3.5.4, Q5): beside the eyebrow, for everything on the page that no
  *    chip of its own says otherwise about; a block shows a chip only where it departs (`FamilyChip`).
- * 4. **The slim head** (release 3.5.4, M1). Once the title has passed under the shell bar, one line stands under it:
- *    the way back as a chevron, the tool, the program's name, and on the tools with views the view it is read in.
- *    The full head scrolls with the page as before, so nothing under it moves; the "On this page" bar steps down
- *    under the slim line while both stand (`app/globals.css`).
+ * 4. **The pinned head** (release 3.6.2, owner request 16.12.2026: "the rows with the views, the tools and the tool
+ *    sections should scroll along"). The head row and the tool row stay under the shell bar while the page scrolls;
+ *    the title block scrolls away under them. On a phone (below 640 px) only the tool row stays — the way back, the
+ *    view switch and *Invite to view* take two or three rows there, and pinned they would cover a third of the window.
+ *    The "On this page" bar stands right under whatever is pinned: the pinned height is written to `--cc-stage-pin`
+ *    on the root, which the bar's `top` and the browser's scroll padding read (`app/globals.css`). It replaces the
+ *    slim line of release 3.5.4 (M1), which said the program's name but not the tools.
+ *
+ *    How: the `<header>` is `display: contents`, so the rows are laid out in the tool's frame and their sticky range
+ *    is the whole page, not the header's own box. On a phone the wrapper of the two rows is `contents` as well and
+ *    the tool row sticks by itself. Nothing changes height when it sticks, so nothing under it moves.
  *
  * **Re-design (ADR-143).** On Analyze the six tools after it stand in one group of the tool row, "Re-design ›", whose
  * label opens the Re-design page (`/project/[id]/redesign`). That page is not a tool: it passes `place="redesign"`,
@@ -149,7 +154,7 @@ export default function StageHeader({
    * (defaults to `stage`), and the base of the links (`/demo` for the demo; the project otherwise).
    */
   tools?: { steps: RailStep[]; current?: PhaseKey; base?: string };
-  /** One quiet line at the end of the tool row — the soft gate of Analyze, Business (plan AB-2, mockup state 3). */
+  /** One quiet line under the tool row (not pinned with it) — the soft gate of Analyze, Business (plan AB-2, mockup state 3). */
   toolsNote?: React.ReactNode;
   /** Kept for the callers of ADR-099; the family's tool row is always one row. */
   toolsCompact?: boolean;
@@ -237,39 +242,50 @@ export default function StageHeader({
   // again for the "Decide ›" group (flaky workspace-toolbar.spec.ts:298 on run 47145090449, Playwright review 13.12.2026).
   const journeyNextKey: PhaseKey | null = journey === null ? null : wayKey && wayKey !== 'decide' ? wayKey : null;
   const decideNext = wayKey === 'decide';
-  // The slim head (M1): shown once the title has passed half under the shell bar. Read on every scroll of the document or
-  // of a scrolling container, once per frame.
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const [slim, setSlim] = useState(false);
+  // The pinned head (3.6.2): its height goes to `--cc-stage-pin` on the root, for the "On this page" bar and the scroll
+  // padding; `data-stuck` on the tool row draws its rule once the page runs under it. Read on every scroll of the
+  // document and on every change of size, once per frame.
+  const pinRef = useRef<HTMLDivElement>(null);
+  const toolRowRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
+    const root = document.documentElement;
     let frame = 0;
     const read = () => {
       frame = 0;
-      const el = titleRef.current;
-      if (!el) return;
-      // Half of the title under the shell bar: what is left of it no longer reads as the page's name.
-      const r = el.getBoundingClientRect();
-      setSlim((r.top + r.bottom) / 2 < SHELL_BAR_PX);
+      const wrap = pinRef.current;
+      const row = toolRowRef.current;
+      if (!wrap) return;
+      // Above 640 px the wrapper sticks (head row and tool row); below it the wrapper is `contents` and the tool row
+      // sticks alone.
+      const wrapSticks = getComputedStyle(wrap).position === 'sticky';
+      const pinned = wrapSticks ? wrap : row;
+      const height = pinned ? pinned.getBoundingClientRect().height : 0;
+      root.style.setProperty('--cc-stage-pin', `${Math.round(height)}px`);
+      setStuck(Boolean(pinned) && window.scrollY > 0 && pinned!.getBoundingClientRect().top <= SHELL_BAR_PX + 1);
     };
-    const onScroll = () => {
+    const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(read);
     };
     read();
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    if (pinRef.current) observer?.observe(pinRef.current);
+    if (toolRowRef.current) observer?.observe(toolRowRef.current);
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
-      document.removeEventListener('scroll', onScroll, { capture: true });
-      window.removeEventListener('resize', onScroll);
+      observer?.disconnect();
+      document.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+      root.style.removeProperty('--cc-stage-pin');
     };
   }, []);
-  const viewLabel = mode === 'switch' ? VIEW_LABELS[stageViewOf(search)] : null;
   // The lead (Q2): the page's own, else the tool's.
   const lead = children ?? (onRedesign ? null : toolCurrent ? TOOL_LEADS[toolCurrent] : null);
   // "From the engine" once for the page (Q5): on every tool and on Re-design.
   const pageProvenance = Boolean(eyebrowTool) || onRedesign;
-  const slimBack = back.kind === 'link' && back.origin ? { href: back.origin.href, label: back.origin.label } : way.kind === 'link' ? { href: way.href, label: way.place } : null;
 
   const group: ToolGroup | null =
     // The same row on every tool (journey review 26.11.2026, Q7): the six tools after Analyze always stand in the group.
@@ -280,50 +296,15 @@ export default function StageHeader({
 
   return (
     <>
-    {/* The slim head (M1): a sticky line of no height of its own, so it takes no room in the page; its bar hangs from
-        it under the shell bar while the title is out of view. Before the header, so it is already stuck when it shows —
-        after it, it would show at its place in the flow, over the lead. Hidden, it is `inert`: not in the tab order,
-        not read. */}
-    <div className="cc-no-print sticky top-14 z-cc-sticky h-0">
+    {/* `contents`: the header draws no box of its own, so the pinned rows below stick for the whole page (see 4.). */}
+    <header data-stage-header={stage ?? ''} data-family-header="" className={`contents ${centred ? 'text-center' : ''}`}>
       <div
-        data-stage-head-slim=""
-        data-shown={slim ? 'true' : 'false'}
-        aria-hidden={slim ? undefined : true}
-        inert={!slim}
-        className={`flex h-11 items-center gap-2 rounded-b-cc-card border border-t-0 border-cc-line bg-cc-surface pr-3 pl-1 shadow-[var(--cc-shadow-strip)] transition-opacity duration-150 motion-reduce:transition-none ${slim ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        ref={pinRef}
+        data-stage-head-pin=""
+        className="cc-no-print z-cc-sticky bg-cc-page max-sm:contents sm:sticky sm:top-14"
       >
-        {slimBack ? (
-          <Link
-            href={slimBack.href}
-            data-stage-head-slim-back=""
-            aria-label={`Back to ${slimBack.label}`}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-cc-ink-muted no-underline hover:text-cc-ink"
-          >
-            <ChevronLeft size={16} aria-hidden={true} />
-          </Link>
-        ) : null}
-        {eyebrowTool || onRedesign ? (
-          <span data-stage-head-slim-tool="" className="inline-flex shrink-0 items-center gap-2 cc-text-cell font-semibold text-cc-ink-muted max-sm:hidden">
-            <span aria-hidden="true" className="inline-flex shrink-0 [&>svg]:size-4">
-              {icon ?? (ToolIcon ? <ToolIcon size={16} /> : null)}
-            </span>
-            {onRedesign ? REDESIGN_LABEL : eyebrowTool}
-            <span aria-hidden="true">·</span>
-          </span>
-        ) : null}
-        <span data-stage-head-slim-title="" className="min-w-0 flex-1 truncate text-[15px] leading-5 font-bold text-cc-ink">
-          {heading}
-        </span>
-        {viewLabel ? (
-          <span data-stage-head-slim-view="" className="shrink-0 cc-text-meta whitespace-nowrap text-cc-ink-muted">
-            {viewLabel} view
-          </span>
-        ) : null}
-      </div>
-    </div>
-    <header data-stage-header={stage ?? ''} data-family-header="" className={`mt-0 mb-6 ${centred ? 'text-center' : ''}`}>
       {back.kind === 'link' && way.kind === 'link' && (
-        <div data-stage-head-row="" className="cc-no-print flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div data-stage-head-row="" className="cc-no-print flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-2">
           <div className="min-w-0">
             {back.origin ? (
               // A choice made here was asked for elsewhere (`?origin=`, a key of the closed list in
@@ -366,12 +347,13 @@ export default function StageHeader({
         </div>
       )}
 
-      {/* The one next step of the journey, at the foot of the window on every tool after Analyze (journey review
-          26.11.2026, M2). Not on Re-design: that page is the step list and carries the step as its own action. Not on
-          Analyze: there the walk-through leads first and the way on stands in the page (plan AB-4, ADR-099). */}
-      {tools && toolCurrent && toolCurrent !== 'analyze' && !onRedesign && toolBase ? <NextStepBar way={journey} base={toolBase} /> : null}
       {tools && (toolCurrent || onRedesign) && toolBase && (
-        <div data-stage-toolbar=""className="cc-no-print mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div
+          ref={toolRowRef}
+          data-stage-toolbar=""
+          data-stuck={stuck ? 'true' : 'false'}
+          className="cc-no-print z-cc-sticky flex flex-wrap items-center gap-x-4 gap-y-2 bg-cc-page pt-2 pb-2 max-sm:sticky max-sm:top-14"
+        >
           <div className="min-w-0 flex-1 basis-[36rem]">
             <StageToolBar
               steps={tools.steps}
@@ -383,16 +365,22 @@ export default function StageHeader({
               journeyNextKey={journeyNextKey}
             />
           </div>
-          {toolsNote ? (
-            <p data-stage-tools-note="" className="m-0 cc-text-meta font-medium text-cc-ink-muted">
-              {toolsNote}
-            </p>
-          ) : null}
-          {toolsAfter ? <div className="basis-full">{toolsAfter}</div> : null}
         </div>
       )}
+      </div>
+      {/* The one next step of the journey, at the foot of the window on every tool after Analyze (journey review
+          26.11.2026, M2). Not on Re-design: that page is the step list and carries the step as its own action. Not on
+          Analyze: there the walk-through leads first and the way on stands in the page (plan AB-4, ADR-099). */}
+      {tools && toolCurrent && toolCurrent !== 'analyze' && !onRedesign && toolBase ? <NextStepBar way={journey} base={toolBase} /> : null}
+      {/* The soft-gate note stands under the tool row, not in it: pinned, it took a second line of the row on a phone. */}
+      {tools && (toolCurrent || onRedesign) && toolBase && toolsNote ? (
+        <p data-stage-tools-note="" className="m-0 cc-text-meta font-medium text-cc-ink-muted">
+          {toolsNote}
+        </p>
+      ) : null}
+      {toolsAfter ? <div data-stage-tools-after="">{toolsAfter}</div> : null}
 
-      <div className={centred ? 'mt-4' : 'mt-4 flex flex-col gap-4 md:flex-row md:items-start md:justify-between'}>
+      <div data-stage-head-main="" className={centred ? 'mt-2 mb-6' : 'mt-2 mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between'}>
         <div className="min-w-0">
           {(eyebrowTool || onRedesign) && (
             <div className={`flex flex-wrap items-center gap-2 ${centred ? 'justify-center' : ''}`}>
@@ -413,7 +401,7 @@ export default function StageHeader({
 
           {/* A program name without spaces ("Z_SALES_ORDER_CREATOR" until it has a business name) breaks inside itself
               rather than widening a phone's page. */}
-          <h1 data-stage-title className="m-0 mt-1 cc-text-title text-cc-ink text-balance [overflow-wrap:anywhere]" ref={titleRef}>
+          <h1 data-stage-title className="m-0 mt-1 cc-text-title text-cc-ink text-balance [overflow-wrap:anywhere]">
             {heading}
           </h1>
           {programId ? (

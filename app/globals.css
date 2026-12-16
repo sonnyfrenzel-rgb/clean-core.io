@@ -1590,9 +1590,12 @@ html:has([data-next-step-bar]) {
 /* -------------------------------------------------------------
  * The head of a tool, quieter — release 3.5.4 (owner walk-through 26.11.2026)
  *
- * M1. While the slim head stands under the shell bar (`[data-stage-head-slim][data-shown="true"]`, 44 px,
- * `components/StageHeader.tsx`), the "On this page" bar steps down under it instead of sliding beneath it, and the
- * browser's scroll padding takes both strips out of the area it scrolls a focused element into: 56 + 44 + 48 px.
+ * The pinned head (release 3.6.2, replacing the slim line of 3.5.4, M1). The head row and the tool row of a tool stay
+ * under the shell bar (`[data-stage-head-pin]`, `components/StageHeader.tsx`; on a phone the tool row alone), and
+ * their height is on the root as `--cc-stage-pin`. The "On this page" bar steps down under them instead of sliding
+ * beneath them, and the browser's scroll padding takes the shell bar, the pinned rows and the bar out of the area it
+ * scrolls a target or a focused element into. Once the page runs under the pinned rows, a rule and the strip's shadow
+ * close them off (`data-stuck`); nothing changes height, so nothing under them moves.
  *
  * Q5. On a tool the engine is the normal case. The head says "From the engine" once for the page; a block's engine
  * chip — the family's (`data-family-chip="engine"`) or the older vocabulary's *Reconstructed* — is not drawn, unless
@@ -1600,11 +1603,21 @@ html:has([data-next-step-bar]) {
  * popover or a process map's legend explains the vocabulary itself and is always drawn. Scoped to a page that holds a
  * tool's frame, so a drawer or dialog the tool opens through a portal follows the same rule.
  * ------------------------------------------------------------- */
-html:has([data-stage-head-slim][data-shown='true']) [data-page-anchors] {
-  top: 6.25rem;
+:root:has([data-stage-head-pin]) [data-page-anchors],
+:root:has([data-stage-head-pin]) [data-design-group-nav] {
+  top: calc(3.5rem + var(--cc-stage-pin, 0px));
 }
-html:has([data-stage-head-slim][data-shown='true']):has([data-page-anchors]) {
-  scroll-padding-top: 9.5rem;
+html:has([data-stage-head-pin]) {
+  scroll-padding-top: calc(4.5rem + var(--cc-stage-pin, 0px));
+}
+html:has([data-stage-head-pin]):has([data-page-anchors]) {
+  scroll-padding-top: calc(7.5rem + var(--cc-stage-pin, 0px));
+}
+[data-stage-toolbar][data-stuck] {
+  transition: box-shadow 150ms;
+}
+[data-stage-toolbar][data-stuck='true'] {
+  box-shadow: 0 1px 0 var(--cc-line), var(--cc-shadow-strip);
 }
 :where(body:has([data-stage-frame])) :is([data-family-chip='engine'], [data-provenance='reconstructed']):not([data-chip-keep]):not(
     :where([data-cc-why-popover], [data-process-map-legend]) *
