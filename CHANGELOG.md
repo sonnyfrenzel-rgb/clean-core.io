@@ -5,7 +5,10 @@ All notable changes to the Clean-Core.io platform are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v3.6.1] — 2026-12-16
+
+The head of every tool stays in view: the views, the tools and the sections no longer scroll away (owner request and
+acceptance on dev, 16.12.2026).
 
 ### Changed — the head of a tool stays in view
 
@@ -13,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On a phone (below 640 px) only the tool row stays pinned with "On this page", about a fifth of the window rather than a third; on Analyze and Design it starts with the view's name (*Business*, *IT*, *Management*), at no extra height, and only on a phone.
 - The tool row on a phone starts on a whole tool or on the *Re-design ›* group with its dashed border, not in the middle of a word beside "2 of 7", and fades only at the end where more tools wait.
 - The pinned rows and "On this page" stand one step under the shell bar on the layer scale, so the shell's menus (*Ask this case*, the account) open over them.
+- On a phone the current tool stands clear of the fade at the end of the tool row, where more tools wait; under the fade it read as disabled.
 - On Analyze, Business the note *Best after the business walk-through* stands under the tool row instead of at its end.
 - The slim one-line head of 3.5.4 (M1) is retired: the pinned way back and view switch carry what it said. One mechanism in `components/StageHeader.tsx` (the header is `display: contents`; the pinned height is `--cc-stage-pin` on the root). Held by `tests/stage-head-pinned.spec.ts`; `tests/sticky-head-capture.spec.ts` photographs it on request.
 

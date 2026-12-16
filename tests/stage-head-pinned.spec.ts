@@ -61,6 +61,13 @@ async function state(page: Page) {
       viewLabel: rect(document.querySelector('[data-stage-head-view]')),
       viewLabelText: (document.querySelector('[data-stage-head-view]')?.textContent ?? '').trim(),
       // The tool row's left edge: what stands first in the scrolled row is whole, not a word cut by the counter.
+      // The current tool stands clear of the end fade (48 px) while more tools follow it.
+      currentFaded: (() => {
+        const row = document.querySelector('[data-stage-tools-row]') as HTMLElement | null;
+        const here = row?.querySelector('a[aria-current="page"]');
+        if (!row || !here || row.scrollLeft + row.clientWidth >= row.scrollWidth - 1) return false;
+        return here.getBoundingClientRect().right > row.getBoundingClientRect().right - 48 + 1;
+      })(),
       rowCut: (() => {
         const row = document.querySelector('[data-stage-tools-row]') as HTMLElement | null;
         if (!row) return null;
@@ -119,6 +126,7 @@ test.describe('the pinned head, rendered', () => {
           else if (s.row && (s.viewLabel.top < s.row.top || s.viewLabel.bottom > s.row.bottom)) off.push(`${at}: the view label stands outside the tool row`);
         }
         if (width >= 640 && s.viewLabel) off.push(`${at}: the phone's view label is drawn beside the pinned switch`);
+        if (s.currentFaded) off.push(`${at}: the current tool sits under the end fade of the tool row`);
         if (s.rowCut) off.push(`${at}: the tool row starts in the middle of ${s.rowCut} tool(s)`);
         // Never beneath the pinned rows; once stuck, right under them (a bar that starts further down the page on a phone
         // may not have reached its sticky place yet at this scroll).

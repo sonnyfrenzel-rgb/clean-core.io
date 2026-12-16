@@ -564,7 +564,9 @@ function FamilyToolStrip({
       const starts = [0, ...Array.from(row.querySelectorAll('a, [data-stage-tools-group]')).map((el) => Math.max(0, x(el, 'left') - 4))].sort(
         (p, q) => p - q,
       );
-      const clean = starts.find((start) => right - start <= row.clientWidth);
+      // Clear of the end fade (48 px, `cc-fade-end`) while tools follow the current one: a fade over it read as disabled.
+      const room = row.clientWidth - (right < row.scrollWidth - 1 ? 48 : 0);
+      const clean = starts.find((start) => right - start <= room);
       // The last tools: the row cannot scroll far enough for a clean start, so it gets that much room after its end.
       const max = row.scrollWidth - row.clientWidth;
       if (clean !== undefined && clean > max) row.style.paddingRight = `${Math.ceil(clean - max)}px`;
