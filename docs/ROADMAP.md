@@ -1849,6 +1849,14 @@ Scheduling: **critical** immediately as its own patch step before any other work
 | SEC-2026-1155 | medium | P2 | 3.6.1 · security hardening | scheduled |
 | SEC-2026-1156 | medium | P2 | 3.6.1 · security hardening | scheduled |
 | SEC-2026-1157 | low | P3 | 3.6.1 · security hardening | scheduled |
+| SEC-2026-1175 | medium | P2 | own step, needs Sonny's go (with SEC-2026-336/016/073: nonce CSP) | scheduled |
+| SEC-2026-1176 | medium | P2 | 3.6.1 · CI hardening | scheduled |
+| SEC-2026-1177 | medium | P2 | 3.6.1 · engine (version-gated, with SEC-2026-1005) | scheduled |
+| SEC-2026-1181 | low | P3 | 3.6.1 · privacy step | scheduled |
+| SEC-2026-1189 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1190 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1191 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1192 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
 
 **External audit of v3.5.2 (`e952430`), 25.11.2026** — an outside review, not the security agent, so its
 findings carry `EXT-2511-NNN` IDs and are not in the sealed register; the mapping to the report stays
