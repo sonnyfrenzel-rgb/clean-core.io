@@ -45,7 +45,7 @@ export const TOOL_LEADS: Readonly<Record<PhaseKey, string>> = Object.freeze({
 });
 
 /**
- * The height of the shell bar (56 px): where a tool's pinned head stands and counts as stuck (release 3.6.2,
+ * The height of the shell bar (56 px): where a tool's pinned head stands and counts as stuck (release 3.6.1, ADR-148,
  * `components/StageHeader.tsx`).
  */
 export const SHELL_BAR_PX = 56;

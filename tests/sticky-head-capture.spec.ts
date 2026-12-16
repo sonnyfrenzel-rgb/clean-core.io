@@ -4,7 +4,7 @@ import path from 'path';
 import { seedStageProject, signInThroughForm } from './helpers/seed-project';
 
 /**
- * Not a test — a capture run for the pinned head of a tool (release 3.6.2).
+ * Not a test — a capture run for the pinned head of a tool (release 3.6.1, ADR-148).
  *
  * Photographs Analyze (Business, IT), Economics and Documentation at 390, 768, 1024 and 1440 px: at rest, scrolled
  * down, and after a click on a section of "On this page". Viewport pictures, not full-page ones: what is pinned only
@@ -52,6 +52,18 @@ test.describe('pinned head capture', () => {
         await page.evaluate(() => window.scrollTo(0, 1200));
         await page.waitForTimeout(700);
         await page.screenshot({ path: path.join(OUT, `${p.name}-${width}-2scrolled.png`) });
+        // The pinned rows close up, on the narrow widths where they are tightest.
+        if (width < 1000) {
+          await page.screenshot({ path: path.join(OUT, `${p.name}-${width}-2scrolled-head.png`), clip: { x: 0, y: 40, width, height: 200 } });
+          const geometry = await page.evaluate(() =>
+            ['[data-stage-toolbar]', '[data-stage-tools="open"]', '[data-stage-tools-position]', '[data-stage-tools-row]', '[data-stage-tools-group]', '[data-stage-tools-group-open]', 'a[aria-current="page"]', '[data-stage-head-view]'].map((sel) => {
+              const el = document.querySelector(sel) as HTMLElement | null;
+              const r = el?.getBoundingClientRect();
+              return { sel, rect: r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null, scrollLeft: el?.scrollLeft };
+            }),
+          );
+          fs.writeFileSync(path.join(OUT, `${p.name}-${width}-geometry.json`), JSON.stringify(geometry, null, 1));
+        }
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.waitForTimeout(400);
         const links = page.locator('[data-page-anchors] a[href^="#"]');

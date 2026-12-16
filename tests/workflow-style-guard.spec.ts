@@ -348,7 +348,7 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
         return {
           left: b.left, width: b.width, frameLeft: f.left, frameWidth: f.width, height: b.height,
           position: s.position, top: s.top, text: bar.textContent || '', missing, targets,
-          // Since 3.6.2 the bar sticks under the tool's pinned head: 56 px of shell bar and `--cc-stage-pin`.
+          // Since 3.6.1 the bar sticks under the tool's pinned head: 56 px of shell bar and `--cc-stage-pin`.
           pin: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cc-stage-pin')) || 0,
           aboveAll: tops.every((top) => top >= b.bottom - 1),
         };
@@ -368,7 +368,7 @@ test.describe('the "On this page" bar stands in the same place on every tool', (
       if (last) {
         await page.evaluate((id) => document.getElementById(id)?.scrollIntoView({ block: 'start' }), last);
         await page.waitForTimeout(300);
-        // Since 3.6.2 the tool's head row and tool row stay under the shell bar (`[data-stage-head-pin]`, replacing the
+        // Since 3.6.1 the tool's head row and tool row stay under the shell bar (`[data-stage-head-pin]`, replacing the
         // slim head of 3.5.4), and the bar right under them. Both strips are measured, so neither can drift alone.
         const at = await page.evaluate(() => {
           const pin = document.querySelector('[data-stage-head-pin]') as HTMLElement | null;

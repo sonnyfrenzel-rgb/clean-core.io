@@ -4,7 +4,7 @@ import path from 'path';
 import { seedStageProject, signInThroughForm } from './helpers/seed-project';
 
 /**
- * The head of a tool stays in view while the page scrolls (release 3.6.2, owner request 16.12.2026: "the rows with
+ * The head of a tool stays in view while the page scrolls (release 3.6.1, ADR-148, owner request 16.12.2026: "the rows with
  * the views, the tools and the tool sections should scroll along").
  *
  * One mechanism for every tool, in `components/StageHeader.tsx`: the head row (way back, view switch or one-page note,
@@ -15,11 +15,13 @@ import { seedStageProject, signInThroughForm } from './helpers/seed-project';
  *   - scrolled down, the pinned rows stand right under the shell bar (top 56 px), the tool row is in view and marked
  *     stuck, and the view switch is in view where the tool has one (not on a phone);
  *   - the "On this page" bar stands right under the pinned rows, not under them;
+ *   - on a phone the pinned tool row starts with the view's name on the tools with views, never beside the pinned switch;
+ *   - the tool row starts on a whole tool or group, not in the middle of one beside "2 of 7";
  *   - a click on a section of the bar lands the section below the bar, not beneath it.
  */
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.resolve(ROOT, rel), 'utf8');
-const TOOLS = ['analyze?view=business', 'analyze?view=it', 'tco', 'design', 'transformation', 'documentation', 'testing', 'delivery'];
+const TOOLS = ['analyze?view=business', 'analyze?view=it', 'analyze?view=management', 'tco', 'design', 'transformation', 'documentation', 'testing', 'delivery'];
 const SHELL = 56;
 
 test.describe('the pinned head, by its source', () => {
@@ -56,6 +58,18 @@ async function state(page: Page) {
       row: rect(row),
       stuck: row?.getAttribute('data-stuck') ?? null,
       viewSwitch: rect(document.querySelector('[data-stage-view-switch]')),
+      viewLabel: rect(document.querySelector('[data-stage-head-view]')),
+      viewLabelText: (document.querySelector('[data-stage-head-view]')?.textContent ?? '').trim(),
+      // The tool row's left edge: what stands first in the scrolled row is whole, not a word cut by the counter.
+      rowCut: (() => {
+        const row = document.querySelector('[data-stage-tools-row]') as HTMLElement | null;
+        if (!row) return null;
+        const r = row.getBoundingClientRect();
+        const cut = Array.from(row.querySelectorAll('a, [data-stage-tools-group]'))
+          .map((el) => el.getBoundingClientRect())
+          .filter((b) => b.left < r.left - 0.5 && b.right > r.left + 0.5 && b.right - b.left < 300);
+        return cut.length;
+      })(),
       anchors: rect(document.querySelector('[data-page-anchors]')),
       pinVar: getComputedStyle(document.documentElement).getPropertyValue('--cc-stage-pin').trim(),
       scrollY: window.scrollY,
@@ -96,6 +110,16 @@ test.describe('the pinned head, rendered', () => {
         if (!s.row || s.row.top < SHELL - 1 || s.row.bottom > (width < 600 ? 140 : 200)) off.push(`${at}: scrolled, the tool row is at ${JSON.stringify(s.row)}`);
         if (s.pinned && Math.abs(s.pinned.bottom - SHELL - parseInt(s.pinVar, 10)) > 1) off.push(`${at}: --cc-stage-pin ${s.pinVar} is not the pinned height ${s.pinned.bottom - s.pinned.top}`);
         if (width >= 640 && tool.startsWith('analyze') && (!s.viewSwitch || s.viewSwitch.top < SHELL - 1)) off.push(`${at}: scrolled, the view switch is out of view`);
+        // On a phone the pinned tool row names the view on the tools that have views; above 640 px the switch does, and
+        // the label is not drawn (never twice).
+        const view = /view=(\w+)/.exec(tool)?.[1];
+        if (width < 640 && tool.startsWith('analyze')) {
+          const want = { business: 'Business', it: 'IT', management: 'Management' }[view ?? 'business'];
+          if (!s.viewLabel || s.viewLabelText !== want) off.push(`${at}: scrolled, the tool row says "${s.viewLabelText}", wants "${want}"`);
+          else if (s.row && (s.viewLabel.top < s.row.top || s.viewLabel.bottom > s.row.bottom)) off.push(`${at}: the view label stands outside the tool row`);
+        }
+        if (width >= 640 && s.viewLabel) off.push(`${at}: the phone's view label is drawn beside the pinned switch`);
+        if (s.rowCut) off.push(`${at}: the tool row starts in the middle of ${s.rowCut} tool(s)`);
         // Never beneath the pinned rows; once stuck, right under them (a bar that starts further down the page on a phone
         // may not have reached its sticky place yet at this scroll).
         if (s.anchors && s.pinned && s.anchors.top < s.pinned.bottom - 1.5) off.push(`${at}: scrolled, "On this page" is at y=${s.anchors.top}, under the pinned head ending at ${s.pinned.bottom}`);

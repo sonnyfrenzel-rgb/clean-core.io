@@ -41,7 +41,7 @@ for (const stage of ['documentation', 'testing']) {
  */
 const SHELL_BAR = 'header.sticky';
 const ANCHOR_BAR = '[data-page-anchors]';
-/** The pinned head of a tool — its head row and tool row under the shell bar (release 3.6.2); the anchor bar steps under it. */
+/** The pinned head of a tool — its head row and tool row under the shell bar (release 3.6.1, ADR-148); the anchor bar steps under it. */
 const PINNED_HEAD = '[data-stage-head-pin]';
 
 /** Two frames, so a scroll's re-render (the level panel is placed from its chip) has landed. */

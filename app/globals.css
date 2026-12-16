@@ -1590,7 +1590,7 @@ html:has([data-next-step-bar]) {
 /* -------------------------------------------------------------
  * The head of a tool, quieter — release 3.5.4 (owner walk-through 26.11.2026)
  *
- * The pinned head (release 3.6.2, replacing the slim line of 3.5.4, M1). The head row and the tool row of a tool stay
+ * The pinned head (release 3.6.1, ADR-148, replacing the slim line of 3.5.4, M1). The head row and the tool row of a tool stay
  * under the shell bar (`[data-stage-head-pin]`, `components/StageHeader.tsx`; on a phone the tool row alone), and
  * their height is on the root as `--cc-stage-pin`. The "On this page" bar steps down under them instead of sliding
  * beneath them, and the browser's scroll padding takes the shell bar, the pinned rows and the bar out of the area it
@@ -1615,6 +1615,11 @@ html:has([data-stage-head-pin]):has([data-page-anchors]) {
 }
 [data-stage-toolbar][data-stuck] {
   transition: box-shadow 150ms;
+}
+/* One step under the shell bar on the layer scale: the shell's menus (Ask this case, the account) open over the pinned
+   rows and the bar under them, never beneath them. Still above the page's content and its popovers. */
+:root:has([data-stage-head-pin]) :is([data-stage-head-pin], [data-stage-toolbar], [data-page-anchors], [data-design-group-nav]) {
+  z-index: calc(var(--cc-z-sticky) - 1);
 }
 [data-stage-toolbar][data-stuck='true'] {
   box-shadow: 0 1px 0 var(--cc-line), var(--cc-shadow-strip);

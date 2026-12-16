@@ -547,12 +547,36 @@ function FamilyToolStrip({
       const more = row.scrollWidth - row.clientWidth > 1;
       setEdges({ start: more && row.scrollLeft > 1, end: more && row.scrollLeft + row.clientWidth < row.scrollWidth - 1 });
     };
-    // The current tool in view: on a phone the row starts scrolled to it, not to Analyze.
-    const here = row.querySelector<HTMLElement>('a[aria-current="page"]');
-    if (here && row.scrollWidth > row.clientWidth) {
-      const left = here.offsetLeft - row.offsetLeft - 16;
-      row.scrollLeft = Math.max(0, left);
-    }
+    // The current tool in view: on a phone the row starts scrolled to it, not to Analyze. The row's left edge lands on a
+    // clean boundary — the start of the row, of the "Re-design ›" group (its dashed border whole) or of a tool — the
+    // furthest left that still shows the current tool whole; never in the middle of a word next to "2 of 7". Placed
+    // again while the tools change size (the "Next" tag arrives once the way on is read, the fonts load), until the
+    // reader moves the row themselves.
+    let touched = false;
+    const place = () => {
+      const here = row.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (touched || !here) return;
+      row.style.paddingRight = '';
+      if (row.scrollWidth <= row.clientWidth) return;
+      const box = row.getBoundingClientRect();
+      const x = (el: Element, side: 'left' | 'right') => el.getBoundingClientRect()[side] - box.left + row.scrollLeft;
+      const right = x(here, 'right');
+      const starts = [0, ...Array.from(row.querySelectorAll('a, [data-stage-tools-group]')).map((el) => Math.max(0, x(el, 'left') - 4))].sort(
+        (p, q) => p - q,
+      );
+      const clean = starts.find((start) => right - start <= row.clientWidth);
+      // The last tools: the row cannot scroll far enough for a clean start, so it gets that much room after its end.
+      const max = row.scrollWidth - row.clientWidth;
+      if (clean !== undefined && clean > max) row.style.paddingRight = `${Math.ceil(clean - max)}px`;
+      row.scrollLeft = clean ?? Math.max(0, x(here, 'left') - 4);
+    };
+    const touch = () => {
+      touched = true;
+    };
+    place();
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => place());
+    row.querySelectorAll('a, [data-stage-tools-group]').forEach((el) => sizes?.observe(el));
+    for (const kind of ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const) row.addEventListener(kind, touch, { passive: true });
     read();
     row.addEventListener('scroll', read, { passive: true });
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
@@ -560,10 +584,14 @@ function FamilyToolStrip({
     return () => {
       row.removeEventListener('scroll', read);
       observer?.disconnect();
+      sizes?.disconnect();
+      for (const kind of ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const) row.removeEventListener(kind, touch);
     };
   }, [current]);
-  // The fade is a utility of `app/globals.css` (`cc-fade-*`): no colour or gradient literal in a component.
-  const fade = edges.start && edges.end ? 'cc-fade-both' : edges.end ? 'cc-fade-end' : edges.start ? 'cc-fade-start' : undefined;
+  // The fade is a utility of `app/globals.css` (`cc-fade-*`): no colour or gradient literal in a component. Only at the
+  // end where more tools wait: the row starts on a clean boundary and "2 of 7" says where the reader is, and a fade at
+  // the start greyed out the tool beside the counter until it read as cut off (owner, 16.12.2026).
+  const fade = edges.end ? 'cc-fade-end' : undefined;
   return (
     <nav data-stage-tools="open" aria-label={wt('tools.label')} className="cc-no-print flex min-w-0 items-center gap-2">
       <span aria-hidden={true} className="shrink-0 cc-text-label text-cc-ink-muted max-sm:hidden">

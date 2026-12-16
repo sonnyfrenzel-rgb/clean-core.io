@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed — the head of a tool stays in view
 
-- Scrolling down a tool no longer takes the views, the tools and the sections out of view (owner request 16.12.2026). The head row — the way back, the Business | IT | Management switch or *One page for all three views*, *Invite to view* — and the tool row stay pinned under the shell bar on every tool, the title block scrolls away under them, and "On this page" sticks right under them. On a phone (below 640 px) only the tool row stays pinned with "On this page", so the pinned rows take about a fifth of the window, not a third. One mechanism in `components/StageHeader.tsx` (the header is `display: contents`, the pinned height is `--cc-stage-pin` on the root); a section clicked in "On this page" lands below the bar, and the bar marks the section being read below the pinned rows. It replaces the slim one-line head of 3.5.4 (M1). Held by `tests/stage-head-pinned.spec.ts`; `tests/sticky-head-capture.spec.ts` photographs it on request.
+- Scrolling down a tool no longer takes the views, the tools and the sections out of view (owner request and decisions 16.12.2026, ADR-148). The head row — the way back with the program's name, the Business | IT | Management switch or *One page for all three views*, *Invite to view* — and the tool row stay pinned under the shell bar on every tool, the title block scrolls away under them, and "On this page" sticks right under them; a section clicked there lands below the bar, and the bar marks the section being read below the pinned rows.
+- On a phone (below 640 px) only the tool row stays pinned with "On this page", about a fifth of the window rather than a third; on Analyze and Design it starts with the view's name (*Business*, *IT*, *Management*), at no extra height, and only on a phone.
+- The tool row on a phone starts on a whole tool or on the *Re-design ›* group with its dashed border, not in the middle of a word beside "2 of 7", and fades only at the end where more tools wait.
+- The pinned rows and "On this page" stand one step under the shell bar on the layer scale, so the shell's menus (*Ask this case*, the account) open over them.
+- On Analyze, Business the note *Best after the business walk-through* stands under the tool row instead of at its end.
+- The slim one-line head of 3.5.4 (M1) is retired: the pinned way back and view switch carry what it said. One mechanism in `components/StageHeader.tsx` (the header is `display: contents`; the pinned height is `--cc-stage-pin` on the root). Held by `tests/stage-head-pinned.spec.ts`; `tests/sticky-head-capture.spec.ts` photographs it on request.
 
 ## [v3.6.0] — 2026-12-14
 

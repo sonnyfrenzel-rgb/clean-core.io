@@ -33,6 +33,8 @@ import StageViewSwitch from '@/components/StageViewSwitch';
 const InviteToView = dynamic(() => import('@/components/family/InviteToView'));
 import { useLocationSearch } from '@/lib/location-search';
 import { familyTitleOf } from '@/lib/family-title';
+import { stageViewOf } from '@/lib/location-search';
+import { VIEW_LABELS } from '@/lib/workspace-model';
 import { familyViewMode, ONE_PAGE_NOTE, SHELL_BAR_PX, TOOL_LEADS } from '@/lib/family-frame';
 import FamilyChip from '@/components/family/FamilyChip';
 
@@ -62,10 +64,11 @@ import FamilyChip from '@/components/family/FamilyChip';
  *    **Every tool has its lead** (release 3.5.4, Q2): the page's own, else the tool's from `TOOL_LEADS`.
  *    **"From the engine" once per page** (release 3.5.4, Q5): beside the eyebrow, for everything on the page that no
  *    chip of its own says otherwise about; a block shows a chip only where it departs (`FamilyChip`).
- * 4. **The pinned head** (release 3.6.2, owner request 16.12.2026: "the rows with the views, the tools and the tool
+ * 4. **The pinned head** (release 3.6.1, ADR-148, owner request 16.12.2026: "the rows with the views, the tools and the tool
  *    sections should scroll along"). The head row and the tool row stay under the shell bar while the page scrolls;
  *    the title block scrolls away under them. On a phone (below 640 px) only the tool row stays — the way back, the
- *    view switch and *Invite to view* take two or three rows there, and pinned they would cover a third of the window.
+ *    view switch and *Invite to view* take two or three rows there, and pinned they would cover a third of the window;
+ *    on the tools with views the tool row then starts with the view's name (owner decision 16.12.2026).
  *    The "On this page" bar stands right under whatever is pinned: the pinned height is written to `--cc-stage-pin`
  *    on the root, which the bar's `top` and the browser's scroll padding read (`app/globals.css`). It replaces the
  *    slim line of release 3.5.4 (M1), which said the program's name but not the tools.
@@ -242,7 +245,7 @@ export default function StageHeader({
   // again for the "Decide ›" group (flaky workspace-toolbar.spec.ts:298 on run 47145090449, Playwright review 13.12.2026).
   const journeyNextKey: PhaseKey | null = journey === null ? null : wayKey && wayKey !== 'decide' ? wayKey : null;
   const decideNext = wayKey === 'decide';
-  // The pinned head (3.6.2): its height goes to `--cc-stage-pin` on the root, for the "On this page" bar and the scroll
+  // The pinned head (3.6.1, ADR-148): its height goes to `--cc-stage-pin` on the root, for the "On this page" bar and the scroll
   // padding; `data-stuck` on the tool row draws its rule once the page runs under it. Read on every scroll of the
   // document and on every change of size, once per frame.
   const pinRef = useRef<HTMLDivElement>(null);
@@ -352,8 +355,18 @@ export default function StageHeader({
           ref={toolRowRef}
           data-stage-toolbar=""
           data-stuck={stuck ? 'true' : 'false'}
-          className="cc-no-print z-cc-sticky flex flex-wrap items-center gap-x-4 gap-y-2 bg-cc-page pt-2 pb-2 max-sm:sticky max-sm:top-14"
+          className="cc-no-print z-cc-sticky flex flex-wrap items-center gap-x-4 gap-y-2 bg-cc-page pt-2 pb-2 max-sm:sticky max-sm:top-14 max-sm:flex-nowrap max-sm:gap-x-2"
         >
+          {/* On a phone the view switch scrolls away with the head row; the pinned tool row still says the view it is
+              read in (owner decision 16.12.2026). Above 640 px the switch itself is pinned, so the label is not drawn. */}
+          {mode === 'switch' ? (
+            <span
+              data-stage-head-view={stageViewOf(search)}
+              className="shrink-0 border-r border-cc-line pr-2 cc-text-meta font-semibold whitespace-nowrap text-cc-ink sm:hidden"
+            >
+              {VIEW_LABELS[stageViewOf(search)]}
+            </span>
+          ) : null}
           <div className="min-w-0 flex-1 basis-[36rem]">
             <StageToolBar
               steps={tools.steps}

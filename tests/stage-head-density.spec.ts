@@ -13,7 +13,7 @@ import { PHASES } from '../lib/workflow-steps';
  * and a phone width:
  *
  *   - **M1** at rest the head stays within a height bound. Scrolled, the head row and the tool row stay under the
- *     shell bar since 3.6.2 (the slim line of 3.5.4 retired with it); `tests/stage-head-pinned.spec.ts` measures that,
+ *     shell bar since 3.6.1 (ADR-148; the slim line of 3.5.4 retired with it); `tests/stage-head-pinned.spec.ts` measures that,
  *     this spec only that the tool row is marked stuck scrolled and not at rest.
  *   - **Q4** the legend "done · started · out of date" is not in the page until it is asked for; the toggle at the
  *     end of the tool row opens it.
@@ -59,7 +59,7 @@ async function measure(page: Page) {
       const s = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
     };
-    // The header is `display: contents` since 3.6.2 (its rows stick for the whole page): the head is measured from its
+    // The header is `display: contents` since 3.6.1 (ADR-148; its rows stick for the whole page): the head is measured from its
     // first row to the foot of its title block.
     const rows = Array.from(document.querySelectorAll('[data-family-header] [data-stage-head-row], [data-family-header] [data-stage-toolbar], [data-family-header] [data-stage-head-main]'))
       .map((el) => el.getBoundingClientRect())
@@ -118,7 +118,7 @@ test.describe('the head of a tool, rendered', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-tools-legend]')).toHaveCount(0);
 
-        // M1 since 3.6.2: scrolled, the head stays — the tool row marked stuck — and back at the top it lets go.
+        // M1 since 3.6.1 (ADR-148): scrolled, the head stays — the tool row marked stuck — and back at the top it lets go.
         await page.evaluate(() => window.scrollTo(0, 900));
         const scrolled = await page.evaluate(() => window.scrollY);
         if (scrolled > 200) {

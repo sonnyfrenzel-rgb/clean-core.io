@@ -360,7 +360,7 @@ test.describe('one frame for every stage, rendered', () => {
       };
       return {
         frame: box(document.querySelector('[data-stage-frame]')),
-        // The header is `display: contents` since 3.6.2 (its rows stick for the whole page); its block is the title's.
+        // The header is `display: contents` since 3.6.1 (ADR-148; its rows stick for the whole page); its block is the title's.
         header: box(document.querySelector('[data-stage-header] [data-stage-head-main]')),
         back: box(document.querySelector('[data-stage-header] [data-stage-back]')),
         bar: box(document.querySelector('[data-stage-toolbar]')),
