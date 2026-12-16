@@ -81,7 +81,7 @@ async function state(page: Page) {
 test.describe('the pinned head, rendered', () => {
   test.describe.configure({ mode: 'serial' });
 
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 768, 640, 639, 390]) {
     test(`stays in view on every tool at ${width}`, async ({ page }) => {
       test.setTimeout(480 * 1000);
       const acct = await seedStageProject({ prefix: `headpin${width}`, acceptTerms: true, rich: true });
