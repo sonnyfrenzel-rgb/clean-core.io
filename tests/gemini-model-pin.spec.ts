@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { PRODUCT_GEMINI_MODEL, NAMING_GEMINI_MODEL } from '../lib/constants';
 import { modelServable, resolveRequestedModel } from '../lib/gemini-model-choice';
+import { ALLOWED_MODELS, EVALUATION_ONLY_MODELS } from '../lib/gemini-register';
 
 /**
  * One place decides which model the product calls.
@@ -160,6 +161,23 @@ test('a model under evaluation is served only as the deployment\'s product model
   expect(read('lib/gemini-register.ts')).toContain("export const EVALUATION_ONLY_MODELS = new Set(['gemini-4-hydrogen', 'gemini-helium']);");
   expect(route).toContain("import { ALLOWED_MODELS, EVALUATION_ONLY_MODELS } from '@/lib/gemini-register';");
   expect(route).toContain('if (!modelServable(model, productModel(), ALLOWED_MODELS, EVALUATION_ONLY_MODELS)) {');
+});
+
+// QA 886b3839edd8 (v3.7.1): the same decision over the real register, for Helium. The route resolves the client's
+// model first (`resolveRequestedModel`, route.ts:425) and checks it before any stage routing (route.ts:529); a
+// request naming `gemini-helium` keeps that name and is refused, while a request for the product default resolves to
+// the deployment's model and passes — the stage's Helium is chosen only after, server-side, by `planModelCall`.
+test('a client naming gemini-helium is refused over the real register; the product default passes', () => {
+  const deployment = PRODUCT_GEMINI_MODEL;
+  const asked = resolveRequestedModel('gemini-helium', deployment);
+  expect(asked).toBe('gemini-helium');
+  expect(ALLOWED_MODELS.has('gemini-helium')).toBe(true);
+  expect(EVALUATION_ONLY_MODELS.has('gemini-helium')).toBe(true);
+  expect(modelServable(asked, deployment, ALLOWED_MODELS, EVALUATION_ONLY_MODELS)).toBe(false);
+  for (const requested of [undefined, PRODUCT_GEMINI_MODEL]) {
+    const resolved = resolveRequestedModel(requested, deployment);
+    expect(modelServable(resolved, deployment, ALLOWED_MODELS, EVALUATION_ONLY_MODELS)).toBe(true);
+  }
 });
 
 test('the register probe records a 200 without a named model as not answered', async () => {
