@@ -352,7 +352,13 @@ test.describe('Settings', () => {
     // Every provider is listed; one not offered is there but cannot be chosen.
     expect(html.match(/type="radio"/g)).toHaveLength(MODEL_KEY_PROVIDERS.length);
     expect(html).toContain('Anthropic Claude');
+    // On since 23.12.2026: Anthropic is selectable, with no status sentence beside it.
+    expect(offeredKeyProviders()).toContain('anthropic');
     if (offeredKeyProviders().includes('anthropic')) {
+      const radio = /<input[^>]*value="anthropic"[^>]*>/.exec(html)?.[0] ?? '';
+      expect(radio, 'Anthropic is selectable').not.toContain('disabled=""');
+      expect(html).not.toContain('data-own-key-provider-status="anthropic"');
+      expect(html).not.toContain(ANTHROPIC_OWN_KEY_STATUS);
       // The model by the name a reader reads, not its API id — a raw id in a
       // sentence is a machine string (tests/machine-strings-guard.spec.ts).
       expect(html).toContain(OWN_CLAUDE_MODEL_NAME);
@@ -382,7 +388,9 @@ test.describe('Settings', () => {
     expect(ownKeyCallRefusal('anthropic', true)).toBeNull();
     // The product reads the switch's value and nothing else.
     expect(offeredKeyProviders()).toEqual(offeredKeyProviders(ANTHROPIC_OWN_KEY_OFFERED));
-    expect(ANTHROPIC_OWN_KEY_OFFERED).toBe(false);
+    // On since 23.12.2026 (owner decision, way A); off in 3.0.21 until then.
+    expect(ANTHROPIC_OWN_KEY_OFFERED).toBe(true);
+    expect(offeredKeyProviders()).toEqual(['gemini', 'anthropic']);
     const src = read('lib/model-providers.ts');
     expect(src.match(/export const ANTHROPIC_OWN_KEY_OFFERED = (true|false);/g), 'exactly one switch').toHaveLength(1);
     for (const rel of ['app/api/gemini/route.ts', 'app/api/secrets/gemini/route.ts', 'app/api/secrets/gemini/test/route.ts', 'components/settings/OwnKeyProviderChoice.tsx']) {
@@ -390,9 +398,13 @@ test.describe('Settings', () => {
     }
   });
 
-  test('while the own Anthropic key is not enabled, the save and the test route refuse it before anything else', () => {
-    expect(offeredKeyProviders()).not.toContain('anthropic');
-    expect(providerUnavailableReason('anthropic')).toContain(ANTHROPIC_OWN_KEY_STATUS);
+  test('a provider that is not enabled is refused by the save and the test route before anything else', () => {
+    // The switch is on since 23.12.2026, so Anthropic is offered today; the refusal
+    // path stays in the routes for a switch-off (or a provider added later) and is
+    // held here at its source, with the switch's off position passed explicitly.
+    expect(offeredKeyProviders()).toContain('anthropic');
+    expect(providerUnavailableReason('anthropic')).toBeNull();
+    expect(providerUnavailableReason('anthropic', false)).toContain(ANTHROPIC_OWN_KEY_STATUS);
     expect(providerUnavailableReason('gemini')).toBeNull();
     for (const [rel, work] of [
       ['app/api/secrets/gemini/route.ts', 'await testOwnModelKey('],

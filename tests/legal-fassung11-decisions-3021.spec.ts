@@ -90,11 +90,23 @@ test.describe('A1 — what a portfolio reader sees', () => {
   });
 });
 
-test('A2 — the status sentence of the own Claude key in DSE 2, Terms 5.2 and the Trust page', () => {
+// Way A (owner decision 23.12.2026): the own Claude key is switched on while
+// Terms v2.3.0 (5.2) and the privacy policy 1.7 (DSE 2) stay as archived. Their
+// status sentence is conditional and its condition is met; it is replaced in
+// their next regular versions, so these two texts keep it until then (the
+// archive specs hold them to their archived wording). The Trust page is not
+// archived and says the current state at once. Lawyer asked in Vorlage 27.
+test('A2 — the status sentence of the own Claude key stays in DSE 2 and Terms 5.2 (way A); the Trust page says it is offered', () => {
   const de = 'Den eigenen Anthropic-Schlüssel schalten wir frei, sobald die dafür nötigen Funktionen abgenommen sind; bis dahin lässt sich kein Anthropic-Schlüssel hinterlegen, und die Einstellungen zeigen den aktuellen Stand.';
   expect(PRIVACY_DE).toContain(de);
   expect(TERMS_DE).toContain(de);
-  for (const t of [PRIVACY_EN, TERMS_EN, TRUST_EN]) expect(t).toContain(ANTHROPIC_OWN_KEY_STATUS);
+  for (const t of [PRIVACY_EN, TERMS_EN]) expect(t).toContain(ANTHROPIC_OWN_KEY_STATUS);
+  expect(TRUST_EN).not.toContain(ANTHROPIC_OWN_KEY_STATUS);
+  expect(TRUST_EN).not.toContain('(not available yet)');
+  expect(TRUST_EN).toContain(
+    '**Your own Anthropic key.** You can store an own Anthropic key since 23 December 2026; the settings show which providers are currently offered.',
+  );
+  expect(TRUST_EN).not.toContain('Once enabled:');
   expect(TRUST_EN).not.toContain('available once the Additional Agreement is live');
 });
 

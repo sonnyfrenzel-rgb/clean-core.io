@@ -5,6 +5,15 @@ All notable changes to the Clean-Core.io platform are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed — own Claude keys are switched on (way A, 23.12.2026)
+
+- Own Anthropic keys can be stored since 23 December 2026: `ANTHROPIC_OWN_KEY_OFFERED` in `lib/model-providers.ts` is `true` (owner decision 23.12.2026, way A). Settings offers Anthropic Claude beside Google Gemini, the save and key-test routes accept an Anthropic key (still only with the Additional Agreement on Own Model Keys accepted), and the proxy sends a call on an own Claude key to Anthropic, never to the platform key. The model stays Claude Sonnet 5.5 (`claude-sonnet-5-5`). The amended Terms are in effect since 23.12.2026 and the acceptance tests T01, T03 and T08 are confirmed.
+- Terms v2.3.0 (5.2) and the privacy policy 1.7 (section 2) stay as archived. Their status sentence ("We will enable own Anthropic keys once the functions they require have passed acceptance; …") is conditional, its condition is met, and it is replaced in their next regular versions. The lawyer is asked to confirm this in Vorlage 27; production only after her answer and the owner's go.
+- The Trust page, which is not an archived text, says the current state at once: "Your own Anthropic key. You can store an own Anthropic key since 23 December 2026; the settings show which providers are currently offered." (`lib/legal/texts/trust.en.ts`). The register entry `anthropicGoLive` (`lib/legal/open-values.ts`) records way A.
+- Specs pin the switched-on state: `tests/byok-claude.spec.ts`, `tests/byok-3021.spec.ts`, `tests/ask-knowledge-35.spec.ts`, `tests/legal-fassung11-decisions-3021.spec.ts` (status sentence kept in DSE 2 and Terms 5.2, gone from the Trust page); `tests/byok-claude-routes.spec.ts` runs the switched-on proxy paths unconditionally (they were skipped while the switch was off).
+
 ## [v3.6.1] — 2026-12-16
 
 The head of every tool stays in view: the views, the tools and the sections no longer scroll away (owner request and
