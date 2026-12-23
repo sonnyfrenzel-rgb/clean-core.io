@@ -56,7 +56,7 @@ test.describe('the model a stage runs on, named before the click', () => {
     expect(servedGeminiModel('testing', { platformKey: true, env: { GEMINI_MODEL: 'gemini-9-made-up' } })).toBe(PRODUCT_GEMINI_MODEL);
     expect(servedGeminiModel('documentation', { platformKey: true, env: { [STAGE_MODELS_ENV]: 'documentation=gemini-9-made-up' } })).toBe(PRODUCT_GEMINI_MODEL);
     // The evaluation list is unchanged by the move: a client naming the model is still refused by the proxy.
-    expect([...EVALUATION_ONLY_MODELS]).toEqual(['gemini-4-hydrogen']);
+    expect([...EVALUATION_ONLY_MODELS]).toEqual(['gemini-4-hydrogen', 'gemini-helium']);
   });
 
   test('platform key before the route has answered: the line names no model, not the product default', () => {

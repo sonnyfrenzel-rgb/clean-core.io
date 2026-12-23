@@ -69,6 +69,7 @@ const PRICES: Record<string, [number, number]> = {
   'gemini-3.8-flash': [0.75, 3.75],
   'gemini-3.6-flash': [0.75, 3.75],
   'gemini-4-hydrogen': [1.5, 7.5],
+  'gemini-helium': [1.5, 7.5], // list price 23.12.2026, as Hydrogen
   'gemini-3.5-flash-lite': [0.1, 0.4],
 };
 

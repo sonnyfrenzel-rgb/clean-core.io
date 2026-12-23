@@ -85,7 +85,7 @@ if (THINKING_ARG !== 'none' && !LEVELS[THINKING_ARG]) throw new Error(`unknown t
 /** `none` keeps the product's rule for the call (a shape's level, or the provider's default). */
 const THINKING_OVERRIDE: ThinkingConfig | undefined = LEVELS[THINKING_ARG] ? { thinkingLevel: LEVELS[THINKING_ARG] } : undefined;
 
-const PRICES: Record<string, [number, number]> = { 'gemini-3.8-flash': [0.75, 3.75], 'gemini-3.6-flash': [0.75, 3.75], 'gemini-4-hydrogen': [1.5, 7.5] };
+const PRICES: Record<string, [number, number]> = { 'gemini-3.8-flash': [0.75, 3.75], 'gemini-3.6-flash': [0.75, 3.75], 'gemini-4-hydrogen': [1.5, 7.5], 'gemini-helium': [1.5, 7.5] };
 
 function apiKey(): string {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;

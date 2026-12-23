@@ -157,7 +157,7 @@ test('a model under evaluation is served only as the deployment\'s product model
   expect(modelServable('gemini-2.5-flash', 'gemini-3.8-flash', register, evaluation)).toBe(false);
   // The route decides with this function, over its own register and evaluation list.
   const route = read('app/api/gemini/route.ts');
-  expect(read('lib/gemini-register.ts')).toContain("export const EVALUATION_ONLY_MODELS = new Set(['gemini-4-hydrogen']);");
+  expect(read('lib/gemini-register.ts')).toContain("export const EVALUATION_ONLY_MODELS = new Set(['gemini-4-hydrogen', 'gemini-helium']);");
   expect(route).toContain("import { ALLOWED_MODELS, EVALUATION_ONLY_MODELS } from '@/lib/gemini-register';");
   expect(route).toContain('if (!modelServable(model, productModel(), ALLOWED_MODELS, EVALUATION_ONLY_MODELS)) {');
 });

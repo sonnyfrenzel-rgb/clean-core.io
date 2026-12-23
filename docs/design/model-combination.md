@@ -364,3 +364,101 @@ for it (the default) is the slowest and most expensive call measured, and MEDIUM
 **Shipped (owner decision 14.11.2026, "nimm Hydrogen noch mit in 3.1.0").** With release 3.1.0, dev and
 production carry the same list (§3.7): `statements`, `analyze`, `design`, `documentation` on `gemini-4-hydrogen`.
 The separate hotfix 3.0.24 that was to carry the statements stage alone is dropped.
+
+## 6. `gemini-helium`, measured against today's stage models (23.12.2026, learn cases only)
+
+Owner request (Sonny, 23.12.2026): measure `gemini-helium` (released 18.12.2026, adapted from Hydrogen, same list
+price as `gemini-4-hydrogen`, 1.50 $ / 7.50 $ per million tokens; thinking levels minimal to xhigh, default high)
+with the method of §5. **Nothing here changes what the product calls**: Helium is registered as a second
+evaluation-only model (`lib/gemini-register.ts`, `ALLOWED_MODELS` and `EVALUATION_ONLY_MODELS`), no deployment
+names it, and `GEMINI_STAGE_MODELS` in `.github/workflows/deploy.yml` is unchanged. Moving a stage is the owner's
+decision. Raw material (answers, blind judge inputs, verdicts, mappings, ledgers) lives under `scratch/helium/`
+(gitignored).
+
+**What differs from §5.** The holdout was not touched. Both steps ran on **learn cases**: the level on the same 10
+learn cases as Hydrogen's level choice, the A/B on 20 further learn cases drawn by `sha256("helium-2026-12-23:"+id)`
+from `split.json`'s `learn` + `w3_learn` (disjoint from the level cases, 9 of them wave 3). The seven starter
+examples were planned for analyze, design and documentation but were not reached: the harness's spend gate reserves
+each call's worst case, so a capped run stops before its nominal cap (§6.4). The A/B is therefore smaller than §5's
+(14–19 cases per stage) and, being on learn cases, less of a guard against having tuned to the cases; read the
+figures as a direction, not as §5's holdout evidence. Judges as in §5: Claude Opus, two per stage, the same briefs
+(three-way ranking for the level step), the mapping opened after the last verdict. Statements as in §1: path B
+through `weg-b-model.ts`, judged per expected statement.
+
+### 6.1 Availability, schema, output bound
+
+- **Liveness:** `node scripts/check-gemini-register.mjs --write` — all six register entries answered HTTP 200 and
+  were served by the model asked (`gemini-helium` → `modelVersion` `gemini-helium`), recorded in
+  `tests/gemini-register-liveness.json`.
+- **Structured output:** `responseJsonSchema` with an enum, `minItems`, an integer range and
+  `additionalProperties: false` was honoured at MINIMAL and LOW (valid, STOP, 1.7 s). The stage schemas held too:
+  every testing answer (`TESTING_RESPONSE_SCHEMA`) of the run was valid.
+- **Output bound:** the model's metadata (`models.get`) says `outputTokenLimit` 65,536, the same as Hydrogen, input
+  1,048,576. A `maxOutputTokens` above that (65,537, 131,072, 131,073) is accepted without an error, so the API does
+  not say where it clamps; two attempts to provoke a longer answer ended early (RECITATION after 1,039 tokens; a
+  natural stop at 1,487). So the 128 K reading is not confirmed; plan with 65,536, which is the largest stage bound
+  (`STAGE_MAX_OUTPUT_TOKENS`). No answer of the measurement came near it (largest 21,297 tokens, testing at HIGH);
+  no MAX_TOKENS, no failed or rate-limited call in the whole run.
+- `xhigh` is accepted by the API; the harnesses do not offer it and it was not needed.
+
+### 6.2 Thinking level per stage (10 learn cases)
+
+| Stage | MINIMAL | LOW | MEDIUM | HIGH | Chosen |
+|---|---|---|---|---|---|
+| analyze (rank 1 of 3 / mean rank / hard errors) | 1 / 2.6 / 0 | 0 / 2.3 / 0 | **9 / 1.1 / 0** | — | **MEDIUM** (22 s, 0.062 $) |
+| design | 0 / 2.4 / 8 | 3 / 2.1 / 5 | **7 / 1.5 / 7** | — | **MEDIUM** (27 s, 0.063 $) |
+| documentation (business layer) | **6 (+2 tied) / 1.3 / 1** | 1 / 2.5 / 3 | 1 / 2.2 / 1 | — | MINIMAL (4 s, 0.017 $) — then lost the A/B, see 6.3 |
+| testing | 0 / 2.7 / 0 | 1 / 2.2 / 0 | 9 / 1.1 / 0 | see right | **HIGH** = the provider's default |
+| statements (88 expected statements, equal) | **76.1 %** (4.5 % missing, 20 technical) | 71.6 % (1.1 %, 43) | 62.5 % (2.3 %, 44) | — | **MINIMAL** (4 s, 0.014 $) |
+
+Testing repeats Hydrogen's finding (§5): below HIGH almost every test method is a `skip( )` stub — MINIMAL 171 skips
+against 2 assertions over ten suites, LOW 164 : 13, MEDIUM 184 : 25 — and only HIGH writes executable tests (53 skips,
+302 assertions), at 72 s and 0.178 $ a call. HIGH was chosen on that count, not by a judge.
+
+### 6.3 Blind A/B on learn cases
+
+Baseline per stage = what the stage runs on today: Hydrogen MEDIUM for analyze, design, documentation and statements
+(`GEMINI_STAGE_MODELS`), `gemini-3.8-flash` at its default for testing. Cost per call at list price; from 1.1.2027 only
+the product model's price changes (to Hydrogen's), so the Helium and Hydrogen columns are the same both years.
+
+| Stage | Helium level | n | Wins He : base | p | Hard errors He : base | Valid He : base | $/call today He : base | $/call 2027 He : base | p50 s He : base | p90 s He : base | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| analyze | MEDIUM | 15 | 10 : 5 | 0.30 | 2 : 1 | 15 : 15 | 0.070 : 0.076 | same | 24.1 : 27.8 | 29.4 : 31.0 | **no verdict** — better on average, not significant |
+| design | MEDIUM | 17 | **15 : 2** | 0.002 | 9 : 11 | 19 : 17 | 0.065 : 0.071 | same | 30.5 : 33.2 | 35.0 : 38.8 | **go** |
+| documentation (business layer) | MINIMAL | 19 | 5 : 14 | 0.06 | 1 : 5 | 19 : 20 | 0.025 : 0.058 | same | 6.1 : 24.4 | 8.3 : 32.7 | **no-go** |
+| documentation, second run | MEDIUM | 17 | 6 : 11 | 0.33 | 2 : 2 | 17 : 20 | 0.051 : 0.058 | same | 16.9 : 24.4 | 22.5 : 32.7 | **no-go** |
+| statements (213 expected statements) | MINIMAL | 17 | equal 78.9 % : 77.9 % (missing 3.3 : 1.4 %) | — | wrong 4 : 3, forbidden 4 : 2 | 17 : 20 | 0.024 : 0.075 | same | 6.0 : 26.6 | 10.7 : 42.6 | **go on cost and speed** — quality equal |
+| testing | HIGH | 14 | **13 : 1** | 0.002 | 1 : 9 | 14 : 15 | 0.186 : 0.043 | 0.186 : 0.086 | 73.7 : 50.1 | 80.8 : 70.8 | **go on quality, at 4.3× (2027: 2.2×) the cost** — owner decision |
+| transformation (fills) | — | not measured: `stage-bench.ts` does not drive the engine-led fills (§5) | | | | | | | | | **no verdict** |
+
+What the judges saw. *Design:* Helium mapped the program's reads and writes more completely (completeness 4.35
+against 3.41) and invented an API or a rule slightly less often; both models still misread single rules (an inverted
+condition, a cut read as a split), and both argue for side-by-side CAP with needs the code does not show.
+*Documentation:* Hydrogen wins on completeness and readability; Helium at MINIMAL wrote fewer claims and fewer wrong
+ones (1 against 5), at MEDIUM the two were equally correct (2 : 2) and Hydrogen still fuller — the stage stays on
+Hydrogen. *Statements:* per expected statement the two are level; Helium writes fewer technical sentences (118 against
+142), leaves slightly more out, and drew two more forbidden conclusions (4 against 2, one of them shared). *Testing:*
+Helium's suites call the class under test through stubs with expected values from the original code, where Flash's
+were mostly `assert_bound`/`assert_not_initial` tautologies with invented methods and 80–95 % claimed coverage. Both
+still overstate coverage and leave methods as `skip( )`; Helium at HIGH far less.
+
+### 6.4 Spend and what the run left out
+
+Gemini spend **20.30 $** in total, by ledger (`scratch/helium/ledgers/`, `scratch/helium/ledger.jsonl`): probes 0.02,
+level step 8.0, A/B 12.3; cap 25 $. The judges are Claude subagents and cost no Gemini spend. The A/B samples are
+smaller than planned because `SpendGate` reserves every call's worst case (prompt plus the stage's whole output bound
+at list price) before it is sent: with three calls in flight on a 65,536-token stage that is about 1.5 $, so a run
+with a cap under that stops long before it spends it. Runs on such stages need `--parallel 1` or a cap well above
+the intended spend. Plain wording was not measured (a shape of the statements stage, LOW by its shape rule).
+
+### 6.5 Reading for the owner
+
+- **Design → Helium MEDIUM** is the one clear quality gain on the same price and latency (15 : 2).
+- **Statements → Helium MINIMAL** keeps the quality and costs a third (0.024 $ against 0.075 $), 4× faster at the
+  median; the two extra forbidden conclusions are the reason to confirm it on the holdout before moving.
+- **Analyze** may move or stay: Helium was ahead 10 : 5 and 8 % cheaper, not significantly.
+- **Documentation stays on Hydrogen MEDIUM.**
+- **Testing:** Helium HIGH writes markedly better suites than the product model (13 : 1, hard errors 1 against 9), at
+  0.19 $ instead of 0.04 $ a call and 24 s more median — a price decision, not a quality one.
+- Moving a stage means a level row in `MODEL_STAGE_LEVELS` (`lib/model-thinking.ts`, measured above) and the stage in
+  `GEMINI_STAGE_MODELS` (both lanes, `tests/model-combination.spec.ts`); neither is done here.

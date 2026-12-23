@@ -6,31 +6,37 @@
       "httpStatus": 200,
       "answered": true,
       "servedBy": "gemini-3.8-flash",
-      "checkedAt": "2026-11-12"
+      "checkedAt": "2026-12-23"
     },
     "gemini-3.6-flash": {
       "httpStatus": 200,
       "answered": true,
       "servedBy": "gemini-3.6-flash",
-      "checkedAt": "2026-11-12"
+      "checkedAt": "2026-12-23"
     },
     "gemini-4-hydrogen": {
       "httpStatus": 200,
       "answered": true,
       "servedBy": "gemini-4-hydrogen",
-      "checkedAt": "2026-11-12"
+      "checkedAt": "2026-12-23"
+    },
+    "gemini-helium": {
+      "httpStatus": 200,
+      "answered": true,
+      "servedBy": "gemini-helium",
+      "checkedAt": "2026-12-23"
     },
     "gemini-3-flash-preview": {
       "httpStatus": 200,
       "answered": true,
       "servedBy": "gemini-3-flash-preview",
-      "checkedAt": "2026-11-12"
+      "checkedAt": "2026-12-23"
     },
     "gemini-3.5-flash-lite": {
       "httpStatus": 200,
       "answered": true,
       "servedBy": "gemini-3.5-flash-lite",
-      "checkedAt": "2026-11-12"
+      "checkedAt": "2026-12-23"
     }
   }
 }

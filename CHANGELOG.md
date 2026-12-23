@@ -5,6 +5,12 @@ All notable changes to the Clean-Core.io platform are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added — `gemini-helium` under evaluation
+
+- `gemini-helium` is registered as a second evaluation-only model (`lib/gemini-register.ts`; liveness probe 23.12.2026 in `tests/gemini-register-liveness.json`) and measured with the method of the Hydrogen study on learn cases only: design ahead of Hydrogen 15 : 2, statements level at a third of the cost, analyze 10 : 5 (not significant), documentation behind Hydrogen, testing ahead of the product model 13 : 1 at 4.3× the cost (`docs/design/model-combination.md` §6). No stage, deployment or default changes; that is the owner's decision.
+
 ## [v3.6.1] — 2026-12-16
 
 The head of every tool stays in view: the views, the tools and the sections no longer scroll away (owner request and
