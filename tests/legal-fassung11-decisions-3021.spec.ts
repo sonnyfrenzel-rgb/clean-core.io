@@ -104,7 +104,7 @@ test('A2 — the status sentence of the own Claude key stays in DSE 2 and Terms 
   expect(TRUST_EN).not.toContain(ANTHROPIC_OWN_KEY_STATUS);
   expect(TRUST_EN).not.toContain('(not available yet)');
   expect(TRUST_EN).toContain(
-    '**Your own Anthropic key.** You can store an own Anthropic key since 23 December 2026; the settings show which providers are currently offered.',
+    '**Your own Anthropic key.** Since 23 December 2026 you can store your own Anthropic key; the settings show which providers are currently offered.',
   );
   expect(TRUST_EN).not.toContain('Once enabled:');
   expect(TRUST_EN).not.toContain('available once the Additional Agreement is live');
