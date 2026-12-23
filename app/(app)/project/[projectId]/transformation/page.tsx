@@ -1,4 +1,5 @@
 'use client';
+import { OWN_KEY_PROVIDERS_PHRASE } from '@/lib/model-providers';
 import { markedTransformationDraft } from '@/lib/ai-authorship';
 import { APP_VERSION } from '@/lib/version';
 
@@ -2172,7 +2173,7 @@ ${CODE_DRAFT_BUSINESS_RULES}${originalFacts}
                           ? whyNotGenerated ?? 'Use Generate code above to have the model propose it from the signed analysis and the approved design.'
                           : modelAvailability.keyAvailable
                             ? 'Turn the transformation stage back on in Settings to generate it.'
-                            : 'Add your own model key (Google Gemini or Claude) in Settings to generate it.'
+                            : `Add your own model key (${OWN_KEY_PROVIDERS_PHRASE}) in Settings to generate it.`
                       }
                       settingsLink={!modelAvailability.enabled('transformation')}
                     />
