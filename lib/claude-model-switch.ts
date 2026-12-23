@@ -28,7 +28,7 @@
  */
 
 /** **The switch.** `false`: Sonnet 5.5 under ZV-BYOK-1.0. `true`: Sonnet 5.6 under ZV-BYOK-1.1. */
-export const CLAUDE_SONNET_5_6_LIVE = false;
+export const CLAUDE_SONNET_5_6_LIVE = true;
 
 export interface ClaudeGeneration {
   /** The API id the Messages API, the receipt and the legal register name. */

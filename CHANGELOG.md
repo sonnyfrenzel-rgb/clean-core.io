@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — own Claude keys run on Claude Sonnet 5.6, with ZV-BYOK-1.1 (owner decision 23.12.2026)
+
+- `CLAUDE_SONNET_5_6_LIVE` is on: an own Claude key runs `claude-sonnet-5-6`, and only the Additional Agreement ZV-BYOK-1.1 can be accepted (its identifier, language and SHA-256 digest are recorded; 1.0 stays published, no longer acceptable). Lawyer's statement 27c (F4, F5): 1.1 takes effect today without notice period because nobody on production accepted 1.0; clause 4 in her wording (another generally available Claude model only without change of recipient, region, kind of data and price per token; otherwise two weeks' notice).
+- A.3 of 1.1 names the next version for a further provider as ZV-BYOK-1.2 (in 1.0 it named 1.1, the identifier this version now carries); identifier sequence only, put to the lawyer with Anlage 27a. Digests re-archived.
+- Verified with real calls (owner's key, 23.12.2026): the exact request body against `claude-sonnet-5-5` and `claude-sonnet-5-6` — small schema, the Transformation schema and the schema-less JSON path, effort medium and high — every answer 200, `inference_geo` `us`, valid JSON.
+
 ### Prepared — Claude Sonnet 5.6 for own Claude keys, behind one switch (owner instruction 23.12.2026)
 
 - One constant, `CLAUDE_SONNET_5_6_LIVE` in `lib/claude-model-switch.ts` (off), moves the model of an own Claude key

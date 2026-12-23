@@ -68,12 +68,12 @@ export const ARCHIVED_BYOK_ADDENDUM_VERSIONS: readonly ArchivedAddendumVersion[]
       {
         lang: 'en',
         file: 'docs/byok-addendum/ZV-BYOK-1.1.md',
-        sha256: '6c14c6e9d8446b160baff9124987c3cad7ee31d6051fd32d3619de900e2b7240',
+        sha256: '2abe0a5b8181cddb6d8e45bb8be055ff7fe4f7e7157d30ea41fd8d7bc9f6b120',
       },
       {
         lang: 'de',
         file: 'docs/byok-addendum/ZV-BYOK-1.1.de.md',
-        sha256: '3f98fe1bc946d666ecc735b1ca2b8d2a6a0c527c7454dbf258595b2deda34e4e',
+        sha256: '1d2892ea91c6f6930f85a9f546c19f560b43e0136484968b2d5b06f3d1a15617',
       },
     ],
   },
