@@ -31,6 +31,11 @@
       "digest": "6ada08d7549184e4115d522442a61edca854be7672e990853f4b0379e682e10b",
       "commit": "46bb6f6e",
       "captured": "2026-12-03"
+    },
+    "v3.7.1": {
+      "digest": "dae5b9229afeb71ff08641910236fa5c0adf689bf7501c29f4d61c6fc005031d",
+      "commit": "86e1c128",
+      "captured": "2026-12-23"
     }
   }
 }
