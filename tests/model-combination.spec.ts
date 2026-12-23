@@ -129,20 +129,30 @@ test.describe('the model per stage, as the deployment sets it (13.11.2026)', () 
     const dev = ctx.slice(ctx.indexOf('dev)'), ctx.indexOf('*)', ctx.indexOf('dev)')));
     expect(main).toMatch(/echo "gemini_stage_models=.*" >> "\$GITHUB_OUTPUT"/);
     expect(dev).toMatch(/echo "gemini_stage_models=.*" >> "\$GITHUB_OUTPUT"/);
-    // Production names exactly the stages the owner approved (14.11.2026, with 3.1.0), and dev the same list.
+    // Production names exactly the stages the owner approved, and dev the same list: owner decision 23.12.2026
+    // (docs/design/model-combination.md §7) — analyze, statements, design and testing on gemini-helium, measured
+    // on learn cases (§6); documentation stays on gemini-4-hydrogen (14.11.2026, §5).
     const valueOf = (lane: string) => /echo "gemini_stage_models=(.*)" >> "\$GITHUB_OUTPUT"/.exec(lane)?.[1] ?? null;
-    const APPROVED = 'statements=gemini-4-hydrogen,analyze=gemini-4-hydrogen,design=gemini-4-hydrogen,documentation=gemini-4-hydrogen';
+    const APPROVED = 'statements=gemini-helium,analyze=gemini-helium,design=gemini-helium,documentation=gemini-4-hydrogen,testing=gemini-helium';
     expect(valueOf(main)).toBe(APPROVED);
     expect(valueOf(dev)).toBe(APPROVED);
-    // Every entry is a model stage and a registered model; Testing stays on the product model (MEDIUM left
-    // stubs and empty assertions), and so do the stages nobody measured.
-    const register = new Set(['gemini-4-hydrogen']);
+    // Every entry is a model stage and a registered model; transformation stays on the product model by the same
+    // decision (not measured: the harness does not drive the engine-led fills), and naming keeps its own model.
+    const register = new Set(['gemini-4-hydrogen', 'gemini-helium']);
     const parsed = stageModelsOf({ [STAGE_MODELS_ENV]: APPROVED }, register, new Set(MODEL_STAGES));
-    expect([...parsed.keys()]).toEqual(['statements', 'analyze', 'design', 'documentation']);
-    for (const stage of ['testing', 'transformation', 'naming']) expect(parsed.has(stage), stage).toBe(false);
-    // Each stage on Hydrogen has a measured level; none falls back to the provider's default unnoticed.
-    for (const stage of parsed.keys()) {
-      expect(thinkingConfigFor(undefined, {}, { model: 'gemini-4-hydrogen', stage }), stage).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
+    expect([...parsed.entries()]).toEqual([
+      ['statements', 'gemini-helium'], ['analyze', 'gemini-helium'], ['design', 'gemini-helium'],
+      ['documentation', 'gemini-4-hydrogen'], ['testing', 'gemini-helium'],
+    ]);
+    for (const stage of ['transformation', 'naming']) expect(parsed.has(stage), stage).toBe(false);
+    // Each named stage has a measured level for its model; none falls back to the provider's default unnoticed.
+    const MEASURED: Record<string, ThinkingLevel> = {
+      'statements=gemini-helium': ThinkingLevel.MINIMAL, 'analyze=gemini-helium': ThinkingLevel.MEDIUM,
+      'design=gemini-helium': ThinkingLevel.MEDIUM, 'testing=gemini-helium': ThinkingLevel.HIGH,
+      'documentation=gemini-4-hydrogen': ThinkingLevel.MEDIUM,
+    };
+    for (const [stage, model] of parsed) {
+      expect(thinkingConfigFor(undefined, {}, { model, stage }), `${stage}=${model}`).toEqual({ thinkingLevel: MEASURED[`${stage}=${model}`] });
     }
   });
 });
@@ -166,6 +176,17 @@ test.describe('the thinking level per model and stage', () => {
     expect(thinkingConfigFor(undefined)).toBeUndefined();
     expect(thinkingConfigFor('plain-wording', {}, { model: 'gemini-4-hydrogen', stage: 'statements' })).toEqual({ thinkingLevel: ThinkingLevel.LOW });
     expect(thinkingConfigFor('transformation-fill', {}, { model: 'gemini-4-hydrogen', stage: 'transformation' })).toEqual({ thinkingLevel: ThinkingLevel.LOW });
+  });
+
+  test('gemini-helium thinks at the level measured per stage (23.12.2026); the stages it is not given have none', () => {
+    const level = (stage: string, shape?: string) => thinkingConfigFor(shape, {}, { model: 'gemini-helium', stage });
+    expect(level('analyze')).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
+    expect(level('design')).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
+    expect(level('statements')).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
+    expect(level('testing')).toEqual({ thinkingLevel: ThinkingLevel.HIGH });
+    for (const stage of ['documentation', 'transformation', 'naming']) expect(level(stage), stage).toBeUndefined();
+    // A shape rule still wins over the model's level.
+    expect(level('statements', 'plain-wording')).toEqual({ thinkingLevel: ThinkingLevel.LOW });
   });
 
   test('the statements bound is the ceiling the models produce, so thinking cannot eat the sentences', () => {

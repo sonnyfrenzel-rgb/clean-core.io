@@ -1,5 +1,5 @@
 import { ThinkingLevel, type ThinkingConfig } from '@google/genai';
-import { EVALUATION_GEMINI_MODEL } from './constants';
+import { EVALUATION_GEMINI_MODEL, HELIUM_GEMINI_MODEL } from './constants';
 
 /**
  * How much the model thinks before it answers, per answer shape.
@@ -58,6 +58,19 @@ const MODEL_STAGE_LEVELS: Readonly<Record<string, Readonly<Record<string, Thinki
     statements: ThinkingLevel.MEDIUM,
     design: ThinkingLevel.MEDIUM,
     documentation: ThinkingLevel.MEDIUM,
+  },
+  // Owner decision 23.12.2026: analyze, statements, design and testing on Helium (docs/design/model-combination.md
+  // §6, 10 learn cases for the level, then a blind A/B on 14–19 further learn cases; no holdout). Analyze MEDIUM
+  // (9 of 10 first; A/B 10:5 against Hydrogen MEDIUM, p = 0.30); design MEDIUM (7 of 10; A/B 15:2, p = 0.002);
+  // statements MINIMAL (76.1 % equal against 71.6 % LOW and 62.5 % MEDIUM; A/B 78.9 % against 77.9 % for Hydrogen
+  // MEDIUM at a third of the cost); testing HIGH — the provider's default, written out: below it nearly every test
+  // method was a skip( ) stub (MEDIUM 184 skips to 25 assertions over ten suites, HIGH 53 to 302), the same finding
+  // as Hydrogen's. Documentation and transformation are not on Helium, so they have no level here.
+  [HELIUM_GEMINI_MODEL]: {
+    analyze: ThinkingLevel.MEDIUM,
+    statements: ThinkingLevel.MINIMAL,
+    design: ThinkingLevel.MEDIUM,
+    testing: ThinkingLevel.HIGH,
   },
 };
 

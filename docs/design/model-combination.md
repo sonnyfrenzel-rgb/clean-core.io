@@ -369,10 +369,9 @@ The separate hotfix 3.0.24 that was to carry the statements stage alone is dropp
 
 Owner request (Sonny, 23.12.2026): measure `gemini-helium` (released 18.12.2026, adapted from Hydrogen, same list
 price as `gemini-4-hydrogen`, 1.50 $ / 7.50 $ per million tokens; thinking levels minimal to xhigh, default high)
-with the method of §5. **Nothing here changes what the product calls**: Helium is registered as a second
-evaluation-only model (`lib/gemini-register.ts`, `ALLOWED_MODELS` and `EVALUATION_ONLY_MODELS`), no deployment
-names it, and `GEMINI_STAGE_MODELS` in `.github/workflows/deploy.yml` is unchanged. Moving a stage is the owner's
-decision. Raw material (answers, blind judge inputs, verdicts, mappings, ledgers) lives under `scratch/helium/`
+with the method of §5. The measurement itself changed nothing the product calls: Helium is registered as a second
+evaluation-only model (`lib/gemini-register.ts`, `ALLOWED_MODELS` and `EVALUATION_ONLY_MODELS`). What moved after it,
+on the owner's decision the same day, is §7. Raw material (answers, blind judge inputs, verdicts, mappings, ledgers) lives under `scratch/helium/`
 (gitignored).
 
 **What differs from §5.** The holdout was not touched. Both steps ran on **learn cases**: the level on the same 10
@@ -462,3 +461,35 @@ the intended spend. Plain wording was not measured (a shape of the statements st
   0.19 $ instead of 0.04 $ a call and 24 s more median — a price decision, not a quality one.
 - Moving a stage means a level row in `MODEL_STAGE_LEVELS` (`lib/model-thinking.ts`, measured above) and the stage in
   `GEMINI_STAGE_MODELS` (both lanes, `tests/model-combination.spec.ts`); neither is done here.
+
+## 7. Owner decision 23.12.2026: Helium on analyze, statements, design and testing
+
+Owner (Sonny, 23.12.2026), after §6: "stelle alles auf helium um", corrected the same day to *everything except
+documentation and transformation*. Shipped through the pipeline as in §3.7 — dev and production name the same list
+in `env-ctx` of `.github/workflows/deploy.yml`:
+
+`statements=gemini-helium,analyze=gemini-helium,design=gemini-helium,documentation=gemini-4-hydrogen,testing=gemini-helium`
+
+| Stage | Before | Now | Level (`lib/model-thinking.ts`) | Measured (§6) | $/call today: before → now | $/call 2027: before → now |
+|---|---|---|---|---|---|---|
+| analyze | Hydrogen MEDIUM | **Helium** | MEDIUM | yes, A/B 10 : 5 (p = 0.30, no verdict) | 0.076 → 0.070 | 0.076 → 0.070 |
+| statements | Hydrogen MEDIUM | **Helium** | MINIMAL | yes, equal 78.9 % : 77.9 %; forbidden conclusions 4 : 2 | 0.075 → 0.024 | 0.075 → 0.024 |
+| plain wording (shape of statements) | Hydrogen LOW | **Helium** (moves with its stage) | LOW by shape rule | **no** | — | — |
+| design | Hydrogen MEDIUM | **Helium** | MEDIUM | yes, A/B 15 : 2 (p = 0.002) | 0.071 → 0.065 | 0.071 → 0.065 |
+| testing | product model, default | **Helium** | HIGH (the provider's default, written out) | yes, A/B 13 : 1 (p = 0.002), hard errors 1 : 9 | 0.043 → 0.186 (**4.3×**) | 0.086 → 0.186 (2.2×) |
+| documentation | Hydrogen MEDIUM | unchanged, by owner decision | MEDIUM | Helium lost (§6.3) | 0.058 | 0.058 |
+| transformation (fills) | product model, LOW by shape | unchanged, by owner decision | LOW | not measurable with the harness | — | — |
+| naming | `gemini-3.5-flash-lite` | unchanged | — | not measured | — | — |
+
+- **Naming is left as it is.** The mechanism would carry it (`naming` is a `MODEL_STAGES` entry and
+  `servedGeminiModel` lets a stage model win over the naming client's own model), but the naming model was chosen for
+  speed (ADR-025, 2.0 s median, roadmap 17.3) and Helium was not measured on it; it stays a one-entry change once it is.
+- **Testing costs more.** A Testing click makes several calls on the stage; each was measured once (the suite prompt
+  with a stand-in class) at 0.186 $ and 74 s median (p90 81 s, slowest 103 s, far inside the 870 s deadline of
+  `lib/model-deadline.ts`) against 0.043 $ and 50 s on the product model.
+- **What was not measured on Helium:** the holdout (every figure is from learn cases), plain wording, the testing
+  stage's other calls, and the starter examples (§6.4).
+- **Unchanged:** the register — Helium and Hydrogen stay evaluation-only, a client naming either is refused, the
+  deployment names them per stage on the platform key; own keys (Gemini and Claude) run as before; `GEMINI_MODEL`,
+  the fallback and the size rule are not set. The guard in `tests/model-combination.spec.ts` holds the list, both
+  lanes equal, that transformation and naming are not in it, and the measured level of each named stage.

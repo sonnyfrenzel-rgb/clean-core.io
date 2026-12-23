@@ -53,7 +53,7 @@ export const ALLOWED_MODELS = new Set([
   'gemini-3.8-flash',       // GA — the product default (lib/constants.ts)
   'gemini-3.6-flash',       // GA — the emergency exit: serves itself and takes a thinking level
   'gemini-4-hydrogen',      // NEW — under evaluation; served on the platform key only where the deployment names it (GEMINI_MODEL, GEMINI_STAGE_MODELS)
-  'gemini-helium',          // NEW — under evaluation since 23.12.2026 (docs/design/model-combination.md §6); no deployment names it
+  'gemini-helium',          // NEW — under evaluation since 23.12.2026 (docs/design/model-combination.md §6, §7); served on the platform key only where the deployment names it (GEMINI_STAGE_MODELS)
   'gemini-3-flash-preview', // PREVIEW — the former default, kept for callers that pin it
   'gemini-3.5-flash-lite',  // GA — the naming stage only (lib/constants.ts, roadmap 17.3)
 ]);

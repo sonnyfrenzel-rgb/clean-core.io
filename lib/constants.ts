@@ -177,3 +177,11 @@ export const NAMING_GEMINI_MODEL = 'gemini-3.5-flash-lite';
  * names it (`lib/model-combination.ts`).
  */
 export const EVALUATION_GEMINI_MODEL = 'gemini-4-hydrogen';
+
+/**
+ * The second model under evaluation, `gemini-helium` (released 18.12.2026; measured 23.12.2026 on learn cases,
+ * `docs/design/model-combination.md` §6). Owner decision 23.12.2026: analyze, statements, design and testing run on
+ * it where the deployment names it (`GEMINI_STAGE_MODELS`); documentation stays on `EVALUATION_GEMINI_MODEL` and
+ * transformation on the product model. Evaluation-only like Hydrogen: a client naming it is refused.
+ */
+export const HELIUM_GEMINI_MODEL = 'gemini-helium';
