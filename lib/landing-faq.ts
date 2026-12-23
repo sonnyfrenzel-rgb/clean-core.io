@@ -53,8 +53,16 @@ export const LANDING_FAQ: LandingFaq[] = [
   },
   {
     q: 'Where is my code stored, who can open it, and what leaves it?',
-    a: `${trust('residency')} Only the account that created a project can open it, and anyone that account invites. An invitation is bound to one confirmed e-mail address and gives read access including the source code until it is withdrawn, which can happen at any time. Its link expires if nobody accepts it. There are no public links. The engine reads your code without a model; text and code drafts are written by the model provider, reached only through our server: the Google Gemini API, or the provider of your own key. ${trust('tracking')} ${trust('erasure')} ${trust('free')}`,
+    a: `${trust('residency')} Only the account that created a project can open it, and anyone that account invites. An invitation is bound to one confirmed e-mail address and gives read access including the source code until it is withdrawn, which can happen at any time. Its link expires if nobody accepts it. There are no public links. The engine reads your code without a model; text and code drafts are written by the model provider, reached only through our server: the Google Gemini API, or the provider of your own key (with a Claude key: Anthropic, processing in the United States). ${trust('tracking')} ${trust('erasure')} ${trust('free')}`,
     more: { href: '/trust', label: 'Trust and privacy' },
+  },
+  // Owner request 23.12.2026: enterprise users (and anyone) can run Clean-Core.io on the engine
+  // alone. Facts: components/ModelStagesCard.tsx (seven stage switches + "All automatic AI steps"),
+  // app/api/gemini/route.ts (403 model-stage-disabled / auto-model-steps-off before any key is loaded).
+  {
+    q: 'Can I switch the AI off completely?',
+    a: 'Yes. In Settings, under "Where the AI model is used", switch off the seven AI steps and "All automatic AI steps"; then no code goes to any model provider, the assistant included. The engine keeps working: the findings, the clean core route and score, the BPMN process map with plain-language names, the requirements read from the code, the documentation read from the code and the signed run. What a model would write stays empty and says "Not generated": the narrative, the design blueprint, the transformed code and the test suite. Your code is still stored in the EU.',
+    more: { href: '/whitepaper#engine-only', label: 'What engine-only means, in detail' },
   },
   {
     q: 'Is my code used to train models?',
