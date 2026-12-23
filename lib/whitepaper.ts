@@ -302,7 +302,7 @@ export const ENGINE_ONLY = {
   how:
     'In Settings, under “Where the AI model is used”, switch off the seven AI steps (analysis narrative, business names, business sentences, solution design blueprint, transformed code, documentation and business blueprint, test suite) and the main switch “All automatic AI steps”. Our server checks both before any key is loaded: a switched-off step is refused, nothing is sent and no other key is tried. The main switch also stops the assistant, whose project answers would otherwise quote your code.',
   stays: [
-    'The signed analysis run: the findings, the clean core route, the Clean Core Score and the clean core level of every SAP object — computed without a model and signed exactly like any other run.',
+    'The signed analysis run: the findings, the clean core route and the Clean Core Score — computed without a model and signed exactly like any other run. Next to it, as orientation and not signed, the clean core level of each SAP object SAP grades (Unknown where SAP has no answer).',
     'The BPMN process map, reconstructed from the code, every element with its line anchor, in plain-language names the engine writes (the code’s own names one switch away), exportable as BPMN 2.0 for SAP Signavio.',
     'Design’s canvas, contract and the functional requirements read from the code, with their lines and priorities.',
     'The documentation read from the whole signed source, every statement with its lines — no language model involved.',
