@@ -52,13 +52,13 @@ import type { CloudServiceKey } from '@/lib/cloud-service-key';
 export { CLOUD_SERVICE_KEYS, type CloudServiceKey } from '@/lib/cloud-service-key';
 
 /** The day every binding and every RA's metadata below was checked against the repository. */
-export const VERIFIED_AT = '2026-11-23';
+export const VERIFIED_AT = '2026-12-23';
 
 /** The repository, branch and commit the bindings were checked against. */
 export const ARCHITECTURE_CENTER_SOURCE = {
   repository: 'https://github.com/SAP/architecture-center',
   branch: 'dev',
-  commit: '2582312997c699ace710cc51f41a63e0bcb3ad35',
+  commit: '40dd42976e85d08a754ad27a7e6dfc18bc850334',
   license: 'Apache-2.0',
 } as const;
 
