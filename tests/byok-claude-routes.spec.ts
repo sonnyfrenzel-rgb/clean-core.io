@@ -121,12 +121,17 @@ test('an Anthropic key is stored with its provider, replaces a Gemini key, and o
   await expect(loadOwnModelKey(uid)).resolves.toEqual({ provider: 'anthropic', apiKey: CLAUDE_KEY, autoSteps: false });
 });
 
-// The one switch (`ANTHROPIC_OWN_KEY_OFFERED`, off in 3.0.21): with it off a
-// stored Anthropic key is refused before any provider contact and the platform
-// key is not used; the two tests after it are the switched-on paths and run
-// again by themselves once the switch is turned on.
+// The one switch (`ANTHROPIC_OWN_KEY_OFFERED`): off in 3.0.21, on since
+// 23.12.2026 (owner decision, way A). The two tests after this one are the
+// switched-on paths and run unconditionally — they fail if the switch is
+// turned off again. This one holds the off position and runs only then (a
+// switch-off); the pure halves of both positions are in tests/byok-claude.spec.ts.
+test('the switch is on: an own Claude key is callable', () => {
+  expect(ANTHROPIC_OWN_KEY_OFFERED).toBe(true);
+});
+
 test('with the switch off, the proxy refuses a call on a stored Anthropic key — no Anthropic call, no platform key', async () => {
-  test.skip(ANTHROPIC_OWN_KEY_OFFERED, 'the own Claude key is switched on');
+  test.skip(ANTHROPIC_OWN_KEY_OFFERED, 'the own Claude key is switched on (since 23.12.2026)');
   const { result: res, anthropicCalls, googleCalls } = await withProviders(() => claudeAnswer('never'), () => post({ prompt: 'Design this.', stage: 'design' }));
   expect(res.status).toBe(503);
   expect((await res.json()).code).toBe(PROVIDER_NOT_ENABLED_CODE);
@@ -135,7 +140,6 @@ test('with the switch off, the proxy refuses a call on a stored Anthropic key �
 });
 
 test('the proxy sends a call of an account with an own Claude key to Anthropic, never to Google, and receipts it so', async () => {
-  test.skip(!ANTHROPIC_OWN_KEY_OFFERED, 'the own Claude key is switched off (lib/model-providers.ts)');
   const { result: res, anthropicCalls, googleCalls } = await withProviders(() => claudeAnswer('A design.'), () => post({ prompt: 'Design this.', stage: 'design' }));
   expect(res.status, await res.clone().text()).toBe(200);
   const body = await res.json();
@@ -153,7 +157,6 @@ test('the proxy sends a call of an account with an own Claude key to Anthropic, 
 });
 
 test('Anthropic refusing the own key stops the step with its code — no retry on the platform key', async () => {
-  test.skip(!ANTHROPIC_OWN_KEY_OFFERED, 'the own Claude key is switched off (lib/model-providers.ts)');
   const { result: res, anthropicCalls, googleCalls } = await withProviders(
     () => new Response(JSON.stringify({ error: { type: 'authentication_error' } }), { status: 401 }),
     () => post({ prompt: 'Design this.', stage: 'design' }),

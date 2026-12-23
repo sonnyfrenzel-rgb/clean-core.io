@@ -57,8 +57,15 @@ export const PLATFORM_PROVIDER: ModelKeyProvider = 'gemini';
  * is turned on, an Anthropic key is stored only with the Additional Agreement on
  * Own Model Keys accepted (`lib/byok-addendum.ts`), for a business account (its
  * clause 9), and the status sentence in those texts is replaced with it.
+ *
+ * **On since 23.12.2026** (owner decision 23.12.2026, way A): the amended Terms
+ * are in effect and T01, T03 and T08 are confirmed. Terms v2.3.0 (5.2) and the
+ * privacy policy 1.7 (section 2) stay as archived — their status sentence is
+ * conditional, its condition is now met, and it is replaced in their next
+ * regular versions; the Trust page, which is not an archived text, says the
+ * current state at once. The lawyer was asked to confirm this (Vorlage 27).
  */
-export const ANTHROPIC_OWN_KEY_OFFERED = false;
+export const ANTHROPIC_OWN_KEY_OFFERED = true;
 
 /**
  * The providers a save, a key test and a call may use today. `anthropicOffered`
@@ -85,7 +92,9 @@ export const PROVIDER_NOT_ENABLED_CODE = 'byok-provider-not-enabled';
 /**
  * What Settings and a refused save say while the own Anthropic key is not
  * enabled — the English mirror of the status sentence in the privacy policy
- * (section 2), the Terms (5.2) and the Trust page.
+ * (section 2) and the Terms (5.2), and of the Trust page until 23.12.2026. With
+ * the switch on it is shown nowhere in the product; it stays because the two
+ * archived texts still carry it (way A) and a switch-off would show it again.
  */
 export const ANTHROPIC_OWN_KEY_STATUS =
   'We will enable own Anthropic keys once the functions they require have passed acceptance; until then no Anthropic key can be stored, and the settings show the current status.';

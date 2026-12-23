@@ -52,11 +52,12 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 // ── the own Claude key, unlocked ─────────────────────────────────────────────
 
 test.describe('the own Claude key, on a current model, in the data region "us"', () => {
-  test('until its functions have passed acceptance, Settings and the save route do not offer Anthropic (Fassung 1.1)', () => {
-    expect(ANTHROPIC_OWN_KEY_OFFERED).toBe(false);
-    expect(offeredKeyProviders()).toEqual(['gemini']);
+  test('since 23.12.2026 (way A), Settings and the save route offer Anthropic beside Gemini', () => {
+    // Off in 3.0.21 until its functions had passed acceptance (Fassung 1.1); on since the owner decision of 23.12.2026.
+    expect(ANTHROPIC_OWN_KEY_OFFERED).toBe(true);
+    expect(offeredKeyProviders()).toEqual(['gemini', 'anthropic']);
     // Claude 4.6 or newer: the data region needs it (legal review B7).
-    expect(OWN_CLAUDE_MODEL).toBe('claude-sonnet-5-5');
+    expect(OWN_CLAUDE_MODEL).toBe(ACTIVE_CLAUDE_GENERATION.model); // claude-sonnet-5-5, or 5-6 under ZV-BYOK-1.1 (lib/claude-model-switch.ts)
   });
 
   test('every Messages API call sets inference_geo "us", and the answer\'s region is read back', () => {
