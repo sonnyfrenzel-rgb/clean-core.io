@@ -165,6 +165,15 @@ test.describe('the Anthropic key test', () => {
     expect(calls[0].init.body).toBeUndefined();
     expect(header(calls[0].init, 'x-api-key')).toBe('sk-ant-spec-1111');
     expect(header(calls[0].init, 'anthropic-version')).toBe(ANTHROPIC_VERSION);
+    // T03 on dev, 23.12.2026: a cached GET in a route handler hung the save for 900 s.
+    expect(calls[0].init.cache).toBe('no-store');
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  test('the key test never awaits the cancel of a body it drops, and has a deadline', () => {
+    const src = read('lib/anthropic-messages.ts');
+    expect(src).not.toMatch(/await res\.body\?\.cancel\(\)/);
+    expect(src).toMatch(/signal: signal \?\? AbortSignal\.timeout\(ANTHROPIC_KEY_TEST_TIMEOUT_MS\)/);
   });
 
   test('a refused key is an error carrying the status only — never the key or the provider\'s words', async () => {

@@ -218,19 +218,34 @@ export async function callClaudeMessages(
     ...(req.signal ? { signal: req.signal } : {}),
   });
   if (!res.ok) {
-    await res.body?.cancel().catch(() => undefined);
+    void res.body?.cancel().catch(() => undefined);
     throw new AnthropicHttpError(res.status);
   }
   return claudeAnswerOf(await res.json());
 }
 
+/** How long the key test waits for Anthropic before it counts as not reached. */
+export const ANTHROPIC_KEY_TEST_TIMEOUT_MS = 15_000;
+
 /**
  * The key test for an Anthropic key: `GET /v1/models`. It proves the key is
  * accepted without spending a token. Throws `AnthropicHttpError` when refused.
+ *
+ * T03 on dev, 23.12.2026: the save route hung for 900 s and ended in a 504.
+ * In a Next.js route handler `fetch` is patched; a cacheable GET has its body
+ * teed, and awaiting `cancel()` on one branch of a tee waits until the other
+ * branch is cancelled too — which nothing ever does. So: never cached
+ * (`cache: 'no-store'`, a key check must not be cached anyway), the body is
+ * dropped without awaiting its cancel, and a deadline bounds the wait.
  */
 export async function testAnthropicKey(apiKey: string, fetchImpl: Fetch = fetch, signal?: AbortSignal): Promise<void> {
-  const res = await fetchImpl(ANTHROPIC_MODELS_URL, { method: 'GET', headers: headersFor(apiKey), ...(signal ? { signal } : {}) });
-  await res.body?.cancel().catch(() => undefined);
+  const res = await fetchImpl(ANTHROPIC_MODELS_URL, {
+    method: 'GET',
+    headers: headersFor(apiKey),
+    cache: 'no-store',
+    signal: signal ?? AbortSignal.timeout(ANTHROPIC_KEY_TEST_TIMEOUT_MS),
+  });
+  void res.body?.cancel().catch(() => undefined);
   if (!res.ok) throw new AnthropicHttpError(res.status);
 }
 
