@@ -75,7 +75,7 @@ export function buildTenantRevokeEmail({ name, recipient }: TenantMailInput): st
     paragraphs: [
       'Your access for connecting a live SAP S/4HANA Cloud Public Edition tenant has been suspended by the Clean-Core.io administration. Typical reasons are the end of an evaluation period, an administrative change or routine security housekeeping.',
       'Your projects remain intact. Connection checks against your tenant are unavailable until access is granted again. Generated tests always run against mocks, so they keep working as before, and your connection credentials remain stored encrypted.',
-      `<strong>To restore access</strong>, write to ${CONTACT_EMAIL} for a review, or submit a new request under Settings with an updated description of your scenario. Your own Gemini key (BYOK) keeps working for everything else.`,
+      `<strong>To restore access</strong>, write to ${CONTACT_EMAIL} for a review, or submit a new request under Settings with an updated description of your scenario. Your own model key (BYOK) keeps working for everything else.`,
     ],
     link: dashboardLink('Your workspace:'),
     footer: [`Sent to ${recipient} because tenant access for this account on Clean-Core.io changed.`, ERASURE_NOTE],

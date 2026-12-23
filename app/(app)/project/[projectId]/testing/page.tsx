@@ -321,7 +321,7 @@ export default function TestingSandboxPage() {
       setGenError(
         modelAvailability.keyAvailable
           ? 'Generating is off: turn the testing stage back on in Settings.'
-          : 'Generating needs a model key: add your own Gemini API key in Settings.',
+          : 'Generating needs a model key: add your own (Google Gemini or Claude) in Settings.',
       );
       return;
     }
@@ -1056,7 +1056,7 @@ export default function TestingSandboxPage() {
                 hint={
                   modelAvailability.keyAvailable
                     ? 'Turn the testing stage back on in Settings to generate it.'
-                    : 'Add your own Gemini API key in Settings to generate it.'
+                    : 'Add your own model key (Google Gemini or Claude) in Settings to generate it.'
                 }
                 settingsLink
               />
@@ -1168,7 +1168,7 @@ export default function TestingSandboxPage() {
                   <CcMessageStrip state="neutral">
                     {modelAvailability.keyAvailable
                       ? 'Regenerating is off: turn the testing stage back on in Settings.'
-                      : 'Regenerating needs a model key: add your own Gemini API key in Settings.'}
+                      : 'Regenerating needs a model key: add your own (Google Gemini or Claude) in Settings.'}
                   </CcMessageStrip>
                 </div>
               ) : null}

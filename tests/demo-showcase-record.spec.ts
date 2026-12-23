@@ -7,6 +7,7 @@ import { DEMO_SHOWCASE_PLANES_FILE, type ShowcasePlanesRecord } from '../lib/dem
 import { findTrustChainField } from '../lib/demo-marks';
 import {
   SHOWCASE_CONTINUE_TARGET,
+  SHOWCASE_END,
   SHOWCASE_OWN_CODE_TARGET,
   SHOWCASE_STEP_COUNT,
   showcaseStepHref,
@@ -98,10 +99,12 @@ test('each step has a stable address, and the showcase’s returns are allowed e
   expect(safeReturnPath(SHOWCASE_OWN_CODE_TARGET)).toBe('/admin/new-project/upload');
 });
 
-test('the public text says own Claude keys come on 23 December 2026, never earlier', () => {
+// 23.12.2026: the own Claude key is offered (ANTHROPIC_OWN_KEY_OFFERED). The showcase names the own-key providers
+// from the switch (OWN_KEY_PROVIDERS_PHRASE) instead of a typed date, and no Claude model version.
+test('the public text names the own-key providers from the switch, with no date and no model version', () => {
   const copy = fs.readFileSync(path.join(ROOT, 'lib/demo-showcase-copy.ts'), 'utf8');
-  for (const m of copy.matchAll(/Claude[^'`]*/g)) {
-    if (/key|Gemini, and Claude/i.test(m[0]) && /from/.test(m[0])) expect(m[0]).toContain('23 December 2026');
-  }
-  expect(copy).toContain('Gemini, and Claude from 23 December 2026');
+  expect(copy).not.toMatch(/Claude from|from 23 December|23 December 2026/);
+  expect(copy).not.toMatch(/Claude (?:Sonnet|Opus|Haiku)|claude-(?:sonnet|opus|haiku)/i);
+  expect(copy.match(/OWN_KEY_PROVIDERS_PHRASE/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  expect(SHOWCASE_END.accountNote).toContain('processed in the United States');
 });

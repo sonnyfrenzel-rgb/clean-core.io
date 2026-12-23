@@ -130,14 +130,14 @@ export const TRANSFORMATION_CODES = {
   },
   'byok-key-unavailable': {
     title: 'your key is not available',
-    explain: 'Your own Gemini key could not be used for this call.',
+    explain: 'Your own model key could not be used for this call.',
     action: 'Check the key in Settings, then generate again.',
     kind: 'settings',
     counted: false,
   },
   'byok-key-unreadable': {
     title: 'your key could not be read',
-    explain: 'Your own Gemini key is stored but could not be read.',
+    explain: 'Your own model key is stored but could not be read.',
     action: 'Save the key again in Settings, then generate again.',
     kind: 'settings',
     counted: false,
@@ -196,7 +196,7 @@ export const TRANSFORMATION_CODES = {
   'model-hourly-limit': {
     title: 'model calls per hour used',
     explain: 'This account has used its model calls of the hour.',
-    action: 'Wait up to an hour, or add your own Gemini key in Settings.',
+    action: 'Wait up to an hour, or add your own model key in Settings.',
     kind: 'wait',
   },
   'generation-stale': {

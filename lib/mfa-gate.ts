@@ -98,7 +98,7 @@ export function s4AccessRequiresEnrolment(mfaEnabled: boolean): GateRefusal | nu
 export const BYOK_MFA_ENROLMENT_REQUIRED: GateRefusal = {
   status: 403,
   message:
-    'Storing, testing or removing your own Gemini API key requires multi-factor authentication on this account. Enable it under Settings, sign in again with your authenticator code, and retry.',
+    'Storing, testing or removing your own model key requires multi-factor authentication on this account. Enable it under Settings, sign in again with your authenticator code, and retry.',
 };
 
 /**

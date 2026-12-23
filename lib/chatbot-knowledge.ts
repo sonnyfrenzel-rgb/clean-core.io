@@ -58,7 +58,16 @@ import { REDESIGN_LABEL, REDESIGN_SEGMENT } from './redesign';
 import { DECISION_OPTION_LABELS } from './decision-options';
 import { INVITATION_DEFAULT_DAYS, INVITATION_MAX_DAYS } from './invitations';
 import { COMMUNITY_QUOTA_FALLBACK } from './run-quota-rule';
-import { ANTHROPIC_OWN_KEY_OFFERED, ANTHROPIC_OWN_KEY_STATUS } from './model-providers';
+import { ANTHROPIC_OWN_KEY_OFFERED, ANTHROPIC_OWN_KEY_STATUS, OWN_KEY_PROVIDERS_PHRASE } from './model-providers';
+
+/**
+ * What the assistant says about an own Claude key, from the switch: with it on, how it differs from a Gemini key (the
+ * Additional Agreement, processing in the United States at Anthropic's 1.1x price, billed to the key owner); with it
+ * off, the status sentence. Names no model version (the model behind the key changes with `OWN_CLAUDE_MODEL`).
+ */
+const OWN_CLAUDE_KEY_NOTE = ANTHROPIC_OWN_KEY_OFFERED
+  ? 'An own Anthropic Claude key can be stored as well, only after you accept the Additional Agreement on Own Model Keys; model calls on it are processed by Anthropic in the United States (at 1.1 times Anthropic\'s standard price, billed to you by Anthropic). The platform\'s own model stays Google Gemini.'
+  : `An own Anthropic Claude key: ${ANTHROPIC_OWN_KEY_STATUS}`;
 
 /** The four options of the program decision, in their order: "Keep, Rebuild, Move to SAP standard or Retire". */
 const DECISION_OPTIONS_LINE = (() => {
@@ -86,7 +95,7 @@ A: Clean-Core.io does not configure anything in your SAP BTP subaccount or S/4HA
 A: BYOT lets a developer connect their own NON-PRODUCTION S/4HANA sandbox, in Settings under "Your SAP test system", to check the connection and read the OData metadata of one service ($metadata, schema only). ${LIVE_TEST_EXECUTION.userNotice} It is read-only, credentials are encrypted at rest (AES-256-GCM) in a server-only store, production endpoints are blocked, and every connection is admin-gated (manually reviewed and approved) before activation. Clean-Core.io reads no business data from your system — only a service's $metadata, processed in memory and never stored. The feature is free; access is granted by an administrator, not by paying for a tier.
 
 ### Q: How does Clean-Core.io help modernize legacy ABAP?
-A: A deterministic ABAP evidence engine parses the custom code FIRST (classes, reports, function modules, custom Z-tables, SQL) and produces auditable facts — a code inventory, findings, complexity/criticality scores, and a RAP-vs-CAP routing recommendation. On the Transformation tool the engine then writes the target package's skeleton itself — types, guards, the input contract and one function stub per routine with its ABAP lines — and Google Gemini writes only the business logic inside each function: ABAP Cloud artefacts on the RAP track, a Node.js (TypeScript) project on the CAP track. The process documentation and its BPMN 2.0 XML are reconstructed from the code by the engine, with no model; a draft test suite is generated for the code. All AI output is a DRAFT for architect review — it accelerates the assessment; it does not replace human judgment or SAP's own upgrade tooling.
+A: A deterministic ABAP evidence engine parses the custom code FIRST (classes, reports, function modules, custom Z-tables, SQL) and produces auditable facts — a code inventory, findings, complexity/criticality scores, and a RAP-vs-CAP routing recommendation. On the Transformation tool the engine then writes the target package's skeleton itself — types, guards, the input contract and one function stub per routine with its ABAP lines — and the language model (Google Gemini, or Claude on your own Claude key) writes only the business logic inside each function: ABAP Cloud artefacts on the RAP track, a Node.js (TypeScript) project on the CAP track. The process documentation and its BPMN 2.0 XML are reconstructed from the code by the engine, with no model; a draft test suite is generated for the code. All AI output is a DRAFT for architect review — it accelerates the assessment; it does not replace human judgment or SAP's own upgrade tooling.
 `;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -199,7 +208,7 @@ The project's owner invites a reader with "Invite to view" (in the header of eve
 
 ### Settings (/settings)
 - **AI model**: which key pays for the AI steps, and which steps may call a model. The findings, the extensibility route and the Clean Core Score never use a model.
-- **Your own model key (BYOK)**: a Google Gemini API key of your own. With it the limit of ${COMMUNITY_QUOTA_FALLBACK} free analysis runs no longer applies, and every model call of the account runs on your key and your contract with Google. The key is stored encrypted on the server, used only there, and never returned to the browser. ${ANTHROPIC_OWN_KEY_OFFERED ? 'An own Anthropic Claude key can be stored there as well.' : `An own Anthropic Claude key: ${ANTHROPIC_OWN_KEY_STATUS}`}
+- **Your own model key (BYOK)**: an API key of your own — ${OWN_KEY_PROVIDERS_PHRASE}. With it the limit of ${COMMUNITY_QUOTA_FALLBACK} free analysis runs no longer applies, and every model call of the account runs on your key and your own contract with that provider, who bills you directly; Clean-Core.io stays free. The key is stored encrypted on the server, used only there, and never returned to the browser. ${OWN_CLAUDE_KEY_NOTE}
 - **All automatic AI steps**: one switch. With it off, the product calls no model for the account by itself, and this assistant answers only what needs no model (glossary terms, and inside a project the answers read straight from the code).
 - **Your SAP test system**: the tenant connection — a non-productive S/4HANA Cloud or on-premise system, for a connection check and the OData metadata of one service. Read-only, non-production only, granted by an administrator on request. The Testing tool points here; it has no tenant tab of its own.
 - **Mail and assistant**: community mail consent, and whether the floating assistant button shows on a desktop.
@@ -341,8 +350,8 @@ Individual SAP architects, developers, and modernization decision-makers. It is 
 - ${COMMUNITY_QUOTA_FALLBACK} free analysis runs on the shared platform Gemini key. Only the analysis is counted; the six tools after it are included.
 
 ### BYOK (Bring Your Own Key) — unlimited, still free
-- Add your own Google Gemini API key in Settings (AI model, "Your own model key") for UNLIMITED analysis runs. Your key is encrypted at rest (AES-256-GCM) in a server-only store and used exclusively via the secure backend proxy — it is never returned to the client. Usage is billed by Google to your key; Clean-Core.io charges no platform fee.
-- ${ANTHROPIC_OWN_KEY_OFFERED ? 'An own Anthropic Claude key can be stored in the same place.' : `An own Anthropic Claude key: ${ANTHROPIC_OWN_KEY_STATUS}`}
+- Add your own model key (${OWN_KEY_PROVIDERS_PHRASE}) in Settings (AI model, "Your own model key") for UNLIMITED analysis runs. Your key is encrypted at rest (AES-256-GCM) in a server-only store and used exclusively via the secure backend proxy — it is never returned to the client. Usage is billed by the provider (Google or Anthropic) to your key; Clean-Core.io charges no platform fee.
+- ${OWN_CLAUDE_KEY_NOTE}
 
 ### S/4HANA sandbox connection (developer, admin-gated)
 - Connecting a NON-PRODUCTION S/4HANA sandbox for OData connection checks (Settings, "Your SAP test system") is opt-in, read-only, encrypted, and admin-gated (manually approved). Running tests against it is locked. It is free — approval is granted by an administrator, not purchased.
@@ -360,7 +369,7 @@ Individual SAP architects, developers, and modernization decision-makers. It is 
 export const TRUST_CHAIN_AND_EVIDENCE = `
 ## TRUST CHAIN & AUDIT EVIDENCE
 
-The platform is **deterministic-first, AI-second**: a static ABAP evidence engine produces the auditable facts, and Gemini only narrates/transforms on top of them. This is what makes the output trustworthy and reviewable.
+The platform is **deterministic-first, AI-second**: a static ABAP evidence engine produces the auditable facts, and the language model (Google Gemini, or Claude on your own Claude key) only narrates/transforms on top of them. This is what makes the output trustworthy and reviewable.
 
 ### Deterministic evidence engine
 - Runs before any AI call. It builds a code inventory (classes, reports, function modules), detects findings (SQL quirks, direct table access, unreleased APIs, RTTI gaps), scores complexity and business-criticality, resolves OO inheritance (MRO) to prevent structure hallucination, and routes RAP (in-app) vs CAP (side-by-side).
@@ -385,7 +394,7 @@ The platform is **deterministic-first, AI-second**: a static ABAP evidence engin
 export const SECURITY_AND_PRIVACY = `
 ## SECURITY & PRIVACY
 
-- **AI keys never client-side**: all Gemini calls proxy through the server. BYOK keys are AES-256-GCM encrypted in a server-only store and never returned to the client.
+- **AI keys never client-side**: all model calls (Gemini, and Claude on an own Claude key) proxy through the server. BYOK keys are AES-256-GCM encrypted in a server-only store and never returned to the client.
 - **Auth**: mutating API routes require a verified Firebase ID token; admin routes add an email-allowlist check. Sensitive MFA/credential collections are server-only (clients cannot read them).
 - **S/4HANA SSRF defense**: HTTPS-only, DNS/IP re-checks, host allowlist, private/metadata-IP blocking, redirect validation, IP pinning. Production endpoints are blocked — sandbox only.
 - **Sandboxed test runner**: generated tests do not run inside the application service. They run in a separate runner service (a service account without roles, no platform secrets, no open network egress), inside a restricted Node process there (esbuild bundle + Node Permission Model — filesystem scoped to a temp dir, no child-process/worker/native access). Test execution against a live S/4HANA tenant is locked (gate ${LIVE_TEST_EXECUTION.id}): the live runner never receives tenant credentials, and the path reopens only after its review.

@@ -287,7 +287,7 @@ test.describe('the tips', () => {
 
   test('the cost line says the calls this generation can make, and on whose key', () => {
     expect(tfCostLine(2, 'community')).toBe('No analysis run used · up to 2 model calls on the community key for this generation');
-    expect(tfCostLine(2, 'byok')).toBe('No analysis run used · up to 2 model calls on your own Gemini key for this generation');
+    expect(tfCostLine(2, 'byok')).toBe('No analysis run used · up to 2 model calls on your own model key for this generation');
     expect(tfContextAnnouncement(6, 2)).toBe('Context loaded: 6 sources, 2 need attention.');
   });
 });

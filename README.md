@@ -113,7 +113,10 @@ reasons are in [`docs/ROADMAP.md`](docs/ROADMAP.md) §8.
 
 Free. There is no paid tier and no payment is accepted. An account has five analysis
 runs, and each starter example is free the first time it runs; after that you continue
-with your own Gemini API key, which Google bills under your own agreement with Google.
+with your own model key — a Google Gemini key or a Claude key (Anthropic) — which the
+provider bills under your own agreement with it. The platform's own model stays Google
+Gemini; requests on a Claude key are processed in the United States, and an Anthropic key
+is stored only after you accept the Additional Agreement on Own Model Keys.
 
 ## Local development
 

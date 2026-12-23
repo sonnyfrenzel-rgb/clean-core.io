@@ -147,16 +147,17 @@ test('the calls to action sign in through the landing dialog and return where th
   await expect(page.getByTestId('showcase-rules-own')).toHaveText('Find the rules in your own program');
 });
 
-test('the page says own Claude keys come on 23 December 2026, and calls no model', async ({ page }) => {
+test('the page names both own-key providers, with no date, and calls no model', async ({ page }) => {
   const model: string[] = [];
   await page.route('**/api/**', async (r) => {
     model.push(r.request().url());
     await r.abort();
   });
   await page.goto('/demo#step=3', { waitUntil: 'load' });
-  await expect(page.locator('.why')).toContainText('Claude from 23 December 2026');
+  await expect(page.locator('.why')).toContainText('Google Gemini or Claude (Anthropic)');
+  await expect(page.locator('.why')).not.toContainText('23 December');
   await page.goto('/demo#step=end', { waitUntil: 'load' });
-  await expect(page.locator('[data-showcase-end]')).toContainText('Gemini, and Claude from 23 December 2026');
+  await expect(page.locator('[data-showcase-end]')).toContainText('Your own key, no quota: Google Gemini or Claude (Anthropic)');
   expect(model, 'the showcase called an API route').toEqual([]);
 });
 

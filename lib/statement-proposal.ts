@@ -77,12 +77,12 @@ export const STATEMENT_SOURCE_NAME = 'source.abap';
 export const STATEMENT_COST_LINE =
   'One model call. Not counted against your analysis runs; it counts toward the hourly limit on model calls of this account.';
 export const STATEMENT_COST_LINE_BYOK =
-  'One model call, with your own Gemini key. Not counted against your analysis runs; it counts toward the hourly limit on model calls of this account.';
+  'One model call, with your own model key. Not counted against your analysis runs; it counts toward the hourly limit on model calls of this account.';
 /** 13.11.2026 (owner decision): where the deployment rewords the draft for a business reader, the button says both calls. */
 export const STATEMENT_COST_LINE_REWORDED =
   'Two model calls: a draft of the sentences, then their wording for a business reader. Not counted against your analysis runs; both count toward the hourly limit on model calls of this account.';
 export const STATEMENT_COST_LINE_REWORDED_BYOK =
-  'Two model calls, with your own Gemini key: a draft of the sentences, then their wording for a business reader. Not counted against your analysis runs; both count toward the hourly limit on model calls of this account.';
+  'Two model calls, with your own model key: a draft of the sentences, then their wording for a business reader. Not counted against your analysis runs; both count toward the hourly limit on model calls of this account.';
 
 /** The line beside the button, for the key and for whether the deployment rewords (`GET /api/model-stages`, `statementsRewording`). */
 export function statementCostLine(byok: boolean, rewording: boolean): string {

@@ -366,7 +366,7 @@ export function docRulesOutsideNotInTable(reason: 'declaration-only' | 'unreache
  * line then names none rather than a default the stage may not run on.
  */
 export function docProposalsCostLine(model: string | undefined, byok: boolean, rewording = false): string {
-  const said = [model, byok ? 'with your own Gemini key' : ''].filter(Boolean).join(', ');
+  const said = [model, byok ? 'with your own model key' : ''].filter(Boolean).join(', ');
   // 13.11.2026 — where the deployment rewords the sentences for a business
   // reader, asking for them takes two calls, and the card says so: it is the
   // only cost line beside that button (`statementCostLine` is switched off there).

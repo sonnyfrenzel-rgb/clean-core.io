@@ -106,6 +106,21 @@ export function providerUnavailableReason(provider: ModelKeyProvider, anthropicO
 }
 
 /**
+ * The providers an own key can belong to today, in a short phrase — "Google
+ * Gemini or Claude (Anthropic)", or "Google Gemini" with the switch off. For
+ * the lines of the landing page and the demo showcase that say it in a few
+ * words where `lib/model-provider-sentence.ts` says it in a sentence; both read
+ * the switch, so neither can announce a key that is not offered or miss one
+ * that is. No model version: the model behind a Claude key
+ * (`OWN_CLAUDE_MODEL`) changes without the public copy changing.
+ */
+export function ownKeyProvidersPhrase(anthropicOffered: boolean = ANTHROPIC_OWN_KEY_OFFERED): string {
+  return anthropicOffered ? 'Google Gemini or Claude (Anthropic)' : 'Google Gemini';
+}
+
+export const OWN_KEY_PROVIDERS_PHRASE = ownKeyProvidersPhrase();
+
+/**
  * The per-provider switch-off (legal review 22.10.2026, acceptance T01; the
  * Additional Agreement, clause 6): should the recipient of a provider change or
  * the basis for calling it cease, the operator stops every call to that

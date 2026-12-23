@@ -1181,7 +1181,7 @@ ${DESIGN_ANSWER_REMINDER}`;
         hint={
           modelAvailability.keyAvailable
             ? 'Turn the design stage back on in Settings to generate it.'
-            : 'Add your own Gemini API key in Settings to generate it. The signed analysis evidence needs no key and is unaffected.'
+            : 'Add your own model key (Google Gemini or Claude) in Settings to generate it. The signed analysis evidence needs no key and is unaffected.'
         }
       />
       <Link href="/settings" data-design-settings-link="" className="self-start text-[14px] font-semibold text-cc-information underline-offset-2 hover:underline">
