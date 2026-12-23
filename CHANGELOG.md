@@ -5,6 +5,15 @@ All notable changes to the Clean-Core.io platform are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.7.1] — 2026-12-23
+
+Gemini Helium on the platform key for analyze, the business statements, design and testing; documentation and transformation unchanged.
+
+### Changed — analyze, statements, design and testing on `gemini-helium` (owner decision 23.12.2026)
+
+- On the platform key, analyze (MEDIUM), the business statements (MINIMAL, plain wording LOW by its shape rule), design (MEDIUM) and testing (HIGH) now run on `gemini-helium`, in dev and production alike (`GEMINI_STAGE_MODELS` in `deploy.yml`, levels in `lib/model-thinking.ts`). Documentation stays on `gemini-4-hydrogen` MEDIUM and transformation on the product model by the same decision; naming keeps its own model. Measured on learn cases only (`docs/design/model-combination.md` §6, §7): design 15 : 2 over Hydrogen, statements level at a third of the cost, analyze 10 : 5 (not significant), testing 13 : 1 over the product model at 4.3× the cost per call today (2.2× from 2027). Helium stays evaluation-only: a client naming it is refused. Own keys unchanged.
+- `gemini-helium` is registered (`lib/gemini-register.ts`; liveness probe 23.12.2026 in `tests/gemini-register-liveness.json`).
+
 ## [v3.7.0] — 2026-12-23
 
 Own Claude keys (BYOK) on Claude Sonnet 5.6 under the Additional Agreement ZV-BYOK-1.1 (legal statements 27c, 27d); every public text consistent with it; the Anthropic key test no longer hangs the save; es-toolkit and parse5 patched.
@@ -56,11 +65,6 @@ Own Claude keys (BYOK) on Claude Sonnet 5.6 under the Additional Agreement ZV-BY
 - No text announces the own Claude key as future any more. Landing (JSON-LD feature list, "Own key (BYOK)", the price card) and the demo showcase read the new `OWN_KEY_PROVIDERS_PHRASE` ("Google Gemini or Claude (Anthropic)", `lib/model-providers.ts`), derived from `ANTHROPIC_OWN_KEY_OFFERED` like the sentence in `lib/model-provider-sentence.ts`; no Claude model version is named. The showcase's account note adds that a model step on a Claude key is processed in the United States.
 - Texts that named only a Gemini key for the user say "your own model key": the stage pages (Design, Testing, Transformation), the cost lines (Documentation, Transformation, statement proposals), the own-code payment lines, the error texts of the generation, the MFA notice, the quota line, the welcome and tenant mails, the board deck, `/licenses`, the upload consent help (no more "EU-compliant servers"), the whitepaper's trust lead, the assistant's knowledge (Claude key: Additional Agreement, processing in the United States at 1.1× the price, billed by Anthropic) and the README. The landing lead says "Your code is stored in the EU" instead of "stays in the EU".
 - The PDF stamps of the whitepaper and the guide now include `lib/model-provider-sentence.ts` and `lib/model-providers.ts`: the switch changed the embedded sentence without changing any stamped source, so both PDFs said "from 23 December 2026" while their check said current. Both PDFs regenerated.
-
-### Changed — analyze, statements, design and testing on `gemini-helium` (owner decision 23.12.2026)
-
-- On the platform key, analyze (MEDIUM), the business statements (MINIMAL, plain wording LOW by its shape rule), design (MEDIUM) and testing (HIGH) now run on `gemini-helium`, in dev and production alike (`GEMINI_STAGE_MODELS` in `deploy.yml`, levels in `lib/model-thinking.ts`). Documentation stays on `gemini-4-hydrogen` MEDIUM and transformation on the product model by the same decision; naming keeps its own model. Measured on learn cases only (`docs/design/model-combination.md` §6, §7): design 15 : 2 over Hydrogen, statements level at a third of the cost, analyze 10 : 5 (not significant), testing 13 : 1 over the product model at 4.3× the cost per call today (2.2× from 2027). Helium stays evaluation-only: a client naming it is refused. Own keys unchanged.
-- `gemini-helium` is registered (`lib/gemini-register.ts`; liveness probe 23.12.2026 in `tests/gemini-register-liveness.json`).
 
 ## [v3.6.1] — 2026-12-16
 
