@@ -284,7 +284,7 @@ test.describe('the store, the origin, the chip, the cost line', () => {
       expect(line).toMatch(/not counted against your analysis runs/i);
       expect(line).toMatch(/hourly limit on model calls/);
     }
-    expect(STATEMENT_COST_LINE_REWORDED_BYOK).toMatch(/own Gemini key/);
+    expect(STATEMENT_COST_LINE_REWORDED_BYOK).toMatch(/own model key/);
     expect(read('components/documentation/StatementProposal.tsx')).toContain('{statementCostLine(byok, rewording)}');
   });
 });

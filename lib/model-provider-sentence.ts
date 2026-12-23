@@ -3,8 +3,8 @@ import { TERMS_EFFECTIVE_DATE_ISO } from './legal/open-values';
 
 /**
  * One sentence for the model providers on the public pages (roadmap 3.5.5 item (5)): /clean-core-explained, /whitepaper,
- * the guide FAQ and /how-it-works say it the way home says it ("Own model key: Google Gemini; Claude by Anthropic from
- * 23 December 2026"), and none of them can drift from the switch.
+ * the guide FAQ and /how-it-works say it the way home says it (since 23.12.2026 home and the demo showcase read the
+ * short form, `OWN_KEY_PROVIDERS_PHRASE` in `./model-providers`), and none of them can drift from the switch.
  *
  * Derived, never typed: the own Claude key is offered when `ANTHROPIC_OWN_KEY_OFFERED` is on — the one switch the
  * settings, the save route and the proxy read. While it is off the sentence names the announced day

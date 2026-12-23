@@ -163,7 +163,7 @@ export function tfTipsMeta(n: number): string {
 
 /** "No analysis run used · up to 2 model calls on the community key for this generation". */
 export function tfCostLine(maxCalls: number, keySource: 'byok' | 'community' | null): string {
-  const key = keySource === 'community' ? ' on the community key' : keySource === 'byok' ? ' on your own Gemini key' : '';
+  const key = keySource === 'community' ? ' on the community key' : keySource === 'byok' ? ' on your own model key' : '';
   return `No analysis run used · up to ${plural(maxCalls, 'model call')}${key} for this generation`;
 }
 

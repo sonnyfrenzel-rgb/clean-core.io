@@ -3552,6 +3552,50 @@
       }
     },
     {
+      "path": "docs/byok-addendum/ZV-BYOK-1.1.md",
+      "kind": "legal",
+      "purpose": "Additional Agreement on Own Model Keys ZV-BYOK-1.1, English version (names claude-sonnet-5-6; in force once CLAUDE_SONNET_5_6_LIVE is set)",
+      "audience": "public, legal (lib/legal/byok-addendum-versions.ts)",
+      "saysToday": "The agreement accepted when storing an own Anthropic key: recipient, roles, transfer, model, costs, ending, record.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "Versioned legal text, prepared 23.12.2026 for the switch to claude-sonnet-5-6 behind CLAUDE_SONNET_5_6_LIVE (lib/claude-model-switch.ts); generated from lib/legal/texts/byok-addendum-1.1.*.ts by scripts/legal/archive-terms.ts --addendum ZV-BYOK-1.1 and never edited after it is first accepted (tests/legal-archive-sync.spec.ts).",
+      "effort": "none",
+      "guard": {
+        "removed": "exempt",
+        "terms": "exempt",
+        "why": "ABAP source code or legal text, not a product description."
+      },
+      "referencedBy": [
+        "lib/legal/byok-addendum-versions.ts"
+      ],
+      "measured": {
+        "lines": 41
+      }
+    },
+    {
+      "path": "docs/byok-addendum/ZV-BYOK-1.1.de.md",
+      "kind": "legal",
+      "purpose": "Additional Agreement on Own Model Keys ZV-BYOK-1.1, German version (names claude-sonnet-5-6; in force once CLAUDE_SONNET_5_6_LIVE is set) — a German legal text",
+      "audience": "public, legal (lib/legal/byok-addendum-versions.ts)",
+      "saysToday": "Zusatzvereinbarung zu eigenen Modellschlüsseln ZV-BYOK-1.1, deutsche Fassung.",
+      "wrongWith30": [],
+      "decision": "keep",
+      "reason": "Versioned legal text, prepared 23.12.2026 for the switch to claude-sonnet-5-6 behind CLAUDE_SONNET_5_6_LIVE (lib/claude-model-switch.ts); generated from lib/legal/texts/byok-addendum-1.1.*.ts by scripts/legal/archive-terms.ts --addendum ZV-BYOK-1.1 and never edited after it is first accepted (tests/legal-archive-sync.spec.ts).",
+      "effort": "none",
+      "guard": {
+        "removed": "exempt",
+        "terms": "exempt",
+        "why": "ABAP source code or legal text, not a product description."
+      },
+      "referencedBy": [
+        "lib/legal/byok-addendum-versions.ts"
+      ],
+      "measured": {
+        "lines": 41
+      }
+    },
+    {
       "path": "docs/terms/2026-10-03.md",
       "kind": "legal",
       "purpose": "Terms of Service, version effective 3 October 2026 (v2.2.0, with 3.0)",

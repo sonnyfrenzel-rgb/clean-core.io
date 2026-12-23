@@ -83,6 +83,7 @@ import {
   renderUsageReportSubject,
   renderUsageReportText,
 } from '../../lib/usage-report-email';
+import { BYOK_ADDENDUM_VERSION } from '../../lib/byok-addendum';
 import { renderSecurityAlert } from '../../lib/security-alert-email';
 import {
   buildTenantPendingEmail,
@@ -376,7 +377,7 @@ export const SEED_MAIL_TYPES: SeedMailType[] = [
       source: 'lib/contract-confirmation-mail.ts',
       template: 'lib/contract-confirmation-email.ts',
       build: (ctx) => {
-        const accepted = acceptedWording(occasion, language, 'ZV-BYOK-1.0');
+        const accepted = acceptedWording(occasion, language, BYOK_ADDENDUM_VERSION);
         if (!accepted) throw new Error(`${type}: the wording does not match its archived digest`);
         const { subject, html: body } = buildContractConfirmationMail({
           occasion,

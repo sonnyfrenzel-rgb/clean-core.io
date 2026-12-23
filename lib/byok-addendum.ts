@@ -1,5 +1,6 @@
 /**
- * The Additional Agreement on Own Model Keys (ZV-BYOK-1.0) — what the product
+ * The Additional Agreement on Own Model Keys (ZV-BYOK-1.0; ZV-BYOK-1.1 prepared
+ * behind `CLAUDE_SONNET_5_6_LIVE`, `lib/claude-model-switch.ts`) — what the product
  * needs of it, in one place (roadmap 3.0.21, owner 22.10.2026: the own Claude
  * key is offered as a BYOK feature; legal review of 22.10.2026, E24–E27, T01,
  * T03).
@@ -28,14 +29,43 @@
  * account held with Anthropic Ireland, Limited. There is deliberately no second
  * "I confirm …" box.
  *
- * Pure: only the two import-free archive registries, so the settings card, the
+ * Pure: only the two import-free archive registries and the import-free Claude
+ * model switch, so the settings card, the
  * save route and the specs share it.
  */
 import { ARCHIVED_BYOK_ADDENDUM_VERSIONS } from './legal/byok-addendum-versions';
 import { ARCHIVED_TERMS_VERSIONS } from './terms-versions';
+import { ACTIVE_CLAUDE_GENERATION } from './claude-model-switch';
 
-/** The version an acceptance names. A new wording is a new version. */
-export const BYOK_ADDENDUM_VERSION = 'ZV-BYOK-1.0';
+/**
+ * The version an acceptance names. A new wording is a new version. Read from
+ * the Claude model switch (`lib/claude-model-switch.ts`): ZV-BYOK-1.0 names
+ * claude-sonnet-5-5, ZV-BYOK-1.1 names claude-sonnet-5-6, and the version in
+ * force moves only with the model.
+ */
+export const BYOK_ADDENDUM_VERSION: string = ACTIVE_CLAUDE_GENERATION.addendum;
+
+/**
+ * The code a Claude call carries when the stored Anthropic key was accepted
+ * under another version than the one in force (23.12.2026, prepared with
+ * ZV-BYOK-1.1). Clause 12 of the agreement: a change applies only once the
+ * account accepts it expressly — so the proxy does not run the new model under
+ * the old acceptance. Nothing is sent, nothing falls back to the platform key
+ * (clause 8); storing the key again accepts the version in force (clause 11).
+ */
+export const ADDENDUM_OUTDATED_CODE = 'byok-addendum-outdated';
+
+/**
+ * Why a Claude call on a key accepted under `accepted` is refused, or null when
+ * the acceptance names the version in force. A key without a recorded version
+ * is refused as well: a stored Anthropic key always carries one (since 3.0.21),
+ * and a record without it is not read as an acceptance.
+ */
+export function addendumOutdatedRefusal(accepted: unknown, inForce: string = BYOK_ADDENDUM_VERSION): string | null {
+  if (accepted === inForce) return null;
+  const named = typeof accepted === 'string' && /^ZV-BYOK-\d+\.\d+$/.test(accepted) ? accepted : 'no recorded version';
+  return `Your Anthropic key was stored under the Additional Agreement on Own Model Keys ${named}; the version in force is ${inForce} (${ADDENDUM_OUTDATED_CODE}). Nothing was sent, and the platform key was not used instead. Store your key again in Settings and accept ${inForce} to continue.`;
+}
 
 /** The language versions of the agreement a reader can accept. */
 export const BYOK_ADDENDUM_LANGUAGES = ['en', 'de'] as const;

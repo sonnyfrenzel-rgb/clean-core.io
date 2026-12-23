@@ -59,7 +59,9 @@ test('the own model key and the tenant connection are in Settings; the Claude ke
   expect(KB).toContain('Your SAP test system');
   expect(KB).toContain('All automatic AI steps');
   if (ANTHROPIC_OWN_KEY_OFFERED) {
+    // On since 23.12.2026 (owner decision, way A).
     expect(KB).toContain('An own Anthropic Claude key can be stored');
+    expect(KB).not.toContain(ANTHROPIC_OWN_KEY_STATUS);
   } else {
     expect(KB).toContain(ANTHROPIC_OWN_KEY_STATUS);
     expect(KB).not.toContain('An own Anthropic Claude key can be stored');

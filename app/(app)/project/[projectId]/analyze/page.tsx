@@ -2001,7 +2001,7 @@ function AnalyzeScorePage() {
                 <div className="p-4 bg-cc-surface-muted border border-cc-line rounded-cc-row">
                   <CcCheckbox
                     label="I agree to the Terms & Conditions of the Clean-Core.io Free Community Edition."
-                    help="I understand this is a free prototyping platform under absolute warranty and liability disclaimer, utilizing secure Gemini models on EU-compliant servers."
+                    help="I understand this is a free prototyping platform under absolute warranty and liability disclaimer, with model steps run by Google Gemini, or by the provider of my own model key."
                     required
                     checked={acceptedTerms}
                     onChange={setAcceptedTerms}

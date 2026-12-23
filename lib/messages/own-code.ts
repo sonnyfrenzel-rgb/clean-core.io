@@ -41,9 +41,9 @@ export const OWN_CODE_MESSAGES = {
   'ownCode.figTablesWritten': 'Tables written',
   'ownCode.notDeterminedLead': 'Named in the code, not uploaded — the analysis lists them as not read:',
   'ownCode.paidLegend': 'How this analysis is paid',
-  'ownCode.payOwnKey': 'Runs on your own Gemini key',
+  'ownCode.payOwnKey': 'Runs on your own model key',
   'ownCode.payOwnKeyOn': 'No limit and not counted against the free analysis runs. Change the key in',
-  'ownCode.payOwnKeyOffBefore': 'To run on your own Gemini key instead, with no limit, add it in',
+  'ownCode.payOwnKeyOffBefore': 'To run on your own model key (Google Gemini or Claude) instead, with no limit, add it in',
   'ownCode.payOwnKeyOffLink': 'Settings',
   'ownCode.sameSource':
     'If this exact source was analyzed before, the button says “Free — this source was already analyzed” instead.',

@@ -98,7 +98,7 @@ export function describeRunCost(input: RunCostInput): RunCost {
 
   if (quotaExhausted(profile)) {
     return {
-      quota: `No free analysis runs left (0 of ${limit}) — add your own Gemini key to continue`,
+      quota: `No free analysis runs left (0 of ${limit}) — add your own model key to continue`,
       modelCall,
       blocked: true,
     };

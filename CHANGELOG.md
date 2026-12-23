@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — own Claude keys run on Claude Sonnet 5.6, with ZV-BYOK-1.1 (owner decision 23.12.2026)
+
+- `CLAUDE_SONNET_5_6_LIVE` is on: an own Claude key runs `claude-sonnet-5-6`, and only the Additional Agreement ZV-BYOK-1.1 can be accepted (its identifier, language and SHA-256 digest are recorded; 1.0 stays published, no longer acceptable). Lawyer's statement 27c (F4, F5): 1.1 takes effect today without notice period because nobody on production accepted 1.0; clause 4 in her wording (another generally available Claude model only without change of recipient, region, kind of data and price per token; otherwise two weeks' notice).
+- A.3 of 1.1 no longer names an identifier for the version a further provider would need (in 1.0 it named 1.1, the identifier this version now carries) — legal statement 27d, F7, in its wording, the English idiom fixed as 27d (4) offers. Digests re-archived.
+- Verified with real calls (owner's key, 23.12.2026): the exact request body against `claude-sonnet-5-5` and `claude-sonnet-5-6` — small schema, the Transformation schema and the schema-less JSON path, effort medium and high — every answer 200, `inference_geo` `us`, valid JSON.
+
+### Built — Claude Sonnet 5.6 for own Claude keys, behind one switch (owner instruction 23.12.2026; set the same day, see above)
+
+- One constant, `CLAUDE_SONNET_5_6_LIVE` in `lib/claude-model-switch.ts` (set on 23.12.2026, see the entry above), moves the model of an own Claude key
+  (`claude-sonnet-5-5` → `claude-sonnet-5-6`, *Claude Sonnet 5.6*) and the version of the Additional Agreement on Own
+  Model Keys in force (ZV-BYOK-1.0 → ZV-BYOK-1.1) together: the model receipt, the key card (C3), the acceptance
+  sentence, the version a save accepts and the wording at /terms/byok-addendum all read it. It was set the same day,
+  after legal statement 27c.
+- ZV-BYOK-1.1 (German and English) is archived with its digests at `docs/byok-addendum/` and published at its version
+  address; ZV-BYOK-1.0 stays published and unchanged. As legal statement 27c (23.12.2026) requires, 1.1 differs from
+  1.0 only in the identifier, the effective date (23 December 2026, no notice period: no account accepted 1.0 on
+  production) and clause 4 in the statement's wording: it names claude-sonnet-5-6 and allows a move to another
+  generally available Claude model only when recipient, data region, kind of data and price per token stay; any other
+  move is announced two weeks ahead in Settings and by e-mail. With the switch set, only 1.1 can be accepted.
+  `scripts/legal/archive-terms.ts --addendum <id>` writes one version's files from its own source. The checks before
+  the switch goes to `main` (T03, T08, one real call in the data region "us") are in `docs/OPERATIONS.md`.
+- The proxy no longer calls Claude on a key whose recorded acceptance names another version than the one in force
+  (`byok-addendum-outdated`, clause 12: a change applies only once accepted); nothing falls back to the platform key,
+  and storing the key again accepts the version in force.
+- A Claude call for a stage without a thinking level now asks for `high` effort itself (`CLAUDE_DEFAULT_EFFORT`):
+  Sonnet 5.5's default, so nothing changes today, and on Sonnet 5.6 (default `medium`) the stages keep the effort they
+  were used with. The stop reason `schema_enforcement_failed` of Sonnet 5.6 is mapped by name and refused as an
+  unfinished answer; no schema we send carries a keyword 5.6 refuses (`tests/claude-sonnet-5-6.spec.ts`).
+
+### Changed — own Claude keys are switched on (way A, 23.12.2026)
+
+- Own Anthropic keys can be stored since 23 December 2026: `ANTHROPIC_OWN_KEY_OFFERED` in `lib/model-providers.ts` is `true` (owner decision 23.12.2026, way A). Settings offers Anthropic Claude beside Google Gemini, the save and key-test routes accept an Anthropic key (still only with the Additional Agreement on Own Model Keys accepted), and the proxy sends a call on an own Claude key to Anthropic, never to the platform key. The model stays Claude Sonnet 5.5 (`claude-sonnet-5-5`). The amended Terms are in effect since 23.12.2026 and the acceptance tests T01, T03 and T08 are confirmed.
+- Terms v2.3.0 (5.2) and the privacy policy 1.7 (section 2) stay as archived. Their status sentence ("We will enable own Anthropic keys once the functions they require have passed acceptance; …") is conditional, its condition is met, and it is replaced in their next regular versions. The lawyer is asked to confirm this in Vorlage 27; production only after her answer and the owner's go.
+- The Trust page, which is not an archived text, says the current state at once: "Your own Anthropic key. Since 23 December 2026 you can store your own Anthropic key; the settings show which providers are currently offered." (`lib/legal/texts/trust.en.ts`). The register entry `anthropicGoLive` (`lib/legal/open-values.ts`) records way A.
+- Lawyer's statement 27c (23.12.2026) confirms way A (F1) and gives the Trust page wording used above (F2). AGB 5.2 and DSE 2 get the undated sentence "You can store your own Anthropic key; the settings show which providers are currently offered." — the privacy policy with its version due by 31.12.2026, the Terms with their next announced version, not as a change of its own. Privacy policy 1.7 checked: no other future-tense wording about Anthropic.
+- Specs pin the switched-on state: `tests/byok-claude.spec.ts`, `tests/byok-3021.spec.ts`, `tests/ask-knowledge-35.spec.ts`, `tests/legal-fassung11-decisions-3021.spec.ts` (status sentence kept in DSE 2 and Terms 5.2, gone from the Trust page); `tests/byok-claude-routes.spec.ts` runs the switched-on proxy paths unconditionally (they were skipped while the switch was off).
+
+### Changed — every public and product text says what is true with the switch on (23.12.2026)
+
+- No text announces the own Claude key as future any more. Landing (JSON-LD feature list, "Own key (BYOK)", the price card) and the demo showcase read the new `OWN_KEY_PROVIDERS_PHRASE` ("Google Gemini or Claude (Anthropic)", `lib/model-providers.ts`), derived from `ANTHROPIC_OWN_KEY_OFFERED` like the sentence in `lib/model-provider-sentence.ts`; no Claude model version is named. The showcase's account note adds that a model step on a Claude key is processed in the United States.
+- Texts that named only a Gemini key for the user say "your own model key": the stage pages (Design, Testing, Transformation), the cost lines (Documentation, Transformation, statement proposals), the own-code payment lines, the error texts of the generation, the MFA notice, the quota line, the welcome and tenant mails, the board deck, `/licenses`, the upload consent help (no more "EU-compliant servers"), the whitepaper's trust lead, the assistant's knowledge (Claude key: Additional Agreement, processing in the United States at 1.1× the price, billed by Anthropic) and the README. The landing lead says "Your code is stored in the EU" instead of "stays in the EU".
+- The PDF stamps of the whitepaper and the guide now include `lib/model-provider-sentence.ts` and `lib/model-providers.ts`: the switch changed the embedded sentence without changing any stamped source, so both PDFs said "from 23 December 2026" while their check said current. Both PDFs regenerated.
+
 ### Added — `gemini-helium` under evaluation
 
 - `gemini-helium` is registered as a second evaluation-only model (`lib/gemini-register.ts`; liveness probe 23.12.2026 in `tests/gemini-register-liveness.json`) and measured with the method of the Hydrogen study on learn cases only: design ahead of Hydrogen 15 : 2, statements level at a third of the cost, analyze 10 : 5 (not significant), documentation behind Hydrogen, testing ahead of the product model 13 : 1 at 4.3× the cost (`docs/design/model-combination.md` §6). No stage, deployment or default changes; that is the owner's decision.

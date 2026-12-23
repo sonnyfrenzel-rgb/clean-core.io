@@ -288,7 +288,7 @@ test.describe('QA review of 8f9ea35a000e', () => {
   });
 
   test('bf2518569d73: the line for an account with its own key names the hourly limit as well', () => {
-    expect(STATEMENT_COST_LINE_BYOK).toMatch(/own Gemini key/);
+    expect(STATEMENT_COST_LINE_BYOK).toMatch(/own model key/);
     expect(STATEMENT_COST_LINE_BYOK).toMatch(/hourly limit on model calls/);
   });
 });

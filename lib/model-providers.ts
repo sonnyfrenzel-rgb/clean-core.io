@@ -14,8 +14,10 @@
  * `gemini`, which is what every one of them is. Nothing in production is
  * rewritten.
  *
- * Pure: no imports, so the settings screen, the proxy and the specs share it.
+ * Pure: one import-free import (the Claude model switch), so the settings
+ * screen, the proxy and the specs share it.
  */
+import { ACTIVE_CLAUDE_GENERATION } from './claude-model-switch';
 
 /** The providers an own key can belong to. */
 /** The longest own model key a route accepts: Gemini and Anthropic keys are about 40 and 110 characters. */
@@ -55,8 +57,15 @@ export const PLATFORM_PROVIDER: ModelKeyProvider = 'gemini';
  * is turned on, an Anthropic key is stored only with the Additional Agreement on
  * Own Model Keys accepted (`lib/byok-addendum.ts`), for a business account (its
  * clause 9), and the status sentence in those texts is replaced with it.
+ *
+ * **On since 23.12.2026** (owner decision 23.12.2026, way A): the amended Terms
+ * are in effect and T01, T03 and T08 are confirmed. Terms v2.3.0 (5.2) and the
+ * privacy policy 1.7 (section 2) stay as archived — their status sentence is
+ * conditional, its condition is now met, and it is replaced in their next
+ * regular versions; the Trust page, which is not an archived text, says the
+ * current state at once. The lawyer was asked to confirm this (Vorlage 27).
  */
-export const ANTHROPIC_OWN_KEY_OFFERED = false;
+export const ANTHROPIC_OWN_KEY_OFFERED = true;
 
 /**
  * The providers a save, a key test and a call may use today. `anthropicOffered`
@@ -83,7 +92,9 @@ export const PROVIDER_NOT_ENABLED_CODE = 'byok-provider-not-enabled';
 /**
  * What Settings and a refused save say while the own Anthropic key is not
  * enabled — the English mirror of the status sentence in the privacy policy
- * (section 2), the Terms (5.2) and the Trust page.
+ * (section 2) and the Terms (5.2), and of the Trust page until 23.12.2026. With
+ * the switch on it is shown nowhere in the product; it stays because the two
+ * archived texts still carry it (way A) and a switch-off would show it again.
  */
 export const ANTHROPIC_OWN_KEY_STATUS =
   'We will enable own Anthropic keys once the functions they require have passed acceptance; until then no Anthropic key can be stored, and the settings show the current status.';
@@ -93,6 +104,21 @@ export function providerUnavailableReason(provider: ModelKeyProvider, anthropicO
   if (offeredKeyProviders(anthropicOffered).includes(provider)) return null;
   return provider === 'anthropic' ? `Not available yet. ${ANTHROPIC_OWN_KEY_STATUS}` : 'Not available.';
 }
+
+/**
+ * The providers an own key can belong to today, in a short phrase — "Google
+ * Gemini or Claude (Anthropic)", or "Google Gemini" with the switch off. For
+ * the lines of the landing page and the demo showcase that say it in a few
+ * words where `lib/model-provider-sentence.ts` says it in a sentence; both read
+ * the switch, so neither can announce a key that is not offered or miss one
+ * that is. No model version: the model behind a Claude key
+ * (`OWN_CLAUDE_MODEL`) changes without the public copy changing.
+ */
+export function ownKeyProvidersPhrase(anthropicOffered: boolean = ANTHROPIC_OWN_KEY_OFFERED): string {
+  return anthropicOffered ? 'Google Gemini or Claude (Anthropic)' : 'Google Gemini';
+}
+
+export const OWN_KEY_PROVIDERS_PHRASE = ownKeyProvidersPhrase();
 
 /**
  * The per-provider switch-off (legal review 22.10.2026, acceptance T01; the
@@ -188,15 +214,20 @@ export const KEY_PLACEHOLDER: Readonly<Record<ModelKeyProvider, string>> = {
  * the naming stage's lighter one); with an own Claude key those requests run
  * on this model instead. Changing it is a reviewed commit, because the model's
  * name goes into the model receipt, as with `PRODUCT_GEMINI_MODEL`.
+ *
+ * Read from the one switch in `lib/claude-model-switch.ts`
+ * (`CLAUDE_SONNET_5_6_LIVE`): the model is named in the Additional Agreement, so
+ * it changes only together with the agreement version that names it —
+ * `claude-sonnet-5-5` under ZV-BYOK-1.0, `claude-sonnet-5-6` under ZV-BYOK-1.1.
  */
-export const OWN_CLAUDE_MODEL = 'claude-sonnet-5-5';
+export const OWN_CLAUDE_MODEL: string = ACTIVE_CLAUDE_GENERATION.model;
 
 /**
  * The same model as a reader reads it, for prose on screen. The id above is
  * what the API, the receipt and the legal register name; in a sentence it is a
  * machine string (`tests/helpers/machine-strings.ts`). Changed with the id.
  */
-export const OWN_CLAUDE_MODEL_NAME = 'Claude Sonnet 5.5';
+export const OWN_CLAUDE_MODEL_NAME: string = ACTIVE_CLAUDE_GENERATION.name;
 
 /** The Claude models the proxy may call. Only a model named here is ever sent. */
 export const ALLOWED_CLAUDE_MODELS: ReadonlySet<string> = new Set([OWN_CLAUDE_MODEL]);

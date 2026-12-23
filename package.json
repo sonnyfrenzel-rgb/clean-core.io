@@ -132,6 +132,10 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "get-uri": {
       "basic-ftp": "6.2.1"
+    },
+    "es-toolkit": "1.54.0",
+    "jsdom": {
+      "parse5": "8.1.1"
     }
   }
 }

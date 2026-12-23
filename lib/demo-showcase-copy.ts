@@ -13,6 +13,7 @@
  * Pure and free of imports from the server: the client component reads it.
  */
 import { BTP_FIRST } from './sap-naming';
+import { OWN_KEY_PROVIDERS_PHRASE } from './model-providers';
 
 /** A step's address: `/demo#step=4`, with a reader's emphasis `/demo#step=4&lens=it`; the end is `/demo#step=end`. */
 export const SHOWCASE_PATH = '/demo';
@@ -203,7 +204,7 @@ export function showcaseSteps(f: ShowcaseCopyFacts, c: ShowcaseCopyCounts): Show
       },
       why: {
         title: 'The engine first, AI only where marked',
-        text: 'No AI in this reading. Model text is marked “AI-generated”; the model is Gemini, or your own key: Gemini, and Claude from 23 December 2026.',
+        text: `No AI in this reading. Model text is marked “AI-generated”; it comes from Google Gemini on the platform key, or from the provider of your own key: ${OWN_KEY_PROVIDERS_PHRASE}.`,
       },
       details: [
         'Provenance on every statement: `Reconstructed` (engine), `AI-generated` (model), `Imported` (SAP’s files), `Not determined` (said, not guessed).',
@@ -394,9 +395,9 @@ export const SHOWCASE_END = {
     'All seven tools and the three views: Business, IT and Management',
     'This example, and every other, free the first time you run it',
     'Five free analysis runs for your own code, once, not per month',
-    'Your own key, no quota: Gemini, and Claude from 23 December 2026',
+    `Your own key, no quota: ${OWN_KEY_PROVIDERS_PHRASE}; the provider bills you directly`,
   ],
-  accountNote: 'Free for the SAP community. No paid tier. An own Claude key comes with an additional agreement: a model step’s data then goes to Anthropic.',
+  accountNote: 'Free for the SAP community. No paid tier. An own Claude key comes with an additional agreement: a model step’s data then goes to Anthropic and is processed in the United States.',
   privacy: [
     'Stored in the EU (Google Cloud, europe-west1)',
     'The analysis calls no model. A model step runs only for you, the owner: when you start it, or when you switched on automatic steps',

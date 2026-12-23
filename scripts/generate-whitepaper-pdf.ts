@@ -48,6 +48,10 @@ const SOURCES = [
   'lib/landing-stages.ts',
   'lib/trust-claims.ts',
   'lib/version.ts',
+  // The model-provider sentence the document embeds, and the switch it is derived from: flipping
+  // ANTHROPIC_OWN_KEY_OFFERED changes the text without touching any file above (23.12.2026).
+  'lib/model-provider-sentence.ts',
+  'lib/model-providers.ts',
 ];
 
 function sourceHash(): string {

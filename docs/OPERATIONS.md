@@ -107,6 +107,42 @@ Use a project with a signed run, a business layer (SOP + RACI), a saved naming, 
 
 Record the result per row; only formats that pass may be named on the trust page.
 
+## Acceptance before the switch to Claude Sonnet 5.6 (ZV-BYOK-1.1, legal statement 27c)
+
+One constant moves the model of an own Claude key and the Additional Agreement in force together:
+`CLAUDE_SONNET_5_6_LIVE` in `lib/claude-model-switch.ts` (`false`: claude-sonnet-5-5 under ZV-BYOK-1.0; `true`:
+claude-sonnet-5-6 under ZV-BYOK-1.1). Legal statement 27c (23.12.2026) asks for T03, T08 and one real call before it
+goes to `main`. Run them on dev, with the switch set to `true` in a commit on `dev` only:
+
+1. **Switch on, on dev.** Set the constant to `true`. The server-free specs that must stay green in that position:
+   `npx playwright test -c playwright.serverfree.config.ts tests/claude-sonnet-5-6.spec.ts tests/legal-archive-sync.spec.ts tests/byok-claude.spec.ts tests/byok-3021.spec.ts tests/legal-gaps-3021.spec.ts tests/legal-consent-wiring.spec.ts tests/ai-marking.spec.ts`.
+   Check that https://clean-core-dev-qcevuoi3uq-ew.a.run.app/terms/byok-addendum/de shows *ZV-BYOK-1.1*, *Wirksam ab
+   23. Dezember 2026* and the digest `2fd1b3b1…` (English page: `a52c78e1…`), and that clause 4 names
+   claude-sonnet-5-6.
+2. **Settings before saving.** Settings → own key → Anthropic: the provider line reads *Claude Sonnet 5.6*; the key
+   card (C3) says "The Platform calls claude-sonnet-5-6"; the acceptance sentence names *ZV-BYOK-1.1* and links
+   `/terms/byok-addendum` (or `/de`).
+3. **T03 — acceptance and confirmation.** Store an Anthropic key of a business account with an EEA billing address,
+   accept in German (then once more in English). Firestore `byok_agreement_events`: a row `kind: accepted`,
+   `version: ZV-BYOK-1.1`, the chosen `language`, `contentSha256` equal to that language's digest in
+   `lib/legal/byok-addendum-versions.ts`. The confirmation mail names ZV-BYOK-1.1, the language, the time, the digest
+   and links `/terms/byok-addendum/versions/ZV-BYOK-1.1/<lang>`, which answers with the same digest.
+4. **A key stored under ZV-BYOK-1.0 is not called.** If a key was stored on dev before the switch, run any model step:
+   it stops with `byok-addendum-outdated`, nothing reaches Anthropic and the platform key is not used; storing the key
+   again with ZV-BYOK-1.1 accepted makes the step run. A save that still sends ZV-BYOK-1.0 (an old open tab) is refused
+   with `byok-addendum-required`.
+5. **One real call in the data region "us".** Run one model step on the key (for example Testing). Firestore
+   `users/<uid>.modelAnswers.<stage>`: `provider: anthropic`, `modelId: claude-sonnet-5-6`, `keyOwner: own` and
+   `inferenceGeo: us` — the region Anthropic's answer reported (`usage.inference_geo`). The Cloud Run log of
+   `clean-core-dev` has a `gemini usage` entry for the call with model `claude-sonnet-5-6`; the Anthropic console lists
+   the request under that model.
+6. **T08 — receipt and AI marking.** On the step's result: *Answered by* reads "Anthropic Claude · claude-sonnet-5-6 ·
+   your own key". Export the result (for Testing: the test suite download and the Excel export): the header comment
+   reads "Generated with AI assistance (Anthropic Claude claude-sonnet-5-6) …", the per-element marks name
+   `ai_model="claude-sonnet-5-6"`, and the delivery package's `manifest.json` (`aiGeneration`) names the same model.
+
+Record the result per step. Only when all six pass does the constant go to `main`.
+
 ## Legal record: business names start by themselves again (document 19, release 3.1.0)
 
 The lawyer approved the wording of document 19 at commit `ac829ec8` (statement of 13.11.2026, "19c"). That commit is the state of the approval. Her conditions for releasing 3.1.0, and how they are built (owner decisions 13.11.2026; branch `legal/doc19-names`):

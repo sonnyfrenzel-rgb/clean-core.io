@@ -745,7 +745,7 @@ export default function WhitepaperDocument({ edition }: { edition: WhitepaperEdi
         {/* ─── 09 Trust ─── */}
         <Section
           id="trust"
-          lead="Your code is stored in the EU, reaches the Google Gemini API only through our server, and is never sold or commercially used. Each line below links to the document that says so."
+          lead="Your code is stored in the EU, reaches the language model (Google Gemini, or Claude by Anthropic on your own key) only through our server, and is never sold or commercially used. Each line below links to the document that says so."
           alt
         >
           <div className="trust">

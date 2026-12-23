@@ -30,6 +30,7 @@ import { heroBuild, demoLadder, DEMO_FIGURES, RULE_SENTENCES } from '@/lib/landi
 import { PHASES, type PhaseKey } from '@/lib/workflow-steps';
 import { BTP, BTP_FIRST } from '@/lib/sap-naming';
 import { LANDING_FAQ } from '@/lib/landing-faq';
+import { OWN_KEY_PROVIDERS_PHRASE } from '@/lib/model-providers';
 import '@/components/landing/landing-35.css';
 
 /**
@@ -375,7 +376,7 @@ export default function Home() {
           'Re-design walks a program from the evidence of its signed run to a handover. It prices it on your own figures and records the decision; for a rebuild, when you choose to write the design, a model then drafts the target design, RAP or CAP code, documentation and test scenarios.',
           'Every completed analysis sealed as a signed run (HMAC); audit pack for handover signed over the run with HMAC and Ed25519',
           'Read access by invitation, bound to one confirmed e-mail address, until it is withdrawn; an invitation link nobody accepts expires',
-          'Own model key: Google Gemini; Claude by Anthropic from 23 December 2026',
+          `Own model key: ${OWN_KEY_PROVIDERS_PHRASE}`,
           'A four-minute demo without an account',
           'Stored in the EU; no analytics, advertising or tracking cookies',
         ],
@@ -765,8 +766,8 @@ export default function Home() {
         <section className="sec" id="evidence" aria-labelledby="evidence-title">
           <div className="wrap">
             <SectionHeader eyebrow="Evidence and your code" title="Can you check what it says, and is your code safe?" titleId="evidence-title">
-              Every statement says where it comes from; every analysis is a signed run. Your code stays in the EU, open
-              only to you and whom you invite.
+              Every statement says where it comes from; every analysis is a signed run. Your code is stored in the EU,
+              open only to you and whom you invite.
             </SectionHeader>
             <ForYou
               business="What is read from the code, what AI wrote, and who will see the program."
@@ -932,8 +933,8 @@ export default function Home() {
                 <div className="fx">
                   <dt>Own key (BYOK)</dt>
                   <dd>
-                    Your own Gemini key, stored encrypted; from 23 December 2026 also your own Claude key (Anthropic). The
-                    provider bills you under your own agreement.
+                    Your own key, stored encrypted: {OWN_KEY_PROVIDERS_PHRASE}. The provider bills you under your own
+                    agreement.
                   </dd>
                 </div>
                 <div className="fx">
@@ -1052,8 +1053,8 @@ export default function Home() {
                   <li>
                     <Check aria-hidden="true" />
                     <span>
-                      <b>No quota with your own key</b>: Google Gemini, or from 23 December 2026 Claude by Anthropic. The
-                      provider bills it under your own agreement; we take no payment.
+                      <b>No quota with your own key</b>: {OWN_KEY_PROVIDERS_PHRASE}. The provider bills it under your
+                      own agreement; we take no payment.
                     </span>
                   </li>
                 </ul>

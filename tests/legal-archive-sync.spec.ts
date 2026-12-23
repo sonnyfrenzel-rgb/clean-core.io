@@ -7,7 +7,8 @@ import { build } from 'esbuild';
 import { TERMS_VERSION } from '../lib/constants';
 import { archivedTerms } from '../lib/terms-versions';
 import { ARCHIVED_BYOK_ADDENDUM_VERSIONS, archivedAddendum } from '../lib/legal/byok-addendum-versions';
-import { BYOK_ADDENDUM_ID, LEGAL_DOCUMENTS, legalDocumentBlocks } from '../lib/legal/documents';
+import { BYOK_ADDENDUM_ID, BYOK_ADDENDUM_SOURCES, LEGAL_DOCUMENTS, byokAddendumBlocks, legalDocumentBlocks } from '../lib/legal/documents';
+import { CLAUDE_GENERATIONS } from '../lib/claude-model-switch';
 import { toArchiveMarkdown, tokensIn } from '../lib/legal/markup';
 import { OPEN_VALUES, renderOpenValue } from '../lib/legal/open-values';
 import { TRUST_EN, TRUST_INTRO_EN } from '../lib/legal/texts/trust.en';
@@ -34,6 +35,10 @@ const read = (rel: string) => fs.readFileSync(path.resolve(ROOT, rel), 'utf8').r
 
 const SOURCES: Array<{ name: string; text: string }> = [
   ...LEGAL_DOCUMENTS.map((d) => ({ name: `${d.id}.${d.lang}`, text: d.source })),
+  // A version of the Additional Agreement prepared behind the Claude model switch is checked before it is in force.
+  ...Object.entries(BYOK_ADDENDUM_SOURCES)
+    .filter(([id]) => id !== BYOK_ADDENDUM_ID)
+    .flatMap(([id, s]) => [{ name: `byok-addendum ${id}.en`, text: s.en }, { name: `byok-addendum ${id}.de`, text: s.de }]),
   { name: 'trust.en', text: TRUST_EN },
   { name: 'trust-intro.en', text: TRUST_INTRO_EN },
   ...allConsentStrings().flatMap((c) => [
@@ -88,8 +93,32 @@ test.describe('the archive is the source, rendered', () => {
     const entry = archivedTerms(TERMS_VERSION)!;
     expect(entry.effectiveOn).toBe(renderOpenValue('releaseDate', 'en'));
     expect(entry.translations?.find((t) => t.lang === 'de')?.effectiveOn).toBe(renderOpenValue('releaseDate', 'de'));
-    const addendum = archivedAddendum(BYOK_ADDENDUM_ID)!;
-    expect(addendum.effectiveOn).toEqual({ en: renderOpenValue('releaseDate', 'en'), de: renderOpenValue('releaseDate', 'de') });
+    // ZV-BYOK-1.0 took effect with the legal texts (open value `releaseDate`).
+    expect(archivedAddendum('ZV-BYOK-1.0')!.effectiveOn).toEqual({ en: renderOpenValue('releaseDate', 'en'), de: renderOpenValue('releaseDate', 'de') });
+    // Every version's date in the index is the one the Claude model switch names for it.
+    for (const g of Object.values(CLAUDE_GENERATIONS)) {
+      expect(archivedAddendum(g.addendum)!.effectiveOn, g.addendum).toEqual({ en: g.effectiveOn.en, de: g.effectiveOn.de });
+    }
+  });
+
+  // 23.12.2026: ZV-BYOK-1.1 is archived before it is in force (behind CLAUDE_SONNET_5_6_LIVE). Its source names
+  // the model and the date in its own words, so it renders the same whatever the switch says, and the archive has
+  // to be that rendering in both positions. ZV-BYOK-1.0 renders the model through `claudeModelId`, which follows
+  // the switch, so it is compared while it is in force (the test above).
+  test('a version prepared behind the Claude model switch is its own source, rendered', () => {
+    for (const [id, sources] of Object.entries(BYOK_ADDENDUM_SOURCES)) {
+      if (id !== BYOK_ADDENDUM_ID && (tokensIn(sources.en).includes('claudeModelId') || tokensIn(sources.de).includes('claudeModelId'))) continue;
+      const entry = archivedAddendum(id);
+      expect(entry, `${id} has a source but is not archived`).toBeTruthy();
+      for (const lang of ['en', 'de'] as const) {
+        const file = entry!.files.find((f) => f.lang === lang)!;
+        expect(read(file.file), `${file.file} is not what its source renders — run scripts/legal/archive-terms.ts --addendum ${id}`).toBe(
+          toArchiveMarkdown(byokAddendumBlocks(id, lang)),
+        );
+      }
+    }
+    expect(tokensIn(BYOK_ADDENDUM_SOURCES['ZV-BYOK-1.1'].de)).not.toContain('claudeModelId');
+    expect(tokensIn(BYOK_ADDENDUM_SOURCES['ZV-BYOK-1.1'].en)).not.toContain('claudeModelId');
   });
 
   test('the addendum archive directory holds exactly the listed files', () => {

@@ -2,6 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
+import { OWN_KEY_PROVIDERS_PHRASE } from '@/lib/model-providers';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getAuth } from '@/lib/firebase';
@@ -321,7 +322,7 @@ export default function TestingSandboxPage() {
       setGenError(
         modelAvailability.keyAvailable
           ? 'Generating is off: turn the testing stage back on in Settings.'
-          : 'Generating needs a model key: add your own Gemini API key in Settings.',
+          : `Generating needs a model key: add your own (${OWN_KEY_PROVIDERS_PHRASE}) in Settings.`,
       );
       return;
     }
@@ -1056,7 +1057,7 @@ export default function TestingSandboxPage() {
                 hint={
                   modelAvailability.keyAvailable
                     ? 'Turn the testing stage back on in Settings to generate it.'
-                    : 'Add your own Gemini API key in Settings to generate it.'
+                    : `Add your own model key (${OWN_KEY_PROVIDERS_PHRASE}) in Settings to generate it.`
                 }
                 settingsLink
               />
@@ -1168,7 +1169,7 @@ export default function TestingSandboxPage() {
                   <CcMessageStrip state="neutral">
                     {modelAvailability.keyAvailable
                       ? 'Regenerating is off: turn the testing stage back on in Settings.'
-                      : 'Regenerating needs a model key: add your own Gemini API key in Settings.'}
+                      : `Regenerating needs a model key: add your own (${OWN_KEY_PROVIDERS_PHRASE}) in Settings.`}
                   </CcMessageStrip>
                 </div>
               ) : null}

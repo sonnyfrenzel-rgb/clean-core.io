@@ -26,7 +26,8 @@ import type { ModelAnswer } from './model-completion';
  *     accept (`claudeJsonSchema`).
  *   - `output_config.effort` where the Gemini call would have set a thinking
  *     level (`lib/model-thinking.ts`): LOW → `low`, MEDIUM → `medium`, HIGH →
- *     `high`. Otherwise the model's default.
+ *     `high`. Otherwise `high` (`CLAUDE_DEFAULT_EFFORT`, set by the route), so
+ *     a model whose default is lower does not think less unannounced.
  *   - A one-line system instruction to answer with JSON only, where the call
  *     asks for JSON and has no schema (Claude has no JSON mode).
  *   - No `thinking` parameter (the model's default, adaptive, is what we want,
@@ -111,6 +112,25 @@ export function claudeRequestBody(req: ClaudeRequest): Record<string, unknown> {
   };
 }
 
+/**
+ * The effort a Claude call sends where the stage sets no thinking level
+ * (23.12.2026, prepared with the switch to Claude Sonnet 5.6). Sonnet 5.5
+ * thinks at `high` by default, Sonnet 5.6 at `medium`; every stage without a
+ * level has run on 5.5's `high`, and nothing about 5.6 at `medium` has been
+ * measured. So the proxy says `high` itself: on 5.5 that is its default and
+ * changes nothing; on 5.6 it keeps the behaviour the stages were used with,
+ * rather than dropping silently to `medium`. A stage that sets a level keeps it.
+ */
+export const CLAUDE_DEFAULT_EFFORT: ClaudeEffort = 'high';
+
+/**
+ * The stop reason Claude Sonnet 5.6 answers with when the output could not be
+ * held to the requested JSON schema. Mapped to a finish reason of its own that
+ * is not `STOP`, so `modelCompletion` refuses it as unfinished and nothing is
+ * receipted — named here so the rule does not rest on the generic fallback.
+ */
+export const CLAUDE_SCHEMA_ENFORCEMENT_FAILED = 'CLAUDE_SCHEMA_ENFORCEMENT_FAILED';
+
 /** Gemini's thinking level, as `lib/model-thinking.ts` sets it, in Claude's effort words. */
 export function claudeEffortFor(thinking: { thinkingLevel?: unknown } | undefined): ClaudeEffort | undefined {
   const level = String(thinking?.thinkingLevel ?? '').toUpperCase();
@@ -146,7 +166,11 @@ export function claudeAnswerOf(json: unknown): { answer: ModelAnswer; usage: Cla
     .join('');
   const stop = typeof m.stop_reason === 'string' ? m.stop_reason : null;
   const finishReason =
-    stop === 'end_turn' ? 'STOP' : stop === 'max_tokens' ? 'MAX_TOKENS' : stop === 'refusal' ? 'SAFETY' : stop ? `CLAUDE_${stop.toUpperCase()}` : null;
+    stop === 'end_turn' ? 'STOP'
+      : stop === 'max_tokens' ? 'MAX_TOKENS'
+        : stop === 'refusal' ? 'SAFETY'
+          : stop === 'schema_enforcement_failed' ? CLAUDE_SCHEMA_ENFORCEMENT_FAILED
+            : stop ? `CLAUDE_${stop.toUpperCase()}` : null;
   const input = num(m.usage?.input_tokens);
   const output = num(m.usage?.output_tokens);
   return {

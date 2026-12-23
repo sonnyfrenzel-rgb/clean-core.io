@@ -353,8 +353,9 @@ export default function LicensesPage() {
               AI Models
             </h2>
             <p className="text-sm">
-              AI processing uses the <strong>Google Gemini API</strong>. When you use your own key (BYOK), your use is
-              governed by your agreement with Google and Google&rsquo;s applicable terms.
+              AI processing uses the <strong>Google Gemini API</strong> on the platform key. When you use your own key
+              (BYOK), your use is governed by your agreement with its provider &mdash; Google for a Gemini key, Anthropic
+              for a Claude key &mdash; and that provider&rsquo;s applicable terms.
             </p>
           </section>
 

@@ -28,7 +28,7 @@ test('the Documentation card names the two calls of the business sentences when 
   const reworded = docProposalsCostLine(undefined, false, true);
   expect(plain).not.toContain('two calls');
   expect(reworded).toContain('The business sentences take two calls: a draft, then their wording for a business reader.');
-  expect(docProposalsCostLine('gemini-x', true, true)).toMatch(/^One model call per proposal \(gemini-x, with your own Gemini key\)\. The business sentences take two calls/);
+  expect(docProposalsCostLine('gemini-x', true, true)).toMatch(/^One model call per proposal \(gemini-x, with your own model key\)\. The business sentences take two calls/);
   // The card is the only cost line beside the sentences' button there, so the page hands it the deployment's answer.
   const page = read('app/(app)/project/[projectId]/documentation/page.tsx');
   expect(page).toContain("docProposalsCostLine(modelAvailability.stageModels.documentation, modelAvailability.keySource === 'byok', modelAvailability.statementsRewording)");

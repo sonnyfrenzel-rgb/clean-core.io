@@ -46,7 +46,7 @@ test.describe('the model a stage runs on, named before the click', () => {
 
   test('an own key: the model the client asks for; Anthropic: the one Claude model; no key: nothing', () => {
     expect(stageModelsForKey({ keySource: 'byok', provider: 'gemini', env: HYDROGEN_ON_DOCUMENTATION }).documentation).toBe(PRODUCT_GEMINI_MODEL);
-    expect(docProposalsCostLine(PRODUCT_GEMINI_MODEL, true)).toContain(`(${PRODUCT_GEMINI_MODEL}, with your own Gemini key)`);
+    expect(docProposalsCostLine(PRODUCT_GEMINI_MODEL, true)).toContain(`(${PRODUCT_GEMINI_MODEL}, with your own model key)`);
     expect(stageModelsForKey({ keySource: 'byok', provider: 'anthropic', env: HYDROGEN_ON_DOCUMENTATION }).documentation).toBe(OWN_CLAUDE_MODEL);
     expect(stageModelsForKey({ keySource: null, provider: null, env: HYDROGEN_ON_DOCUMENTATION })).toEqual({});
   });
@@ -67,7 +67,7 @@ test.describe('the model a stage runs on, named before the click', () => {
     expect(line).not.toContain(PRODUCT_GEMINI_MODEL);
     expect(line).not.toContain('undefined');
     // An own key whose model is not reported yet still says whose key it is.
-    expect(docProposalsCostLine(undefined, true)).toMatch(/^One model call per proposal \(with your own Gemini key\)\. /);
+    expect(docProposalsCostLine(undefined, true)).toMatch(/^One model call per proposal \(with your own model key\)\. /);
   });
 
   test('the browser keeps only known stages and plain model ids', () => {
