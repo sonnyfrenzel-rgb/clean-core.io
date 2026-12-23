@@ -55,6 +55,7 @@ import { landingStages, STAGE_WORKER_LABEL } from '@/lib/landing-stages';
 import { LANDING_FAQ, LANDING_FAQ_MORE } from '@/lib/landing-faq';
 import {
   DOES_NOT_DO,
+  ENGINE_ONLY,
   WHITEPAPER_30,
   PROCESS_MORE,
   SIGNING,
@@ -786,6 +787,37 @@ export default function WhitepaperDocument({ edition }: { edition: WhitepaperEdi
                 .
               </p>
             </div>
+          </div>
+        </Section>
+
+        {/* ─── Engine only (owner request 23.12.2026) ─── */}
+        <Section id="engine-only" lead={ENGINE_ONLY.lead}>
+          <div className="pcard">
+            <h3>How to switch it off</h3>
+            <p>{ENGINE_ONLY.how}</p>
+          </div>
+          <div className="pcard wp-gap">
+            <h3>What keeps working, without any model</h3>
+            <ul className="wp-xlist">
+              {ENGINE_ONLY.stays.map((d) => (
+                <li key={d}>
+                  <Check className="i" aria-hidden="true" />
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="pcard wp-gap wp-not">
+            <h3>What is then not generated</h3>
+            <ul className="wp-xlist">
+              {ENGINE_ONLY.missing.map((d) => (
+                <li key={d}>
+                  <X className="i" aria-hidden="true" />
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="wp-gap">{ENGINE_ONLY.effects}</p>
           </div>
         </Section>
 

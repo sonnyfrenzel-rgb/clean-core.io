@@ -62,6 +62,7 @@ export const WHITEPAPER_SECTIONS = [
   { id: 'verify', eyebrow: 'One reproducible run', title: 'Verify it yourself' },
   { id: 'toolchain', eyebrow: 'Next to your SAP tools', title: "Does it replace SAP's own tools?" },
   { id: 'trust', eyebrow: 'Your code and your trust', title: 'Your data stays yours' },
+  { id: 'engine-only', eyebrow: 'AI optional', title: 'Can it run without any AI at all?' },
   { id: 'start', eyebrow: 'Start · free', title: 'How do I start, and what does it cost?' },
   { id: 'faq', eyebrow: 'FAQ', title: 'Questions people ask first' },
 ] as const;
@@ -289,6 +290,34 @@ export const SIGNING = [
     d: 'It proves where a run came from and that it is unchanged — not that the result is right. The clean core level A–D is never part of the signed pack, and a demo run is never signed.',
   },
 ];
+
+/**
+ * Engine only — owner request 23.12.2026: enterprise users, and anyone who wants it, can switch every model
+ * call off in Settings and use the deterministic engine alone. Every sentence here is what the product does
+ * (components/ModelStagesCard.tsx, app/api/gemini/route.ts, the stage pages' "Not generated" states).
+ */
+export const ENGINE_ONLY = {
+  lead:
+    'Yes. The AI is optional, step by step or entirely. For code that must not reach any model provider — a common enterprise rule — Clean-Core.io runs on its deterministic engine alone. The analysis is the engine’s in any case; the model only ever writes on top of it.',
+  how:
+    'In Settings, under “Where the AI model is used”, switch off the seven AI steps (analysis narrative, business names, business sentences, solution design blueprint, transformed code, documentation and business blueprint, test suite) and the main switch “All automatic AI steps”. Our server checks both before any key is loaded: a switched-off step is refused, nothing is sent and no other key is tried. The main switch also stops the assistant, whose project answers would otherwise quote your code.',
+  stays: [
+    'The signed analysis run: the findings, the clean core route, the Clean Core Score and the clean core level of every SAP object — computed without a model and signed exactly like any other run.',
+    'The BPMN process map, reconstructed from the code, every element with its line anchor, in plain-language names the engine writes (the code’s own names one switch away), exportable as BPMN 2.0 for SAP Signavio.',
+    'Design’s canvas, contract and the functional requirements read from the code, with their lines and priorities.',
+    'The documentation read from the whole signed source, every statement with its lines — no language model involved.',
+    'Economics, the Decide page for keep, move to standard and retire, the steering slides, the audit pack and the offline verifier. The run and the package say “No model”.',
+  ],
+  missing: [
+    'The analysis narrative and the modernisation strategy.',
+    'The design blueprint, the non-functional requirements and the clearer wording of requirements.',
+    'The transformed RAP or CAP code: Transformation generates nothing, so there is no code draft to test either.',
+    'The generated test suite, and the business SOP and RACI layer of the documentation.',
+    'Answers of the assistant that need a model; the glossary and the fixed answers still work.',
+  ],
+  effects:
+    'Each of those places says “Not generated” and why, instead of asking for a key. Nothing is guessed in their place. You can switch any step back on at any time, one by one. Switching the AI off does not change where your code is stored (Google Cloud, Belgium) and does not spare the five free analysis runs: the engine’s run counts like any other, and no model key is needed for it.',
+} as const;
 
 /** What the product deliberately does not do — kept from the 2.x whitepaper where it still holds. */
 export const DOES_NOT_DO = [

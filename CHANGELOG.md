@@ -5,7 +5,14 @@ All notable changes to the Clean-Core.io platform are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v3.7.0] — 2026-12-23
+
+Own Claude keys (BYOK) on Claude Sonnet 5.6 under the Additional Agreement ZV-BYOK-1.1 (legal statements 27c, 27d); every public text consistent with it; the Anthropic key test no longer hangs the save; es-toolkit and parse5 patched.
+
+### Added — the AI can be switched off entirely, said where people look (owner request 23.12.2026)
+
+- Landing FAQ "Can I switch the AI off completely?": the seven AI steps and "All automatic AI steps" off in Settings means no code goes to any model provider, the assistant included; what the engine keeps doing and what then says "Not generated". The whitepaper has a new section "Can it run without any AI at all?" (`ENGINE_ONLY` in `lib/whitepaper.ts`) with the switches, what keeps working, what is not generated, and that the storage and the five free runs are unchanged. Both PDFs regenerated.
+- The landing FAQ on what leaves names it: with a Claude key, Anthropic, processing in the United States.
 
 ### Changed — own Claude keys run on Claude Sonnet 5.6, with ZV-BYOK-1.1 (owner decision 23.12.2026)
 
