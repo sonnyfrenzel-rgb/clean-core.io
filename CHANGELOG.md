@@ -13,7 +13,7 @@ Gemini Helium on the platform key for analyze, the business statements, design a
 
 - On the platform key, analyze (MEDIUM), the business statements (MINIMAL, plain wording LOW by its shape rule), design (MEDIUM) and testing (HIGH) now run on `gemini-helium`, in dev and production alike (`GEMINI_STAGE_MODELS` in `deploy.yml`, levels in `lib/model-thinking.ts`). Documentation stays on `gemini-4-hydrogen` MEDIUM and transformation on the product model by the same decision; naming keeps its own model. Measured on learn cases only (`docs/design/model-combination.md` §6, §7): design 15 : 2 over Hydrogen, statements level at a third of the cost, analyze 10 : 5 (not significant), testing 13 : 1 over the product model at 4.3× the cost per call today (2.2× from 2027). Helium stays evaluation-only: a client naming it is refused. Own keys unchanged.
 - `gemini-helium` is registered (`lib/gemini-register.ts`; liveness probe 23.12.2026 in `tests/gemini-register-liveness.json`).
-- A behavioural test over the real register shows a client naming `gemini-helium` is refused and the product default passes; the stage's Helium is chosen only afterwards, server-side (`tests/gemini-model-pin.spec.ts`, QA 886b3839edd8).
+- Through the real `/api/gemini` handler (`tests/helium-route-refusal.spec.ts`, emulators, Google intercepted): a client naming `gemini-helium` gets 400 before any call to Google; a request for the product default on the testing stage is sent to `gemini-helium` and answered as such. The register-level check stays in `tests/gemini-model-pin.spec.ts` (QA 886b3839edd8, d85fde3b68f9).
 
 ## [v3.7.0] — 2026-12-23
 
