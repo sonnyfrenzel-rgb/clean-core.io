@@ -238,12 +238,19 @@ export const ANTHROPIC_KEY_TEST_TIMEOUT_MS = 15_000;
  * (`cache: 'no-store'`, a key check must not be cached anyway), the body is
  * dropped without awaiting its cancel, and a deadline bounds the wait.
  */
-export async function testAnthropicKey(apiKey: string, fetchImpl: Fetch = fetch, signal?: AbortSignal): Promise<void> {
+export async function testAnthropicKey(
+  apiKey: string,
+  fetchImpl: Fetch = fetch,
+  signal?: AbortSignal,
+  timeoutMs: number = ANTHROPIC_KEY_TEST_TIMEOUT_MS,
+): Promise<void> {
+  // The deadline holds whatever the caller passes: its own signal aborts too, never instead.
+  const deadline = AbortSignal.timeout(timeoutMs);
   const res = await fetchImpl(ANTHROPIC_MODELS_URL, {
     method: 'GET',
     headers: headersFor(apiKey),
     cache: 'no-store',
-    signal: signal ?? AbortSignal.timeout(ANTHROPIC_KEY_TEST_TIMEOUT_MS),
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
   });
   void res.body?.cancel().catch(() => undefined);
   if (!res.ok) throw new AnthropicHttpError(res.status);

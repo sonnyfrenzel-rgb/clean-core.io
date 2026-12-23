@@ -38,6 +38,7 @@ import {
   claudeRequestBody,
   ownKeyRefused,
   testAnthropicKey,
+  ANTHROPIC_KEY_TEST_TIMEOUT_MS,
 } from '../lib/anthropic-messages';
 import { modelCompletion } from '../lib/model-completion';
 import { isTransientModelError } from '../lib/model-retry';
@@ -170,10 +171,25 @@ test.describe('the Anthropic key test', () => {
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  test('the key test never awaits the cancel of a body it drops, and has a deadline', () => {
-    const src = read('lib/anthropic-messages.ts');
-    expect(src).not.toMatch(/await res\.body\?\.cancel\(\)/);
-    expect(src).toMatch(/signal: signal \?\? AbortSignal\.timeout\(ANTHROPIC_KEY_TEST_TIMEOUT_MS\)/);
+  test('the key test finishes even when cancelling the dropped body never settles', async () => {
+    // What a teed body in a Next.js route handler does: cancel() pends forever.
+    const body = { cancel: () => new Promise<void>(() => {}) } as unknown as ReadableStream;
+    const impl = (async () => ({ ok: true, status: 200, body }) as unknown as Response) as typeof fetch;
+    const outcome = await Promise.race([
+      testAnthropicKey('sk-ant-spec-3333', impl).then(() => 'done'),
+      new Promise((r) => setTimeout(() => r('hung'), 1_000)),
+    ]);
+    expect(outcome).toBe('done');
+  });
+
+  test('the deadline aborts a provider that never answers — also when the caller passes its own signal', async () => {
+    const never = ((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))) as typeof fetch;
+    const started = Date.now();
+    await expect(testAnthropicKey('sk-ant-spec-4444', never, undefined, 50)).rejects.toBeTruthy();
+    await expect(testAnthropicKey('sk-ant-spec-4444', never, new AbortController().signal, 50)).rejects.toBeTruthy();
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(ANTHROPIC_KEY_TEST_TIMEOUT_MS).toBeLessThanOrEqual(30_000);
   });
 
   test('a refused key is an error carrying the status only — never the key or the provider\'s words', async () => {
