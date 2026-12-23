@@ -117,7 +117,7 @@ goes to `main`. Run them on dev, with the switch set to `true` in a commit on `d
 1. **Switch on, on dev.** Set the constant to `true`. The server-free specs that must stay green in that position:
    `npx playwright test -c playwright.serverfree.config.ts tests/claude-sonnet-5-6.spec.ts tests/legal-archive-sync.spec.ts tests/byok-claude.spec.ts tests/byok-3021.spec.ts tests/legal-gaps-3021.spec.ts tests/legal-consent-wiring.spec.ts tests/ai-marking.spec.ts`.
    Check that https://clean-core-dev-qcevuoi3uq-ew.a.run.app/terms/byok-addendum/de shows *ZV-BYOK-1.1*, *Wirksam ab
-   23. Dezember 2026* and the digest `3f98fe1b…` (English page: `6c14c6e9…`), and that clause 4 names
+   23. Dezember 2026* and the digest `2fd1b3b1…` (English page: `a52c78e1…`), and that clause 4 names
    claude-sonnet-5-6.
 2. **Settings before saving.** Settings → own key → Anthropic: the provider line reads *Claude Sonnet 5.6*; the key
    card (C3) says "The Platform calls claude-sonnet-5-6"; the acceptance sentence names *ZV-BYOK-1.1* and links
