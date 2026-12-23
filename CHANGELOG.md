@@ -10,16 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed — own Claude keys run on Claude Sonnet 5.6, with ZV-BYOK-1.1 (owner decision 23.12.2026)
 
 - `CLAUDE_SONNET_5_6_LIVE` is on: an own Claude key runs `claude-sonnet-5-6`, and only the Additional Agreement ZV-BYOK-1.1 can be accepted (its identifier, language and SHA-256 digest are recorded; 1.0 stays published, no longer acceptable). Lawyer's statement 27c (F4, F5): 1.1 takes effect today without notice period because nobody on production accepted 1.0; clause 4 in her wording (another generally available Claude model only without change of recipient, region, kind of data and price per token; otherwise two weeks' notice).
-- A.3 of 1.1 names the next version for a further provider as ZV-BYOK-1.2 (in 1.0 it named 1.1, the identifier this version now carries); identifier sequence only, put to the lawyer with Anlage 27a. Digests re-archived.
+- A.3 of 1.1 no longer names an identifier for the version a further provider would need (in 1.0 it named 1.1, the identifier this version now carries) — legal statement 27d, F7, in its wording, the English idiom fixed as 27d (4) offers. Digests re-archived.
 - Verified with real calls (owner's key, 23.12.2026): the exact request body against `claude-sonnet-5-5` and `claude-sonnet-5-6` — small schema, the Transformation schema and the schema-less JSON path, effort medium and high — every answer 200, `inference_geo` `us`, valid JSON.
 
-### Prepared — Claude Sonnet 5.6 for own Claude keys, behind one switch (owner instruction 23.12.2026)
+### Built — Claude Sonnet 5.6 for own Claude keys, behind one switch (owner instruction 23.12.2026; set the same day, see above)
 
-- One constant, `CLAUDE_SONNET_5_6_LIVE` in `lib/claude-model-switch.ts` (off), moves the model of an own Claude key
+- One constant, `CLAUDE_SONNET_5_6_LIVE` in `lib/claude-model-switch.ts` (set on 23.12.2026, see the entry above), moves the model of an own Claude key
   (`claude-sonnet-5-5` → `claude-sonnet-5-6`, *Claude Sonnet 5.6*) and the version of the Additional Agreement on Own
   Model Keys in force (ZV-BYOK-1.0 → ZV-BYOK-1.1) together: the model receipt, the key card (C3), the acceptance
-  sentence, the version a save accepts and the wording at /terms/byok-addendum all read it. Nothing changes for any
-  account until it is set, after the lawyer's approval of ZV-BYOK-1.1.
+  sentence, the version a save accepts and the wording at /terms/byok-addendum all read it. It was set the same day,
+  after legal statement 27c.
 - ZV-BYOK-1.1 (German and English) is archived with its digests at `docs/byok-addendum/` and published at its version
   address; ZV-BYOK-1.0 stays published and unchanged. As legal statement 27c (23.12.2026) requires, 1.1 differs from
   1.0 only in the identifier, the effective date (23 December 2026, no notice period: no account accepted 1.0 on

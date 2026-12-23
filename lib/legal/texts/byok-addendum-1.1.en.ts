@@ -19,7 +19,7 @@ Identifier ZV-BYOK-1.1 (provider: Anthropic), effective from 23 December 2026. B
 
 **A.2 Your own Google Gemini key.** This agreement does not apply to your own Google Gemini key. That key is governed solely by sections 5.2 to 5.4 of the Terms of Service and by the Privacy Policy (sections 3 and 4); the notes on Google's tier, contracting entity and charges are given there and at the key input field. No separate acceptance is required for it, and a Gemini key you have already stored is not affected by this agreement. If you store a Gemini key in place of your Anthropic key, this agreement ends (clause 11).
 
-**A.3 Other providers.** This version applies to Anthropic only. An own OpenAI key is not offered at present; should it be offered, that will happen through a new version of this agreement (ZV-BYOK-1.2), which you accept separately.
+**A.3 Other providers.** This version applies to Anthropic only. Own OpenAI keys are not offered at present; should they be offered, that will happen through a new version of this agreement, which you accept separately.
 
 **A.4 Relationship to the Terms of Service.** Section 5.3 of the Terms of Service is the basic rule for every own key (your contract with the provider, costs, settings, no fallback to the community key, retries, liability under section 4.3). This agreement governs only what is added or different for an Anthropic key: recipient, roles, transfer outside the EU, model, costs, ending and record. Where it says nothing else, the Terms of Service apply; for its subject, this agreement takes precedence.
 

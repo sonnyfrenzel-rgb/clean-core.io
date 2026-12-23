@@ -116,8 +116,13 @@ test.describe('ZV-BYOK-1.1 is archived and differs from 1.0 only where the model
         } else {
           // Every other block is 1.0 with only the identifier and the effective date replaced. A.3 names the
           // identifier of the next version for a further provider: in 1.0 that was 1.1, which this version now
-          // carries itself, so in 1.1 it names 1.2 (owner decision 23.12.2026, identifier sequence only).
-          const nextVersionRef = (s: string) => (/^(\*\*)?A\.3 /.test(s) ? s.replace('(ZV-BYOK-1.1)', '(ZV-BYOK-1.2)') : s);
+          // carries itself, so 1.1 names no identifier there (legal statement 27d, F7, in its wording; EN idiom fixed as 27d (4) offers).
+          const nextVersionRef = (s: string) =>
+            /^(\*\*)?A\.3 /.test(s)
+              ? s
+                  .replace(' (ZV-BYOK-1.1), die Sie gesondert annehmen', ', die Sie gesondert annehmen')
+                  .replace('An own OpenAI key is not offered at present; should it be offered, that will happen through a new version of this agreement (ZV-BYOK-1.1), which you accept separately', 'Own OpenAI keys are not offered at present; should they be offered, that will happen through a new version of this agreement, which you accept separately')
+              : s;
           expect(b[i], `${lang}: block ${i} changed beyond identifier and date`).toBe(nextVersionRef(block).split('ZV-BYOK-1.0').join('ZV-BYOK-1.1').replace(`ab ${date10}`, `ab ${date11}`).replace(`from ${date10}`, `from ${date11}`));
         }
       });

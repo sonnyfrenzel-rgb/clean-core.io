@@ -19,7 +19,7 @@ Kennung ZV-BYOK-1.1 (Anbieter: Anthropic), wirksam ab 23. Dezember 2026. Zwische
 
 **A.2 Eigener Google-Gemini-Schlüssel.** Für einen eigenen Google-Gemini-Schlüssel gilt diese Vereinbarung nicht. Für ihn gelten allein die Ziffern 5.2 bis 5.4 der Nutzungsbedingungen und die Datenschutzerklärung (Abschnitte 3 und 4); die Hinweise zu Tarif, Vertragspartner und Entgelten von Google stehen dort und am Eingabefeld für den Schlüssel. Eine gesonderte Annahme ist dafür nicht erforderlich; ein bereits hinterlegter Gemini-Schlüssel wird durch diese Vereinbarung nicht berührt. Hinterlegen Sie anstelle Ihres Anthropic-Schlüssels einen Gemini-Schlüssel, endet diese Vereinbarung (Ziffer 11).
 
-**A.3 Andere Anbieter.** Diese Fassung gilt nur für Anthropic. Ein eigener OpenAI-Schlüssel wird derzeit nicht angeboten; sollte er angeboten werden, geschieht das durch eine neue Fassung dieser Vereinbarung (ZV-BYOK-1.2), die Sie gesondert annehmen.
+**A.3 Andere Anbieter.** Diese Fassung gilt nur für Anthropic. Ein eigener OpenAI-Schlüssel wird derzeit nicht angeboten; sollte er angeboten werden, geschieht das durch eine neue Fassung dieser Vereinbarung, die Sie gesondert annehmen.
 
 **A.4 Verhältnis zu den Nutzungsbedingungen.** Ziffer 5.3 der Nutzungsbedingungen ist die Grundregel für jeden eigenen Schlüssel (Ihr Vertrag mit dem Anbieter, Kosten, Einstellungen, kein Rückfall auf den Community-Schlüssel, Wiederholungen, Haftung nach Ziffer 4.3). Diese Vereinbarung regelt nur, was bei einem Anthropic-Schlüssel hinzukommt oder abweicht: Empfänger, Rollen, Übermittlung außerhalb der EU, Modell, Kosten, Beendigung und Nachweis. Soweit sie nichts anderes sagt, gelten die Nutzungsbedingungen; für ihren Gegenstand geht sie vor.
 
