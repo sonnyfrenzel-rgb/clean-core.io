@@ -36,6 +36,7 @@ import { aiAssistantNotice, aiAssistantNoticeDe } from '../lib/ai-assistant-noti
 import { finishProductAnswer } from '../lib/assistant-answer';
 import { OwnModelKeyBlockedError, OwnModelKeyMissingError, OWN_KEY_BLOCKED_CODE, recordHoldsKey, sealByokSecret } from '../lib/byok-key';
 import { saveOwnModelKey } from '../lib/firebase-admin';
+import { ACTIVE_CLAUDE_GENERATION } from '../lib/claude-model-switch';
 
 /**
  * Roadmap 3.0.21 — the product side of the legal texts 1.0 (legal review of
@@ -89,19 +90,19 @@ test.describe('the own Claude key, on a current model, in the data region "us"',
 
 test.describe('an Anthropic key is stored only with the Additional Agreement accepted (E26, T03)', () => {
   test('the checkbox says E26 word for word, per language version, and links the published wording', () => {
-    expect(BYOK_ADDENDUM_VERSION).toBe('ZV-BYOK-1.0');
-    expect(BYOK_ADDENDUM_ACCEPT_TEXT.en).toBe('I accept the Additional Agreement on Own Model Keys (ZV-BYOK-1.0, Anthropic; full wording: clean-core.io/terms/byok-addendum).');
-    expect(BYOK_ADDENDUM_ACCEPT_TEXT.de).toBe('Ich nehme die Zusatzvereinbarung zu eigenen Modellschlüsseln (ZV-BYOK-1.0, Anthropic; vollständiger Wortlaut: clean-core.io/terms/byok-addendum/de) an.');
+    expect(BYOK_ADDENDUM_VERSION).toBe(ACTIVE_CLAUDE_GENERATION.addendum);
+    expect(BYOK_ADDENDUM_ACCEPT_TEXT.en).toBe(`I accept the Additional Agreement on Own Model Keys (${BYOK_ADDENDUM_VERSION}, Anthropic; full wording: clean-core.io/terms/byok-addendum).`);
+    expect(BYOK_ADDENDUM_ACCEPT_TEXT.de).toBe(`Ich nehme die Zusatzvereinbarung zu eigenen Modellschlüsseln (${BYOK_ADDENDUM_VERSION}, Anthropic; vollständiger Wortlaut: clean-core.io/terms/byok-addendum/de) an.`);
     // No confirmation of facts ("I am aware that …"): § 309 no. 12 b BGB.
     for (const t of Object.values(BYOK_ADDENDUM_ACCEPT_TEXT)) expect(t).not.toMatch(/aware|bekannt|confirm|bestätige/i);
     expect(BYOK_ADDENDUM_PATH).toEqual({ en: '/terms/byok-addendum', de: '/terms/byok-addendum/de' });
   });
 
   test('an acceptance counts only for the version in force, a published language and a tick', () => {
-    expect(addendumAcceptanceOf({ addendum: { version: 'ZV-BYOK-1.0', language: 'de', accepted: true } })).toEqual({ version: 'ZV-BYOK-1.0', language: 'de' });
+    expect(addendumAcceptanceOf({ addendum: { version: BYOK_ADDENDUM_VERSION, language: 'de', accepted: true } })).toEqual({ version: BYOK_ADDENDUM_VERSION, language: 'de' });
     expect(addendumAcceptanceOf({ addendum: { version: 'ZV-BYOK-0.9', language: 'en', accepted: true } })).toBeNull();
-    expect(addendumAcceptanceOf({ addendum: { version: 'ZV-BYOK-1.0', language: 'fr', accepted: true } })).toBeNull();
-    expect(addendumAcceptanceOf({ addendum: { version: 'ZV-BYOK-1.0', language: 'en', accepted: 'yes' } })).toBeNull();
+    expect(addendumAcceptanceOf({ addendum: { version: BYOK_ADDENDUM_VERSION, language: 'fr', accepted: true } })).toBeNull();
+    expect(addendumAcceptanceOf({ addendum: { version: BYOK_ADDENDUM_VERSION, language: 'en', accepted: 'yes' } })).toBeNull();
     expect(addendumAcceptanceOf({})).toBeNull();
     expect(addendumAcceptanceOf(null)).toBeNull();
     expect(addendumRequired('anthropic')).toBe(true);
@@ -158,7 +159,7 @@ test.describe('an Anthropic key is stored only with the Additional Agreement acc
 
   test('the confirmation mails carry version, language version, digest and time, and one link to the wording of that version and language', () => {
     // Since T03 (3.0.21) the acceptance is confirmed with C5 in the language accepted.
-    const accepted = acceptedWording('byok-addendum', 'de', 'ZV-BYOK-1.0')!;
+    const accepted = acceptedWording('byok-addendum', 'de', BYOK_ADDENDUM_VERSION)!;
     const { html, subject } = buildContractConfirmationMail({
       occasion: 'byok-addendum',
       language: 'de',
@@ -168,11 +169,11 @@ test.describe('an Anthropic key is stored only with the Additional Agreement acc
       acceptedAt: '2026-10-22T10:00:00.000Z',
     });
     expect(subject).toContain('deutsche Fassung');
-    expect(html).toContain('ZV-BYOK-1.0');
+    expect(html).toContain(BYOK_ADDENDUM_VERSION);
     expect(html).toContain('Sprache: Deutsch');
-    expect(html).toContain(archivedAddendumSha256('ZV-BYOK-1.0', 'de')!);
+    expect(html).toContain(archivedAddendumSha256(BYOK_ADDENDUM_VERSION, 'de')!);
     expect(html).toContain('22. Oktober 2026 um 10:00 (UTC)');
-    expect(html).toContain('/terms/byok-addendum/versions/ZV-BYOK-1.0/de');
+    expect(html).toContain(`/terms/byok-addendum/versions/${BYOK_ADDENDUM_VERSION}/de`);
     expect(html.match(/<a /g)).toHaveLength(1);
     expect(buildAgreementEndedMail({ recipient: 'a@example.org', ending: 'text-form', endedAt: 'x' })).toContain('text form');
   });

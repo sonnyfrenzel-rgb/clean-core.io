@@ -7,7 +7,7 @@ import { archivedTerms, archivedTermsSha256For, normaliseTermsText } from '../li
 import { recordConsent, acceptedTermsLanguageOf } from '../lib/consent';
 import { signupNoticeBelow } from '../components/legal/SignupConsent';
 import { CONSENT_TEXTS, consentText } from '../lib/legal/consent-texts';
-import { BYOK_MIN_TERMS_VERSION, termsAllowAddendum, byokAddendumSha256 } from '../lib/byok-addendum';
+import { BYOK_ADDENDUM_VERSION, BYOK_MIN_TERMS_VERSION, termsAllowAddendum, byokAddendumSha256 } from '../lib/byok-addendum';
 import { archivedAddendum } from '../lib/legal/byok-addendum-versions';
 import {
   acceptedWording,
@@ -165,7 +165,7 @@ test.describe('T03 — the contract confirmation C5', () => {
   ];
   for (const [occasion, language] of cases) {
     test(`${occasion} (${language}): version, language, time, digest and one link to the wording of that version and language`, () => {
-      const accepted = acceptedWording(occasion, language, 'ZV-BYOK-1.0');
+      const accepted = acceptedWording(occasion, language, BYOK_ADDENDUM_VERSION);
       expect(accepted, 'the rendered wording no longer matches its archived digest').not.toBeNull();
       const { subject, html } = buildContractConfirmationMail({
         occasion,
@@ -191,7 +191,7 @@ test.describe('T03 — the contract confirmation C5', () => {
       const wanted = publishedWordingPath(occasion, accepted!.versionId, language);
       expect(links[0].endsWith(wanted)).toBe(true);
       expect(wanted).toBe(
-        occasion === 'byok-addendum' ? `/terms/byok-addendum/versions/ZV-BYOK-1.0/${language}` : `/terms/versions/${accepted!.versionId}/${language}`,
+        occasion === 'byok-addendum' ? `/terms/byok-addendum/versions/${BYOK_ADDENDUM_VERSION}/${language}` : `/terms/versions/${accepted!.versionId}/${language}`,
       );
       // The address is named in the body as well, as the link's text says where it leads.
       expect(html).toContain(`clean-core.io${wanted}`);

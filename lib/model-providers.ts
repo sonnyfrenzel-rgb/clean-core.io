@@ -14,8 +14,10 @@
  * `gemini`, which is what every one of them is. Nothing in production is
  * rewritten.
  *
- * Pure: no imports, so the settings screen, the proxy and the specs share it.
+ * Pure: one import-free import (the Claude model switch), so the settings
+ * screen, the proxy and the specs share it.
  */
+import { ACTIVE_CLAUDE_GENERATION } from './claude-model-switch';
 
 /** The providers an own key can belong to. */
 /** The longest own model key a route accepts: Gemini and Anthropic keys are about 40 and 110 characters. */
@@ -188,15 +190,20 @@ export const KEY_PLACEHOLDER: Readonly<Record<ModelKeyProvider, string>> = {
  * the naming stage's lighter one); with an own Claude key those requests run
  * on this model instead. Changing it is a reviewed commit, because the model's
  * name goes into the model receipt, as with `PRODUCT_GEMINI_MODEL`.
+ *
+ * Read from the one switch in `lib/claude-model-switch.ts`
+ * (`CLAUDE_SONNET_5_6_LIVE`): the model is named in the Additional Agreement, so
+ * it changes only together with the agreement version that names it —
+ * `claude-sonnet-5-5` under ZV-BYOK-1.0, `claude-sonnet-5-6` under ZV-BYOK-1.1.
  */
-export const OWN_CLAUDE_MODEL = 'claude-sonnet-5-5';
+export const OWN_CLAUDE_MODEL: string = ACTIVE_CLAUDE_GENERATION.model;
 
 /**
  * The same model as a reader reads it, for prose on screen. The id above is
  * what the API, the receipt and the legal register name; in a sentence it is a
  * machine string (`tests/helpers/machine-strings.ts`). Changed with the id.
  */
-export const OWN_CLAUDE_MODEL_NAME = 'Claude Sonnet 5.5';
+export const OWN_CLAUDE_MODEL_NAME: string = ACTIVE_CLAUDE_GENERATION.name;
 
 /** The Claude models the proxy may call. Only a model named here is ever sent. */
 export const ALLOWED_CLAUDE_MODELS: ReadonlySet<string> = new Set([OWN_CLAUDE_MODEL]);

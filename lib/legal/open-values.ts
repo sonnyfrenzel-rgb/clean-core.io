@@ -300,9 +300,9 @@ export const OPEN_VALUES: readonly OpenValue[] = [
     topicDe: 'Modellkennung Anthropic',
     topicEn: 'Anthropic model identifier',
     questionDe:
-      'Welches Claude-Modell ruft die Plattform auf? Beantwortet (B7): claude-sonnet-5-5, gelesen aus OWN_CLAUDE_MODEL in lib/model-providers.ts — ein Modell neuer als Claude 4.6, unterstützt also die Datenregion „us“.',
+      `Welches Claude-Modell ruft die Plattform auf? Beantwortet (B7): ${OWN_CLAUDE_MODEL}, gelesen aus OWN_CLAUDE_MODEL in lib/model-providers.ts — ein Modell neuer als Claude 4.6, unterstützt also die Datenregion „us“. Seit 23.12.2026 folgt es dem Schalter CLAUDE_SONNET_5_6_LIVE in lib/claude-model-switch.ts: claude-sonnet-5-5 unter ZV-BYOK-1.0, claude-sonnet-5-6 unter ZV-BYOK-1.1 (dort im Wortlaut ausgeschrieben, nicht über diesen Wert).`,
     questionEn:
-      'Which Claude model does the Platform call? Answered (B7): claude-sonnet-5-5, read from OWN_CLAUDE_MODEL in lib/model-providers.ts — newer than Claude 4.6, so it supports the data region "us".',
+      `Which Claude model does the Platform call? Answered (B7): ${OWN_CLAUDE_MODEL}, read from OWN_CLAUDE_MODEL in lib/model-providers.ts — newer than Claude 4.6, so it supports the data region "us". Since 23.12.2026 it follows the switch CLAUDE_SONNET_5_6_LIVE in lib/claude-model-switch.ts: claude-sonnet-5-5 under ZV-BYOK-1.0, claude-sonnet-5-6 under ZV-BYOK-1.1 (written out in that wording, not through this value).`,
     suggestedDefault: null,
     value: { de: OWN_CLAUDE_MODEL, en: OWN_CLAUDE_MODEL },
     ownerConfirmed: true,

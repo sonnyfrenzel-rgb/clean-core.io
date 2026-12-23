@@ -2024,6 +2024,12 @@ export interface OwnModelKey {
    * default). Recorded on the key's own record, so a new key starts off.
    */
   autoSteps: boolean;
+  /**
+   * 23.12.2026 — the version of the Additional Agreement this key was stored
+   * with (`addendum.version` on its record), or null when the record names
+   * none. Read by the proxy before a Claude call (`addendumOutdatedRefusal`).
+   */
+  addendumVersion?: string | null;
 }
 
 /**
@@ -2079,7 +2085,8 @@ export async function loadOwnModelKey(
     // refused like a missing key, never served with the platform key.
     if (data.blockedAt) throw new OwnModelKeyBlockedError();
     // Automatic steps only on a key that passed its test (3.0.21).
-    return { provider, apiKey, autoSteps: data.autoSteps === true && !!data.testedAt };
+    const addendumVersion = typeof data.addendum?.version === 'string' ? data.addendum.version : null;
+    return { provider, apiKey, autoSteps: data.autoSteps === true && !!data.testedAt, addendumVersion };
   } catch (err) {
     if (err instanceof OwnModelKeyBlockedError) throw err;
     // A code, never the error object (3.0.13 e).

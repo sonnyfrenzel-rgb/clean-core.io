@@ -46,6 +46,7 @@ import { ByokKeyUnreadableError, OwnModelKeyMissingError, OWN_KEY_MISSING_CODE, 
 import { TESTING_RESPONSE_SCHEMA, TRANSFORMATION_RESPONSE_SCHEMA } from '../lib/model-response-schema';
 import { analysisModelLine } from '../lib/delivery-package';
 import { analysisModelFactsOf } from '../lib/delivery-facts';
+import { CLAUDE_SONNET_5_6_LIVE } from '../lib/claude-model-switch';
 
 /**
  * Roadmap 3.0.15 — data sovereignty over the model, part B: Claude as an own
@@ -265,8 +266,9 @@ test.describe('the proxy routes by provider', () => {
     expect(route).toMatch(/: provider === 'anthropic'\s*\? await callWithRetry\(async \(\) => \{[\s\S]*?await callClaudeMessages\(\{\s*apiKey: byokKey!,\s*model: servedModel,/);
     expect(route).toContain("const servedModel = provider === 'anthropic' ? OWN_CLAUDE_MODEL : model;");
     expect(route).toContain("if (provider === 'anthropic' && !ALLOWED_CLAUDE_MODELS.has(servedModel))");
-    expect([...ALLOWED_CLAUDE_MODELS]).toEqual(['claude-sonnet-5-5']);
-    expect(OWN_CLAUDE_MODEL).toBe('claude-sonnet-5-5');
+    // The one model follows the Claude model switch (lib/claude-model-switch.ts): 5.5 under ZV-BYOK-1.0, 5.6 under ZV-BYOK-1.1.
+    expect([...ALLOWED_CLAUDE_MODELS]).toEqual([CLAUDE_SONNET_5_6_LIVE ? 'claude-sonnet-5-6' : 'claude-sonnet-5-5']);
+    expect(OWN_CLAUDE_MODEL).toBe(CLAUDE_SONNET_5_6_LIVE ? 'claude-sonnet-5-6' : 'claude-sonnet-5-5');
     expect(PLATFORM_PROVIDER, 'part A (the platform on Claude) is not built in this step').toBe('gemini');
     // The completeness rule and the receipt come after both paths.
     expect(route.indexOf('modelCompletion(answer)')).toBeGreaterThan(route.indexOf('await callClaudeMessages('));

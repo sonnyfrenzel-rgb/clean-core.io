@@ -9,6 +9,7 @@ import { getAdminDb, loadOwnModelKey, saveOwnModelKey, deleteOwnModelKey } from 
 import { OWN_KEY_MISSING_CODE, OWN_KEY_REJECTED_CODE, BYOK_KEY_VERSION, sealByokSecret } from '../lib/byok-key';
 import { ANTHROPIC_OWN_KEY_OFFERED, OWN_CLAUDE_MODEL, PROVIDER_NOT_ENABLED_CODE, RECEIPT_PROVIDER_ID } from '../lib/model-providers';
 import { POST as geminiPOST } from '../app/api/gemini/route';
+import { BYOK_ADDENDUM_VERSION } from '../lib/byok-addendum';
 
 /**
  * Roadmap 3.0.15 — the store and the proxy for an own Claude key, in this
@@ -110,7 +111,7 @@ test('a key saved before 3.0.15 — no provider on record or profile — reads a
 test('an Anthropic key is stored with its provider, replaces a Gemini key, and opens as Anthropic\'s', async () => {
   await saveOwnModelKey(uid, 'AIza-byok-claude-replaced-1111', 'gemini', { tested: true });
   expect((await (await secretRef('gemini')).get()).exists).toBe(true);
-  await expect(saveOwnModelKey(uid, CLAUDE_KEY, 'anthropic', { tested: true, addendum: { version: 'ZV-BYOK-1.0', language: 'en' } })).resolves.toMatchObject({ byokConfigured: true, byokProvider: 'anthropic' });
+  await expect(saveOwnModelKey(uid, CLAUDE_KEY, 'anthropic', { tested: true, addendum: { version: BYOK_ADDENDUM_VERSION, language: 'en' } })).resolves.toMatchObject({ byokConfigured: true, byokProvider: 'anthropic' });
   const record = (await (await secretRef('anthropic')).get()).data();
   expect(record).toMatchObject({ provider: 'anthropic', keyVersion: BYOK_KEY_VERSION });
   expect(JSON.stringify(record)).not.toContain(CLAUDE_KEY);

@@ -10,6 +10,7 @@ import { wordingFile } from '../lib/legal/wording-file';
 import { runFreeNotice, runModelCallNotice } from '../lib/legal/run-notice';
 import { archivedTermsSha256For } from '../lib/terms-versions';
 import { archivedAddendumSha256 } from '../lib/legal/byok-addendum-versions';
+import { BYOK_ADDENDUM_VERSION } from '../lib/byok-addendum';
 import { TERMS_VERSION } from '../lib/constants';
 
 /**
@@ -107,7 +108,7 @@ test.describe('C1 and C2 — save or print the offered wording (§ 312i Abs. 1 S
       const t = wordingFile('terms', lang);
       expect(t.filename).toBe(`clean-core-${lang === 'de' ? 'nutzungsbedingungen' : 'terms-of-service'}-v2.3.0-${lang}.txt`);
       expect(sha(t.text)).toBe(archivedTermsSha256For(TERMS_VERSION, lang));
-      expect(sha(wordingFile('byok-addendum', lang).text)).toBe(archivedAddendumSha256('ZV-BYOK-1.0', lang));
+      expect(sha(wordingFile('byok-addendum', lang).text)).toBe(archivedAddendumSha256(BYOK_ADDENDUM_VERSION, lang));
     }
     expect(consentText(CONSENT_TEXTS.saveWording.save, 'de')).toBe('Als Datei speichern');
     expect(consentText(CONSENT_TEXTS.saveWording.save, 'en')).toBe('Save as file');

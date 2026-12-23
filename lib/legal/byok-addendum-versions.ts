@@ -51,6 +51,32 @@ export const ARCHIVED_BYOK_ADDENDUM_VERSIONS: readonly ArchivedAddendumVersion[]
       },
     ],
   },
+  {
+    // Prepared 23.12.2026 for the switch to claude-sonnet-5-6 (owner
+    // instruction 23.12.2026). In force only once `CLAUDE_SONNET_5_6_LIVE`
+    // (`lib/claude-model-switch.ts`) is set; until then archived and published
+    // at its version address, never offered for acceptance. Differs from
+    // ZV-BYOK-1.0 only in clause 4, the identifier and the effective date
+    // (legal statement 27c, 23.12.2026: takes effect on the day, without a
+    // notice period, since no account had accepted 1.0 on production).
+    // Written by `scripts/legal/archive-terms.ts
+    // --addendum ZV-BYOK-1.1`; regenerated, not edited, until first accepted.
+    id: 'ZV-BYOK-1.1',
+    provider: 'anthropic',
+    effectiveOn: { en: '23 December 2026', de: '23. Dezember 2026' },
+    files: [
+      {
+        lang: 'en',
+        file: 'docs/byok-addendum/ZV-BYOK-1.1.md',
+        sha256: '6c14c6e9d8446b160baff9124987c3cad7ee31d6051fd32d3619de900e2b7240',
+      },
+      {
+        lang: 'de',
+        file: 'docs/byok-addendum/ZV-BYOK-1.1.de.md',
+        sha256: '3f98fe1bc946d666ecc735b1ca2b8d2a6a0c527c7454dbf258595b2deda34e4e',
+      },
+    ],
+  },
 ];
 
 export function archivedAddendum(id: string): ArchivedAddendumVersion | null {

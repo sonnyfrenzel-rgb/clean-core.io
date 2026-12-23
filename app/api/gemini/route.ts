@@ -31,7 +31,8 @@ import {
   type ModelKeyProvider,
   type StageAnswerRecord,
 } from '@/lib/model-providers';
-import { callClaudeMessages, claudeEffortFor, ownKeyRefused } from '@/lib/anthropic-messages';
+import { CLAUDE_DEFAULT_EFFORT, callClaudeMessages, claudeEffortFor, ownKeyRefused } from '@/lib/anthropic-messages';
+import { ADDENDUM_OUTDATED_CODE, addendumOutdatedRefusal } from '@/lib/byok-addendum';
 import { assertRateLimit } from '@/lib/rate-limit';
 import { MODEL_HOURLY_WINDOW_MS, modelHourlyLimit } from '@/lib/model-hourly-limit';
 import {
@@ -599,6 +600,15 @@ export async function POST(request: NextRequest) {
     if (notEnabled) {
       return NextResponse.json({ error: notEnabled, code: PROVIDER_NOT_ENABLED_CODE }, { status: 503 });
     }
+    // 23.12.2026 — the model an own Claude key runs is named in the Additional
+    // Agreement (clause 4), and a change applies only once accepted (clause 12):
+    // a key stored under another version than the one in force
+    // (`lib/claude-model-switch.ts`) is not called until it is stored again with
+    // that version accepted. Nothing is called in its place.
+    const outdated = ownKey?.provider === 'anthropic' ? addendumOutdatedRefusal(ownKey.addendumVersion) : null;
+    if (outdated) {
+      return NextResponse.json({ error: outdated, code: ADDENDUM_OUTDATED_CODE }, { status: 403 });
+    }
     // 3.0.21 (owner decision B6) — a step the product starts by itself when the
     // owner opens a project (`trigger: 'automatic'`) runs on an own key only
     // once the account switched "Automatic steps" on for that key; until then
@@ -731,7 +741,7 @@ export async function POST(request: NextRequest) {
             prompt,
             jsonResponse,
             ...(responseSchema ? { schema: responseSchema } : {}),
-            ...(claudeEffortFor(thinkingConfig) ? { effort: claudeEffortFor(thinkingConfig) } : {}),
+            effort: claudeEffortFor(thinkingConfig) ?? CLAUDE_DEFAULT_EFFORT,
             signal: callSignal,
           }).catch((providerErr: unknown) => {
             logger.warn('gemini usage', modelUsageLog({
