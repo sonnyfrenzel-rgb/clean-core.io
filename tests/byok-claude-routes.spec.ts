@@ -9,7 +9,7 @@ import { getAdminDb, loadOwnModelKey, saveOwnModelKey, deleteOwnModelKey } from 
 import { OWN_KEY_MISSING_CODE, OWN_KEY_REJECTED_CODE, BYOK_KEY_VERSION, sealByokSecret } from '../lib/byok-key';
 import { ANTHROPIC_OWN_KEY_OFFERED, OWN_CLAUDE_MODEL, PROVIDER_NOT_ENABLED_CODE, RECEIPT_PROVIDER_ID } from '../lib/model-providers';
 import { POST as geminiPOST } from '../app/api/gemini/route';
-import { BYOK_ADDENDUM_VERSION } from '../lib/byok-addendum';
+import { ADDENDUM_OUTDATED_CODE, BYOK_ADDENDUM_VERSION } from '../lib/byok-addendum';
 
 /**
  * Roadmap 3.0.15 — the store and the proxy for an own Claude key, in this
@@ -103,7 +103,7 @@ test('a key saved before 3.0.15 — no provider on record or profile — reads a
   const sealed = sealByokSecret('AIza-byok-claude-bridge-0000', { uid, provider: 'gemini' });
   await (await secretRef('gemini')).set({ encryptedApiKey: sealed.encryptedApiKey, keyVersion: sealed.keyVersion, last4: '0000' });
   await db.collection('users').doc(uid).update({ byokConfigured: true, byokLast4: '0000' });
-  await expect(loadOwnModelKey(uid)).resolves.toEqual({ provider: 'gemini', apiKey: 'AIza-byok-claude-bridge-0000', autoSteps: false });
+  await expect(loadOwnModelKey(uid)).resolves.toEqual({ provider: 'gemini', apiKey: 'AIza-byok-claude-bridge-0000', autoSteps: false, addendumVersion: null });
   await deleteOwnModelKey(uid);
   await expect(loadOwnModelKey(uid)).resolves.toBeNull();
 });
@@ -118,7 +118,7 @@ test('an Anthropic key is stored with its provider, replaces a Gemini key, and o
   expect((await (await secretRef('gemini')).get()).exists, 'two own keys are held at once').toBe(false);
   const profile = (await (await getAdminDb()).db.collection('users').doc(uid).get()).data();
   expect(profile).toMatchObject({ byokConfigured: true, byokProvider: 'anthropic' });
-  await expect(loadOwnModelKey(uid)).resolves.toEqual({ provider: 'anthropic', apiKey: CLAUDE_KEY, autoSteps: false });
+  await expect(loadOwnModelKey(uid)).resolves.toEqual({ provider: 'anthropic', apiKey: CLAUDE_KEY, autoSteps: false, addendumVersion: BYOK_ADDENDUM_VERSION });
 });
 
 // The one switch (`ANTHROPIC_OWN_KEY_OFFERED`): off in 3.0.21, on since
@@ -154,6 +154,25 @@ test('the proxy sends a call of an account with an own Claude key to Anthropic, 
   // Settings reads who answered, per stage.
   const profile = (await (await getAdminDb()).db.collection('users').doc(uid).get()).data();
   expect(profile?.modelAnswers?.design).toMatchObject({ provider: 'anthropic', modelId: OWN_CLAUDE_MODEL, keyOwner: 'own' });
+});
+
+// Clause 12 / statement 27c no. 3: a key stored under another version of the
+// Additional Agreement than the one in force is not called — executed through
+// the route, not read from its source.
+test('a key accepted under another version of the Additional Agreement is not called — 403, no Anthropic call, no platform key', async () => {
+  const ref = await secretRef('anthropic');
+  const before = (await ref.get()).data()?.addendum;
+  const other = BYOK_ADDENDUM_VERSION === 'ZV-BYOK-1.0' ? 'ZV-BYOK-1.1' : 'ZV-BYOK-1.0';
+  await ref.update({ 'addendum.version': other });
+  try {
+    const { result: res, anthropicCalls, googleCalls } = await withProviders(() => claudeAnswer('never'), () => post({ prompt: 'Design this.', stage: 'design' }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe(ADDENDUM_OUTDATED_CODE);
+    expect(anthropicCalls, 'Anthropic was called on an outdated acceptance').toEqual([]);
+    expect(googleCalls, 'the platform key was used instead').toEqual([]);
+  } finally {
+    await ref.update({ addendum: before });
+  }
 });
 
 test('Anthropic refusing the own key stops the step with its code — no retry on the platform key', async () => {
