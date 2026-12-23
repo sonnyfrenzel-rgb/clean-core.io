@@ -1872,6 +1872,23 @@ Scheduling: **critical** immediately as its own patch step before any other work
 | SEC-2026-1205 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
 | SEC-2026-1206 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
 | SEC-2026-1207 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1210 | low | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1212 | low | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1213 | low | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1214 | low | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1215 | low | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1216 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1217 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1218 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1219 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1220 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1221 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1222 | info | P3 | comment-hygiene decision (with SEC-2026-1028) | scheduled |
+| SEC-2026-1223 | info | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1224 | medium | P2 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1226 | low | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1227 | low | P3 | 3.6.2 · security hardening | scheduled |
+| SEC-2026-1228 | low | P3 | 3.6.2 · security hardening | scheduled |
 
 **External audit of v3.5.2 (`e952430`), 25.11.2026** — an outside review, not the security agent, so its
 findings carry `EXT-2511-NNN` IDs and are not in the sealed register; the mapping to the report stays
