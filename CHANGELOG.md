@@ -5,6 +5,19 @@ All notable changes to the Clean-Core.io platform are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.7.2] — 2026-12-24
+
+Analyze's opening screen builds its arc and says what is happening: one progress rail, the moment's detail, no Skip and no time on the screen.
+
+### Changed — the opening before Analyze (owner request 24.12.2026, ADR-149)
+
+- One progress rail runs through the engine's four phases — read the code, rebuild the process, find the rules, sign the run — and, where the page still has work, *Put the page together*. Each segment fills as its work goes; the step is named above it and *Step n of N* stands in the head row.
+- Beneath the rail, what is happening this moment, from the signed run only: the line being read with its code and *n of N lines read*, the step just placed on the map with its line, the rule just found with its line, the signature, or the piece of the page in work with its AI mark and *n of N ready*.
+- No Skip and no Esc: the opening ends by itself the moment the page behind is complete, within the one bound of ADR-147. *Open the analysis* appears once the page is complete. The title takes focus on arrival.
+- No time on the screen: *at most 2½ minutes from now* is gone; *Putting your analysis page together* counts the pieces instead, the running one highlighted. While the engine is done and the page is not, the title says *Almost there* instead of *ready*.
+- The engine line reads *fixed rules — the same result on every run*; the phone shows the moment's code line once (the ticker under the map is gone).
+- DESIGN.md 1.8.22 (§1.7, §5.4) records the opening as the one exception to "Skip always visible".
+
 ## [v3.7.1] — 2026-12-23
 
 Gemini Helium on the platform key for analyze, the business statements, design and testing; documentation and transformation unchanged.

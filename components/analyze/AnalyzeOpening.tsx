@@ -36,8 +36,17 @@ import {
 } from '@/lib/analyze-opening';
 import type { Project } from '@/lib/types';
 
-/** How the opening ended: Skip or Esc, "Open the analysis", or by itself. */
-export type OpeningExit = 'skip' | 'open' | 'auto';
+/**
+ * How the opening ended: "Open the analysis" once the page is complete, or by itself. There is no Skip and no Esc
+ * since v3.7.2 (owner, 24.12.2026; ADR-149): the opening builds its arc and ends when the page is there.
+ */
+export type OpeningExit = 'open' | 'auto';
+
+/** The progress rail's steps: the engine's four phases, then the page being put together when it has work. */
+type RailStep = { key: string; label: string; fill: number; state: 'done' | 'now' | 'next' };
+
+/** What is happening this moment, said under the rail (drawn, not spoken: the live line speaks). */
+type NowDetail = { text: string; mark?: string; code?: string; ai?: boolean; count?: string };
 
 /** Where the sign phase holds after a start until the run is signed. */
 const SIGN_HOLD = REPLAY.sign[0] + 300;
@@ -73,12 +82,15 @@ const fmt = (n: number) => n.toLocaleString('en-US');
  * leaves its element out. The names are the engine's; plain names follow on the map.
  *
  * **Staging, the third allowed one** (DESIGN.md §1.7, §5.4): a fixed replay of about five seconds of a stored run,
- * or, right after a start, phases that end when the run is signed. Skip is always there and Esc works; it lands on
- * exactly the page Analyze opens on. Under reduced motion nothing moves: the ready frame stands with every figure and
- * "Open the analysis" focused, and opens after three seconds. One live line names each phase with its result.
+ * or, right after a start, phases that end when the run is signed. **No Skip, no Esc** (owner, 24.12.2026; ADR-149,
+ * the one exception to "Skip always visible"): one progress rail runs through the four phases and the page being put
+ * together, and the line under it says what is happening this moment — the line being read, the step placed, the rule
+ * found, the piece of the page in work. No time is promised; the one bound of `PAGE_WAIT_MS` still ends it. Under
+ * reduced motion nothing moves: the ready frame stands with every figure and, once the page is complete, "Open the
+ * analysis" focused; it opens after three seconds. One live line names each phase with its result.
  *
  * A layer over the page, never instead of it: Analyze is drawn underneath, so the start run it signs (ADR-072) goes
- * on while the opening plays, and Skip shows it as it stands.
+ * on while the opening plays.
  */
 export default function AnalyzeOpening({
   project,
@@ -235,22 +247,16 @@ export default function AnalyzeOpening({
     return () => window.clearTimeout(timer);
   }, [reduced, isReady, ready, steady]);
 
-  /* ---- focus, Esc, the page behind ---- */
-  const skipRef = useRef<HTMLButtonElement>(null);
+  /* ---- focus, the page behind ---- */
+  // No Skip to focus any more: the title takes focus, so a screen reader starts at what the opening says.
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    skipRef.current?.focus({ preventScroll: true });
+    titleRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      finish('skip');
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (!reduced || !isReady) return;
+    if (!reduced || !isReady || !steady) return;
     // The button stands in the ready frame, which can mount a frame after `isReady` turns true (the facts read first):
     // focus it now if it is there, else on the next frames until it is.
     let frame = 0;
@@ -264,16 +270,42 @@ export default function AnalyzeOpening({
     };
     focusOpen();
     return () => cancelAnimationFrame(frame);
-  }, [reduced, isReady, facts]);
+  }, [reduced, isReady, steady, facts]);
 
   const counters = facts ? countersAt(facts, shownT, isSigned) : null;
-  const head = facts ? phaseHeadline(facts, phase, isSigned) : { title: 'Reading your code', sub: '' };
   // The one live line: the phase once the facts are read, and the reading itself before (the skeleton below is silent).
   // While it waits for the page, the piece of work running now.
   const preparing = facts !== null && (holding || isReady) && !steady && work.length > 0;
+  const baseHead = facts ? phaseHeadline(facts, phase, isSigned) : { title: 'Reading your code', sub: '' };
+  // The engine is done but the page is still being put together: the title does not yet say "ready".
+  const head = isReady && preparing ? { title: 'Almost there', sub: 'The engine is done. Your analysis page is being put together.' } : baseHead;
   const live = preparing ? pageWaitAnnouncement(work) : facts ? phaseAnnouncement(facts, phase, isSigned) : 'Reading the signed run';
   const name = processName || facts?.program || fileName;
   const program = facts?.program ?? null;
+
+  /* ---- the progress rail ---- */
+  const workDone = work.filter((w) => w.state === 'done').length;
+  // The page step fills with the work done, never backwards (a piece of work can join later) and never full before
+  // the page is complete.
+  const pageFraction = !isReady ? 0 : steady || work.length === 0 ? 1 : Math.min(0.94, Math.max(0.06, workDone / work.length));
+  const [pagePeak, setPagePeak] = useState(0);
+  // Adjusted while rendering (React's pattern for state derived from a changing value), not in an effect.
+  const nextPeak = pageFraction === 0 ? 0 : Math.max(pagePeak, pageFraction);
+  if (nextPeak !== pagePeak) setPagePeak(nextPeak);
+  const withPage = work.length > 0;
+  const phaseIndex = phase === 'ready' ? OPENING_PHASES.length : OPENING_PHASES.indexOf(phase);
+  const steps: RailStep[] = OPENING_PHASES.map((p, i) => ({
+    key: p,
+    label: PHASE_LABELS[p],
+    fill: i < phaseIndex ? 1 : i === phaseIndex ? phaseProgress(p, shownT) : 0,
+    state: i < phaseIndex ? 'done' : i === phaseIndex ? 'now' : 'next',
+  }));
+  if (withPage) {
+    const pageDone = isReady && steady;
+    steps.push({ key: 'page', label: 'Put the page together', fill: pageDone ? 1 : Math.max(pagePeak, pageFraction), state: pageDone ? 'done' : isReady ? 'now' : 'next' });
+  }
+  const nowStep = Math.min(steps.length, steps.findIndex((s) => s.state === 'now') + 1 || steps.length);
+  const detail: NowDetail | null = facts && counters ? nowDetailOf({ facts, counters, phase, isSigned, preparing, work, workDone, steady }) : null;
 
   return (
     <section
@@ -290,29 +322,29 @@ export default function AnalyzeOpening({
           Opening <span className="font-semibold text-cc-ink">{name}</span>
           {program && program !== name ? <span className="font-cc-mono max-sm:hidden"> · {program}</span> : null}
         </p>
-        <CcButton ref={skipRef} onClick={() => finish('skip')} data-analyze-opening-skip="">
-          Skip
-          <kbd aria-hidden={true} className="ml-1 rounded-[4px] border border-cc-line bg-cc-surface-muted px-1 font-cc-mono text-[11px] font-medium text-cc-ink-muted">
-            Esc
-          </kbd>
-        </CcButton>
+        {facts ? (
+          <span data-analyze-opening-step={nowStep} className="shrink-0 cc-text-meta font-medium text-cc-ink-muted tabular-nums">
+            Step {nowStep} of {steps.length}
+          </span>
+        ) : null}
       </div>
 
       <div className="pt-6">
         <p className="m-0 flex flex-wrap items-center gap-2 cc-text-meta text-cc-ink-muted">
           <FamilyChip kind="engine" keep />
-          <span>fixed rules, no AI on this screen</span>
+          <span>fixed rules — the same result on every run</span>
         </p>
-        <h1 id="analyze-opening-title" data-analyze-opening-title="" className="m-0 mt-2 cc-text-title text-cc-ink">
+        <h1 ref={titleRef} tabIndex={-1} id="analyze-opening-title" data-analyze-opening-title="" className="m-0 mt-2 cc-text-title text-cc-ink">
           {head.title}
         </h1>
         {head.sub ? <p className="m-0 mt-1 cc-text-body text-cc-ink-muted">{head.sub}</p> : null}
 
         {facts && counters ? (
           <>
+            <ProgressRail steps={steps} phase={phase} nowStep={nowStep} detail={detail} signedAt={isSigned && isReady ? facts.signedAt : null} ready={isReady} />
             <div className="mt-6 grid gap-4 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
               <CodeWindow facts={facts} fileName={fileName} line={counters.line} linesRead={counters.lines} phase={phase} rulesShown={counters.rulesShown} />
-              <PathPanel path={facts.path} shown={counters.pathShown} phase={phase} line={counters.line} code={facts.code} />
+              <PathPanel path={facts.path} shown={counters.pathShown} phase={phase} />
             </div>
 
             {facts.ruleChips.length ? (
@@ -342,15 +374,15 @@ export default function AnalyzeOpening({
               <Counters facts={facts} counters={counters} />
             )}
 
-            <PhaseStrip t={shownT} phase={phase} signedAt={isSigned ? facts.signedAt : null} />
-
-            {preparing ? <PageWork items={work} /> : null}
+            {preparing ? <PageWork items={work} done={workDone} /> : null}
 
             {isReady ? (
               <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-                <CcButton ref={openRef} variant="primary" density="cozy" onClick={() => finish('open')} data-analyze-opening-open="">
-                  Open the analysis <ArrowRight size={16} aria-hidden={true} />
-                </CcButton>
+                {steady ? (
+                  <CcButton ref={openRef} variant="primary" density="cozy" onClick={() => finish('open')} data-analyze-opening-open="">
+                    Open the analysis <ArrowRight size={16} aria-hidden={true} />
+                  </CcButton>
+                ) : null}
                 <span className="cc-text-cell text-cc-ink-muted">
                   {!steady ? 'Opens by itself once the page is ready.' : reduced ? 'Opens by itself in 3 s.' : 'Opens by itself in a moment.'}
                 </span>
@@ -376,14 +408,27 @@ export default function AnalyzeOpening({
  * Why the opening is still here (owner, 14.12.2026): the work the page behind is doing, each with its state — a
  * check once done, a turning mark while it runs — and the AI chip on the pieces a model writes.
  */
-function PageWork({ items }: { items: readonly PageWorkItem[] }) {
+function PageWork({ items, done }: { items: readonly PageWorkItem[]; done: number }) {
+  const running = items.find((w) => w.state === 'working')?.key ?? null;
   return (
-    <div data-analyze-opening-preparing="" className="mt-6 rounded-cc-card border border-cc-line bg-cc-surface-muted px-4 py-3">
-      <p className="m-0 cc-text-cell font-semibold text-cc-ink">Preparing your analysis page</p>
-      <p className="m-0 mt-1 cc-text-meta text-cc-ink-muted">It opens once this is done, at most 2½ minutes from now. Skip opens it as it stands.</p>
-      <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+    <div data-analyze-opening-preparing="" className="mt-6 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-3 shadow-cc">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="m-0 cc-text-cell font-semibold text-cc-ink">Putting your analysis page together</p>
+        <p className="m-0 cc-text-meta font-medium text-cc-ink-muted tabular-nums" data-analyze-opening-work-count={done}>
+          {done} of {items.length} ready
+        </p>
+      </div>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0">
         {items.map((w) => (
-          <li key={w.key} data-analyze-opening-work={w.key} data-state={w.state} className="flex flex-wrap items-center gap-x-2 gap-y-1 cc-text-cell">
+          <li
+            key={w.key}
+            data-analyze-opening-work={w.key}
+            data-state={w.state}
+            className={clsx(
+              'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-cc-row px-2 py-1 cc-text-cell',
+              w.key === running ? 'bg-cc-brand-surface' : null,
+            )}
+          >
             {w.state === 'done' ? (
               <Check size={16} aria-hidden={true} className="shrink-0 text-cc-success" />
             ) : (
@@ -482,16 +527,11 @@ function PathPanel({
   path,
   shown,
   phase,
-  line,
-  code,
 }: {
   path: OpeningElement[];
   shown: number;
   phase: OpeningPhase;
-  line: number | null;
-  code: OpeningFacts['code'];
 }) {
-  const ticker = line !== null ? code.find((c) => c.line === line) : null;
   return (
     <section aria-label="The process, rebuilt from the code" data-analyze-opening-path={shown} className="min-w-0 overflow-hidden rounded-cc-card border border-cc-line bg-cc-surface shadow-cc">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cc-line px-4 py-2">
@@ -531,11 +571,6 @@ function PathPanel({
       ) : (
         <p className="m-0 px-4 py-6 cc-text-cell text-cc-ink-muted">The map draws the process on the next page.</p>
       )}
-      {ticker && phase !== 'ready' ? (
-        <p aria-hidden={true} className="m-0 truncate border-t border-cc-line px-4 py-2 font-cc-mono text-[12px] text-cc-ink-muted md:hidden">
-          line {ticker.line} {ticker.text.trim()}
-        </p>
-      ) : null}
     </section>
   );
 }
@@ -620,48 +655,140 @@ function ViewCards({ score }: { score: number | null }) {
   );
 }
 
-function PhaseStrip({ t, phase, signedAt }: { t: number; phase: OpeningPhase; signedAt: string | null }) {
-  const now = phase === 'ready' ? OPENING_PHASES.length : OPENING_PHASES.indexOf(phase);
+/**
+ * What is happening this moment, from the facts only: the line being read, the step just placed, the rule just
+ * found, the signature, the piece of the page in work. Never a time and never a model's text.
+ */
+function nowDetailOf({
+  facts,
+  counters,
+  phase,
+  isSigned,
+  preparing,
+  work,
+  workDone,
+  steady,
+}: {
+  facts: OpeningFacts;
+  counters: ReturnType<typeof countersAt>;
+  phase: OpeningPhase;
+  isSigned: boolean;
+  preparing: boolean;
+  work: readonly PageWorkItem[];
+  workDone: number;
+  steady: boolean;
+}): NowDetail {
+  if (phase === 'read') {
+    const row = counters.line !== null ? facts.code.find((c) => c.line === counters.line) : undefined;
+    const of = facts.lines !== null && counters.lines !== null ? `${fmt(counters.lines)} of ${fmt(facts.lines)} lines read` : undefined;
+    return { text: 'Reading the code', mark: row ? `line ${row.line}` : undefined, code: row?.text.trim() || undefined, count: of };
+  }
+  if (phase === 'process') {
+    const el = counters.pathShown > 0 ? facts.path[counters.pathShown - 1] : undefined;
+    return {
+      text: el ? `Placed on the map: ${el.label}` : 'Rebuilding the process',
+      mark: el ? `line ${el.lineStart === el.lineEnd ? el.lineStart : `${el.lineStart}–${el.lineEnd}`}` : undefined,
+      count: facts.path.length ? `${counters.pathShown} of ${facts.path.length} on the main path` : undefined,
+    };
+  }
+  if (phase === 'rules') {
+    const r = counters.rulesShown > 0 ? facts.ruleChips[counters.rulesShown - 1] : undefined;
+    return {
+      text: r ? 'Found a rule the code decides by' : 'Looking for the rules in the code',
+      mark: r ? `line ${r.line}` : undefined,
+      code: r?.label,
+      count: counters.rules !== null ? `${fmt(counters.rules)} ${counters.rules === 1 ? 'rule' : 'rules'} so far` : undefined,
+    };
+  }
+  if (phase === 'sign') {
+    return isSigned
+      ? { text: 'Run signed — every figure on the next page can be checked against it.' }
+      : { text: 'Signing the run, so every figure on the next page can be checked against it.' };
+  }
+  if (preparing) {
+    const now = work.find((w) => w.state === 'working');
+    return now
+      ? { text: `${now.label} — ${now.why}`, ai: now.ai, count: `${workDone} of ${work.length} ready` }
+      : { text: 'Putting the last pieces in place', count: `${workDone} of ${work.length} ready` };
+  }
+  return { text: steady ? 'Everything is in place.' : 'Putting the last pieces in place' };
+}
+
+/**
+ * One rail through everything the opening waits for (owner, 24.12.2026): a segment per engine phase and one for the
+ * page, each filling as its work goes (transform only), the step named above it and the moment's detail beneath.
+ */
+function ProgressRail({
+  steps,
+  phase,
+  nowStep,
+  detail,
+  signedAt,
+  ready,
+}: {
+  steps: readonly RailStep[];
+  phase: OpeningPhase;
+  nowStep: number;
+  detail: NowDetail | null;
+  signedAt: string | null;
+  ready: boolean;
+}) {
+  const current = steps[nowStep - 1];
+  const allDone = steps.every((s) => s.state === 'done');
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <ol aria-label="What the engine did" className="m-0 flex min-w-0 list-none flex-wrap items-center gap-x-3 gap-y-2 p-0" data-analyze-opening-phases={phase}>
-        {OPENING_PHASES.map((p, i) => {
-          const done = i < now;
-          const current = i === now;
-          return (
-            <li key={p} data-analyze-opening-phase={done ? 'done' : current ? 'now' : 'next'} className="flex items-center gap-2">
-              {i > 0 ? (
-                <span aria-hidden={true} className="relative hidden h-0.5 w-12 overflow-hidden rounded-full bg-cc-line sm:inline-block">
-                  <span
-                    className="absolute inset-y-0 left-0 bg-cc-ink"
-                    style={{ width: `${Math.round((done ? 1 : current ? phaseProgress(p, t) : 0) * 100)}%` }}
-                  />
-                </span>
-              ) : null}
-              <span
-                aria-hidden={true}
-                className={clsx(
-                  'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2',
-                  done ? 'border-cc-ink bg-cc-ink text-cc-on-dark' : current ? 'border-cc-ink bg-cc-surface' : 'border-cc-line bg-cc-surface',
-                )}
-              >
-                {done ? <Check size={12} aria-hidden={true} /> : null}
-              </span>
-              <span className={clsx('cc-text-cell font-semibold', done || current ? 'text-cc-ink' : 'text-cc-ink-muted', 'max-sm:sr-only')}>
-                {PHASE_LABELS[p]}
-                <span className="sr-only">{done ? ', done' : current ? ', now' : ''}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      {phase === 'ready' ? (
-        <p className="m-0 flex flex-wrap items-center gap-2 cc-text-cell text-cc-ink-muted" data-analyze-opening-signed="">
-          <span className="inline-flex items-center gap-1 rounded-full bg-cc-success px-2 py-0.5 cc-text-meta text-cc-on-dark">
-            <Check size={12} aria-hidden={true} /> Signed
-          </span>
-          {signedAt ? `run of ${signedAt}` : 'run'}
+    <div data-analyze-opening-progress="" className="mt-6 rounded-cc-card border border-cc-line bg-cc-surface px-4 py-4 shadow-cc sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="m-0 cc-text-h3 text-cc-ink" data-analyze-opening-now-step="">
+          {allDone ? 'All done' : current?.label}
         </p>
+        {ready ? (
+          <p className="m-0 flex flex-wrap items-center gap-2 cc-text-cell text-cc-ink-muted" data-analyze-opening-signed="">
+            <span className="inline-flex items-center gap-1 rounded-full bg-cc-success px-2 py-0.5 cc-text-meta text-cc-on-dark">
+              <Check size={12} aria-hidden={true} /> Signed
+            </span>
+            {signedAt ? `run of ${signedAt}` : 'run'}
+          </p>
+        ) : null}
+      </div>
+      <ol
+        aria-label="What the engine did"
+        data-analyze-opening-phases={phase}
+        className={clsx('m-0 mt-3 grid list-none gap-2 p-0', steps.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}
+      >
+        {steps.map((s) => (
+          <li key={s.key} data-analyze-opening-phase={s.state} data-analyze-opening-rail={s.key} className="min-w-0">
+            <span aria-hidden={true} className="relative block h-2.5 overflow-hidden rounded-full bg-cc-line">
+              <span
+                className="absolute inset-0 origin-left rounded-full bg-cc-brand motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, s.fill))})` }}
+              />
+            </span>
+            <span
+              className={clsx(
+                'mt-2 flex min-w-0 items-center gap-1 cc-text-meta font-medium max-sm:sr-only',
+                s.state === 'next' ? 'text-cc-ink-muted' : 'text-cc-ink',
+              )}
+            >
+              {s.state === 'done' ? <Check size={12} aria-hidden={true} className="shrink-0 text-cc-success" /> : null}
+              <span className="truncate">{s.label}</span>
+              <span className="sr-only">{s.state === 'done' ? ', done' : s.state === 'now' ? ', now' : ''}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {detail ? (
+        <div aria-hidden={true} data-analyze-opening-detail="" className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t border-cc-line pt-3">
+          {!allDone ? <Loader2 size={16} aria-hidden={true} className="shrink-0 text-cc-brand-strong motion-safe:animate-spin" /> : <Check size={16} aria-hidden={true} className="shrink-0 text-cc-success" />}
+          <span className="min-w-0 cc-text-cell font-medium text-cc-ink">{detail.text}</span>
+          {detail.ai ? <FamilyChip kind="ai" /> : null}
+          {detail.code ? (
+            <span className="max-w-full min-w-0 truncate rounded-[4px] bg-cc-code-bg px-2 py-0.5 font-cc-mono text-[12px] text-cc-code-ink sm:max-w-[28rem]">{detail.code}</span>
+          ) : null}
+          {detail.mark ? (
+            <span className="shrink-0 rounded-[4px] border border-cc-line bg-cc-surface-muted px-1 font-cc-mono text-[11px] font-medium text-cc-ink-muted">{detail.mark}</span>
+          ) : null}
+          {detail.count ? <span className="cc-text-meta font-medium text-cc-ink-muted tabular-nums min-[700px]:ml-auto">{detail.count}</span> : null}
+        </div>
       ) : null}
     </div>
   );

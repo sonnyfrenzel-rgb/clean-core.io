@@ -380,9 +380,12 @@ test.describe('what the opening screen may say (source guards)', () => {
     }
   });
 
-  test('Skip and Esc are always there; one live line; reduced motion stands still', () => {
-    expect(opening).toMatch(/data-analyze-opening-skip=""/);
-    expect(opening).toMatch(/event\.key !== 'Escape'/);
+  test('no Skip and no Esc (ADR-149); one progress rail; one live line; reduced motion stands still', () => {
+    expect(opening).not.toMatch(/data-analyze-opening-skip|'Escape'|finish\('skip'\)/);
+    expect(opening).toMatch(/data-analyze-opening-progress=""/);
+    expect(opening).toMatch(/data-analyze-opening-detail=""/);
+    // The rail moves by transform only (DESIGN.md §5.4), never by width.
+    expect(opening).not.toMatch(/width: `\$\{/);
     expect(opening.match(/aria-live=/g)).toHaveLength(1);
     expect(opening).toMatch(/prefers-reduced-motion: reduce/);
     // In the page's flow, not a layer over it: the view behind is inert and takes no room (covering nothing).

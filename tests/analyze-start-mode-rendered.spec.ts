@@ -55,8 +55,12 @@ for (const [name, width, height] of [
 
     const opening = page.locator('[data-analyze-opening]');
     await expect(opening).toBeVisible({ timeout: 120_000 });
-    await expect(page.locator('[data-analyze-opening-skip]')).toBeVisible();
-    await expect(page.locator('[data-analyze-opening-skip]')).toBeFocused();
+    // No Skip (ADR-149): the title takes focus, and one progress rail says what happens this moment.
+    await expect(page.locator('[data-analyze-opening-skip]')).toHaveCount(0);
+    await expect(page.locator('[data-analyze-opening-title]')).toBeFocused();
+    await expect(opening.locator('[data-analyze-opening-progress]')).toBeVisible({ timeout: 30_000 });
+    await expect(opening.locator('[data-analyze-opening-detail]')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`opening-playing-${name}.png`), fullPage: true });
     // The page behind stays mounted, inert and out of the way.
     await expect(page.locator('[data-analyze-behind-opening="covered"]')).toHaveAttribute('inert', '');
     // "From the engine": a chip the tool pages hide is kept here.
@@ -131,7 +135,7 @@ for (const [name, width, height] of [
   });
 }
 
-test('Esc skips to exactly the page Analyze opens on', async ({ page }) => {
+test('Esc does not cut the opening short (ADR-149); it ends by itself on exactly the page Analyze opens on', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await startModeOn(page);
@@ -139,7 +143,8 @@ test('Esc skips to exactly the page Analyze opens on', async ({ page }) => {
   await page.goto(`/project/${seeded.po}/analyze`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-analyze-opening]')).toBeVisible({ timeout: 120_000 });
   await page.keyboard.press('Escape');
-  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0);
+  await expect(page.locator('[data-analyze-opening]')).toHaveCount(1);
+  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator('[data-analyze-business="ready"]')).toBeVisible();
   await expect(page.locator('[data-analyze-behind-opening]')).toHaveCount(1);
   await expect(page.locator('[data-analyze-behind-opening="covered"]')).toHaveCount(0);
@@ -199,8 +204,8 @@ test('Help plays the opening again and brings the guide back, on Analyze only', 
   await page.locator('[data-help-menu-trigger]').click();
   await page.locator('[data-help-analyze-opening]').click();
   await expect(page.locator('[data-analyze-opening]')).toBeVisible();
-  await page.locator('[data-analyze-opening-skip]').click();
-  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0);
+  // No Skip (ADR-149): it plays through and closes by itself.
+  await expect(page.locator('[data-analyze-opening]')).toHaveCount(0, { timeout: 30_000 });
 
   // Not on another tool.
   await page.goto(`/project/${seeded.po}/tco`, { waitUntil: 'domcontentloaded' });

@@ -186,8 +186,9 @@ radius like the element. Never `outline: none` without this substitute. The focu
   continuous motion, no blinking, no pulsing dots without text. Three stagings are allowed because they explain
   something: the build-up — nodes grow out of their line (§5.1) —, the three views in "New project" (§6.1.1), and
   since 13.12.2026 Analyze's opening screen (ADR-146, §5.4): the engine's four stages replayed from the signed run on
-  the first open of a project, about five seconds. All three run once, can be skipped and stand still under reduced
-  motion. **On the public home page**
+  the first open of a project, about five seconds. All three run once and stand still under reduced motion; the first
+  two can be skipped, Analyze's opening deliberately not (ADR-149, owner 24.12.2026: it builds its arc and ends when
+  the page is there). **On the public home page**
   (mockup `docs/roadmap/clean-core-landing-v3_0.html`, accepted) the same rules apply to its interactions:
   the views stage runs once, everything else moves only on the visitor's action.
 - **Focus on the dark code surface:** the ring takes `--cc-code-name` `#93c5fd` (11.2 : 1 on `#030712`) instead of
@@ -880,8 +881,13 @@ did with this program: read the code, rebuild the process, find the rules, sign 
 pace of about five seconds** — the one accepted exception to "no artificial minimum durations", because every frame
 shows the run's real content (lines, the map's own elements with their lines, the rules with their lines, the findings
 by severity) and nothing waits for a model; after a start the last phase ends when the run is signed. Never on a deep
-link or a later open; Skip is always visible, Esc works, both land on the same page; reduced motion shows the ready
-frame still and opens after 3 s; Help plays it again. No model text and no invented number: a fact the run lacks is
+link or a later open. **No Skip and no Esc — the one exception to "Skip always visible"** (ADR-149, owner 24.12.2026:
+*"build a deliberate arc of suspense without dramatising"*, translated): one progress rail runs through the four
+phases and, where the page still has work, *Put the page together*, each segment filling as its work goes (transform
+only); above it the step, beneath it what is happening this moment — the line being read with its code, the step
+just placed, the rule just found, the signature, the piece of the page in work with its count. No time is promised on
+the screen; the one bound of ADR-147 (150 s) still ends it. *Open the analysis* appears once the page is complete.
+Reduced motion shows the ready frame still and opens after 3 s; Help plays it again. No model text and no invented number: a fact the run lacks is
 left out. On the first project opened in a browser a **guide through the three views** follows — one card per view
 between the title and the answer, numbered markers on the page's own elements, covering nothing, ended at every stop,
 brought back from Help; while it runs the view switch says what each view answers. Remembered in the browser only
@@ -1414,6 +1420,7 @@ Sonny 15.09.2026):
 
 | Version | Date | What |
 |---|---|---|
+| 1.8.22 | 24.12.2026 | Analyze's opening without Skip or Esc, with one progress rail and the moment's detail, no time on the screen (ADR-149, owner 24.12.2026): §1.7 and §5.4 record it as the one exception to "Skip always visible" |
 | 1.8.21 | 13.12.2026 | Analyze start mode (ADR-146, owner decisions 13.12.2026): the opening screen on a project's first open in a browser and after a start — the engine's four stages replayed from the signed run, about 5 s, skippable, still under reduced motion — and the guide through the three views; §1.7 allows a third staging, §5.4 records the fixed-pace replay as its one exception, §5 says Analyze's start mode replaces no coach mark |
 | 1.8.20 | 27.11.2026 | Decide in one go (ADR-145, owner decisions 25.11.2026): §2.12 the Decide page (was Re-design) with the cost line, the four options as one choice, route and business questions or reason, one bar and one dialog, and the result that ends; Design's Management view shows the decided option (no *Confirm target*, no checklist, no four options); §5 Analyze, Management's one action *Decide what happens to it* |
 | 1.8.19 | 23.11.2026 | Analyze, IT is one page, code first, in the family frame (AB-9, ADR-140, §5.6); the workspace page dissolves and `/project/<id>` redirects every address to Analyze (AB-11, §2.3); the coach marks retire (§6.2); one line-anchor notation, "line 243" (Q11, §3) |

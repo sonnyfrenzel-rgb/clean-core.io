@@ -63,7 +63,9 @@ test.describe('the wiring', () => {
     expect(s).toMatch(/const timer = window\.setTimeout\(\(\) => finish\('auto'\), PAGE_WAIT_MS\);\s*return \(\) => window\.clearTimeout\(timer\);\s*\}, \[\]\);/);
     // QA e82b8ef8239a: the panel promises no completeness the bound can break.
     expect(s).not.toContain('nothing loads after you arrive');
-    expect(s).toContain('at most 2½ minutes');
+    // Owner, 24.12.2026 (ADR-149): no time is promised on the screen — the bound stays in the code only.
+    expect(s).not.toMatch(/minutes from now|at most \d/);
+    expect(s).toContain('data-analyze-opening-work-count');
   });
 
   test('the Business view reports the map, the names and the wording up to the page', () => {
