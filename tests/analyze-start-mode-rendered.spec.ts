@@ -53,10 +53,15 @@ const DETAIL_OF: Readonly<Record<string, readonly RegExp[]>> = {
 };
 async function detailMatchesNow(page: Page): Promise<string | null> {
   const seen = await page.locator('[data-analyze-opening]').evaluate((el) => ({
+    phase: el.getAttribute('data-analyze-opening'),
     now: el.querySelector('[data-analyze-opening-phase="now"]')?.getAttribute('data-analyze-opening-rail') ?? null,
     detail: el.querySelector('[data-analyze-opening-detail]')?.textContent ?? '',
   })).catch(() => null);
-  if (!seen || seen.now === null) return null;
+  if (!seen) return null;
+  // While it plays, one engine step is always now — read in the same snapshot, so the check is not racing the clock
+  // (QA fc0fc3402081). Only the ready frame may have none (all done) or the page step.
+  if (seen.phase !== 'ready') expect(seen.now, `a step is now in phase "${seen.phase}"`).not.toBeNull();
+  if (seen.now === null) return null;
   for (const re of DETAIL_OF[seen.now] ?? [/$^/]) expect(seen.detail, `detail beside the step "${seen.now}"`).toMatch(re);
   return seen.now;
 }
