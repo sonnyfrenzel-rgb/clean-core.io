@@ -40,6 +40,27 @@ async function findingsConsistent(page: Page): Promise<void> {
   if (value === 0) expect(text, 'a 0 beside a severity breakdown').not.toMatch(/\d+ (critical|high|medium|low|info)/);
 }
 
+/**
+ * The detail says the moment of the step that is now (QA 00e9fff8e55f): both read in one go, so a stale detail beside
+ * a newer step fails. After the replay no engine step is now; the page step, when it runs, names its work and count.
+ */
+const DETAIL_OF: Readonly<Record<string, readonly RegExp[]>> = {
+  read: [/Reading the code/, /lines read/],
+  process: [/Placed on the map|Rebuilding the process/],
+  rules: [/rule/i],
+  sign: [/Signing the run|Run signed/],
+  page: [/ready|last pieces/],
+};
+async function detailMatchesNow(page: Page): Promise<string | null> {
+  const seen = await page.locator('[data-analyze-opening]').evaluate((el) => ({
+    now: el.querySelector('[data-analyze-opening-phase="now"]')?.getAttribute('data-analyze-opening-rail') ?? null,
+    detail: el.querySelector('[data-analyze-opening-detail]')?.textContent ?? '',
+  })).catch(() => null);
+  if (!seen || seen.now === null) return null;
+  for (const re of DETAIL_OF[seen.now] ?? [/$^/]) expect(seen.detail, `detail beside the step "${seen.now}"`).toMatch(re);
+  return seen.now;
+}
+
 for (const [name, width, height] of [
   ['1440', 1440, 900],
   ['phone', 390, 844],
@@ -66,8 +87,7 @@ for (const [name, width, height] of [
     await expect(rail.nth(0)).toHaveAttribute('data-analyze-opening-rail', 'read');
     expect(await rail.evaluateAll((els) => els.slice(0, 4).map((e) => e.getAttribute('data-analyze-opening-rail')))).toEqual(['read', 'process', 'rules', 'sign']);
     await expect(opening.locator('[data-analyze-opening-phase="now"]')).toHaveCount(1);
-    await expect(opening.locator('[data-analyze-opening-detail]')).toContainText(/Reading the code|Placed on the map|rule|Signing the run|Run signed/);
-    await expect(opening.locator('[data-analyze-opening-detail]')).toContainText(/line \d+|lines read|on the main path|so far|checked/);
+    expect(await detailMatchesNow(page), 'one engine step is now while it plays').not.toBeNull();
     // No time on the screen while it plays.
     expect(await opening.innerText()).not.toMatch(/\bminutes?\b|\bin \d+ ?s\b|at most \d/i);
     await page.screenshot({ path: test.info().outputPath(`opening-playing-${name}.png`), fullPage: true });
@@ -83,6 +103,7 @@ for (const [name, width, height] of [
       const phase = await opening.getAttribute('data-analyze-opening').catch(() => null);
       if (phase === null || phase === 'ready') break;
       await findingsConsistent(page);
+      await detailMatchesNow(page);
       await page.waitForTimeout(250);
     }
 
