@@ -384,7 +384,7 @@ export default function AnalyzeOpening({
                   </CcButton>
                 ) : null}
                 <span className="cc-text-cell text-cc-ink-muted">
-                  {/* No time and no promise the bound can break (QA e85bba429195, fc981a5a6303): past PAGE_WAIT_MS Analyze opens as it stands and says itself what is still coming. */}
+                  {/* No time on the screen, and no promise the bound can break: past PAGE_WAIT_MS Analyze opens as it stands and says itself what is still coming. */}
                   {steady ? 'Opens by itself in a moment.' : 'Opens by itself.'}
                 </span>
                 <span className="cc-text-meta font-medium text-cc-ink-muted min-[900px]:ml-auto">
