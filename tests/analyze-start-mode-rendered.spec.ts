@@ -60,6 +60,16 @@ for (const [name, width, height] of [
     await expect(page.locator('[data-analyze-opening-title]')).toBeFocused();
     await expect(opening.locator('[data-analyze-opening-progress]')).toBeVisible({ timeout: 30_000 });
     await expect(opening.locator('[data-analyze-opening-detail]')).toBeVisible();
+    // QA c45a95c3628b: the rail names the four engine phases in order, one of them is the step now, and the detail
+    // says what happens this moment — not merely that the containers are there.
+    const rail = opening.locator('[data-analyze-opening-rail]');
+    await expect(rail.nth(0)).toHaveAttribute('data-analyze-opening-rail', 'read');
+    expect(await rail.evaluateAll((els) => els.slice(0, 4).map((e) => e.getAttribute('data-analyze-opening-rail')))).toEqual(['read', 'process', 'rules', 'sign']);
+    await expect(opening.locator('[data-analyze-opening-phase="now"]')).toHaveCount(1);
+    await expect(opening.locator('[data-analyze-opening-detail]')).toContainText(/Reading the code|Placed on the map|rule|Signing the run|Run signed/);
+    await expect(opening.locator('[data-analyze-opening-detail]')).toContainText(/line \d+|lines read|on the main path|so far|checked/);
+    // No time on the screen while it plays.
+    expect(await opening.innerText()).not.toMatch(/\bminutes?\b|\bin \d+ ?s\b|at most \d/i);
     await page.screenshot({ path: test.info().outputPath(`opening-playing-${name}.png`), fullPage: true });
     // The page behind stays mounted, inert and out of the way.
     await expect(page.locator('[data-analyze-behind-opening="covered"]')).toHaveAttribute('inert', '');
@@ -161,7 +171,9 @@ test('reduced motion: the ready frame stands still, "Open the analysis" focused,
   await expect(opening).toHaveAttribute('data-analyze-opening', 'ready', { timeout: 120_000 });
   await expect(opening).toHaveAttribute('data-analyze-opening-motion', 'reduced');
   await expect(page.locator('[data-analyze-opening-open]')).toBeFocused();
-  await expect(opening).toContainText('Opens by itself in 3 s.');
+  // No time on the screen (ADR-149; QA e85bba429195).
+  await expect(opening).toContainText('Opens by itself in a moment.');
+  await expect(opening).not.toContainText('3 s');
   await expect(opening).toHaveCount(0, { timeout: 10_000 });
 });
 

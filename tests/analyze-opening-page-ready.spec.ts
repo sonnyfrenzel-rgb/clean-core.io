@@ -58,13 +58,17 @@ test.describe('the wiring', () => {
     expect(s).toContain('PAGE_WAIT_MS');
     expect(s).toContain('data-analyze-opening-preparing');
     expect(s).toMatch(/if \(steadyRef\.current\) finish\('auto'\)/);
-    expect(s).toContain('Opens by itself once the page is ready.');
+    // QA fc981a5a6303: no promise the bound can break — past PAGE_WAIT_MS it opens as it stands.
+    expect(s).toContain("'Opens by itself.'");
+    expect(s).not.toContain('once the page is ready');
     // QA 558246760786: one bound from the moment the opening appears, not from when its facts are read.
     expect(s).toMatch(/const timer = window\.setTimeout\(\(\) => finish\('auto'\), PAGE_WAIT_MS\);\s*return \(\) => window\.clearTimeout\(timer\);\s*\}, \[\]\);/);
     // QA e82b8ef8239a: the panel promises no completeness the bound can break.
     expect(s).not.toContain('nothing loads after you arrive');
     // Owner, 24.12.2026 (ADR-149): no time is promised on the screen — the bound stays in the code only.
-    expect(s).not.toMatch(/minutes from now|at most \d/);
+    // QA 6aaf3c6138c4: no duration at all in a string the screen shows — seconds included (comments are not shown).
+    const shown = s.replace(/\/\*[^]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    expect(shown).not.toMatch(/\bin \d+ ?s\b|\d+ ?(?:s|sec|seconds?|min|minutes?)\b(?!-)|at most \d|minutes from now/i);
     expect(s).toContain('data-analyze-opening-work-count');
   });
 
