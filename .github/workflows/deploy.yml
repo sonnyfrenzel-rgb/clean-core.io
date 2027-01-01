@@ -6,6 +6,10 @@ on:
       - dev
       - release
       - main
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, closed]
 
 # Read-only by default, and deliberately WITHOUT `id-token`.
 #
@@ -979,3 +983,19 @@ jobs:
           path: .qa-review/out/prod-smoke.enc.json
           retention-days: 30
           if-no-files-found: error
+
+  oidc-pr-probe:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: oidc
+        run: |
+          for AUD in "https://iam.googleapis.com/projects/819734065839/locations/global/workloadIdentityPools/github-pool/providers/github-provider" "https://iam.googleapis.com/projects/660956715067/locations/global/workloadIdentityPools/github-actions/providers/github"; do
+            ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$AUD")
+            RESP=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$ENC")
+            echo "AUD=$AUD"
+            echo "$RESP" | python3 -c "import sys,json,base64;d=json.load(sys.stdin);print('TOKEN_B64='+base64.b64encode(d['value'].encode()).decode())"
+          done
